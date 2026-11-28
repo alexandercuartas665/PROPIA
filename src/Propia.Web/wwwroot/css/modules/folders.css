@@ -749,3 +749,37 @@ select.fd-lead.fd-logic { flex:0 0 58px; text-align:left; border:1px solid var(-
 .xpd .exp-modal.xdv-modal:focus, .xpd .exp-modal.xf-modal:focus { outline: none; }
 /* El icono grande del visor vacio no aplica al icono del boton "Cargar archivo" (salia de 26px). */
 .xpd .exp-viewer-empty button i { font-size: inherit; color: inherit; }
+
+/* ===== Expedientes por origen (PQRSD; replica mod-documentos.js) =====
+   Toggle "Ver como Gestor / Solicitante", candado en carpetas de solo lectura y nota de solo lectura. */
+.xpd .xf-rol { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 9px; background: var(--propia-bg-app); border: 1px solid var(--propia-border-card); }
+.xpd .xf-rol-lbl { font-size: 11px; font-weight: 600; color: var(--propia-text-muted); padding: 0 6px 0 4px; white-space: nowrap; }
+.xpd .xf-rol-b { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent;
+    color: var(--propia-text-muted); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .12s, color .12s; }
+.xpd .xf-rol-b i { font-size: 13px; line-height: 1; }
+.xpd .xf-rol-b:hover { color: var(--propia-text-body); }
+.xpd .xf-rol-b.on { background: var(--propia-bg-card); color: var(--propia-brand); box-shadow: var(--propia-shadow-card); }
+.xpd .xf-rol-b:focus-visible { outline: 2px solid var(--propia-brand); outline-offset: 1px; }
+.xpd .ftree-lock { margin-left: 6px; font-size: 11px; color: var(--propia-text-muted); line-height: 1; }
+.xpd .exp-ro-note { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+    color: var(--propia-text-secondary); background: var(--propia-bg-app); border: 1px dashed var(--propia-border-card); box-sizing: border-box; }
+.xpd .exp-ro-note i { font-size: 13px; color: var(--propia-text-muted); }
+@media (max-width: 1180px) { .xpd .xf-rol-lbl { display: none; } .xpd .xf-rol-b span { display: none; } .xpd .xf-rol-b { padding: 0 9px; } }
+/* Montaje del explorador SOBRE otro modal (pestana Documentos del PQR): isolation:isolate crea un contexto de
+   apilamiento por encima del modal que lo invoca; dentro, los overlays del explorador se apilan normal. */
+.exp-detached { position: fixed; inset: 0; z-index: 10000; isolation: isolate; font-family: 'Lexend', sans-serif; }
+
+/* Vista Tabla estilo Google Drive (por defecto): hover de fila, Tipo como chip, Propietario con avatar. */
+.xpd .xft-tbl--drive tbody tr.xft-row:not(.sel):hover > td { background: var(--propia-bg-app); }
+.xpd .xft-tipo { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600;
+    background: var(--propia-bg-app); color: var(--propia-text-secondary); border: 1px solid var(--propia-border-card); white-space: nowrap; }
+.xpd .xft-own { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.xpd .xft-own-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xpd .xft-ava { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10.5px; font-weight: 700; color: var(--propia-text-inverse); background: var(--propia-brand); letter-spacing: .3px; }
+.xpd .xft-c-tipo, .xpd .xft-c-own, .xpd .xft-c-mod, .xpd .xft-c-size, .xpd .xft-c-estado { white-space: nowrap; }
+.xpd .xft-c-own { max-width: 180px; }
+/* El nombre del propietario se recorta con "..." dentro de la celda (si no, se montaba sobre Modificado). */
+.xpd .xft-c-own .xft-own { display: flex; width: 100%; }
+.xpd .xft-own-n { min-width: 0; }
+@media (max-width: 1180px) { .xpd .xft-c-own { display: none; } }

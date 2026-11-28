@@ -38,6 +38,23 @@ public class Folder : TenantEntity
     /// <summary>Orden entre hermanos.</summary>
     public int Orden { get; set; }
 
+    // ----- Expediente por origen (PQRSD; luego Tareas). Null en los folders generales. -----
+
+    /// <summary>Modulo del que nace el folder ("pqrsd", luego "tarea"). Null = folder general de la copropiedad.</summary>
+    public string? Sistema { get; set; }
+
+    /// <summary>Carpeta-contenedor del expediente de UN registro (ej. un PQR). Sus hijos salen de la plantilla del sistema.</summary>
+    public bool EsExpedienteRaiz { get; set; }
+
+    /// <summary>Tipo del registro dueno del expediente (ej. "Pqrsd"). Unico junto con OrigenId por copropiedad.</summary>
+    public string? OrigenTipo { get; set; }
+
+    /// <summary>Id del registro dueno del expediente (ej. el Id del PqrsdExpediente).</summary>
+    public Guid? OrigenId { get; set; }
+
+    /// <summary>Permiso del SOLICITANTE sobre esta carpeta (no afecta al staff). Null = Escritura.</summary>
+    public RolVistaFolder? RolVista { get; set; }
+
     public ICollection<Folder> Hijos { get; set; } = new List<Folder>();
     public ICollection<FolderDocumento> Documentos { get; set; } = new List<FolderDocumento>();
     public ICollection<FolderCampoDefinicion> Campos { get; set; } = new List<FolderCampoDefinicion>();
@@ -92,6 +109,10 @@ public class FolderDocumentoVersion : TenantEntity
     public string? HashSha256 { get; set; }
     public string? NotasCambio { get; set; }
     public Guid? SubidoPorUsuarioId { get; set; }
+
+    /// <summary>Nombre de quien subio la version cuando NO es un usuario de la app (ej. el solicitante de un PQR desde
+    /// el formulario publico o un correo). Con usuario, el nombre se resuelve al listar.</summary>
+    public string? SubidoPorNombre { get; set; }
 }
 
 /// <summary>
@@ -177,4 +198,17 @@ public class FolderChatMensaje : TenantEntity
     public int InputTokens { get; set; }
     public int OutputTokens { get; set; }
     public bool Error { get; set; }
+}
+
+/// <summary>
+/// Plantilla de subcarpetas del expediente de un sistema (ej. "pqrsd"): al crear el expediente de un registro se
+/// materializa una subcarpeta por fila. En datos (por copropiedad, sembrada perezosamente) para que luego se puedan
+/// ajustar nombres y permisos sin tocar codigo.
+/// </summary>
+public class FolderPlantillaSubcarpeta : TenantEntity
+{
+    public string Sistema { get; set; } = null!;
+    public string Nombre { get; set; } = null!;
+    public RolVistaFolder RolVista { get; set; } = RolVistaFolder.Escritura;
+    public int Orden { get; set; }
 }

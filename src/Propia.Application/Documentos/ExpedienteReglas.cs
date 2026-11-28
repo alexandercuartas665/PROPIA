@@ -1,0 +1,59 @@
+using Propia.Domain.Enums;
+
+namespace Propia.Application.Documentos;
+
+/// <summary>
+/// Reglas puras del expediente por origen (PQRSD; luego Tareas): plantilla de subcarpetas por defecto y permisos
+/// del SOLICITANTE por carpeta. El staff (gestor/admin) ve y sube en todo; las reglas solo restringen la vista del
+/// solicitante (previsualizacion "Ver como" en el explorador y el link publico de seguimiento).
+/// </summary>
+public static class ExpedienteReglas
+{
+    public const string SistemaPqrsd = "pqrsd";
+    public const string OrigenPqrsd = "Pqrsd";
+
+    /// <summary>Nombre y codigo de la carpeta raiz que agrupa los expedientes de un sistema.</summary>
+    public static (string Nombre, string Codigo) RaizDe(string sistema) => sistema switch
+    {
+        SistemaPqrsd => ("PQRSD", "PQRSD"),
+        _ => (sistema.ToUpperInvariant(), sistema.ToUpperInvariant())
+    };
+
+    /// <summary>Plantilla de fabrica de las subcarpetas del expediente de un sistema (se copia a la copropiedad).</summary>
+    public static IReadOnlyList<(string Nombre, RolVistaFolder RolVista)> PlantillaBase(string sistema) => sistema switch
+    {
+        SistemaPqrsd => new[]
+        {
+            ("Soportes del solicitante", RolVistaFolder.Escritura),
+            ("Respuestas y oficios", RolVistaFolder.Lectura),
+            ("Anexos internos", RolVistaFolder.Interna)
+        },
+        _ => Array.Empty<(string, RolVistaFolder)>()
+    };
+
+    /// <summary>El solicitante ve todo salvo las carpetas internas. El staff ve todo.</summary>
+    public static bool PuedeVer(RolVistaFolder? rol, bool comoSolicitante) => !comoSolicitante || rol != RolVistaFolder.Interna;
+
+    /// <summary>
+    /// El solicitante solo sube en carpetas marcadas Escritura de forma EXPLICITA (la carpeta raiz del expediente
+    /// queda sin permiso propio: navega pero no sube ahi). El staff sube en todo.
+    /// </summary>
+    public static bool PuedeSubir(RolVistaFolder? rol, bool comoSolicitante) => !comoSolicitante || rol == RolVistaFolder.Escritura;
+
+    /// <summary>Poda el arbol para la vista del solicitante (quita las carpetas internas y su contenido).</summary>
+    public static IReadOnlyList<FolderNodoDto> PodarPorRol(IReadOnlyList<FolderNodoDto> nodos, bool comoSolicitante)
+    {
+        if (!comoSolicitante) return nodos;
+        return nodos.Where(n => PuedeVer(n.RolVista, true))
+            .Select(n => n with { Hijos = PodarPorRol(n.Hijos, true), Subfolders = n.Hijos.Count(h => PuedeVer(h.RolVista, true)) })
+            .ToList();
+    }
+
+    /// <summary>Texto del permiso para el solicitante (panel del expediente en el PQR).</summary>
+    public static string Etiqueta(RolVistaFolder rol) => rol switch
+    {
+        RolVistaFolder.Escritura => "El solicitante ve y sube",
+        RolVistaFolder.Lectura => "El solicitante solo lee",
+        _ => "Interna · oculta al solicitante"
+    };
+}

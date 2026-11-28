@@ -628,3 +628,38 @@
         .gpq-tab { flex: 0 0 auto; white-space: nowrap; padding: 11px 13px; }
         .gpq-pane { padding: 16px 14px; }
     }
+
+/* ===== Panel "Expediente del PQR" (pestana Documentos; replica .gpq-exp*): reemplaza el cargador suelto de adjuntos.
+   Resume las subcarpetas del expediente con su permiso para el solicitante y abre el explorador real de Documentos. */
+.gpq-exp { border: 1px solid var(--propia-border-card); border-radius: 14px; background: var(--propia-bg-card); overflow: hidden; margin-top: 14px; }
+.gpq-exp-head { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--propia-border-divider); }
+.gpq-exp-ic { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 11px; display: flex; align-items: center; justify-content: center;
+    background: var(--propia-brand-soft); color: var(--propia-brand); font-size: 20px; }
+.gpq-exp-tt { min-width: 0; flex: 1 1 auto; }
+.gpq-exp-tit { font-size: 15px; font-weight: 700; color: var(--propia-text-h1); }
+.gpq-exp-sub { font-size: 12.5px; color: var(--propia-text-secondary); margin-top: 2px; line-height: 1.45; }
+.gpq-exp-open { flex: 0 0 auto; white-space: nowrap; }
+.gpq-exp-open svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 5px; }
+.gpq-exp-folders { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; padding: 16px 18px; }
+.gpq-exp-folder { display: flex; align-items: center; gap: 11px; text-align: left; padding: 12px 13px; border: 1px solid var(--propia-border-card);
+    border-radius: 11px; background: var(--propia-bg-app); cursor: pointer; font: inherit; transition: border-color .12s, box-shadow .12s, transform .12s; }
+.gpq-exp-folder:hover { border-color: var(--propia-brand); box-shadow: var(--propia-shadow-card); transform: translateY(-1px); }
+.gpq-exp-folder:focus-visible { outline: 2px solid var(--propia-brand); outline-offset: 1px; }
+.gpq-exp-folder-ic { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+    background: var(--propia-bg-card); color: var(--propia-brand); font-size: 16px; border: 1px solid var(--propia-border-card); }
+.gpq-exp-folder-tt { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; }
+.gpq-exp-folder-nm { font-size: 13.5px; font-weight: 600; color: var(--propia-text-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gpq-exp-folder-perm { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--propia-text-muted); }
+.gpq-exp-folder-perm i { font-size: 11px; }
+.gpq-exp-perm--rw { color: var(--propia-success); }
+.gpq-exp-perm--ro { color: var(--propia-warning); }
+.gpq-exp-perm--int { color: var(--propia-text-muted); }
+.gpq-exp-folder-ct { flex: 0 0 auto; font-size: 16px; font-weight: 700; color: var(--propia-text-h1); }
+.gpq-exp-folder-ct small { font-size: 12px; font-weight: 600; color: var(--propia-text-muted); }
+.gpq-exp-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 11px 18px; border-top: 1px solid var(--propia-border-divider); background: var(--propia-bg-app); }
+.gpq-exp-foot-n { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--propia-text-secondary); }
+.gpq-exp-foot-n i { color: var(--propia-success); }
+.gpq-exp-foot-h { font-size: 11.5px; color: var(--propia-text-muted); }
+.gpq-exp-note { padding: 18px; font-size: 13px; color: var(--propia-text-secondary); }
+@media (max-width: 640px) { .gpq-exp-head { flex-wrap: wrap; } .gpq-exp-open { width: 100%; } .gpq-exp-folders { grid-template-columns: 1fr; } }

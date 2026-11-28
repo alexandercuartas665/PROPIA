@@ -30,6 +30,19 @@ public partial class PropiaDbContext
             b.HasIndex(x => new { x.TenantId, x.ParentId, x.Orden });
             b.HasIndex(x => new { x.TenantId, x.Codigo });
             b.HasIndex(x => new { x.TenantId, x.Radicado }).IsUnique().HasFilter("radicado IS NOT NULL");
+            // Expediente por origen: un solo folder por registro (ej. un PQR) en la copropiedad.
+            b.Property(x => x.Sistema).HasMaxLength(30);
+            b.Property(x => x.OrigenTipo).HasMaxLength(40);
+            b.HasIndex(x => new { x.TenantId, x.OrigenTipo, x.OrigenId }).IsUnique().HasFilter("origen_id IS NOT NULL");
+            b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
+        });
+
+        modelBuilder.Entity<FolderPlantillaSubcarpeta>(b =>
+        {
+            b.ToTable("folder_plantilla_subcarpetas");
+            b.Property(x => x.Sistema).IsRequired().HasMaxLength(30);
+            b.Property(x => x.Nombre).IsRequired().HasMaxLength(200);
+            b.HasIndex(x => new { x.TenantId, x.Sistema, x.Orden });
             b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
         });
 
@@ -52,6 +65,7 @@ public partial class PropiaDbContext
             b.Property(x => x.ArchivoNombre).IsRequired().HasMaxLength(255);
             b.Property(x => x.ArchivoMime).IsRequired().HasMaxLength(150);
             b.Property(x => x.HashSha256).HasMaxLength(64);
+            b.Property(x => x.SubidoPorNombre).HasMaxLength(200);
             b.Property(x => x.NotasCambio).HasColumnType("text");
             b.HasOne(x => x.Documento).WithMany(d => d.Versiones).HasForeignKey(x => x.DocumentoId).OnDelete(DeleteBehavior.Cascade);
             b.HasIndex(x => new { x.DocumentoId, x.Numero }).IsUnique();

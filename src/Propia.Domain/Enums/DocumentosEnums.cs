@@ -70,3 +70,15 @@ public enum DispositivoConsumo
     Desktop = 2,
     Unknown = 3
 }
+
+/// <summary>
+/// Permiso de una carpeta de expediente para el SOLICITANTE (el externo que origino el registro, ej. quien radico
+/// el PQR). No limita al staff: el gestor/admin ve y edita todo. Null en la entidad = Escritura (folders generales).
+/// Escritura: ve y sube. Lectura: solo lee. Interna: oculta al solicitante.
+/// </summary>
+public enum RolVistaFolder
+{
+    Escritura = 1,
+    Lectura = 2,
+    Interna = 3
+}

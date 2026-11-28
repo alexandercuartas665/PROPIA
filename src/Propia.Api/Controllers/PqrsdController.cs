@@ -30,8 +30,19 @@ public class PqrsdController : ControllerBase
     public PqrsdController(IPqrsdService svc, PropiaDbContext db, IBlobStorage storage, IPqrsdRespuestaPdfService respuestaPdf,
         Propia.Application.Documents.IHtmlToPdfService htmlToPdf, Propia.Application.Common.IGmailSender gmail,
         Propia.Application.InfraestructuraIa.IWhatsAppConnectorService whatsapp,
-        Propia.Application.Integraciones.IBuzonEnvioService buzonEnvio)
-    { _svc = svc; _db = db; _storage = storage; _respuestaPdf = respuestaPdf; _htmlToPdf = htmlToPdf; _gmail = gmail; _whatsapp = whatsapp; _buzonEnvio = buzonEnvio; }
+        Propia.Application.Integraciones.IBuzonEnvioService buzonEnvio, IPqrsdExpedienteDocumentos expedienteDocs)
+    { _svc = svc; _db = db; _storage = storage; _respuestaPdf = respuestaPdf; _htmlToPdf = htmlToPdf; _gmail = gmail; _whatsapp = whatsapp; _buzonEnvio = buzonEnvio; _expedienteDocs = expedienteDocs; }
+
+    private readonly IPqrsdExpedienteDocumentos _expedienteDocs;
+
+    /// <summary>
+    /// Refleja los adjuntos nuevos del PQR en su expediente de Documentos (mismo archivo, idempotente). Best-effort:
+    /// un fallo aqui no tumba la operacion; el expediente se pone al dia la proxima vez que se abra.
+    /// </summary>
+    private async Task ReflejarEnExpedienteAsync(Guid pqrsdId, CancellationToken ct)
+    {
+        try { await _expedienteDocs.SincronizarAsync(pqrsdId, ct); } catch { }
+    }
 
     private Guid? GetTenantId()
     {
@@ -330,6 +341,17 @@ public class PqrsdController : ControllerBase
         return dto is null ? NotFound() : Ok(dto);
     }
 
+    /// <summary>
+    /// Expediente del PQR en el modulo de Documentos (carpeta del PQR + subcarpetas de la plantilla con su permiso
+    /// para el solicitante). Lo crea la primera vez que se pide (idempotente). GET abierto al tenant como el detalle.
+    /// </summary>
+    [HttpGet("{id:guid}/expediente-documentos")]
+    public async Task<IActionResult> ExpedienteDocumentos(Guid id, CancellationToken ct)
+    {
+        var dto = await _expedienteDocs.AsegurarAsync(id, ct);
+        return dto is null ? NotFound() : Ok(dto);
+    }
+
     // --- Config: tablero destino de las tareas creadas desde PQRSD ---
     [HttpGet("config/tablero-tareas")]
     public async Task<IActionResult> ObtenerTableroTareas(CancellationToken ct)
@@ -354,7 +376,12 @@ public class PqrsdController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Radicar([FromBody] RadicarPqrsdRequest req, CancellationToken ct)
     {
-        try { return Created("", await _svc.RadicarAsync(req, ct)); }
+        try
+        {
+            var dto = await _svc.RadicarAsync(req, ct);
+            if (req.Adjuntos is { Count: > 0 }) await ReflejarEnExpedienteAsync(dto.Id, ct);
+            return Created("", dto);
+        }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
@@ -411,6 +438,7 @@ public class PqrsdController : ControllerBase
                 Compartido = true
             });
             await _db.SaveChangesAsync(ct);
+            await ReflejarEnExpedienteAsync(id, ct);
         }
         catch { /* best-effort: el PDF es un complemento, no debe tumbar la respuesta */ }
     }
@@ -580,6 +608,7 @@ public class PqrsdController : ControllerBase
         };
         _db.PqrsdAdjuntos.Add(adj);
         await _db.SaveChangesAsync(ct);
+        await ReflejarEnExpedienteAsync(id, ct);
         var nombre2 = User.FindFirstValue("name") ?? User.FindFirstValue(System.Security.Claims.ClaimTypes.Name) ?? User.FindFirstValue("email");
         return Created("", new PqrsdAdjuntoDto(adj.Id, adj.NombreArchivo, adj.TipoMime, adj.TamanioBytes, adj.UrlStorage, adj.CreatedAt,
             nombre2, uid2 == Guid.Empty ? null : uid2, adj.Texto));
@@ -628,6 +657,7 @@ public class PqrsdController : ControllerBase
         };
         _db.PqrsdAdjuntos.Add(adj);
         await _db.SaveChangesAsync(ct);
+        await ReflejarEnExpedienteAsync(id, ct);
         await _svc.NotificarMencionComentarioAsync(id, texto, ct);
 
         var nombre = User.FindFirstValue("name") ?? User.FindFirstValue(System.Security.Claims.ClaimTypes.Name) ?? User.FindFirstValue("email");
@@ -742,6 +772,7 @@ public class PqrsdController : ControllerBase
             Compartido = true
         });
         await _db.SaveChangesAsync(ct);
+        await ReflejarEnExpedienteAsync(id, ct);
         return Ok(new { url, nombre });
     }
 
@@ -814,10 +845,15 @@ public class PqrsdController : ControllerBase
                 var url = await _storage.UploadAsync(key, stream, "application/pdf", ct);
                 _db.PqrsdAdjuntos.Add(new PqrsdAdjunto
                 {
-                    ExpedienteId = id, RespuestaId = respuestaId,
-                    NombreArchivo = $"respuesta-{radicado}.pdf", TipoMime = "application/pdf",
-                    TamanioBytes = pdf.LongLength, UrlStorage = url, SubidoPorUsuarioId = uid,
-                    Texto = "Respuesta enviada por correo (PDF)", Compartido = true
+                    ExpedienteId = id,
+                    RespuestaId = respuestaId,
+                    NombreArchivo = $"respuesta-{radicado}.pdf",
+                    TipoMime = "application/pdf",
+                    TamanioBytes = pdf.LongLength,
+                    UrlStorage = url,
+                    SubidoPorUsuarioId = uid,
+                    Texto = "Respuesta enviada por correo (PDF)",
+                    Compartido = true
                 });
             }
             else errores.Add("Correo: " + (envio.Error ?? "no se pudo enviar."));
@@ -890,6 +926,7 @@ public class PqrsdController : ControllerBase
             });
         }
 
+        if (enviadosCorreo > 0) await ReflejarEnExpedienteAsync(id, ct);
         return Ok(new { enviadosCorreo, enviadosWhatsapp = enviadosWa, errores });
     }
 

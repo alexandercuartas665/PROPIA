@@ -77,10 +77,24 @@ public class FoldersService : IFoldersService
             conteos.TryGetValue(f.Id, out var c);
             return new FolderNodoDto(f.Id, f.ParentId, f.Nombre, f.Codigo, f.Descripcion, f.Orden,
                 c?.Activos ?? 0, c?.Archivados ?? 0, hijos.Count,
-                camposPorFolder.TryGetValue(f.Id, out var cp) ? cp : new List<FolderCampoDto>(), hijos, f.Radicado);
+                camposPorFolder.TryGetValue(f.Id, out var cp) ? cp : new List<FolderCampoDto>(), hijos, f.Radicado,
+                f.Sistema, f.EsExpedienteRaiz, f.RolVista);
         }
 
         return (hijosPor.TryGetValue(Guid.Empty, out var raices) ? raices : new List<Folder>()).Select(Nodo).ToList();
+    }
+
+    public async Task<IReadOnlyList<FolderNodoDto>> ArbolDesdeAsync(Guid raizId, bool comoSolicitante, CancellationToken ct)
+    {
+        var arbol = await ArbolAsync(ct);
+        static FolderNodoDto? Buscar(IEnumerable<FolderNodoDto> l, Guid id)
+        {
+            foreach (var n in l) { if (n.Id == id) return n; var h = Buscar(n.Hijos, id); if (h is not null) return h; }
+            return null;
+        }
+        var raiz = Buscar(arbol, raizId);
+        if (raiz is null) return Array.Empty<FolderNodoDto>();
+        return ExpedienteReglas.PodarPorRol(new[] { raiz }, comoSolicitante);
     }
 
     public async Task<IReadOnlyList<FolderTarjetaDto>> TarjetasAsync(CancellationToken ct)
@@ -121,15 +135,22 @@ public class FoldersService : IFoldersService
         return tarjetas;
     }
 
-    public async Task<FolderDetalleDto?> GetFolderAsync(Guid id, CancellationToken ct)
+    public Task<FolderDetalleDto?> GetFolderAsync(Guid id, CancellationToken ct) => GetFolderAsync(id, false, ct);
+
+    public async Task<FolderDetalleDto?> GetFolderAsync(Guid id, bool comoSolicitante, CancellationToken ct)
     {
         var f = await _db.Folders.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (f is null) return null;
+        // Vista del solicitante: una carpeta interna no existe para el.
+        if (!ExpedienteReglas.PuedeVer(f.RolVista, comoSolicitante)) return null;
 
         var cadena = await CadenaAsync(f, ct); // raiz .. f
         var ruta = cadena.Select(x => new FolderRutaDto(x.Id, x.Nombre)).ToList();
-        var subfolders = await _db.Folders.AsNoTracking().Where(x => x.ParentId == id).OrderBy(x => x.Orden).ThenBy(x => x.Nombre)
-            .Select(x => new FolderRutaDto(x.Id, x.Nombre)).ToListAsync(ct);
+        var expRaiz = cadena.LastOrDefault(x => x.EsExpedienteRaiz);
+        var subfolders = (await _db.Folders.AsNoTracking().Where(x => x.ParentId == id).OrderBy(x => x.Orden).ThenBy(x => x.Nombre)
+                .Select(x => new { x.Id, x.Nombre, x.RolVista }).ToListAsync(ct))
+            .Where(x => ExpedienteReglas.PuedeVer(x.RolVista, comoSolicitante))
+            .Select(x => new FolderRutaDto(x.Id, x.Nombre)).ToList();
 
         var idsCadena = cadena.Select(x => x.Id).ToList();
         var defsCadena = await _db.FolderCampoDefiniciones.AsNoTracking()
@@ -144,17 +165,212 @@ public class FoldersService : IFoldersService
         var docIds = docs.Select(d => d.Id).ToList();
         var defsDocs = await _db.FolderCampoDefiniciones.AsNoTracking().Where(c => c.DocumentoId != null && docIds.Contains(c.DocumentoId.Value)).OrderBy(c => c.Orden).ToListAsync(ct);
         var valores = await _db.FolderDocumentoCampoValores.AsNoTracking().Where(v => docIds.Contains(v.DocumentoId)).ToListAsync(ct);
-        var ultimas = await _db.FolderDocumentoVersiones.AsNoTracking().Where(v => docIds.Contains(v.DocumentoId))
-            .GroupBy(v => v.DocumentoId).Select(g => new { g.Key, Fecha = g.Max(v => v.CreatedAt) }).ToDictionaryAsync(x => x.Key, x => x.Fecha, ct);
+        var versiones = await _db.FolderDocumentoVersiones.AsNoTracking().Where(v => docIds.Contains(v.DocumentoId))
+            .Select(v => new { v.DocumentoId, v.Numero, v.CreatedAt, v.SubidoPorUsuarioId, v.SubidoPorNombre }).ToListAsync(ct);
+        var ultimas = versiones.GroupBy(v => v.DocumentoId).ToDictionary(g => g.Key, g => g.Max(v => v.CreatedAt));
+        // Propietario (estilo Drive) = quien subio la version ACTUAL: usuario resuelto a su nombre o el nombre externo.
+        var actuales = versiones.GroupBy(v => v.DocumentoId).ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.Numero).First());
+        var nombresUsuarios = await NombresUsuariosAsync(actuales.Values.Where(v => v.SubidoPorUsuarioId != null).Select(v => v.SubidoPorUsuarioId!.Value), ct);
+        string? Propietario(Guid docId)
+        {
+            if (!actuales.TryGetValue(docId, out var v)) return null;
+            if (v.SubidoPorUsuarioId is { } uid && nombresUsuarios.TryGetValue(uid, out var n)) return n;
+            return v.SubidoPorNombre;
+        }
 
         var esquemaBase = defsCadena.Concat(defsDocs).ToDictionary(c => c.Id);
         var docsDto = docs.Select(d => MapDocumento(d,
             defsDocs.Where(c => c.DocumentoId == d.Id).Select(c => MapCampo(c)).ToList(),
             valores.Where(v => v.DocumentoId == d.Id).ToList(), esquemaBase,
-            ultimas.TryGetValue(d.Id, out var u) ? u : null)).ToList();
+            ultimas.TryGetValue(d.Id, out var u) ? u : null) with
+        { SubidoPorNombre = Propietario(d.Id) }).ToList();
 
         return new FolderDetalleDto(f.Id, f.ParentId, f.Nombre, f.Codigo, f.Descripcion, ruta, subfolders, propios, heredados,
-            docsDto.Where(d => !d.Archivado).ToList(), docsDto.Where(d => d.Archivado).ToList(), f.Radicado);
+            docsDto.Where(d => !d.Archivado).ToList(), docsDto.Where(d => d.Archivado).ToList(), f.Radicado,
+            f.RolVista, expRaiz is not null, expRaiz?.Id);
+    }
+
+    // =====================================================================
+    // Expediente por origen (PQRSD; luego Tareas)
+    // =====================================================================
+
+    public async Task<ExpedienteDto> AsegurarExpedienteAsync(string sistema, string origenTipo, Guid origenId, string nombre, string? codigo, CancellationToken ct)
+    {
+        var tenantId = RequireTenant();
+        var existente = await _db.Folders.AsNoTracking().FirstOrDefaultAsync(x => x.OrigenTipo == origenTipo && x.OrigenId == origenId, ct);
+        if (existente is not null) return await ResumenExpedienteAsync(existente, ct);
+
+        // Una copropiedad sin folders recibe primero su estructura base (si no, el expediente "taparia" la siembra).
+        if (!await _db.Folders.AnyAsync(ct)) await SeedBaseAsync(tenantId, ct);
+
+        var raiz = await _db.Folders.FirstOrDefaultAsync(x => x.Sistema == sistema && x.ParentId == null && !x.EsExpedienteRaiz, ct);
+        if (raiz is null)
+        {
+            var (rn, rc) = ExpedienteReglas.RaizDe(sistema);
+            raiz = new Folder
+            {
+                TenantId = tenantId,
+                Nombre = rn,
+                Codigo = rc,
+                Sistema = sistema,
+                Orden = (await _db.Folders.Where(x => x.ParentId == null).Select(x => (int?)x.Orden).MaxAsync(ct) ?? -1) + 1,
+                Descripcion = "Expedientes creados por el sistema, uno por registro."
+            };
+            _db.Folders.Add(raiz);
+        }
+
+        var nom = (nombre ?? "").Trim();
+        if (nom.Length == 0) nom = codigo ?? "Expediente";
+        if (nom.Length > 200) nom = nom[..200];
+        var exp = new Folder
+        {
+            TenantId = tenantId,
+            ParentId = raiz.Id,
+            Nombre = nom,
+            Codigo = codigo is { Length: > 40 } ? codigo[..40] : codigo,
+            Sistema = sistema,
+            EsExpedienteRaiz = true,
+            OrigenTipo = origenTipo,
+            OrigenId = origenId,
+            Orden = (await _db.Folders.Where(x => x.ParentId == raiz.Id).Select(x => (int?)x.Orden).MaxAsync(ct) ?? -1) + 1
+        };
+        _db.Folders.Add(exp);
+        var o = 0;
+        foreach (var t in await PlantillaAsync(sistema, ct))
+            _db.Folders.Add(new Folder { TenantId = tenantId, ParentId = exp.Id, Nombre = t.Nombre, Sistema = sistema, RolVista = t.RolVista, Orden = o++ });
+
+        try { await _db.SaveChangesAsync(ct); }
+        catch (DbUpdateException)
+        {
+            // Dos aperturas simultaneas del mismo registro: el indice unico (tenant, origen) rechaza la segunda.
+            _db.ChangeTracker.Clear();
+            var ganador = await _db.Folders.AsNoTracking().FirstOrDefaultAsync(x => x.OrigenTipo == origenTipo && x.OrigenId == origenId, ct);
+            if (ganador is null) throw;
+            return await ResumenExpedienteAsync(ganador, ct);
+        }
+        return await ResumenExpedienteAsync(exp, ct);
+    }
+
+    public async Task<ExpedienteDto?> ExpedientePorOrigenAsync(string origenTipo, Guid origenId, CancellationToken ct)
+    {
+        var f = await _db.Folders.AsNoTracking().FirstOrDefaultAsync(x => x.OrigenTipo == origenTipo && x.OrigenId == origenId, ct);
+        return f is null ? null : await ResumenExpedienteAsync(f, ct);
+    }
+
+    public async Task<Guid> RegistrarDocumentoExistenteAsync(Guid folderId, RegistrarDocumentoExistenteRequest req, CancellationToken ct)
+    {
+        var tenantId = RequireTenant();
+        if (!await _db.Folders.AnyAsync(f => f.Id == folderId, ct)) throw new InvalidOperationException("El folder no existe.");
+        var nombre = (req.Nombre ?? "").Trim();
+        if (nombre.Length == 0) nombre = "Documento";
+        if (nombre.Length > 200) nombre = nombre[..200];
+        var archivo = req.ArchivoNombre.Length > 255 ? req.ArchivoNombre[..255] : req.ArchivoNombre;
+        var d = new FolderDocumento
+        {
+            TenantId = tenantId,
+            FolderId = folderId,
+            Nombre = nombre,
+            Orden = await SiguienteOrdenDocAsync(folderId, ct),
+            ArchivoUrl = req.ArchivoKey,
+            ArchivoNombre = archivo,
+            ArchivoMime = req.ArchivoMime,
+            ArchivoTamano = req.ArchivoTamano,
+            NumeroVersiones = 1,
+            SubidoPorUsuarioId = req.SubidoPorUsuarioId
+        };
+        _db.FolderDocumentos.Add(d);
+        var v = new FolderDocumentoVersion
+        {
+            TenantId = tenantId,
+            DocumentoId = d.Id,
+            Numero = 1,
+            ArchivoUrl = req.ArchivoKey,
+            ArchivoNombre = archivo,
+            ArchivoMime = req.ArchivoMime,
+            ArchivoTamano = req.ArchivoTamano,
+            NotasCambio = req.Notas,
+            SubidoPorUsuarioId = req.SubidoPorUsuarioId,
+            SubidoPorNombre = req.SubidoPorNombre is { Length: > 200 } sn ? sn[..200] : req.SubidoPorNombre
+        };
+        _db.FolderDocumentoVersiones.Add(v);
+        await _db.SaveChangesAsync(ct);
+        // La auditoria fija CreatedAt = ahora al insertar: se restituye la fecha original de la carga.
+        if (req.Fecha is { } fecha)
+        {
+            await _db.FolderDocumentoVersiones.Where(x => x.Id == v.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.CreatedAt, fecha), ct);
+            await _db.FolderDocumentos.Where(x => x.Id == d.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.CreatedAt, fecha), ct);
+        }
+        return d.Id;
+    }
+
+    public async Task<bool> ActualizarRolVistaAsync(Guid folderId, RolVistaFolder? rolVista, CancellationToken ct)
+    {
+        var f = await _db.Folders.FirstOrDefaultAsync(x => x.Id == folderId, ct);
+        if (f is null) return false;
+        f.RolVista = rolVista;
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    /// <summary>Plantilla de subcarpetas del sistema para la copropiedad; se siembra (perezosa) desde la de fabrica.</summary>
+    private async Task<List<FolderPlantillaSubcarpeta>> PlantillaAsync(string sistema, CancellationToken ct)
+    {
+        var filas = await _db.FolderPlantillaSubcarpetas.Where(x => x.Sistema == sistema).OrderBy(x => x.Orden).ToListAsync(ct);
+        if (filas.Count > 0) return filas;
+        var tenantId = RequireTenant();
+        var o = 0;
+        foreach (var (n, r) in ExpedienteReglas.PlantillaBase(sistema))
+        {
+            var fila = new FolderPlantillaSubcarpeta { TenantId = tenantId, Sistema = sistema, Nombre = n, RolVista = r, Orden = o++ };
+            _db.FolderPlantillaSubcarpetas.Add(fila);
+            filas.Add(fila);
+        }
+        return filas;
+    }
+
+    private async Task<ExpedienteDto> ResumenExpedienteAsync(Folder exp, CancellationToken ct)
+    {
+        var hijos = await _db.Folders.AsNoTracking().Where(x => x.ParentId == exp.Id).OrderBy(x => x.Orden).ThenBy(x => x.Nombre).ToListAsync(ct);
+        // Conteo recursivo por subcarpeta (por si el gestor crea carpetas dentro de una subcarpeta).
+        var todos = await _db.Folders.AsNoTracking().Select(x => new { x.Id, x.ParentId }).ToListAsync(ct);
+        var hijosPor = todos.Where(x => x.ParentId != null).GroupBy(x => x.ParentId!.Value).ToDictionary(g => g.Key, g => g.Select(x => x.Id).ToList());
+        var docs = await _db.FolderDocumentos.AsNoTracking().Where(d => !d.Archivado)
+            .Select(d => new { d.FolderId, Cargado = d.ArchivoUrl != null }).ToListAsync(ct);
+        var docsPor = docs.GroupBy(d => d.FolderId).ToDictionary(g => g.Key, g => g.ToList());
+        var subs = new List<ExpedienteSubcarpetaDto>();
+        foreach (var h in hijos)
+        {
+            int total = 0, carg = 0;
+            var cola = new Queue<Guid>(); cola.Enqueue(h.Id);
+            var vistos = new HashSet<Guid>();
+            while (cola.Count > 0)
+            {
+                var cur = cola.Dequeue();
+                if (!vistos.Add(cur)) continue;
+                if (docsPor.TryGetValue(cur, out var ds)) { total += ds.Count; carg += ds.Count(d => d.Cargado); }
+                if (hijosPor.TryGetValue(cur, out var hs)) foreach (var x in hs) cola.Enqueue(x);
+            }
+            subs.Add(new ExpedienteSubcarpetaDto(h.Id, h.Nombre, h.RolVista ?? RolVistaFolder.Escritura, total, carg));
+        }
+        return new ExpedienteDto(exp.Id, exp.Nombre, exp.Codigo, exp.Sistema, exp.OrigenTipo, exp.OrigenId, subs);
+    }
+
+    /// <summary>Nombre visible de usuarios (persona vinculada o, si no, su email).</summary>
+    private async Task<Dictionary<Guid, string>> NombresUsuariosAsync(IEnumerable<Guid> userIds, CancellationToken ct)
+    {
+        var ids = userIds.Distinct().ToList();
+        var res = new Dictionary<Guid, string>();
+        if (ids.Count == 0) return res;
+        var users = await _db.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).Select(u => new { u.Id, u.PersonaId, u.Email }).ToListAsync(ct);
+        var pids = users.Where(u => u.PersonaId != null).Select(u => u.PersonaId!.Value).Distinct().ToList();
+        var personas = pids.Count == 0 ? new Dictionary<Guid, string>()
+            : await _db.Personas.AsNoTracking().Where(p => pids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => (p.Nombres + " " + p.Apellidos).Trim(), ct);
+        foreach (var u in users)
+        {
+            var n = u.PersonaId is { } pid && personas.TryGetValue(pid, out var pn) && !string.IsNullOrWhiteSpace(pn) ? pn : u.Email;
+            if (!string.IsNullOrWhiteSpace(n)) res[u.Id] = n!;
+        }
+        return res;
     }
 
     public async Task<FolderNodoDto> CrearFolderAsync(CrearFolderRequest req, CancellationToken ct)
@@ -935,7 +1151,11 @@ public class FoldersService : IFoldersService
         var propios = esquema.Where(e => e.DocumentoId == d.Id).ToList();
         var valores = await _db.FolderDocumentoCampoValores.AsNoTracking().Where(v => v.DocumentoId == d.Id).ToListAsync(ct);
         var ultima = await _db.FolderDocumentoVersiones.AsNoTracking().Where(v => v.DocumentoId == d.Id).Select(v => (DateTimeOffset?)v.CreatedAt).MaxAsync(ct);
-        return MapDocumento(d, propios, valores, defs, ultima);
+        var actual = await _db.FolderDocumentoVersiones.AsNoTracking().Where(v => v.DocumentoId == d.Id).OrderByDescending(v => v.Numero)
+            .Select(v => new { v.SubidoPorUsuarioId, v.SubidoPorNombre }).FirstOrDefaultAsync(ct);
+        string? propietario = actual?.SubidoPorNombre;
+        if (actual?.SubidoPorUsuarioId is { } uid && (await NombresUsuariosAsync(new[] { uid }, ct)).TryGetValue(uid, out var n)) propietario = n;
+        return MapDocumento(d, propios, valores, defs, ultima) with { SubidoPorNombre = propietario };
     }
 
     /// <summary>Folders base para una copropiedad nueva (misma estructura que la TRD anterior, en lenguaje de folders).</summary>

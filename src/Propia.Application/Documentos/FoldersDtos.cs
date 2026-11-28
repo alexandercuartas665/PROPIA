@@ -20,7 +20,9 @@ public record FolderNodoDto(
     int Documentos, int Archivados, int Subfolders,
     IReadOnlyList<FolderCampoDto> Campos,
     IReadOnlyList<FolderNodoDto> Hijos,
-    string? Radicado = null);
+    string? Radicado = null,
+    /// <summary>Expediente por origen: modulo del que nace, si es la carpeta del registro y permiso del solicitante.</summary>
+    string? Sistema = null, bool EsExpedienteRaiz = false, RolVistaFolder? RolVista = null);
 
 /// <summary>Tarjeta de la vista Folders (folders raiz con totales recursivos).</summary>
 public record FolderTarjetaDto(
@@ -38,7 +40,9 @@ public record FolderDocumentoDto(
     string? ArchivoNombre, string? ArchivoMime, long ArchivoTamano, int NumeroVersiones,
     DateTimeOffset? UltimaVersionAt,
     IReadOnlyList<FolderCampoDto> CamposPropios,
-    IReadOnlyList<FolderCampoValorDto> Valores);
+    IReadOnlyList<FolderCampoValorDto> Valores,
+    /// <summary>Quien subio la version actual (usuario resuelto a su nombre, o el nombre externo guardado).</summary>
+    string? SubidoPorNombre = null);
 
 public record FolderDetalleDto(
     Guid Id, Guid? ParentId, string Nombre, string? Codigo, string? Descripcion,
@@ -48,7 +52,10 @@ public record FolderDetalleDto(
     IReadOnlyList<FolderCampoDto> CamposHeredados,
     IReadOnlyList<FolderDocumentoDto> Documentos,
     IReadOnlyList<FolderDocumentoDto> Archivados,
-    string? Radicado = null);
+    string? Radicado = null,
+    /// <summary>Permiso del solicitante sobre este folder y si esta dentro de un expediente por origen (su cadena
+    /// incluye una carpeta EsExpedienteRaiz). ExpedienteRaizId = esa carpeta.</summary>
+    RolVistaFolder? RolVista = null, bool EnExpediente = false, Guid? ExpedienteRaizId = null);
 
 /// <summary>Radicado que se asignara al proximo folder (vista previa del modal "Nuevo folder").</summary>
 public record RadicadoSiguienteDto(string Radicado);
@@ -104,3 +111,24 @@ public record CrearFolderCampoRequest(
 public record ActualizarFolderCampoRequest(
     string? Label = null, TipoCampoTablero? Tipo = null, string? Opciones = null, string? Descripcion = null,
     bool? Obligatorio = null, int? Orden = null, int? Decimales = null);
+
+// ----- Expediente por origen (PQRSD) -----
+
+/// <summary>Subcarpeta de un expediente con su permiso para el solicitante y el conteo de documentos activos.</summary>
+public record ExpedienteSubcarpetaDto(Guid Id, string Nombre, RolVistaFolder RolVista, int Documentos, int Cargados);
+
+/// <summary>Expediente de un registro (ej. un PQR): su carpeta raiz y el resumen de subcarpetas.</summary>
+public record ExpedienteDto(
+    Guid FolderId, string Nombre, string? Codigo, string? Sistema, string? OrigenTipo, Guid? OrigenId,
+    IReadOnlyList<ExpedienteSubcarpetaDto> Subcarpetas);
+
+/// <summary>
+/// Registra en un folder un documento cuyo archivo YA existe en el storage (ej. un adjunto de PQR): no se sube ni se
+/// copia el blob. Fecha = fecha original de la carga (se conserva en la version 1).
+/// </summary>
+public record RegistrarDocumentoExistenteRequest(
+    string Nombre, string ArchivoKey, string ArchivoNombre, string ArchivoMime, long ArchivoTamano,
+    Guid? SubidoPorUsuarioId, string? SubidoPorNombre, DateTimeOffset? Fecha, string? Notas);
+
+/// <summary>Cambia el permiso del solicitante sobre una carpeta (null = Escritura).</summary>
+public record ActualizarRolVistaRequest(RolVistaFolder? RolVista);
