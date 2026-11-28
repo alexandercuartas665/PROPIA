@@ -54,8 +54,26 @@ public class FoldersController : ControllerBase
     }
 
     // ----- Folders -----
+    /// <summary>
+    /// Arbol completo, o el subarbol de raizId (explorador acotado a un expediente). comoRol=solicitante lo devuelve
+    /// podado para el solicitante (sin carpetas internas): lo reusa el link publico de seguimiento.
+    /// </summary>
     [HttpGet("arbol")]
-    public async Task<IActionResult> Arbol(CancellationToken ct) => Ok(await _svc.ArbolAsync(ct));
+    public async Task<IActionResult> Arbol([FromQuery] Guid? raizId, [FromQuery] string? comoRol, CancellationToken ct)
+    {
+        var sol = EsSolicitante(comoRol);
+        if (raizId is { } r) return Ok(await _svc.ArbolDesdeAsync(r, sol, ct));
+        var arbol = await _svc.ArbolAsync(ct);
+        return Ok(ExpedienteReglas.PodarPorRol(arbol, sol));
+    }
+
+    private static bool EsSolicitante(string? comoRol) => string.Equals(comoRol, "solicitante", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Permiso del solicitante sobre una carpeta de expediente (Escritura / Lectura / Interna; null = Escritura).</summary>
+    [RequierePermiso(ModuloCodigo.Documentos, AccionPermiso.Editar)]
+    [HttpPut("{id:guid}/rol-vista")]
+    public async Task<IActionResult> RolVista(Guid id, [FromBody] ActualizarRolVistaRequest req, CancellationToken ct)
+        => await _svc.ActualizarRolVistaAsync(id, req.RolVista, ct) ? NoContent() : NotFound();
 
     [HttpGet("tarjetas")]
     public async Task<IActionResult> Tarjetas(CancellationToken ct) => Ok(await _svc.TarjetasAsync(ct));
@@ -65,9 +83,9 @@ public class FoldersController : ControllerBase
     public async Task<IActionResult> RadicadoSiguiente(CancellationToken ct) => Ok(await _svc.RadicadoSiguienteAsync(ct));
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> GetFolder(Guid id, CancellationToken ct)
+    public async Task<IActionResult> GetFolder(Guid id, [FromQuery] string? comoRol, CancellationToken ct)
     {
-        var dto = await _svc.GetFolderAsync(id, ct);
+        var dto = await _svc.GetFolderAsync(id, EsSolicitante(comoRol), ct);
         return dto is null ? NotFound() : Ok(dto);
     }
 

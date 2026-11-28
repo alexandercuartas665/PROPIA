@@ -344,6 +344,78 @@ public class FoldersFlowTests : IAsyncLifetime
         await CleanTenantAsync(tB);
     }
 
+    [Fact]
+    public async Task Expediente_por_origen_idempotente_plantilla_poda_y_aislamiento()
+    {
+        var tA = await SeedTenantAsync("[F] Expediente A");
+        var tB = await SeedTenantAsync("[F] Expediente B");
+        var (svcA, dbA, scA) = Build(tA);
+        var (svcB, _, scB) = Build(tB);
+        using var _a = scA; using var _b = scB;
+        var ct = CancellationToken.None;
+        var pqr1 = Guid.NewGuid();
+        var pqr2 = Guid.NewGuid();
+
+        // Crea el expediente con la plantilla PQRSD (3 subcarpetas con su permiso) sin consumir radicado RAD.
+        var e1 = await svcA.AsegurarExpedienteAsync(ExpedienteReglas.SistemaPqrsd, ExpedienteReglas.OrigenPqrsd, pqr1, "PQRSD-2026-0001 \u00b7 Peticion", "PQRSD-2026-0001", ct);
+        Assert.Equal(new[] { "Soportes del solicitante", "Respuestas y oficios", "Anexos internos" }, e1.Subcarpetas.Select(x => x.Nombre));
+        Assert.Equal(new[] { RolVistaFolder.Escritura, RolVistaFolder.Lectura, RolVistaFolder.Interna }, e1.Subcarpetas.Select(x => x.RolVista));
+        Assert.Equal("PQRSD-2026-0001", e1.Codigo);
+        var fExp = await dbA.Folders.AsNoTracking().SingleAsync(f => f.Id == e1.FolderId);
+        Assert.True(fExp.EsExpedienteRaiz);
+        Assert.Null(fExp.Radicado);
+        Assert.Equal(4, await dbA.Folders.CountAsync(f => f.Sistema == ExpedienteReglas.SistemaPqrsd && f.ParentId != null));
+
+        // La copropiedad sin folders recibio primero su estructura base; la raiz "PQRSD" es una tarjeta mas.
+        var tarjetas = await svcA.TarjetasAsync(ct);
+        Assert.Contains(tarjetas, t => t.Nombre == "Actas y gobierno");
+        Assert.Contains(tarjetas, t => t.Nombre == "PQRSD");
+
+        // Idempotente: pedirlo otra vez no duplica nada.
+        var total = await dbA.Folders.CountAsync();
+        var e1b = await svcA.AsegurarExpedienteAsync(ExpedienteReglas.SistemaPqrsd, ExpedienteReglas.OrigenPqrsd, pqr1, "otro nombre", "X", ct);
+        Assert.Equal(e1.FolderId, e1b.FolderId);
+        Assert.Equal(total, await dbA.Folders.CountAsync());
+
+        // Un segundo PQR cuelga de la MISMA raiz PQRSD.
+        var e2 = await svcA.AsegurarExpedienteAsync(ExpedienteReglas.SistemaPqrsd, ExpedienteReglas.OrigenPqrsd, pqr2, "PQRSD-2026-0002", "PQRSD-2026-0002", ct);
+        Assert.Equal(1, await dbA.Folders.CountAsync(f => f.Sistema == ExpedienteReglas.SistemaPqrsd && f.ParentId == null));
+        Assert.Equal(fExp.ParentId, (await dbA.Folders.AsNoTracking().SingleAsync(f => f.Id == e2.FolderId)).ParentId);
+
+        // Cargar un documento en Soportes -> el resumen cuenta 1/1.
+        var soportes = e1.Subcarpetas[0].Id;
+        var anexos = e1.Subcarpetas[2].Id;
+        await svcA.CargarDocumentoAsync(soportes, Archivo("carta.pdf", "%PDF carta"), ct);
+        var r = await svcA.ExpedientePorOrigenAsync(ExpedienteReglas.OrigenPqrsd, pqr1, ct);
+        Assert.Equal((1, 1), (r!.Subcarpetas[0].Documentos, r.Subcarpetas[0].Cargados));
+
+        // Detalle: sabe que esta dentro del expediente y trae el permiso del solicitante.
+        var det = await svcA.GetFolderAsync(soportes, ct);
+        Assert.True(det!.EnExpediente);
+        Assert.Equal(e1.FolderId, det.ExpedienteRaizId);
+        Assert.Equal(RolVistaFolder.Escritura, det.RolVista);
+        Assert.False((await svcA.GetFolderAsync(tarjetas.First(t => t.Nombre == "Actas y gobierno").Id, ct))!.EnExpediente);
+
+        // Vista del solicitante: el arbol acotado no trae "Anexos internos" y la carpeta interna no existe para el.
+        var arbolSol = await svcA.ArbolDesdeAsync(e1.FolderId, true, ct);
+        Assert.Single(arbolSol);
+        Assert.Equal(new[] { "Soportes del solicitante", "Respuestas y oficios" }, arbolSol[0].Hijos.Select(h => h.Nombre));
+        Assert.Equal(3, (await svcA.ArbolDesdeAsync(e1.FolderId, false, ct))[0].Hijos.Count);
+        Assert.Null(await svcA.GetFolderAsync(anexos, true, ct));
+        Assert.Equal(2, (await svcA.GetFolderAsync(e1.FolderId, true, ct))!.Subfolders.Count);
+
+        // El permiso se ajusta por carpeta.
+        Assert.True(await svcA.ActualizarRolVistaAsync(anexos, RolVistaFolder.Lectura, ct));
+        Assert.Equal(3, (await svcA.ArbolDesdeAsync(e1.FolderId, true, ct))[0].Hijos.Count);
+
+        // Aislamiento: otra copropiedad no ve el expediente del PQR.
+        Assert.Null(await svcB.ExpedientePorOrigenAsync(ExpedienteReglas.OrigenPqrsd, pqr1, ct));
+        Assert.Empty(await svcB.ArbolDesdeAsync(e1.FolderId, false, ct));
+
+        await CleanTenantAsync(tA);
+        await CleanTenantAsync(tB);
+    }
+
     // =======================================================================
     // Helpers
     // =======================================================================
@@ -382,6 +454,7 @@ public class FoldersFlowTests : IAsyncLifetime
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM folder_campo_definiciones WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM folder_documento_versiones WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM folder_documentos WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM folder_plantilla_subcarpetas WHERE tenant_id = {tenantId}");
         // Hojas primero (FK padre Restrict).
         for (var i = 0; i < 10; i++)
             await ctx.Database.ExecuteSqlAsync($"DELETE FROM folders f WHERE f.tenant_id = {tenantId} AND NOT EXISTS (SELECT 1 FROM folders h WHERE h.parent_id = f.id)");

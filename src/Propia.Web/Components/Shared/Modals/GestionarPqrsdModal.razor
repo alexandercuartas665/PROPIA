@@ -56,7 +56,7 @@
         }
         <button type="button" class="gpq-tab @(_tab == "tareas" ? "active" : "")" @onclick="AbrirTabTareas">Tareas</button>
         <button type="button" class="gpq-tab @(_tab == "historial" ? "active" : "")" @onclick='@(() => _tab = "historial")'>Historial@(_detalle.Historial.Count > 0 ? $" ({_detalle.Historial.Count})" : "")</button>
-        <button type="button" class="gpq-tab @(_tab == "adjuntos" ? "active" : "")" @onclick='@(() => _tab = "adjuntos")'>Documentos@(_detalle.Adjuntos.Count > 0 ? $" ({_detalle.Adjuntos.Count})" : "")</button>
+        <button type="button" class="gpq-tab @(_tab == "adjuntos" ? "active" : "")" @onclick="AbrirTabDocumentos">Documentos@(_expDocs is { } ed && ed.Subcarpetas.Sum(x => x.Cargados) > 0 ? $" ({ed.Subcarpetas.Sum(x => x.Cargados)})" : "")</button>
     </div>
 }
 
@@ -799,15 +799,19 @@
                 }
             </div>
 
+            @* ===== Documentos del PQR = su EXPEDIENTE en el modulo de Documentos (replica .gpq-exp*) =====
+                 Reemplaza el cargador suelto de adjuntos: cada PQR ve SOLO su expediente; las subcarpetas tienen permiso por
+                 rol para el solicitante. "Abrir expediente" / clic en una carpeta abre el explorador real de Documentos
+                 acotado a este expediente, por encima del modal. *@
             <div class="gpq-card" style="@(_tab == "adjuntos" ? "" : "display:none")">
-                <div class="gpq-card-eyebrow">DOCUMENTOS (@_detalle.Adjuntos.Count)</div>
+                <div class="gpq-card-eyebrow">DOCUMENTOS DEL EXPEDIENTE</div>
 
                 @* ===== Compartir seguimiento con el radicador ===== *@
                 <div class="gpq-share">
                     <div class="gpq-share-head">
                         <div>
                             <div class="gpq-share-tit">Compartir seguimiento con el solicitante</div>
-                            <div class="gpq-share-sub">Genera un link público donde el solicitante ve los adjuntos que marques como <strong>compartidos</strong> abajo. La respuesta oficial (PDF) se marca automaticamente.</div>
+                            <div class="gpq-share-sub">Genera un link público para que el solicitante consulte el estado de su PQR y la respuesta oficial.</div>
                         </div>
                         <button class="gpq-btn-brand" type="button" @onclick="GenerarLinkSeguimiento" disabled="@_shareBusy">
                             @(_shareBusy ? "Generando..." : (string.IsNullOrEmpty(_shareLink) ? "Generar link" : "Regenerar link"))
@@ -820,120 +824,54 @@
                             <button class="gpq-btn-soft" type="button" @onclick="CopiarLink">@(_shareCopiado ? "Copiado" : "Copiar")</button>
                             <a class="gpq-btn-soft" href="@_shareLink" target="_blank" rel="noopener">Abrir</a>
                         </div>
-                        <div class="gpq-share-count">Se comparten @_detalle.Adjuntos.Count(a => a.Compartido) de @_detalle.Adjuntos.Count adjunto(s).</div>
                     }
                 </div>
 
-                @{ var selAdj = _detalle.Adjuntos.FirstOrDefault(x => x.Id == _adjSel) ?? _detalle.Adjuntos.FirstOrDefault(); }
-                <div class="gpq-files">
-                    @* Columna izquierda: lista de miniaturas + boton "Subir archivo" (estilo Tareas) *@
-                    <div class="gpq-thumbs">
-                        @foreach (var a in _detalle.Adjuntos)
-                        {
-                            var aa = a;
-                            var hayImg = EsImagen(a.TipoMime, a.NombreArchivo) && !string.IsNullOrEmpty(a.UrlStorage) && !a.UrlStorage.StartsWith("/pendiente");
-                            var titAdj = string.IsNullOrWhiteSpace(a.SubidoPorNombre) ? a.NombreArchivo : $"{a.NombreArchivo} - subido por {a.SubidoPorNombre}";
-                            var esOficial = a.NombreArchivo.StartsWith("documento-oficial", StringComparison.OrdinalIgnoreCase);
-                            <div class="gpq-thumb @(selAdj is not null && selAdj.Id == a.Id ? "on" : "")" @onclick="@(() => _adjSel = aa.Id)" title="@titAdj">
-                                <div class="gpq-thumb-ic @ThumbClass(a.TipoMime, a.NombreArchivo)">
-                                    @if (hayImg) { <img src="@a.UrlStorage" alt="@a.NombreArchivo" /> }
-                                    else { <span class="gpq-thumb-ext">@Extension(a.NombreArchivo)</span> }
-                                </div>
-                                <div class="gpq-thumb-meta">
-                                    <span class="gpq-thumb-nm">@NombreAdjuntoDisplay(a.NombreArchivo)</span>
-                                    <span class="gpq-thumb-sub">@FormatSize(a.TamanioBytes) &middot; @Extension(a.NombreArchivo)</span>
-                                    <span class="gpq-thumb-sub gpq-thumb-by" title="Subido por @(string.IsNullOrWhiteSpace(a.SubidoPorNombre) ? "el sistema" : a.SubidoPorNombre)">
-                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg>
-                                        @(string.IsNullOrWhiteSpace(a.SubidoPorNombre) ? "Sistema" : a.SubidoPorNombre) &middot; @a.CreatedAt.ToCo().ToString("dd MMM")
+                @if (_expDocs is null)
+                {
+                    <div class="gpq-exp-note">@(_expError ?? "Cargando el expediente...")</div>
+                }
+                else
+                {
+                    var totD = _expDocs.Subcarpetas.Sum(x => x.Documentos);
+                    var totC = _expDocs.Subcarpetas.Sum(x => x.Cargados);
+                    <div class="gpq-exp">
+                        <div class="gpq-exp-head">
+                            <div class="gpq-exp-ic"><i class="fi fi-rr-folder-tree"></i></div>
+                            <div class="gpq-exp-tt">
+                                <div class="gpq-exp-tit">Expediente @_detalle.NumeroRadicado</div>
+                                <div class="gpq-exp-sub">Los documentos de este PQR viven en el módulo de Documentos, organizados en carpetas. Este PQR ve <strong>solo su expediente</strong>; el solicitante accede nada más a lo que cada carpeta le permite.</div>
+                            </div>
+                            <button class="gpq-btn-brand gpq-exp-open" type="button" @onclick="() => AbrirExpediente(null)">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/></svg> Abrir expediente
+                            </button>
+                        </div>
+                        <div class="gpq-exp-folders">
+                            @foreach (var sc in _expDocs.Subcarpetas)
+                            {
+                                var sid = sc.Id;
+                                var (permTxt, permCls, permIc) = sc.RolVista switch
+                                {
+                                    RolVistaFolder.Escritura => ("El solicitante ve y sube", "rw", "fi-rr-cloud-upload"),
+                                    RolVistaFolder.Lectura => ("El solicitante solo lee", "ro", "fi-rr-lock"),
+                                    _ => ("Interna \u00b7 oculta al solicitante", "int", "fi-rr-eye-crossed")
+                                };
+                                <button type="button" class="gpq-exp-folder" title="Abrir @sc.Nombre en el explorador" @onclick="() => AbrirExpediente(sid)">
+                                    <span class="gpq-exp-folder-ic"><i class="fi fi-rr-folder"></i></span>
+                                    <span class="gpq-exp-folder-tt">
+                                        <span class="gpq-exp-folder-nm">@sc.Nombre</span>
+                                        <span class="gpq-exp-folder-perm gpq-exp-perm--@permCls"><i class="fi @permIc"></i> @permTxt</span>
                                     </span>
-                                    <div class="gpq-thumb-tags">
-                                        @if (esOficial) { <span class="gpq-thumb-tag gpq-thumb-tag--of">Respuesta oficial</span> }
-                                        <label class="gpq-thumb-share" @onclick:stopPropagation="true" title="Mostrar este archivo en el link de seguimiento del solicitante">
-                                            <input type="checkbox" checked="@aa.Compartido" @onchange="@(e => ToggleCompartirAdjunto(aa, (bool)(e.Value ?? false)))" />
-                                            <span>Compartir</span>
-                                        </label>
-                                    </div>
-                                </div>
-                                @if (a.Compartido) { <span class="gpq-thumb-dot" title="Compartido con el solicitante"></span> }
-                            </div>
-                        }
-                        <label class="gpq-thumb-up @(_subiendo ? "gpq-thumb-up--busy" : "")">
-                            @if (_subiendo)
-                            {
-                                <span class="gpq-thumb-up-t">Subiendo @_subiendoNombre...</span>
+                                    <span class="gpq-exp-folder-ct">@sc.Cargados<small>/@sc.Documentos</small></span>
+                                </button>
                             }
-                            else
-                            {
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
-                                <span class="gpq-thumb-up-t">Subir archivo</span>
-                            }
-                            <InputFile OnChange="OnArchivosSeleccionados" multiple style="display:none" />
-                        </label>
+                        </div>
+                        <div class="gpq-exp-foot">
+                            <span class="gpq-exp-foot-n"><i class="fi fi-rr-check-circle"></i> @totC de @totD documento(s) cargado(s)</span>
+                            <span class="gpq-exp-foot-h">Clic en una carpeta para abrirla, o en &ldquo;Abrir expediente&rdquo; para ver todo.</span>
+                        </div>
                     </div>
-                    @* Columna derecha: visor grande del adjunto seleccionado *@
-                    <div class="gpq-viewer">
-                        @if (selAdj is null)
-                        {
-                            <div class="gpq-viewer-empty">
-                                <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M21 15l-5-5L5 21M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>
-                                <p>Sin archivos adjuntos.</p>
-                                <span>Sube imagenes o documentos con el boton "Subir archivo".</span>
-                            </div>
-                        }
-                        else if (string.IsNullOrEmpty(selAdj.UrlStorage) || selAdj.UrlStorage.StartsWith("/pendiente"))
-                        {
-                            <div class="gpq-viewer-file">
-                                <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4"/></svg>
-                                <p class="gpq-viewer-nm">@selAdj.NombreArchivo</p>
-                                <p class="gpq-viewer-by">Archivo registrado sin contenido subido todavia.</p>
-                            </div>
-                        }
-                        else if (EsImagen(selAdj.TipoMime, selAdj.NombreArchivo))
-                        {
-                            <div class="gpq-viewer-imgwrap" @onclick="@(() => _lightbox = selAdj.UrlStorage)" title="Clic para ampliar">
-                                <img class="gpq-viewer-img" src="@selAdj.UrlStorage" alt="@selAdj.NombreArchivo" />
-                                <span class="gpq-viewer-zoom"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg> Ampliar</span>
-                            </div>
-                            <div class="gpq-viewer-bar">
-                                <div class="gpq-viewer-meta">
-                                    <span class="gpq-viewer-nm">@selAdj.NombreArchivo</span>
-                                    <span class="gpq-viewer-by">@FormatSize(selAdj.TamanioBytes)@(string.IsNullOrWhiteSpace(selAdj.SubidoPorNombre) ? "" : " - subido por " + selAdj.SubidoPorNombre)</span>
-                                </div>
-                                <a class="gpq-viewer-open" href="@selAdj.UrlStorage" target="_blank" rel="noopener">Abrir</a>
-                            </div>
-                        }
-                        else if (EsPdf(selAdj.TipoMime, selAdj.NombreArchivo))
-                        {
-                            @* Previsualizacion inline del PDF. El storage ahora sirve los PDF con
-                               Content-Disposition: inline (seguro: el visor del navegador no ejecuta scripts),
-                               asi que el iframe los muestra sin descargarlos. Se monta SOLO en el tab Adjuntos
-                               para no cargarlo oculto al abrir el modal. *@
-                            @if (_tab == "adjuntos")
-                            {
-                                <div class="gpq-viewer-pdfwrap">
-                                    <iframe class="gpq-viewer-pdf" src="@selAdj.UrlStorage" title="@selAdj.NombreArchivo"></iframe>
-                                </div>
-                            }
-                            <div class="gpq-viewer-bar">
-                                <div class="gpq-viewer-meta">
-                                    <span class="gpq-viewer-nm">@NombreAdjuntoDisplay(selAdj.NombreArchivo)</span>
-                                    <span class="gpq-viewer-by">@FormatSize(selAdj.TamanioBytes) &middot; PDF@(string.IsNullOrWhiteSpace(selAdj.SubidoPorNombre) ? "" : " · " + selAdj.SubidoPorNombre) &middot; @selAdj.CreatedAt.ToCo().ToString("dd MMM yyyy")</span>
-                                </div>
-                                <a class="gpq-viewer-open" href="@selAdj.UrlStorage" target="_blank" rel="noopener">Abrir en pestana</a>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="gpq-viewer-file">
-                                <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4"/></svg>
-                                <p class="gpq-viewer-nm">@selAdj.NombreArchivo</p>
-                                <p class="gpq-viewer-by">@FormatSize(selAdj.TamanioBytes) - @selAdj.TipoMime</p>
-                                <a class="gpq-viewer-open" href="@selAdj.UrlStorage" target="_blank" rel="noopener">Abrir / descargar</a>
-                            </div>
-                        }
-                    </div>
-                </div>
-
+                }
             </div>
         }
     </div>
@@ -956,6 +894,18 @@
 </div>
 
 @* Lightbox de imagen del chat (clic en una imagen del feed la abre a pantalla completa) *@
+@* Explorador de Documentos acotado al expediente del PQR, por ENCIMA del modal (.exp-detached aisla el apilamiento;
+   .xpd le da los estilos de la pagina de Documentos). Sin chat; arranca en la carpeta pulsada. *@
+@if (_expAbierto && _expDocs is { } expx && _detalle is not null)
+{
+    <div class="xpd exp-detached">
+        <Propia.Web.Components.Shared.Folders.ExploradorFoldersModal Jwt="@Jwt" RaizFolderId="expx.FolderId" FolderInicial="@(_expSel ?? Guid.Empty)"
+            MostrarChat="false" Titulo="@($"Expediente {_detalle.NumeroRadicado}")"
+            Subtitulo="@(_detalle.TipoNombre + (string.IsNullOrWhiteSpace(_detalle.RadicadorNombre) ? "" : " \u00b7 " + _detalle.RadicadorNombre))"
+            Cerrado="CerrarExpediente" />
+    </div>
+}
+
 @if (_lightbox is not null)
 {
     <div class="gpqc-lb" @onclick="() => _lightbox = null">
@@ -1174,8 +1124,11 @@
     private string _nuevoAdjNombre = "";
     private string _nuevoAdjUrl = "";
     private bool _subiendo;
-    private Guid? _adjSel;                            // adjunto seleccionado en el visor inline (tab Adjuntos)
-    private string _subiendoNombre = "";
+    // Expediente del PQR en Documentos (pestana Documentos): resumen de subcarpetas + explorador acotado encima.
+    private Propia.Application.Documentos.ExpedienteDto? _expDocs;
+    private string? _expError;
+    private bool _expAbierto;
+    private Guid? _expSel;
 
     protected override async Task OnInitializedAsync()
     {
@@ -1259,16 +1212,35 @@
         finally { _shareBusy = false; }
     }
 
-    private async Task ToggleCompartirAdjunto(PqrsdAdjuntoDto a, bool compartido)
+    private async Task AbrirTabDocumentos()
     {
+        _tab = "adjuntos";
+        await CargarExpedienteDocsAsync();
+    }
+
+    private async Task CargarExpedienteDocsAsync()
+    {
+        _expError = null;
         try
         {
-            var resp = await Auth().PutAsJsonAsync($"/api/pqrsd/{ExpedienteId}/adjuntos/{a.Id}/compartir",
-                new { Compartido = compartido });
-            if (resp.IsSuccessStatusCode) { _huboCambios = true; await CargarAsync(); }
-            else { ShowMsg("No se pudo actualizar el adjunto.", true); }
+            var r = await Auth().GetAsync($"/api/pqrsd/{ExpedienteId}/expediente-documentos");
+            if (r.IsSuccessStatusCode) _expDocs = await r.Content.ReadFromJsonAsync<Propia.Application.Documentos.ExpedienteDto>();
+            else _expError = "No se pudo cargar el expediente de documentos.";
         }
-        catch (Exception ex) { ShowMsg(ex.Message, true); }
+        catch (Exception ex) { _expError = ex.Message; }
+    }
+
+    private void AbrirExpediente(Guid? carpeta)
+    {
+        if (_expDocs is null) return;
+        _expSel = carpeta;
+        _expAbierto = true;
+    }
+
+    private async Task CerrarExpediente()
+    {
+        _expAbierto = false;
+        await CargarExpedienteDocsAsync();   // contadores al dia (cargas hechas en el explorador)
     }
 
     private async Task CopiarLink()
@@ -1773,41 +1745,6 @@
 
     // Crear tarea interna (2.10) desde el PQR y vincularla
     // Sube el binario real de cada archivo al storage (endpoint multipart) y registra el adjunto.
-    private async Task OnArchivosSeleccionados(Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs e)
-    {
-        _subiendo = true;
-        _ultimoErrorAdj = null;
-        var subidos = 0;
-        foreach (var archivo in e.GetMultipleFiles(maximumFileCount: 10))
-        {
-            _subiendoNombre = archivo.Name;
-            StateHasChanged();
-            try
-            {
-                using var content = new MultipartFormDataContent();
-                var stream = archivo.OpenReadStream(10_000_000);
-                var sc = new StreamContent(stream);
-                sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
-                    string.IsNullOrEmpty(archivo.ContentType) ? "application/octet-stream" : archivo.ContentType);
-                content.Add(sc, "file", archivo.Name);
-                var resp = await Auth().PostAsync($"/api/pqrsd/{ExpedienteId}/adjuntos/upload", content);
-                if (resp.IsSuccessStatusCode) subidos++;
-                else _ultimoErrorAdj = await LeerErrorAdjuntoAsync(resp);
-            }
-            catch (Exception ex) { _ultimoErrorAdj = ex.Message; }
-        }
-        _subiendo = false;
-        _subiendoNombre = "";
-        if (subidos > 0)
-        {
-            _huboCambios = true;
-            await CargarAsync();
-            ShowMsg(_ultimoErrorAdj is null ? $"{subidos} archivo(s) subido(s)." : $"{subidos} subido(s). {_ultimoErrorAdj}", _ultimoErrorAdj is not null);
-        }
-        else { ShowMsg(_ultimoErrorAdj ?? "No se pudo subir ningun archivo.", true); }
-    }
-    private string? _ultimoErrorAdj;
-
     private static string PersonaAvatar(string rol) => rol switch
     {
         "Propietario" => "gpq-person-avatar--owner",
@@ -1929,11 +1866,6 @@
 
     // Nombre legible para la tarjeta: los PDF oficiales tienen nombre tecnico (documento-oficial-<guid>.pdf);
     // se muestran como "Respuesta oficial.pdf". El resto conserva su nombre real.
-    private static string NombreAdjuntoDisplay(string nombre)
-        => nombre.StartsWith("documento-oficial", StringComparison.OrdinalIgnoreCase)
-            ? "Respuesta oficial.pdf"
-            : nombre;
-
     private static bool EsImagen(string mime, string nombre)
     {
         if (!string.IsNullOrEmpty(mime) && mime.StartsWith("image/", StringComparison.OrdinalIgnoreCase)) return true;
@@ -1945,16 +1877,6 @@
     {
         if (!string.IsNullOrEmpty(mime) && mime.Equals("application/pdf", StringComparison.OrdinalIgnoreCase)) return true;
         return System.IO.Path.GetExtension(nombre).Equals(".pdf", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string ThumbClass(string mime, string nombre)
-    {
-        if (EsImagen(mime, nombre)) return "gpq-adj-thumb--img";
-        if (EsPdf(mime, nombre)) return "gpq-adj-thumb--pdf";
-        var ext = System.IO.Path.GetExtension(nombre).ToLowerInvariant();
-        if (ext is ".doc" or ".docx") return "gpq-adj-thumb--doc";
-        if (ext is ".xls" or ".xlsx" or ".csv") return "gpq-adj-thumb--xls";
-        return "gpq-adj-thumb--generic";
     }
 
     private static string TipoLabel(TipoPqrsd t) => t switch

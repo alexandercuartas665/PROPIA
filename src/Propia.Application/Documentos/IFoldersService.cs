@@ -1,3 +1,5 @@
+using Propia.Domain.Enums;
+
 namespace Propia.Application.Documentos;
 
 /// <summary>
@@ -13,6 +15,22 @@ public interface IFoldersService
     /// <summary>Folders raiz con totales recursivos (vista de tarjetas).</summary>
     Task<IReadOnlyList<FolderTarjetaDto>> TarjetasAsync(CancellationToken ct);
     Task<FolderDetalleDto?> GetFolderAsync(Guid id, CancellationToken ct);
+    /// <summary>comoSolicitante=true: vista del solicitante (sin carpetas internas; null si el folder es interno).</summary>
+    Task<FolderDetalleDto?> GetFolderAsync(Guid id, bool comoSolicitante, CancellationToken ct);
+    /// <summary>Subarbol enraizado en raizId (explorador acotado a un expediente), podado para el solicitante si aplica.</summary>
+    Task<IReadOnlyList<FolderNodoDto>> ArbolDesdeAsync(Guid raizId, bool comoSolicitante, CancellationToken ct);
+
+    // ----- Expediente por origen (PQRSD; luego Tareas) -----
+    /// <summary>
+    /// Devuelve (creando si falta, idempotente) el expediente del registro: carpeta raiz del sistema (ej. "PQRSD"),
+    /// carpeta del registro y sus subcarpetas segun la plantilla del sistema. No consume radicado RAD.
+    /// </summary>
+    Task<ExpedienteDto> AsegurarExpedienteAsync(string sistema, string origenTipo, Guid origenId, string nombre, string? codigo, CancellationToken ct);
+    Task<ExpedienteDto?> ExpedientePorOrigenAsync(string origenTipo, Guid origenId, CancellationToken ct);
+    /// <summary>Documento cuyo archivo ya esta en el storage (no se sube ni se copia). Devuelve el Id del documento.</summary>
+    Task<Guid> RegistrarDocumentoExistenteAsync(Guid folderId, RegistrarDocumentoExistenteRequest req, CancellationToken ct);
+    /// <summary>Permiso del solicitante sobre una carpeta (null = Escritura).</summary>
+    Task<bool> ActualizarRolVistaAsync(Guid folderId, RolVistaFolder? rolVista, CancellationToken ct);
     Task<FolderNodoDto> CrearFolderAsync(CrearFolderRequest req, CancellationToken ct);
     /// <summary>Radicado que tomaria el proximo folder (RAD-AAAA-NNNN, consecutivo anual de la copropiedad).</summary>
     Task<RadicadoSiguienteDto> RadicadoSiguienteAsync(CancellationToken ct);

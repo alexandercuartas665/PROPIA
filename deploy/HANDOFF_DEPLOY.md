@@ -1,5 +1,29 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **EXPEDIENTES POR PQR (DOCUMENTOS <-> PQRSD) FASES 1+2 (2026-11-28): 1 MIGRACION NUEVA, ADITIVA + IMPORTACION PEREZOSA DE ADJUNTOS. API y Web.**
+> - Cada PQR tiene su EXPEDIENTE en Documentos: carpeta raiz "PQRSD" (sin radicado RAD) -> una carpeta por PQR
+>   ("{radicado} . {tipo}") -> 3 subcarpetas de plantilla con permiso para el solicitante: "Soportes del solicitante"
+>   (ve y sube), "Respuestas y oficios" (solo lee), "Anexos internos" (oculta). Se crea la primera vez que se abre la
+>   pestana Documentos del PQR (`GET /api/pqrsd/{id}/expediente-documentos`).
+> - Pestana Documentos del PQR: el cargador suelto de adjuntos se reemplaza por el panel del expediente; "Abrir expediente"
+>   o clic en una carpeta abre el explorador de Documentos ACOTADO a ese PQR (sin chat) encima del modal.
+> - Explorador de Documentos: vista Tabla estilo Drive por defecto (Propietario/Modificado/Tamano) y, dentro de un
+>   expediente, "Ver como Gestor / Solicitante" (poda Interna, candado en Lectura, solo sube en Escritura).
+>   Endpoints: `GET /api/folders/arbol?raizId=&comoRol=solicitante`, `GET /api/folders/{id}?comoRol=solicitante`,
+>   `PUT /api/folders/{id}/rol-vista` (Documentos.Editar).
+> - IMPORTACION DE ADJUNTOS (la "migracion de datos", PEREZOSA, por PQR): al abrir el expediente (y tras cada adjunto nuevo:
+>   radicacion, carga, PDF de respuesta, envio por correo) los `pqrsd_adjuntos` del PQR se registran como documentos del
+>   expediente apuntando al MISMO blob (no se copia; idempotente por llave). Respuestas oficiales y compartidos -> Respuestas
+>   y oficios; del solicitante -> Soportes; resto del staff -> Anexos internos. `pqrsd_adjuntos` NO se toca (lo siguen
+>   leyendo el chat de actividad y el link publico de seguimiento hasta la Fase 3). Requiere OK de Alex antes de desplegar.
+> - Migracion `20261128190008_AddExpedientesPorOrigen` (owner `propia`, `dotnet ef database update`): en `folders` columnas
+>   nullable `sistema`, `es_expediente_raiz` (bool default false), `origen_tipo`, `origen_id` (indice unico parcial
+>   tenant+origen) y `rol_vista`; en `folder_documento_versiones` `subido_por_nombre`; tabla nueva
+>   `folder_plantilla_subcarpetas` con RLS ENABLE + FORCE + policy + GRANT propia_app. No toca datos existentes.
+> - Verificar en prod: (1) abrir un PQR > Documentos -> "Expediente {radicado}" con 3 carpetas y contadores; (2) "Abrir
+>   expediente" -> solo ese PQR, Ver como Solicitante oculta "Anexos internos"; (3) /documentos -> tarjeta "PQRSD";
+>   (4) `select count(*) from folder_plantilla_subcarpetas` = 3 por copropiedad que ya abrio un expediente.
+
 > **MODULO BUZONES DE CORREO (2026-11-22): 1 MIGRACION NUEVA, ADITIVA. API y Web.**
 > - Pagina nueva `/buzones` (menu Configuracion > "Buzones de correo"): crear/editar/probar/eliminar las cuentas de correo
 >   de la copropiedad. Gestion de correos (boton "Buzones" de /correos) ahora solo elige QUE buzones lee y como (temas,

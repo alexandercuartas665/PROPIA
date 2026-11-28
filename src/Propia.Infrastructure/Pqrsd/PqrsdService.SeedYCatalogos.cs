@@ -213,7 +213,7 @@ public partial class PqrsdService
         return null;
     }
 
-    private static string TipoNombreBase(TipoPqrsd t) => t switch
+    internal static string TipoNombreBase(TipoPqrsd t) => t switch
     {
         TipoPqrsd.Peticion => "Petición",
         TipoPqrsd.SolicitudDocumentos => "Solicitud de documentos",

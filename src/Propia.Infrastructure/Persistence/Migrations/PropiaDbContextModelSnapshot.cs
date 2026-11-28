@@ -7152,6 +7152,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("descripcion");
 
+                    b.Property<bool>("EsExpedienteRaiz")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_expediente_raiz");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -7162,6 +7166,15 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("orden");
 
+                    b.Property<Guid?>("OrigenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("origen_id");
+
+                    b.Property<string>("OrigenTipo")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("origen_tipo");
+
                     b.Property<Guid?>("ParentId")
                         .HasColumnType("uuid")
                         .HasColumnName("parent_id");
@@ -7170,6 +7183,15 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("radicado");
+
+                    b.Property<int?>("RolVista")
+                        .HasColumnType("integer")
+                        .HasColumnName("rol_vista");
+
+                    b.Property<string>("Sistema")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("sistema");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -7192,6 +7214,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Radicado")
                         .IsUnique()
                         .HasFilter("radicado IS NOT NULL");
+
+                    b.HasIndex("TenantId", "OrigenTipo", "OrigenId")
+                        .IsUnique()
+                        .HasFilter("origen_id IS NOT NULL");
 
                     b.HasIndex("TenantId", "ParentId", "Orden");
 
@@ -7609,6 +7635,11 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("numero");
 
+                    b.Property<string>("SubidoPorNombre")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("subido_por_nombre");
+
                     b.Property<Guid?>("SubidoPorUsuarioId")
                         .HasColumnType("uuid")
                         .HasColumnName("subido_por_usuario_id");
@@ -7633,6 +7664,60 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("folder_documento_versiones", (string)null);
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.FolderPlantillaSubcarpeta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<int>("RolVista")
+                        .HasColumnType("integer")
+                        .HasColumnName("rol_vista");
+
+                    b.Property<string>("Sistema")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("sistema");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Sistema", "Orden");
+
+                    b.ToTable("folder_plantilla_subcarpetas", (string)null);
                 });
 
             modelBuilder.Entity("Propia.Domain.Entities.GastoPresupuestal", b =>

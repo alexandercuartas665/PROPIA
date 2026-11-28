@@ -302,6 +302,7 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
     public DbSet<FolderDocumentoCampoValor> FolderDocumentoCampoValores => Set<FolderDocumentoCampoValor>();
     public DbSet<FolderDocumentoTexto> FolderDocumentoTextos => Set<FolderDocumentoTexto>();
     public DbSet<FolderChatMensaje> FolderChatMensajes => Set<FolderChatMensaje>();
+    public DbSet<FolderPlantillaSubcarpeta> FolderPlantillaSubcarpetas => Set<FolderPlantillaSubcarpeta>();
 
     // Modulo 2.16 Reportes e Indicadores
     // (Categoria y Catalogo con TenantId nullable para mezclar globales PropIA + tenant)

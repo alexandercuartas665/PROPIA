@@ -72,6 +72,30 @@ public static class FolderUi
         };
     }
 
+    /// <summary>Nombre amable del tipo de archivo (estilo Drive): PDF, Word, Excel, PowerPoint, Imagen o la extension.</summary>
+    public static string TipoNombre(string? nombreArchivo)
+    {
+        var ext = (System.IO.Path.GetExtension(nombreArchivo ?? "") ?? "").TrimStart('.').ToLowerInvariant();
+        return ext switch
+        {
+            "" => "Documento",
+            "pdf" => "PDF",
+            "doc" or "docx" or "odt" or "rtf" => "Word",
+            "xls" or "xlsx" or "xlsm" or "csv" or "tsv" or "ods" => "Excel",
+            "ppt" or "pptx" => "PowerPoint",
+            "png" or "jpg" or "jpeg" or "gif" or "webp" or "bmp" => "Imagen",
+            _ => ext.ToUpperInvariant()
+        };
+    }
+
+    /// <summary>Iniciales (1-2 letras) para el avatar del propietario.</summary>
+    public static string Iniciales(string? nombre)
+    {
+        var p = (nombre ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (p.Length == 0) return "?";
+        return (p[0][..1] + (p.Length > 1 ? p[^1][..1] : "")).ToUpperInvariant();
+    }
+
     public static string FormatBytes(long bytes)
     {
         if (bytes <= 0) return "-";
