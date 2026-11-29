@@ -11,12 +11,32 @@ public static class ExpedienteReglas
 {
     public const string SistemaPqrsd = "pqrsd";
     public const string OrigenPqrsd = "Pqrsd";
+    public const string SistemaContrato = "contrato";
+    public const string SistemaPoliza = "poliza";
+    public const string SistemaTarea = "tarea";
+    public const string SistemaEquipo = "equipo";
+    public const string SistemaZona = "zona";
+    public const string SistemaAsamblea = "asamblea";
+
+    /// <summary>Modulos a los que se puede ligar una carpeta raiz (modelos de directorio del Super Admin).</summary>
+    public static readonly IReadOnlyList<SistemaExpedienteDto> Sistemas = new[]
+    {
+        new SistemaExpedienteDto(SistemaPqrsd, "PQRSD"),
+        new SistemaExpedienteDto(SistemaContrato, "Contratos"),
+        new SistemaExpedienteDto(SistemaPoliza, "Seguros"),
+        new SistemaExpedienteDto(SistemaTarea, "Tareas"),
+        new SistemaExpedienteDto(SistemaEquipo, "Equipos"),
+        new SistemaExpedienteDto(SistemaZona, "Zonas comunes"),
+        new SistemaExpedienteDto(SistemaAsamblea, "Asambleas")
+    };
+
+    public static string NombreSistema(string? clave) => Sistemas.FirstOrDefault(x => x.Clave == clave)?.Nombre ?? clave ?? "";
 
     /// <summary>Nombre y codigo de la carpeta raiz que agrupa los expedientes de un sistema.</summary>
     public static (string Nombre, string Codigo) RaizDe(string sistema) => sistema switch
     {
         SistemaPqrsd => ("PQRSD", "PQRSD"),
-        _ => (sistema.ToUpperInvariant(), sistema.ToUpperInvariant())
+        _ => (NombreSistema(sistema), sistema.ToUpperInvariant())
     };
 
     /// <summary>Plantilla de fabrica de las subcarpetas del expediente de un sistema (se copia a la copropiedad).</summary>
@@ -54,6 +74,6 @@ public static class ExpedienteReglas
     {
         RolVistaFolder.Escritura => "El solicitante ve y sube",
         RolVistaFolder.Lectura => "El solicitante solo lee",
-        _ => "Interna · oculta al solicitante"
+        _ => "Interna \u00b7 oculta al solicitante"
     };
 }

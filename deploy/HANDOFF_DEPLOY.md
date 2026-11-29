@@ -1,5 +1,21 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MODELOS DE DIRECTORIO DEL SUPER ADMIN - EXPEDIENTES OLA 1 (2026-11-29): 1 MIGRACION NUEVA, ADITIVA. API y Web.**
+> - Consola A&D > Plantillas > "Modelos de directorio" (`/admin/plantillas/modelos-directorio`): modelos versionados con
+>   carpetas, metadatos por carpeta, documentos esperados, carpeta raiz ligada a cada modulo y plantilla del expediente por
+>   registro con el permiso del solicitante. API `api/admin/modelos-directorio` (policy SuperAdmin).
+> - Modelo "General" (se siembra solo la primera vez y queda por defecto): PQRSD, Contratos, Seguros, Tareas, Equipos,
+>   Zonas comunes, Asambleas (ligadas a modulo) + Financieros y Legal y constitucion.
+> - Una copropiedad SIN carpetas recibe el modelo por defecto al abrir Documentos (reemplaza la siembra vieja de 4 carpetas).
+>   Las copropiedades EXISTENTES no cambian solas: en la pantalla, "Actualizar copropiedades..." muestra la vista previa y
+>   al aplicar solo AGREGA lo que falte (reconoce por nombre/modulo las carpetas viejas, no borra ni renombra).
+> - Migracion `20261128232553_AddModelosDirectorio` (owner `propia`): tablas GLOBALES `modelos_directorio`,
+>   `modelo_directorio_carpetas`, `modelo_directorio_campos`, `modelo_directorio_documentos` (sin tenant_id ni RLS, GRANT a
+>   propia_app) + columna nullable `folders.modelo_carpeta_id`. No toca datos.
+> - Verificar en prod: (1) Super Admin > Plantillas > Modelos de directorio -> aparece "General" (Por defecto) con 9 carpetas
+>   raiz; (2) "Actualizar copropiedades..." -> la vista previa lista cada copropiedad con lo que se agregaria (NO aplicar sin
+>   OK de Alex); (3) una copropiedad nueva abre /documentos y ve las 9 carpetas.
+
 > **EXPEDIENTES POR PQR (DOCUMENTOS <-> PQRSD) FASES 1+2 (2026-11-28): 1 MIGRACION NUEVA, ADITIVA + IMPORTACION PEREZOSA DE ADJUNTOS. API y Web.**
 > - Cada PQR tiene su EXPEDIENTE en Documentos: carpeta raiz "PQRSD" (sin radicado RAD) -> una carpeta por PQR
 >   ("{radicado} . {tipo}") -> 3 subcarpetas de plantilla con permiso para el solicitante: "Soportes del solicitante"

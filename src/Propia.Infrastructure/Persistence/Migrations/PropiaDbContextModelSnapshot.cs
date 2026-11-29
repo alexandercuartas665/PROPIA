@@ -7156,6 +7156,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("es_expediente_raiz");
 
+                    b.Property<Guid?>("ModeloCarpetaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modelo_carpeta_id");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -9759,6 +9763,239 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "PersonaId", "Rol");
 
                     b.ToTable("miembros_equipo");
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.ModeloDirectorio", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<bool>("EsPorDefecto")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_por_defecto");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nombre");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
+                    b.ToTable("modelos_directorio", (string)null);
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.ModeloDirectorioCampo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CarpetaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("carpeta_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int?>("Decimales")
+                        .HasColumnType("integer")
+                        .HasColumnName("decimales");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("label");
+
+                    b.Property<bool>("Obligatorio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("obligatorio");
+
+                    b.Property<string>("Opciones")
+                        .HasColumnType("text")
+                        .HasColumnName("opciones");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer")
+                        .HasColumnName("tipo");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CarpetaId", "Orden");
+
+                    b.ToTable("modelo_directorio_campos", (string)null);
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.ModeloDirectorioCarpeta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<bool>("EsPlantillaRegistro")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_plantilla_registro");
+
+                    b.Property<Guid>("ModeloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("modelo_id");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_id");
+
+                    b.Property<int?>("RolVista")
+                        .HasColumnType("integer")
+                        .HasColumnName("rol_vista");
+
+                    b.Property<string>("Sistema")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("sistema");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModeloId", "ParentId", "Orden");
+
+                    b.ToTable("modelo_directorio_carpetas", (string)null);
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.ModeloDirectorioDocumento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CarpetaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("carpeta_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre");
+
+                    b.Property<bool>("Obligatorio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("obligatorio");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CarpetaId", "Orden");
+
+                    b.ToTable("modelo_directorio_documentos", (string)null);
                 });
 
             modelBuilder.Entity("Propia.Domain.Entities.MotivoCierre", b =>
@@ -24019,6 +24256,39 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.Navigation("Persona");
                 });
 
+            modelBuilder.Entity("Propia.Domain.Entities.ModeloDirectorioCampo", b =>
+                {
+                    b.HasOne("Propia.Domain.Entities.ModeloDirectorioCarpeta", "Carpeta")
+                        .WithMany("Campos")
+                        .HasForeignKey("CarpetaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Carpeta");
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.ModeloDirectorioCarpeta", b =>
+                {
+                    b.HasOne("Propia.Domain.Entities.ModeloDirectorio", "Modelo")
+                        .WithMany("Carpetas")
+                        .HasForeignKey("ModeloId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Modelo");
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.ModeloDirectorioDocumento", b =>
+                {
+                    b.HasOne("Propia.Domain.Entities.ModeloDirectorioCarpeta", "Carpeta")
+                        .WithMany("Documentos")
+                        .HasForeignKey("CarpetaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Carpeta");
+                });
+
             modelBuilder.Entity("Propia.Domain.Entities.NovedadTurno", b =>
                 {
                     b.HasOne("Propia.Domain.Entities.Tarea", "Tarea")
@@ -25739,6 +26009,18 @@ namespace Propia.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Propia.Domain.Entities.MantenimientoPlan", b =>
                 {
                     b.Navigation("Intervenciones");
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.ModeloDirectorio", b =>
+                {
+                    b.Navigation("Carpetas");
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.ModeloDirectorioCarpeta", b =>
+                {
+                    b.Navigation("Campos");
+
+                    b.Navigation("Documentos");
                 });
 
             modelBuilder.Entity("Propia.Domain.Entities.OrgCargo", b =>

@@ -7,7 +7,7 @@ using Propia.Infrastructure.Persistence;
 namespace Propia.Infrastructure.Pqrsd;
 
 /// <summary>
-/// Ver <see cref="IPqrsdExpedienteDocumentos"/>. Nombre del expediente: "{radicado} · {tipo}".
+/// Ver <see cref="IPqrsdExpedienteDocumentos"/>. Nombre del expediente: "{radicado} - {tipo}".
 /// Los adjuntos del PQR (tabla pqrsd_adjuntos: radicacion, correo, chat de actividad, PDF de respuestas) se REFLEJAN
 /// en el expediente como documentos que apuntan al MISMO archivo (no se copia el blob). La llave del blob es la clave
 /// de idempotencia: un adjunto ya presente en el expediente (activo o archivado, en cualquier subcarpeta) no se
@@ -53,7 +53,7 @@ public class PqrsdExpedienteDocumentosService : IPqrsdExpedienteDocumentos
             ? await _db.PqrsdTipos.AsNoTracking().Where(t => t.Id == pqr.TipoId).Select(t => t.Nombre).FirstOrDefaultAsync(ct)
             : null;
         tipo ??= PqrsdService.TipoNombreBase(pqr.Tipo);
-        var nombre = string.IsNullOrWhiteSpace(tipo) ? pqr.NumeroRadicado : pqr.NumeroRadicado + " · " + tipo;
+        var nombre = string.IsNullOrWhiteSpace(tipo) ? pqr.NumeroRadicado : pqr.NumeroRadicado + " \u00b7 " + tipo;
         return await _folders.AsegurarExpedienteAsync(ExpedienteReglas.SistemaPqrsd, ExpedienteReglas.OrigenPqrsd, pqr.Id, nombre, pqr.NumeroRadicado, ct);
     }
 
