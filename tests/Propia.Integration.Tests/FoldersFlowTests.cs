@@ -62,18 +62,21 @@ public class FoldersFlowTests : IAsyncLifetime
         var (svc, _, scope) = Build(t);
         using var _ = scope;
 
+        // Nace con el modelo de directorio por defecto ("General"): 9 raices (7 ligadas a modulo + Financieros y Legal),
+        // 7 subcarpetas generales (las de plantilla por registro no se crean como carpetas).
         var arbol = await svc.ArbolAsync(CancellationToken.None);
-        Assert.Equal(4, arbol.Count);
-        Assert.Equal(8, arbol.Sum(r => r.Hijos.Count));
-        Assert.All(arbol, r => Assert.Equal(3, r.Campos.Count)); // campos base en la raiz
+        Assert.Equal(9, arbol.Count);
+        Assert.Equal(7, arbol.Sum(r => r.Hijos.Count));
+        Assert.Equal(7, arbol.Count(r => r.Sistema != null));
+        Assert.Equal(new[] { 2, 3, 3, 2, 2, 2, 2, 3, 3 }, arbol.Select(r => r.Campos.Count)); // metadatos por raiz
 
         var tarjetas = await svc.TarjetasAsync(CancellationToken.None);
-        Assert.Equal(4, tarjetas.Count);
-        var actas = tarjetas.Single(x => x.Nombre == "Actas y gobierno");
-        Assert.Equal(2, actas.Subfolders);
-        Assert.Equal(7, actas.Total);                 // 4 + 3 casillas
-        Assert.Equal(0, actas.Cargados);
-        Assert.Equal(4, actas.PendientesObligatorios); // 2 obligatorias por subfolder
+        Assert.Equal(9, tarjetas.Count);
+        var fin = tarjetas.Single(x => x.Nombre == "Financieros");
+        Assert.Equal(2, fin.Subfolders);
+        Assert.Equal(7, fin.Total);                 // 4 + 3 casillas
+        Assert.Equal(0, fin.Cargados);
+        Assert.Equal(4, fin.PendientesObligatorios); // 2 obligatorias por subfolder
 
         await CleanTenantAsync(t);
     }
@@ -321,18 +324,18 @@ public class FoldersFlowTests : IAsyncLifetime
         using var _b = scopeB;
         var anio = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).Year;
 
-        // La estructura base (4 raices + 8 subfolders) toma RAD-AAAA-0001..0012 en orden de creacion.
+        // La estructura base (modelo "General": 9 raices + 7 subfolders) toma RAD-AAAA-0001..0016 en orden de creacion.
         var arbol = await svcA.ArbolAsync(CancellationToken.None);
         Assert.Equal($"RAD-{anio}-0001", arbol[0].Radicado);
-        Assert.Equal($"RAD-{anio}-0012", arbol.SelectMany(r => r.Hijos).Select(h => h.Radicado).Max());
+        Assert.Equal($"RAD-{anio}-0016", arbol.SelectMany(r => r.Hijos).Select(h => h.Radicado).Max());
 
         // La vista previa coincide con lo que se asigna; raiz y subfolder consumen el mismo consecutivo.
         var prev = await svcA.RadicadoSiguienteAsync(CancellationToken.None);
         var raiz = await svcA.CrearFolderAsync(new CrearFolderRequest("[F] Raiz rad"), CancellationToken.None);
         Assert.Equal(prev.Radicado, raiz.Radicado);
-        Assert.Equal($"RAD-{anio}-0013", raiz.Radicado);
+        Assert.Equal($"RAD-{anio}-0017", raiz.Radicado);
         var sub = await svcA.CrearFolderAsync(new CrearFolderRequest("[F] Sub rad", raiz.Id), CancellationToken.None);
-        Assert.Equal($"RAD-{anio}-0014", sub.Radicado);
+        Assert.Equal($"RAD-{anio}-0018", sub.Radicado);
         Assert.Equal(raiz.Radicado, (await svcA.TarjetasAsync(CancellationToken.None)).Single(t => t.Id == raiz.Id).Radicado);
         Assert.Equal(sub.Radicado, (await svcA.GetFolderAsync(sub.Id, CancellationToken.None))!.Radicado);
 
@@ -368,7 +371,7 @@ public class FoldersFlowTests : IAsyncLifetime
 
         // La copropiedad sin folders recibio primero su estructura base; la raiz "PQRSD" es una tarjeta mas.
         var tarjetas = await svcA.TarjetasAsync(ct);
-        Assert.Contains(tarjetas, t => t.Nombre == "Actas y gobierno");
+        Assert.Contains(tarjetas, t => t.Nombre == "Financieros");
         Assert.Contains(tarjetas, t => t.Nombre == "PQRSD");
 
         // Idempotente: pedirlo otra vez no duplica nada.
@@ -394,7 +397,7 @@ public class FoldersFlowTests : IAsyncLifetime
         Assert.True(det!.EnExpediente);
         Assert.Equal(e1.FolderId, det.ExpedienteRaizId);
         Assert.Equal(RolVistaFolder.Escritura, det.RolVista);
-        Assert.False((await svcA.GetFolderAsync(tarjetas.First(t => t.Nombre == "Actas y gobierno").Id, ct))!.EnExpediente);
+        Assert.False((await svcA.GetFolderAsync(tarjetas.First(t => t.Nombre == "Financieros").Id, ct))!.EnExpediente);
 
         // Vista del solicitante: el arbol acotado no trae "Anexos internos" y la carpeta interna no existe para el.
         var arbolSol = await svcA.ArbolDesdeAsync(e1.FolderId, true, ct);
@@ -414,6 +417,101 @@ public class FoldersFlowTests : IAsyncLifetime
 
         await CleanTenantAsync(tA);
         await CleanTenantAsync(tB);
+    }
+
+    [Fact]
+    public async Task Modelo_de_directorio_adopta_estructura_vieja_agrega_lo_que_falta_y_es_idempotente()
+    {
+        var t = await SeedTenantAsync("[F] Modelo viejo");
+        var (svc, db, sc) = Build(t);
+        using var _s = sc;
+        var ct = CancellationToken.None;
+
+        // Copropiedad con la estructura base ANTERIOR (sin vinculo al modelo).
+        var actas = new Folder { TenantId = t, Nombre = "Actas y gobierno", Orden = 0 };
+        var contratos = new Folder { TenantId = t, Nombre = "Contratos", Orden = 1 };
+        var servicios = new Folder { TenantId = t, Nombre = "Contratos de servicios", ParentId = contratos.Id, Orden = 0 };
+        var fin = new Folder { TenantId = t, Nombre = "FINANCIEROS", Orden = 2 };
+        db.Folders.AddRange(actas, contratos, servicios, fin);
+        db.FolderCampoDefiniciones.Add(new FolderCampoDefinicion { TenantId = t, FolderId = fin.Id, Label = "Fecha del documento", Tipo = TipoCampoTablero.Fecha });
+        await db.SaveChangesAsync(ct);
+
+        var r = await new ModeloDirectorioAplicador(db).AplicarAsync(t, null, ct);
+        Assert.Equal(3, r.CarpetasAdoptadas);   // Contratos, Contratos de servicios, Financieros (sin tildes/mayusculas)
+        Assert.True(r.CarpetasCreadas >= 10);
+        Assert.Equal(22, r.PlantillasAgregadas); // plantillas por registro de los 7 modulos
+
+        db.ChangeTracker.Clear();
+        var raices = await db.Folders.AsNoTracking().Where(f => f.ParentId == null).ToListAsync(ct);
+        Assert.Equal(10, raices.Count);         // las 9 del modelo + "Actas y gobierno" (no se toca)
+        Assert.Null(raices.Single(f => f.Nombre == "Actas y gobierno").ModeloCarpetaId);
+        Assert.Equal(ExpedienteReglas.SistemaContrato, raices.Single(f => f.Id == contratos.Id).Sistema);
+        Assert.Single(raices, f => ModeloDirectorioAplicador.Norm(f.Nombre) == "financieros");
+        // El metadato que ya tenia no se duplica; se agregan los que faltan.
+        var labelsFin = await db.FolderCampoDefiniciones.AsNoTracking().Where(c => c.FolderId == fin.Id).Select(c => c.Label).ToListAsync(ct);
+        Assert.Equal(3, labelsFin.Count);
+        Assert.Equal(3, await db.FolderPlantillaSubcarpetas.CountAsync(p => p.Sistema == ExpedienteReglas.SistemaPqrsd, ct));
+
+        // Idempotente: aplicarlo otra vez no agrega nada.
+        var total = await db.Folders.CountAsync(ct);
+        var r2 = await new ModeloDirectorioAplicador(db).AplicarAsync(t, null, ct);
+        Assert.False(r2.HayCambios);
+        Assert.Equal(total, await db.Folders.CountAsync(ct));
+
+        // El expediente de un PQR usa la raiz PQRSD del modelo y su plantilla.
+        var e = await svc.AsegurarExpedienteAsync(ExpedienteReglas.SistemaPqrsd, ExpedienteReglas.OrigenPqrsd, Guid.NewGuid(), "PQRSD-X", "PQRSD-X", ct);
+        var raizPqrsd = raices.Single(f => f.Sistema == ExpedienteReglas.SistemaPqrsd);
+        Assert.Equal(raizPqrsd.Id, (await db.Folders.AsNoTracking().SingleAsync(f => f.Id == e.FolderId, ct)).ParentId);
+        Assert.Equal(3, e.Subcarpetas.Count);
+
+        await CleanTenantAsync(t);
+    }
+
+    [Fact]
+    public async Task Super_admin_actualiza_copropiedades_con_vista_previa_y_aplica_solo_lo_que_falta()
+    {
+        var t = await SeedTenantAsync("[F] Modelo propagar");
+        var (svc, db, sc) = Build(t);
+        using var _s = sc;
+        var ct = CancellationToken.None;
+        await svc.ArbolAsync(ct);   // nace con el modelo por defecto
+
+        var admin = new ModelosDirectorioAdminService(db, sc.ServiceProvider.GetRequiredService<ITenantContext>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ModelosDirectorioAdminService>.Instance);
+        var general = (await admin.ListarAsync(ct)).Single(m => m.EsPorDefecto);
+        var copia = await admin.CrearAsync(new GuardarModeloRequest("[F] Copia " + Guid.NewGuid().ToString("N")[..6], CopiarDeId: general.Id), ct);
+        Assert.Equal((await admin.ObtenerAsync(general.Id, ct))!.Carpetas.Count, copia.Carpetas.Count);
+
+        var seguros = copia.Carpetas.Single(c => c.ParentId == null && c.Sistema == ExpedienteReglas.SistemaPoliza);
+        await admin.CrearCarpetaAsync(copia.Id, new CrearModeloCarpetaRequest("Peritajes", seguros.Id), ct);
+        var nueva = await admin.CrearCarpetaAsync(copia.Id, new CrearModeloCarpetaRequest("Gestion documental"), ct);
+        await admin.CrearCampoAsync(nueva.Id, new GuardarModeloCampoRequest("Codigo TRD", TipoCampoTablero.Texto), ct);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            admin.ActualizarCarpetaAsync(nueva.Id, new ActualizarModeloCarpetaRequest(Sistema: ExpedienteReglas.SistemaPqrsd), ct));
+        Assert.True((await admin.ObtenerAsync(copia.Id, ct))!.Version > copia.Version);
+
+        // Vista previa: calcula y revierte.
+        var antes = await CountFoldersAsync(t);
+        var prev = await admin.ActualizarCopropiedadesAsync(copia.Id, true, Guid.Empty, "test", null, ct);
+        var fila = prev!.Filas.Single(f => f.TenantId == t);
+        Assert.Equal(2, fila.Cambios.CarpetasCreadas);
+        Assert.Equal(antes, await CountFoldersAsync(t));
+
+        // Real: agrega solo lo que falta (las 2 carpetas nuevas), no duplica lo existente.
+        var real = await admin.ActualizarCopropiedadesAsync(copia.Id, false, Guid.Empty, "test", null, ct);
+        Assert.Equal(2, real!.Filas.Single(f => f.TenantId == t).Cambios.CarpetasCreadas);
+        Assert.Equal(antes + 2, await CountFoldersAsync(t));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => admin.EliminarAsync(general.Id, ct));
+        Assert.True(await admin.EliminarAsync(copia.Id, ct));
+        await CleanTenantAsync(t);
+    }
+
+    private async Task<int> CountFoldersAsync(Guid tenantId)
+    {
+        var opts = new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options;
+        await using var ctx = new PropiaDbContext(opts, new TenantContext());
+        return await ctx.Folders.IgnoreQueryFilters().CountAsync(f => f.TenantId == tenantId);
     }
 
     // =======================================================================

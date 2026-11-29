@@ -303,6 +303,10 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
     public DbSet<FolderDocumentoTexto> FolderDocumentoTextos => Set<FolderDocumentoTexto>();
     public DbSet<FolderChatMensaje> FolderChatMensajes => Set<FolderChatMensaje>();
     public DbSet<FolderPlantillaSubcarpeta> FolderPlantillaSubcarpetas => Set<FolderPlantillaSubcarpeta>();
+    public DbSet<ModeloDirectorio> ModelosDirectorio => Set<ModeloDirectorio>();
+    public DbSet<ModeloDirectorioCarpeta> ModeloDirectorioCarpetas => Set<ModeloDirectorioCarpeta>();
+    public DbSet<ModeloDirectorioCampo> ModeloDirectorioCampos => Set<ModeloDirectorioCampo>();
+    public DbSet<ModeloDirectorioDocumento> ModeloDirectorioDocumentos => Set<ModeloDirectorioDocumento>();
 
     // Modulo 2.16 Reportes e Indicadores
     // (Categoria y Catalogo con TenantId nullable para mezclar globales PropIA + tenant)

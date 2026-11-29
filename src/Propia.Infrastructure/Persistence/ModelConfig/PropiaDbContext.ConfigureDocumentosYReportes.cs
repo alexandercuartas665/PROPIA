@@ -37,6 +37,39 @@ public partial class PropiaDbContext
             b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
         });
 
+        // Modelos de directorio (Super Admin): tablas GLOBALES, sin tenant ni RLS.
+        modelBuilder.Entity<ModeloDirectorio>(b =>
+        {
+            b.ToTable("modelos_directorio");
+            b.Property(x => x.Nombre).IsRequired().HasMaxLength(120);
+            b.Property(x => x.Descripcion).HasMaxLength(1000);
+            b.HasIndex(x => x.Nombre).IsUnique();
+        });
+        modelBuilder.Entity<ModeloDirectorioCarpeta>(b =>
+        {
+            b.ToTable("modelo_directorio_carpetas");
+            b.Property(x => x.Nombre).IsRequired().HasMaxLength(200);
+            b.Property(x => x.Descripcion).HasMaxLength(1000);
+            b.Property(x => x.Sistema).HasMaxLength(30);
+            b.HasOne(x => x.Modelo).WithMany(m => m.Carpetas).HasForeignKey(x => x.ModeloId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => new { x.ModeloId, x.ParentId, x.Orden });
+        });
+        modelBuilder.Entity<ModeloDirectorioCampo>(b =>
+        {
+            b.ToTable("modelo_directorio_campos");
+            b.Property(x => x.Label).IsRequired().HasMaxLength(120);
+            b.Property(x => x.Descripcion).HasMaxLength(1000);
+            b.HasOne(x => x.Carpeta).WithMany(c => c.Campos).HasForeignKey(x => x.CarpetaId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => new { x.CarpetaId, x.Orden });
+        });
+        modelBuilder.Entity<ModeloDirectorioDocumento>(b =>
+        {
+            b.ToTable("modelo_directorio_documentos");
+            b.Property(x => x.Nombre).IsRequired().HasMaxLength(200);
+            b.HasOne(x => x.Carpeta).WithMany(c => c.Documentos).HasForeignKey(x => x.CarpetaId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => new { x.CarpetaId, x.Orden });
+        });
+
         modelBuilder.Entity<FolderPlantillaSubcarpeta>(b =>
         {
             b.ToTable("folder_plantilla_subcarpetas");

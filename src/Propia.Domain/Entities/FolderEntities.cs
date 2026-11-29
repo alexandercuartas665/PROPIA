@@ -55,6 +55,10 @@ public class Folder : TenantEntity
     /// <summary>Permiso del SOLICITANTE sobre esta carpeta (no afecta al staff). Null = Escritura.</summary>
     public RolVistaFolder? RolVista { get; set; }
 
+    /// <summary>Carpeta del modelo de directorio (Super Admin) de la que salio. Null = creada por la copropiedad.
+    /// "Actualizar copropiedades" la usa para no duplicar.</summary>
+    public Guid? ModeloCarpetaId { get; set; }
+
     public ICollection<Folder> Hijos { get; set; } = new List<Folder>();
     public ICollection<FolderDocumento> Documentos { get; set; } = new List<FolderDocumento>();
     public ICollection<FolderCampoDefinicion> Campos { get; set; } = new List<FolderCampoDefinicion>();

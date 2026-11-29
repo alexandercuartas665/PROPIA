@@ -1,0 +1,589 @@
+@page "/admin/plantillas/modelos-directorio"
+@layout AdminLayout
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using Propia.Application.Documentos
+@using Propia.Domain.Enums
+@using Propia.Web.Components.Shared.Folders
+@inject IHttpClientFactory HttpFactory
+@inject IJSRuntime Js
+@inject NavigationManager Nav
+
+@* Modelos de directorio (Alex 2026-11-28, Ola 1): estructura de Expedientes con la que NACE cada copropiedad (carpetas,
+   metadatos, documentos esperados, carpeta raiz de cada modulo y plantilla del expediente por registro con el permiso
+   del solicitante). "Actualizar copropiedades" agrega a las existentes lo que les falte (vista previa primero). *@
+
+<PageTitle>Modelos de directorio - Plataforma</PageTitle>
+
+<div class="d-flex justify-content-between align-items-start mb-4 gap-3">
+    <div>
+        <h1 class="h3 mb-1">Modelos de directorio</h1>
+        <p class="text-muted mb-0">
+            Estructura de Expedientes con la que nace cada copropiedad: carpetas, metadatos, documentos esperados y la
+            plantilla del expediente de cada módulo (PQRSD, Contratos, Seguros...). La copropiedad recibe una copia y
+            queda independiente; "Actualizar copropiedades" solo agrega lo que les falte (no borra ni renombra).
+        </p>
+    </div>
+    <button type="button" class="btn btn-primary flex-shrink-0" disabled="@(_busy || _jwt is null)" @onclick="() => _nuevoAbierto = !_nuevoAbierto">+ Nuevo modelo</button>
+</div>
+
+@if (!string.IsNullOrEmpty(_msg)) { <div class="alert @_msgCls py-2">@_msg</div> }
+
+@if (_nuevoAbierto)
+{
+    <div class="card mb-4">
+        <div class="card-body d-flex flex-wrap gap-2 align-items-end">
+            <div class="flex-grow-1" style="min-width:220px">
+                <label class="form-label small mb-1">Nombre del modelo</label>
+                <input class="form-control" @bind="_nuevoNombre" @bind:event="oninput" placeholder="Ej. Conjunto residencial grande" />
+            </div>
+            <div style="min-width:220px">
+                <label class="form-label small mb-1">Partir de</label>
+                <select class="form-select" @bind="_nuevoCopiarDe">
+                    <option value="">Modelo vacío</option>
+                    @foreach (var m in _modelos) { <option value="@m.Id">Copia de @m.Nombre</option> }
+                </select>
+            </div>
+            <button type="button" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_nuevoNombre))" @onclick="CrearModeloAsync">Crear</button>
+            <button type="button" class="btn btn-outline-secondary" @onclick="() => _nuevoAbierto = false">Cancelar</button>
+        </div>
+    </div>
+}
+
+@if (_jwt is null || _cargando)
+{
+    <div class="text-center py-5"><div class="spinner-border"></div></div>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-lg-3">
+            <div class="list-group">
+                @foreach (var m in _modelos)
+                {
+                    <button type="button" class="list-group-item list-group-item-action @(m.Id == _sel?.Id ? "active" : "")" @onclick="() => SeleccionarModeloAsync(m.Id)">
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <span class="fw-semibold">@m.Nombre</span>
+                            <span class="badge bg-secondary rounded-pill" title="Versión">v@(m.Version)</span>
+                        </div>
+                        <div class="small mt-1">
+                            @if (m.EsPorDefecto) { <span class="badge bg-success me-1">Por defecto</span> }
+                            @if (!m.Activo) { <span class="badge bg-warning text-dark me-1">Inactivo</span> }
+                            <span class="@(m.Id == _sel?.Id ? "" : "text-muted")">@m.Carpetas carpetas</span>
+                        </div>
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="col-lg-9">
+            @if (_sel is null)
+            {
+                <div class="text-muted">Elige un modelo a la izquierda.</div>
+            }
+            else
+            {
+                var sel = _sel;
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="d-flex flex-wrap gap-2 align-items-start">
+                            <div class="flex-grow-1" style="min-width:260px">
+                                <input class="form-control form-control-lg fw-semibold mb-2" value="@sel.Nombre" @onchange="e => GuardarModeloAsync(nombre: e.Value?.ToString())" aria-label="Nombre del modelo" />
+                                <textarea class="form-control" rows="2" placeholder="Descripción del modelo" @onchange="e => GuardarModeloAsync(descripcion: e.Value?.ToString() ?? string.Empty)">@sel.Descripcion</textarea>
+                            </div>
+                            <div class="d-flex flex-column gap-2" style="min-width:230px">
+                                <div class="small text-muted">Versión <strong>@sel.Version</strong> @if (sel.EsPorDefecto) { <span class="badge bg-success ms-1">Por defecto</span> }</div>
+                                @if (!sel.EsPorDefecto)
+                                {
+                                    <button type="button" class="btn btn-outline-success btn-sm" disabled="@_busy" @onclick="MarcarPorDefectoAsync"
+                                            title="Las copropiedades nuevas nacen con este modelo.">Usar como modelo por defecto</button>
+                                }
+                                <button type="button" class="btn btn-dark btn-sm" disabled="@_busy" @onclick="() => PrevisualizarAsync()"
+                                        title="Calcula qué se agregaría en cada copropiedad (no cambia nada). Desde la vista previa se aplica.">Actualizar copropiedades...</button>
+                                @if (!sel.EsPorDefecto)
+                                {
+                                    <button type="button" class="btn btn-outline-danger btn-sm" disabled="@_busy" @onclick="EliminarModeloAsync">Eliminar modelo</button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-5">
+                        <div class="card h-100">
+                            <div class="card-header bg-white"><strong>Estructura de carpetas</strong></div>
+                            <div class="card-body p-2">
+                                @foreach (var r in Hijas(null)) { @Nodo(r, 0) }
+                                <div class="d-flex gap-2 mt-2 px-1">
+                                    <input class="form-control form-control-sm" placeholder="Nueva carpeta raíz" @bind="_nuevaRaiz" @bind:event="oninput" @onkeydown="OnRaizKey" />
+                                    <button type="button" class="btn btn-sm btn-outline-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_nuevaRaiz))" @onclick="() => CrearCarpetaAsync(null, _nuevaRaiz)">Agregar</button>
+                                </div>
+                                <div class="small text-muted mt-3 px-1">
+                                    <span class="badge bg-primary-subtle text-primary-emphasis border me-1">Módulo</span> carpeta raíz ligada a un módulo.
+                                    <span class="badge bg-info-subtle text-info-emphasis border ms-2 me-1">Plantilla</span> se crea dentro del expediente de cada registro (no como carpeta suelta).
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-7">
+                        @if (Carpeta is not { } c)
+                        {
+                            <div class="card"><div class="card-body text-muted">Elige una carpeta para editarla.</div></div>
+                        }
+                        else
+                        {
+                            var padre = c.ParentId is { } pid ? sel.Carpetas.FirstOrDefault(x => x.Id == pid) : null;
+                            <div class="card">
+                                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                                    <strong>@c.Nombre</strong>
+                                    <span class="small text-muted">@(padre is null ? "Carpeta raíz" : "Dentro de " + padre.Nombre)</span>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-sm-6">
+                                            <label class="form-label small mb-1">Nombre</label>
+                                            <input class="form-control form-control-sm" value="@c.Nombre" @onchange="e => ActualizarCarpetaAsync(new ActualizarModeloCarpetaRequest(Nombre: e.Value?.ToString()))" />
+                                        </div>
+                                        @if (padre is null)
+                                        {
+                                            <div class="col-sm-6">
+                                                <label class="form-label small mb-1">Ligada al módulo</label>
+                                                <select class="form-select form-select-sm" value="@(c.Sistema ?? "")" @onchange="e => CambiarSistemaAsync(e.Value?.ToString())">
+                                                    <option value="">Ninguno (carpeta general)</option>
+                                                    @foreach (var s in _sistemas) { <option value="@s.Clave">@s.Nombre</option> }
+                                                </select>
+                                            </div>
+                                        }
+                                        else if (padre.Sistema is not null)
+                                        {
+                                            <div class="col-sm-6">
+                                                <label class="form-label small mb-1">Tipo de subcarpeta</label>
+                                                <select class="form-select form-select-sm" value="@(c.EsPlantillaRegistro ? "1" : "0")" @onchange="CambiarTipoSubcarpetaAsync">
+                                                    <option value="1">Plantilla: dentro del expediente de cada registro</option>
+                                                    <option value="0">Carpeta general del módulo</option>
+                                                </select>
+                                            </div>
+                                        }
+                                        <div class="col-12">
+                                            <label class="form-label small mb-1">Descripción</label>
+                                            <input class="form-control form-control-sm" value="@c.Descripcion" @onchange="e => ActualizarCarpetaAsync(new ActualizarModeloCarpetaRequest(Descripcion: e.Value?.ToString() ?? string.Empty))" />
+                                        </div>
+                                        @if (c.EsPlantillaRegistro)
+                                        {
+                                            <div class="col-sm-8">
+                                                <label class="form-label small mb-1">Permiso del solicitante</label>
+                                                <select class="form-select form-select-sm" value="@((int)(c.RolVista ?? RolVistaFolder.Escritura))" @onchange="CambiarRolAsync">
+                                                    <option value="@((int)RolVistaFolder.Escritura)">Ve y sube</option>
+                                                    <option value="@((int)RolVistaFolder.Lectura)">Solo lee</option>
+                                                    <option value="@((int)RolVistaFolder.Interna)">Interna (oculta al solicitante)</option>
+                                                </select>
+                                            </div>
+                                        }
+                                    </div>
+
+                                    @if (c.EsPlantillaRegistro)
+                                    {
+                                        <div class="alert alert-light border small mb-0">
+                                            Esta subcarpeta se crea dentro del expediente de cada registro del módulo @ExpedienteReglas.NombreSistema(padre?.Sistema),
+                                            con el permiso elegido para el solicitante. Los metadatos de la carpeta raíz del módulo aplican a sus documentos.
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <h6 class="mt-1">Metadatos de la carpeta</h6>
+                                        <p class="small text-muted mb-2">Los heredan todos los documentos de esta carpeta y de sus subcarpetas.</p>
+                                        <div class="table-responsive">
+                                            <table class="table table-sm align-middle mb-2">
+                                                <thead><tr><th>Nombre</th><th style="width:140px">Tipo</th><th style="width:90px" class="text-center">Obligatorio</th><th style="width:40px"></th></tr></thead>
+                                                <tbody>
+                                                    @foreach (var k in c.Campos)
+                                                    {
+                                                        var kk = k;
+                                                        <tr>
+                                                            <td>
+                                                                <input class="form-control form-control-sm" value="@k.Label" @onchange="e => GuardarCampoAsync(kk, label: e.Value?.ToString())" />
+                                                                @if (k.Tipo == TipoCampoTablero.Seleccion)
+                                                                {
+                                                                    <textarea class="form-control form-control-sm mt-1" rows="2" placeholder="Opciones, una por línea" @onchange="e => GuardarCampoAsync(kk, opciones: e.Value?.ToString())">@k.Opciones</textarea>
+                                                                }
+                                                            </td>
+                                                            <td>
+                                                                <select class="form-select form-select-sm" value="@((int)k.Tipo)" @onchange="e => CambiarTipoCampoAsync(kk, e)">
+                                                                    @foreach (var t in TiposCampo) { <option value="@((int)t)">@FolderUi.TipoCorto(t)</option> }
+                                                                </select>
+                                                            </td>
+                                                            <td class="text-center"><input type="checkbox" class="form-check-input" checked="@k.Obligatorio" @onchange="e => GuardarCampoAsync(kk, obligatorio: e.Value is true)" /></td>
+                                                            <td><button type="button" class="btn btn-sm btn-link text-danger p-0" title="Quitar metadato" @onclick="() => EliminarCampoAsync(kk.Id)">&times;</button></td>
+                                                        </tr>
+                                                    }
+                                                    <tr>
+                                                        <td><input class="form-control form-control-sm" placeholder="Nuevo metadato" @bind="_nkLabel" @bind:event="oninput" />
+                                                            @if (_nkTipo == TipoCampoTablero.Seleccion) { <textarea class="form-control form-control-sm mt-1" rows="2" placeholder="Opciones, una por línea" @bind="_nkOpciones"></textarea> }
+                                                        </td>
+                                                        <td>
+                                                            <select class="form-select form-select-sm" @bind="_nkTipo">
+                                                                @foreach (var t in TiposCampo) { <option value="@t">@FolderUi.TipoCorto(t)</option> }
+                                                            </select>
+                                                        </td>
+                                                        <td class="text-center"><input type="checkbox" class="form-check-input" @bind="_nkOblig" /></td>
+                                                        <td><button type="button" class="btn btn-sm btn-outline-primary py-0" disabled="@(_busy || string.IsNullOrWhiteSpace(_nkLabel))" @onclick="CrearCampoAsync" title="Agregar metadato">+</button></td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+
+                                        <h6 class="mt-3">Documentos esperados</h6>
+                                        <p class="small text-muted mb-2">Casillas sin archivo que la copropiedad debe ir cargando. Las obligatorias marcan la carpeta como incompleta.</p>
+                                        <div class="table-responsive">
+                                            <table class="table table-sm align-middle mb-0">
+                                                <thead><tr><th>Documento</th><th style="width:90px" class="text-center">Obligatorio</th><th style="width:40px"></th></tr></thead>
+                                                <tbody>
+                                                    @foreach (var d in c.Documentos)
+                                                    {
+                                                        var dd = d;
+                                                        <tr>
+                                                            <td><input class="form-control form-control-sm" value="@d.Nombre" @onchange="e => GuardarDocumentoAsync(dd, nombre: e.Value?.ToString())" /></td>
+                                                            <td class="text-center"><input type="checkbox" class="form-check-input" checked="@d.Obligatorio" @onchange="e => GuardarDocumentoAsync(dd, obligatorio: e.Value is true)" /></td>
+                                                            <td><button type="button" class="btn btn-sm btn-link text-danger p-0" title="Quitar documento" @onclick="() => EliminarDocumentoAsync(dd.Id)">&times;</button></td>
+                                                        </tr>
+                                                    }
+                                                    <tr>
+                                                        <td><input class="form-control form-control-sm" placeholder="Nuevo documento esperado" @bind="_ndNombre" @bind:event="oninput" /></td>
+                                                        <td class="text-center"><input type="checkbox" class="form-check-input" @bind="_ndOblig" /></td>
+                                                        <td><button type="button" class="btn btn-sm btn-outline-primary py-0" disabled="@(_busy || string.IsNullOrWhiteSpace(_ndNombre))" @onclick="CrearDocumentoAsync" title="Agregar documento">+</button></td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@if (_prev is { } pv)
+{
+    <div class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,.45)">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@(pv.Simulado ? "Vista previa" : "Resultado"): actualizar copropiedades con "@pv.Modelo" (v@(pv.Version))</h5>
+                    <button type="button" class="btn-close" @onclick="() => _prev = null" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted">
+                        @if (pv.Simulado) { <text>Esto es lo que se agregaría. No se borra, renombra ni mueve nada; lo que cada copropiedad creó o editó se respeta.</text> }
+                        else { <text>Se aplicó el modelo. @pv.ConCambios copropiedad(es) recibieron cambios.</text> }
+                    </p>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead><tr><th>Copropiedad</th><th class="text-end">Carpetas nuevas</th><th class="text-end">Reconocidas</th><th class="text-end">Metadatos</th><th class="text-end">Documentos</th><th class="text-end">Plantillas</th><th></th></tr></thead>
+                            <tbody>
+                                @foreach (var f in pv.Filas)
+                                {
+                                    <tr class="@(f.Error is not null ? "table-danger" : f.Cambios.HayCambios ? "" : "text-muted")">
+                                        <td>@f.Copropiedad</td>
+                                        <td class="text-end">@f.Cambios.CarpetasCreadas</td>
+                                        <td class="text-end" title="Carpetas que ya existían con el mismo nombre o módulo y quedaron ligadas al modelo">@f.Cambios.CarpetasAdoptadas</td>
+                                        <td class="text-end">@f.Cambios.CamposAgregados</td>
+                                        <td class="text-end">@f.Cambios.DocumentosAgregados</td>
+                                        <td class="text-end">@f.Cambios.PlantillasAgregadas</td>
+                                        <td class="small">@(f.Error ?? (f.Cambios.HayCambios ? "" : "Al día"))</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    @if (pv.Simulado)
+                    {
+                        <span class="me-auto small text-muted">@pv.ConCambios de @pv.Filas.Count copropiedad(es) con cambios.</span>
+                        <button type="button" class="btn btn-outline-secondary" @onclick="() => _prev = null">Cancelar</button>
+                        <button type="button" class="btn btn-dark" disabled="@(_busy || pv.ConCambios == 0)" @onclick="AplicarAsync">Aplicar a @pv.ConCambios copropiedad(es)</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-primary" @onclick="() => _prev = null">Cerrar</button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private string? _jwt;
+    private bool _cargando = true, _busy;
+    private string? _msg, _msgCls;
+    private List<ModeloDirectorioResumenDto> _modelos = new();
+    private List<SistemaExpedienteDto> _sistemas = new();
+    private ModeloDirectorioDto? _sel;
+    private Guid? _selCarpeta, _addParent;
+    private ModeloPropagacionDto? _prev;
+
+    private bool _nuevoAbierto;
+    private string? _nuevoNombre, _nuevoCopiarDe, _nuevaRaiz, _nuevaHija;
+    private string? _nkLabel, _nkOpciones, _ndNombre;
+    private TipoCampoTablero _nkTipo = TipoCampoTablero.Texto;
+    private bool _nkOblig, _ndOblig;
+
+    private static readonly TipoCampoTablero[] TiposCampo =
+    {
+        TipoCampoTablero.Texto, TipoCampoTablero.AreaTexto, TipoCampoTablero.Numero, TipoCampoTablero.Moneda, TipoCampoTablero.Porcentaje,
+        TipoCampoTablero.Fecha, TipoCampoTablero.FechaHora, TipoCampoTablero.Seleccion, TipoCampoTablero.Booleano,
+        TipoCampoTablero.Telefono, TipoCampoTablero.Email, TipoCampoTablero.Url
+    };
+
+    private ModeloCarpetaDto? Carpeta => _sel?.Carpetas.FirstOrDefault(c => c.Id == _selCarpeta);
+
+    private IEnumerable<ModeloCarpetaDto> Hijas(Guid? parentId)
+        => (_sel?.Carpetas ?? (IReadOnlyList<ModeloCarpetaDto>)Array.Empty<ModeloCarpetaDto>()).Where(c => c.ParentId == parentId).OrderBy(c => c.Orden);
+
+    private RenderFragment Nodo(ModeloCarpetaDto c, int depth) => __builder =>
+    {
+        var cc = c;
+        var activa = _selCarpeta == c.Id;
+        <div class="d-flex align-items-center gap-1 rounded px-1 py-1 @(activa ? "bg-primary-subtle" : "")" style="padding-left:@(4 + depth * 18)px !important">
+            <button type="button" class="btn btn-link btn-sm text-start text-decoration-none flex-grow-1 p-0 text-body" @onclick="() => _selCarpeta = cc.Id">
+                <i class="fi fi-rr-folder me-1"></i>@c.Nombre
+                @if (c.Sistema is not null) { <span class="badge bg-primary-subtle text-primary-emphasis border ms-1">@ExpedienteReglas.NombreSistema(c.Sistema)</span> }
+                @if (c.EsPlantillaRegistro) { <span class="badge bg-info-subtle text-info-emphasis border ms-1">Plantilla · @RolTexto(c.RolVista)</span> }
+            </button>
+            <button type="button" class="btn btn-sm btn-link p-0 px-1 text-muted" title="Subir" disabled="@_busy" @onclick="() => MoverAsync(cc.Id, -1)">&uarr;</button>
+            <button type="button" class="btn btn-sm btn-link p-0 px-1 text-muted" title="Bajar" disabled="@_busy" @onclick="() => MoverAsync(cc.Id, 1)">&darr;</button>
+            @if (!c.EsPlantillaRegistro)
+            {
+                <button type="button" class="btn btn-sm btn-link p-0 px-1" title="Agregar subcarpeta" disabled="@_busy" @onclick="() => { _addParent = cc.Id; _nuevaHija = null; }">+</button>
+            }
+            <button type="button" class="btn btn-sm btn-link p-0 px-1 text-danger" title="Eliminar carpeta (y sus subcarpetas)" disabled="@_busy" @onclick="() => EliminarCarpetaAsync(cc)">&times;</button>
+        </div>
+        @if (_addParent == c.Id)
+        {
+            <div class="d-flex gap-1 my-1" style="padding-left:@(22 + depth * 18)px">
+                <input class="form-control form-control-sm" placeholder="Nombre de la subcarpeta" @bind="_nuevaHija" @bind:event="oninput"
+                       @onkeydown="e => OnHijaKey(e, cc.Id)" />
+                <button type="button" class="btn btn-sm btn-outline-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_nuevaHija))" @onclick="() => CrearCarpetaAsync(cc.Id, _nuevaHija)">Agregar</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => _addParent = null">&times;</button>
+            </div>
+        }
+        @foreach (var h in Hijas(c.Id)) { @Nodo(h, depth + 1) }
+    };
+
+    private async Task OnRaizKey(KeyboardEventArgs e) { if (e.Key == "Enter") await CrearCarpetaAsync(null, _nuevaRaiz); }
+
+    private async Task OnHijaKey(KeyboardEventArgs e, Guid parentId)
+    {
+        if (e.Key == "Enter") await CrearCarpetaAsync(parentId, _nuevaHija);
+        else if (e.Key == "Escape") _addParent = null;
+    }
+
+    private static string RolTexto(RolVistaFolder? r) => r switch
+    {
+        RolVistaFolder.Lectura => "solo lee",
+        RolVistaFolder.Interna => "interna",
+        _ => "ve y sube"
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _jwt is not null) return;
+        try
+        {
+            var jwt = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_admin_jwt");
+            if (string.IsNullOrWhiteSpace(jwt)) { Nav.NavigateTo("/login", forceLoad: true); return; }
+            _jwt = jwt;
+            _sistemas = await Auth().GetFromJsonAsync<List<SistemaExpedienteDto>>("/api/admin/modelos-directorio/sistemas") ?? new();
+            await CargarModelosAsync();
+            var porDefecto = _modelos.FirstOrDefault(m => m.EsPorDefecto) ?? _modelos.FirstOrDefault();
+            if (porDefecto is not null) await SeleccionarModeloAsync(porDefecto.Id);
+        }
+        catch (Exception ex) { Err(ex.Message); }
+        finally { _cargando = false; StateHasChanged(); }
+    }
+
+    private async Task CargarModelosAsync()
+        => _modelos = await Auth().GetFromJsonAsync<List<ModeloDirectorioResumenDto>>("/api/admin/modelos-directorio") ?? new();
+
+    private async Task SeleccionarModeloAsync(Guid id)
+    {
+        _msg = null;
+        _sel = await Auth().GetFromJsonAsync<ModeloDirectorioDto>($"/api/admin/modelos-directorio/{id}");
+        if (_selCarpeta is { } sc && _sel?.Carpetas.Any(c => c.Id == sc) != true) _selCarpeta = null;
+        _selCarpeta ??= _sel?.Carpetas.Where(c => c.ParentId == null).OrderBy(c => c.Orden).FirstOrDefault()?.Id;
+    }
+
+    private async Task RecargarAsync()
+    {
+        if (_sel is null) return;
+        await SeleccionarModeloAsync(_sel.Id);
+        await CargarModelosAsync();
+    }
+
+    // Ejecuta una llamada que modifica el modelo y recarga; muestra el error del API si falla.
+    private async Task Llamar(Func<HttpClient, Task<HttpResponseMessage>> f, string? ok = null)
+    {
+        _busy = true; _msg = null;
+        try
+        {
+            var r = await f(Auth());
+            if (r.IsSuccessStatusCode) { if (ok is not null) Ok(ok); await RecargarAsync(); }
+            else Err(await LeerError(r));
+        }
+        catch (Exception ex) { Err(ex.Message); }
+        finally { _busy = false; }
+    }
+
+    private async Task CrearModeloAsync()
+    {
+        _busy = true; _msg = null;
+        try
+        {
+            Guid? copiar = Guid.TryParse(_nuevoCopiarDe, out var g) ? g : null;
+            var r = await Auth().PostAsJsonAsync("/api/admin/modelos-directorio", new GuardarModeloRequest(_nuevoNombre!.Trim(), CopiarDeId: copiar));
+            if (!r.IsSuccessStatusCode) { Err(await LeerError(r)); return; }
+            var dto = await r.Content.ReadFromJsonAsync<ModeloDirectorioDto>();
+            _nuevoAbierto = false; _nuevoNombre = null; _nuevoCopiarDe = null;
+            await CargarModelosAsync();
+            if (dto is not null) { _selCarpeta = null; await SeleccionarModeloAsync(dto.Id); }
+            Ok("Modelo creado.");
+        }
+        catch (Exception ex) { Err(ex.Message); }
+        finally { _busy = false; }
+    }
+
+    private Task GuardarModeloAsync(string? nombre = null, string? descripcion = null)
+        => Llamar(h => h.PutAsJsonAsync($"/api/admin/modelos-directorio/{_sel!.Id}", new GuardarModeloRequest(nombre, descripcion)));
+
+    private Task MarcarPorDefectoAsync()
+        => Llamar(h => h.PostAsync($"/api/admin/modelos-directorio/{_sel!.Id}/por-defecto", null), "Desde ahora las copropiedades nuevas nacen con este modelo.");
+
+    private async Task EliminarModeloAsync()
+    {
+        if (_sel is null) return;
+        if (!await Js.InvokeAsync<bool>("confirm", $"¿Eliminar el modelo \"{_sel.Nombre}\"? Las copropiedades que ya lo recibieron no cambian.")) return;
+        _busy = true; _msg = null;
+        try
+        {
+            var r = await Auth().DeleteAsync($"/api/admin/modelos-directorio/{_sel.Id}");
+            if (!r.IsSuccessStatusCode) { Err(await LeerError(r)); return; }
+            _sel = null; _selCarpeta = null;
+            await CargarModelosAsync();
+            var d = _modelos.FirstOrDefault(m => m.EsPorDefecto) ?? _modelos.FirstOrDefault();
+            if (d is not null) await SeleccionarModeloAsync(d.Id);
+            Ok("Modelo eliminado.");
+        }
+        catch (Exception ex) { Err(ex.Message); }
+        finally { _busy = false; }
+    }
+
+    private async Task CrearCarpetaAsync(Guid? parentId, string? nombre)
+    {
+        if (string.IsNullOrWhiteSpace(nombre) || _sel is null) return;
+        _busy = true; _msg = null;
+        try
+        {
+            var r = await Auth().PostAsJsonAsync($"/api/admin/modelos-directorio/{_sel.Id}/carpetas", new CrearModeloCarpetaRequest(nombre.Trim(), parentId));
+            if (!r.IsSuccessStatusCode) { Err(await LeerError(r)); return; }
+            var c = await r.Content.ReadFromJsonAsync<ModeloCarpetaDto>();
+            if (parentId is null) _nuevaRaiz = null; else { _nuevaHija = null; _addParent = null; }
+            await RecargarAsync();
+            if (c is not null) _selCarpeta = c.Id;
+        }
+        catch (Exception ex) { Err(ex.Message); }
+        finally { _busy = false; }
+    }
+
+    private Task ActualizarCarpetaAsync(ActualizarModeloCarpetaRequest req)
+        => Llamar(h => h.PutAsJsonAsync($"/api/admin/modelos-directorio/carpetas/{_selCarpeta}", req));
+
+    private Task CambiarTipoSubcarpetaAsync(ChangeEventArgs e)
+        => ActualizarCarpetaAsync(new ActualizarModeloCarpetaRequest(EsPlantillaRegistro: e.Value?.ToString() == "1"));
+
+    private Task CambiarRolAsync(ChangeEventArgs e)
+        => int.TryParse(e.Value?.ToString(), out var n) ? ActualizarCarpetaAsync(new ActualizarModeloCarpetaRequest(RolVista: (RolVistaFolder)n)) : Task.CompletedTask;
+
+    private Task CambiarTipoCampoAsync(ModeloCampoDto k, ChangeEventArgs e)
+        => int.TryParse(e.Value?.ToString(), out var n) ? GuardarCampoAsync(k, tipo: (TipoCampoTablero)n) : Task.CompletedTask;
+
+    private Task CambiarSistemaAsync(string? clave)
+        => ActualizarCarpetaAsync(string.IsNullOrEmpty(clave) ? new ActualizarModeloCarpetaRequest(LimpiarSistema: true) : new ActualizarModeloCarpetaRequest(Sistema: clave));
+
+    private async Task EliminarCarpetaAsync(ModeloCarpetaDto c)
+    {
+        if (!await Js.InvokeAsync<bool>("confirm", $"¿Eliminar \"{c.Nombre}\" y sus subcarpetas del modelo? Las copropiedades que ya las tienen no cambian.")) return;
+        await Llamar(h => h.DeleteAsync($"/api/admin/modelos-directorio/carpetas/{c.Id}"));
+    }
+
+    private Task MoverAsync(Guid id, int dir) => Llamar(h => h.PostAsync($"/api/admin/modelos-directorio/carpetas/{id}/mover?dir={dir}", null));
+
+    private async Task CrearCampoAsync()
+    {
+        if (_selCarpeta is null || string.IsNullOrWhiteSpace(_nkLabel)) return;
+        var req = new GuardarModeloCampoRequest(_nkLabel.Trim(), _nkTipo, _nkOpciones, null, _nkOblig);
+        await Llamar(h => h.PostAsJsonAsync($"/api/admin/modelos-directorio/carpetas/{_selCarpeta}/campos", req));
+        if (_msgCls != "alert-danger") { _nkLabel = null; _nkOpciones = null; _nkOblig = false; _nkTipo = TipoCampoTablero.Texto; }
+    }
+
+    private Task GuardarCampoAsync(ModeloCampoDto k, string? label = null, TipoCampoTablero? tipo = null, string? opciones = null, bool? obligatorio = null)
+        => Llamar(h => h.PutAsJsonAsync($"/api/admin/modelos-directorio/campos/{k.Id}",
+            new GuardarModeloCampoRequest(label ?? k.Label, tipo ?? k.Tipo, opciones ?? k.Opciones, k.Descripcion, obligatorio ?? k.Obligatorio)));
+
+    private Task EliminarCampoAsync(Guid id) => Llamar(h => h.DeleteAsync($"/api/admin/modelos-directorio/campos/{id}"));
+
+    private async Task CrearDocumentoAsync()
+    {
+        if (_selCarpeta is null || string.IsNullOrWhiteSpace(_ndNombre)) return;
+        var req = new GuardarModeloDocumentoRequest(_ndNombre.Trim(), _ndOblig);
+        await Llamar(h => h.PostAsJsonAsync($"/api/admin/modelos-directorio/carpetas/{_selCarpeta}/documentos", req));
+        if (_msgCls != "alert-danger") { _ndNombre = null; _ndOblig = false; }
+    }
+
+    private Task GuardarDocumentoAsync(ModeloDocumentoDto d, string? nombre = null, bool? obligatorio = null)
+        => Llamar(h => h.PutAsJsonAsync($"/api/admin/modelos-directorio/documentos/{d.Id}", new GuardarModeloDocumentoRequest(nombre ?? d.Nombre, obligatorio ?? d.Obligatorio)));
+
+    private Task EliminarDocumentoAsync(Guid id) => Llamar(h => h.DeleteAsync($"/api/admin/modelos-directorio/documentos/{id}"));
+
+    private async Task PrevisualizarAsync(bool simular = true)
+    {
+        if (_sel is null) return;
+        _busy = true; _msg = null;
+        try
+        {
+            var r = await Auth().PostAsync($"/api/admin/modelos-directorio/{_sel.Id}/actualizar-copropiedades?simular={(simular ? "true" : "false")}", null);
+            if (!r.IsSuccessStatusCode) { Err(await LeerError(r)); return; }
+            _prev = await r.Content.ReadFromJsonAsync<ModeloPropagacionDto>();
+        }
+        catch (Exception ex) { Err(ex.Message); }
+        finally { _busy = false; }
+    }
+
+    private Task AplicarAsync() => PrevisualizarAsync(simular: false);
+
+    private HttpClient Auth()
+    {
+        var http = HttpFactory.CreateClient("PropiaApi");
+        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _jwt!);
+        return http;
+    }
+
+    private void Ok(string m) { _msg = m; _msgCls = "alert-success"; }
+    private void Err(string m) { _msg = m; _msgCls = "alert-danger"; }
+
+    private static async Task<string> LeerError(HttpResponseMessage r)
+    {
+        try
+        {
+            var t = await r.Content.ReadAsStringAsync();
+            try { var d = System.Text.Json.JsonDocument.Parse(t); if (d.RootElement.TryGetProperty("error", out var e)) return e.GetString() ?? t; } catch { }
+            return string.IsNullOrWhiteSpace(t) ? $"Error {(int)r.StatusCode}" : t;
+        }
+        catch { return $"Error {(int)r.StatusCode}"; }
+    }
+}

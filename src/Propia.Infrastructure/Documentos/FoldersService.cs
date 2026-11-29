@@ -319,7 +319,10 @@ public class FoldersService : IFoldersService
         if (filas.Count > 0) return filas;
         var tenantId = RequireTenant();
         var o = 0;
-        foreach (var (n, r) in ExpedienteReglas.PlantillaBase(sistema))
+        // La plantilla sale del modelo de directorio por defecto (Super Admin); si no la trae, la de fabrica.
+        var delModelo = await ModeloDirectorioAplicador.PlantillaPorDefectoAsync(_db, sistema, ct);
+        var fuente = delModelo.Count > 0 ? delModelo : ExpedienteReglas.PlantillaBase(sistema).ToList();
+        foreach (var (n, r) in fuente)
         {
             var fila = new FolderPlantillaSubcarpeta { TenantId = tenantId, Sistema = sistema, Nombre = n, RolVista = r, Orden = o++ };
             _db.FolderPlantillaSubcarpetas.Add(fila);
@@ -1158,60 +1161,10 @@ public class FoldersService : IFoldersService
         return MapDocumento(d, propios, valores, defs, ultima) with { SubidoPorNombre = propietario };
     }
 
-    /// <summary>Folders base para una copropiedad nueva (misma estructura que la TRD anterior, en lenguaje de folders).</summary>
+    /// <summary>
+    /// Estructura con la que nace la copropiedad: el modelo de directorio POR DEFECTO del Super Admin (carpetas,
+    /// metadatos, documentos esperados y plantillas de expediente). Si A&D aun no tiene modelos, se siembra "General".
+    /// </summary>
     private async Task SeedBaseAsync(Guid tenantId, CancellationToken ct)
-    {
-        var data = new (string folder, (string sub, string[] docs)[] subs)[]
-        {
-            ("Actas y gobierno", new[]
-            {
-                ("Actas de Asamblea", new[] { "Convocatoria", "Acta firmada", "Listado de asistencia", "Poderes" }),
-                ("Actas de Consejo", new[] { "Citación", "Acta de consejo", "Anexos" })
-            }),
-            ("Contratos", new[]
-            {
-                ("Contratos de servicios", new[] { "Contrato firmado", "Pólizas", "Cámara de comercio", "RUT" }),
-                ("Contratos laborales", new[] { "Contrato laboral", "Afiliación seguridad social", "Hoja de vida" })
-            }),
-            ("Financieros", new[]
-            {
-                ("Estados financieros", new[] { "Balance general", "Estado de resultados", "Notas contables", "Dictamen revisor" }),
-                ("Presupuestos", new[] { "Proyecto de presupuesto", "Presupuesto aprobado", "Ejecución" })
-            }),
-            ("Legal y constitución", new[]
-            {
-                ("Pólizas y seguros", new[] { "Póliza áreas comunes", "Póliza de manejo", "Certificado" }),
-                ("Constitución", new[] { "Escritura", "Reglamento de PH", "Certificado de existencia" })
-            })
-        };
-        var camposBase = new (string label, TipoCampoTablero tipo, string desc)[]
-        {
-            ("Fecha del documento", TipoCampoTablero.Fecha, "Fecha que aparece en el encabezado o la firma del documento."),
-            ("Responsable", TipoCampoTablero.Texto, "Persona o entidad que firma o emite el documento."),
-            ("Vigencia hasta", TipoCampoTablero.Fecha, "Fecha hasta la que el documento tiene validez, si aplica.")
-        };
-
-        var fo = 0;
-        // Radicados de la estructura base en orden de creacion (la copropiedad aun no tiene folders).
-        var anio = AnioRadicado();
-        var rad = 0;
-        foreach (var (folderNombre, subs) in data)
-        {
-            var raiz = new Folder { TenantId = tenantId, Nombre = folderNombre, Orden = fo++, Radicado = FormatoRadicado(anio, ++rad) };
-            _db.Folders.Add(raiz);
-            var co = 0;
-            foreach (var (label, tipo, desc) in camposBase)
-                _db.FolderCampoDefiniciones.Add(new FolderCampoDefinicion { TenantId = tenantId, FolderId = raiz.Id, Label = label, Tipo = tipo, Descripcion = desc, Orden = co++ });
-            var so = 0;
-            foreach (var (subNombre, docs) in subs)
-            {
-                var sub = new Folder { TenantId = tenantId, ParentId = raiz.Id, Nombre = subNombre, Orden = so++, Radicado = FormatoRadicado(anio, ++rad) };
-                _db.Folders.Add(sub);
-                var dOrden = 0;
-                foreach (var doc in docs)
-                    _db.FolderDocumentos.Add(new FolderDocumento { TenantId = tenantId, FolderId = sub.Id, Nombre = doc, Obligatorio = dOrden < 2, Orden = dOrden++ });
-            }
-        }
-        await _db.SaveChangesAsync(ct);
-    }
+        => await new ModeloDirectorioAplicador(_db).AplicarAsync(tenantId, null, ct);
 }

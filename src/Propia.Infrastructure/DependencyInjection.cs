@@ -295,6 +295,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Documentos.IDocumentosService, Documentos.DocumentosService>();
         services.AddScoped<Application.Documentos.IFoldersService, Documentos.FoldersService>();
         services.AddScoped<Application.Pqrsd.IPqrsdExpedienteDocumentos, Pqrsd.PqrsdExpedienteDocumentosService>();
+        services.AddScoped<Application.Documentos.IModelosDirectorioAdmin, Documentos.ModelosDirectorioAdminService>();
         services.AddScoped<Application.Documentos.IFolderChatService, Documentos.FolderChatService>();
 
         // Modulo 2.16 Reportes e Indicadores (consumidor puro - depende de IndicadoresService cross-modulo)
