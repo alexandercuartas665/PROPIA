@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.336 (2026-11-30): fix Kanban drag - las tarjetas vuelven a arrastrarse entre etapas (commit 33cc2e36). Solo Web, sin migracion.**
+
 > **v0.0.335 (2026-11-29): modelos de directorio del Super Admin - expedientes Ola 1 (commit 36910da7). 1 MIGRACION, aditiva (`20261128232553_AddModelosDirectorio`). API y Web.**
 
 > **v0.0.334 (2026-11-28): expedientes por PQR (commit e322f974). 1 MIGRACION, aditiva (`20261128190008_AddExpedientesPorOrigen`). API y Web.**
