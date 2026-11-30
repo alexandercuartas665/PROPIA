@@ -87,37 +87,29 @@
             else
             {
                 var enTabla = _vista == "tabla";
+                var verArch = _verArchivados && _detalle.Archivados.Count > 0;
+                var lista = verArch ? _detalle.Archivados : _detalle.Documentos;
+                @* Activos / Archivados como pestanas (antes los archivados eran una seccion plegable debajo de los activos). *@
+                @if (_detalle.Archivados.Count > 0)
+                {
+                    <div class="cf-tabs xf-dtabs" role="tablist" aria-label="Documentos activos o archivados">
+                        <button type="button" role="tab" class="cf-tab @(verArch ? "" : "on")" aria-selected="@((!verArch).ToString().ToLowerInvariant())" @onclick="() => _verArchivados = false"><i class="fi fi-rr-document"></i> Activos <span class="xf-dtab-n">@_detalle.Documentos.Count</span></button>
+                        <button type="button" role="tab" class="cf-tab @(verArch ? "on" : "")" aria-selected="@(verArch.ToString().ToLowerInvariant())" @onclick="() => _verArchivados = true"><i class="fi fi-rr-archive"></i> Archivados <span class="xf-dtab-n">@_detalle.Archivados.Count</span></button>
+                    </div>
+                }
                 <div class="exp-docs-scroll @(enTabla ? "xft-docs" : "")">
-                    @if (_detalle.Documentos.Count == 0)
+                    @if (lista.Count == 0)
                     {
                         <div class="doc-sub" style="padding:14px;">Este folder no tiene documentos activos.@(PuedeSubirAqui ? " Cárgalos abajo." : "")</div>
                     }
                     else if (enTabla)
                     {
-                        @TablaDocs(_detalle.Documentos, false)
+                        @TablaDocs(lista, verArch)
                     }
                     else
                     {
-                        <div class="exp-thumbs">
-                            @foreach (var d in _detalle.Documentos) { @Miniatura(d, false) }
-                        </div>
-                    }
-                    @if (_detalle.Archivados.Count > 0)
-                    {
-                        <div class="exp-arch">
-                            <button type="button" class="exp-arch-tog" @onclick="() => _verArchivados = !_verArchivados" aria-expanded="@_verArchivados.ToString().ToLowerInvariant()">
-                                <i class="fi @(_verArchivados ? "fi-rr-angle-small-down" : "fi-rr-angle-small-right")"></i> Archivados (@_detalle.Archivados.Count)
-                            </button>
-                            @if (_verArchivados)
-                            {
-                                if (enTabla) { @TablaDocs(_detalle.Archivados, true) }
-                                else
-                                {
-                                    <div class="exp-thumbs exp-thumbs--arch">
-                                        @foreach (var d in _detalle.Archivados) { @Miniatura(d, true) }
-                                    </div>
-                                }
-                            }
+                        <div class="exp-thumbs @(verArch ? "exp-thumbs--arch" : "")">
+                            @foreach (var d in lista) { @Miniatura(d, verArch) }
                         </div>
                     }
                 </div>
@@ -237,7 +229,7 @@
                     }
                     else if (_visorKind == "pdf" && !string.IsNullOrEmpty(_visorDataUri))
                     {
-                        <iframe class="exp-viewer-frame" src="@_visorDataUri" title="@_visorNombre"></iframe>
+                        <iframe class="exp-viewer-frame" src="@(_visorPdfUrl ?? "about:blank")" title="@_visorNombre"></iframe>
                     }
                     else if (_visorKind == "text")
                     {
@@ -396,6 +388,9 @@
     private bool _visorCargando;
     private string _visorKind = "none";
     private string? _visorDataUri, _visorHtml, _visorTexto, _visorNombre;
+    // PDF: la CSP (frame-src 'self' blob:) no deja enmarcar un data: URI (Chrome muestra "contenido bloqueado").
+    // El data URI del API se convierte en un blob: local (propiaUI.visorBlobUrl, que libera el anterior).
+    private string? _visorPdfUrl;
     private int _visorVersionNum;
 
     // Captura
@@ -797,7 +792,8 @@
     private async Task Archivar(FolderDocumentoDto d)
     {
         var r = await Auth().PostAsync($"/api/folders/documentos/{d.Id}/archivar", null);
-        if (r.IsSuccessStatusCode) { if (_docSel == d.Id) { _docSel = Guid.Empty; _verDoc = false; LimpiarVisor(); _esquema = null; } _verArchivados = true; await Recargar(); }
+        // Se queda en la pestana Activos: el documento pasa a la pestana Archivados (su contador sube).
+        if (r.IsSuccessStatusCode) { if (_docSel == d.Id) { _docSel = Guid.Empty; _verDoc = false; LimpiarVisor(); _esquema = null; } await Recargar(); }
     }
 
     private async Task Restaurar(FolderDocumentoDto d)
@@ -847,7 +843,7 @@
     }
 
     // ===================== Visor =====================
-    private void LimpiarVisor() { _visorKind = "none"; _visorDataUri = _visorHtml = _visorTexto = _visorNombre = null; _visorVersionNum = 0; _visorCargando = false; }
+    private void LimpiarVisor() { _visorKind = "none"; _visorDataUri = _visorHtml = _visorTexto = _visorNombre = _visorPdfUrl = null; _visorVersionNum = 0; _visorCargando = false; }
 
     private Task CargarVisorActual(FolderDocumentoDto d) { _visorVersionNum = 0; return CargarVisorDesde($"/api/folders/documentos/{d.Id}/preview"); }
 
@@ -863,12 +859,14 @@
 
     private async Task CargarVisorDesde(string url)
     {
-        _visorCargando = true; _visorKind = "none"; _visorDataUri = _visorHtml = _visorTexto = null;
+        _visorCargando = true; _visorKind = "none"; _visorDataUri = _visorHtml = _visorTexto = _visorPdfUrl = null;
         StateHasChanged();
         try
         {
             var dto = await Auth().GetFromJsonAsync<DocumentoPreviewDto>(url);
             if (dto is not null) { _visorNombre = dto.Nombre; _visorKind = dto.Kind; _visorDataUri = dto.DataUri; _visorHtml = dto.Html; _visorTexto = dto.Texto; }
+            if (_visorKind == "pdf" && !string.IsNullOrEmpty(_visorDataUri))
+                _visorPdfUrl = await Js.InvokeAsync<string?>("propiaUI.visorBlobUrl", _visorDataUri);
         }
         catch { _visorKind = "none"; }
         finally { _visorCargando = false; }
@@ -1021,6 +1019,7 @@
     // ===================== Infra =====================
     private async Task Cerrar()
     {
+        try { await Js.InvokeAsync<string?>("propiaUI.visorBlobUrl", (string?)null); } catch { } // libera el blob del visor
         if (_hubo) await Cambio.InvokeAsync();
         await Cerrado.InvokeAsync();
     }
