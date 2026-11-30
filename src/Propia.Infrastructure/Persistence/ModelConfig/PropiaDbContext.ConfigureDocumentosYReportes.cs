@@ -79,6 +79,18 @@ public partial class PropiaDbContext
             b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
         });
 
+        // Ola 3: permisos del equipo interno por carpeta (rol o excepcion por usuario). RLS en la migracion.
+        modelBuilder.Entity<FolderPermiso>(b =>
+        {
+            b.ToTable("folder_permisos", t => t.HasCheckConstraint("ck_folder_permisos_rol_o_persona", "(rol_id IS NULL) <> (persona_id IS NULL)"));
+            b.HasOne(x => x.Folder).WithMany().HasForeignKey(x => x.FolderId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Rol>().WithMany().HasForeignKey(x => x.RolId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Persona>().WithMany().HasForeignKey(x => x.PersonaId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => new { x.TenantId, x.FolderId, x.RolId }).IsUnique().HasFilter("rol_id IS NOT NULL");
+            b.HasIndex(x => new { x.TenantId, x.FolderId, x.PersonaId }).IsUnique().HasFilter("persona_id IS NOT NULL");
+            b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
+        });
+
         modelBuilder.Entity<FolderDocumento>(b =>
         {
             b.ToTable("folder_documentos");

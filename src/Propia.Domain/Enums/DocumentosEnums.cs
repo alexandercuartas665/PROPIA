@@ -82,3 +82,27 @@ public enum RolVistaFolder
     Lectura = 2,
     Interna = 3
 }
+
+/// <summary>
+/// Nivel de acceso del EQUIPO INTERNO a una carpeta (Ola 3 de Expedientes). Ordenado: cada nivel incluye los
+/// anteriores. Se asigna por ROL o por USUARIO (excepcion) en folder_permisos y se hereda a las subcarpetas.
+/// SinAcceso oculta la carpeta y todo lo que contiene. Sin regla en la cadena = permiso Documentos de la matriz.
+/// </summary>
+public enum NivelAccesoFolder
+{
+    SinAcceso = 0,
+    Ver = 1,
+    Subir = 2,
+    Editar = 3,
+    Administrar = 4
+}
+
+/// <summary>Accion sobre una carpeta que se autoriza con el nivel efectivo (o con la matriz si no hay regla).</summary>
+public enum AccionFolder
+{
+    Ver = 1,
+    Subir = 2,
+    Editar = 3,
+    Eliminar = 4,
+    Administrar = 5
+}

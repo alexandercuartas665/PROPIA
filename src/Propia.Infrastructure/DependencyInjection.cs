@@ -294,6 +294,7 @@ public static class DependencyInjection
         // Modulo 2.15 Documentos y Archivo Digital
         services.AddScoped<Application.Documentos.IDocumentosService, Documentos.DocumentosService>();
         services.AddScoped<Application.Documentos.IFoldersService, Documentos.FoldersService>();
+        services.AddScoped<Application.Documentos.IAccesoFolders, Documentos.AccesoFoldersService>();
         services.AddScoped<Application.Pqrsd.IPqrsdExpedienteDocumentos, Pqrsd.PqrsdExpedienteDocumentosService>();
         services.AddScoped<Application.Documentos.IModelosDirectorioAdmin, Documentos.ModelosDirectorioAdminService>();
         services.AddScoped<Application.Documentos.IFolderChatService, Documentos.FolderChatService>();

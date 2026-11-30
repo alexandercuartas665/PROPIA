@@ -1,0 +1,294 @@
+@* ============================================================================================
+   Dialogo "Permisos" de un folder. Dos pestanas:
+   - Equipo interno (Expedientes Ola 3): reglas por ROL y excepcion por USUARIO (Sin acceso / Ver / Ver y subir /
+     Editar / Administrar), heredadas a las subcarpetas. GET/PUT /api/folders/{id}/permisos (nivel Administrar).
+   - Solicitante (Ola 2-B): hereda / ve y sube / solo lee / interna. PUT /api/folders/{id}/rol-vista.
+   Se monta encima de cualquier modal de Folders (doc-ov--top + pf-modal, z-index 1240/1250 en folders.css).
+   ============================================================================================ *@
+@using Propia.Application.Documentos
+@using Propia.Domain.Enums
+@inject IHttpClientFactory HttpFactory
+@inject IJSRuntime Js
+
+<div class="doc-ov doc-ov--top" @onclick="Cerrar"></div>
+<div class="doc-modal pf-modal" style="width:min(600px,96vw);" role="dialog" aria-modal="true" aria-labelledby="pf-title" @onkeydown="OnKey" @onkeydown:stopPropagation="true">
+    <div class="doc-modal-head">
+        <div style="min-width:0">
+            <h5 class="mb-0" id="pf-title" style="margin:0">Permisos</h5>
+            <div class="doc-sub pf-sub"><i class="fi fi-rr-folder"></i> @FolderNombre</div>
+        </div>
+        <button type="button" class="doc-x" @onclick="Cerrar" aria-label="Cerrar"><i class="fi fi-rr-cross-small"></i></button>
+    </div>
+    <div class="cf-tabs pf-tabs" role="tablist">
+        <button type="button" role="tab" class="cf-tab @(_tab == "equipo" ? "on" : "")" aria-selected="@(_tab == "equipo" ? "true" : "false")" @onclick="@(() => IrAAsync("equipo"))"><i class="fi fi-rr-users"></i> Equipo interno</button>
+        <button type="button" role="tab" class="cf-tab @(_tab == "solicitante" ? "on" : "")" aria-selected="@(_tab == "solicitante" ? "true" : "false")" @onclick="@(() => IrAAsync("solicitante"))"><i class="fi fi-rr-user"></i> Solicitante</button>
+    </div>
+    <div class="doc-modal-body">
+        @if (_tab == "solicitante")
+        {
+            <div class="pf-lbl">¿Qué puede hacer el solicitante en este folder?</div>
+            <div class="pf-ayuda">Aplica a quien radica el registro (por ejemplo, quien abrió el PQR) cuando ve su expediente.</div>
+            <div class="pf-opts" role="radiogroup" aria-labelledby="pf-title">
+                @Opcion(null, "fi-rr-arrow-turn-down-right", "Igual que el folder superior", TextoHeredado)
+                @Opcion(RolVistaFolder.Escritura, null, "Ve y sube", "Ve el contenido y puede subir documentos aquí.")
+                @Opcion(RolVistaFolder.Lectura, null, "Solo lee", "Ve y descarga, pero no puede subir.")
+                @Opcion(RolVistaFolder.Interna, null, "Interna", "Oculta al solicitante, con todo lo que contiene.")
+            </div>
+        }
+        else
+        {
+            <div class="pf-lbl">¿Qué puede hacer el equipo en este folder?</div>
+            <div class="pf-ayuda">Sin reglas, cada quien usa su permiso de Documentos (Roles y permisos). Las reglas pasan a las subcarpetas y la de un usuario gana sobre la de su rol. El Administrador siempre puede todo.</div>
+            @if (_cargando)
+            {
+                <div class="pfi-vacio">Cargando...</div>
+            }
+            else if (_datos is not null)
+            {
+                @if (_datos.Heredadas.Count > 0)
+                {
+                    <div class="pfi-sec">Heredadas</div>
+                    <div class="pfi-rows">
+                        @foreach (var h in _datos.Heredadas)
+                        {
+                            <div class="pfi-row pfi-row--her">
+                                <span class="pfi-ic"><i class="fi @(h.PersonaId is null ? "fi-rr-users" : "fi-rr-user")"></i></span>
+                                <span class="pfi-nom">@h.Nombre<small>@(h.PersonaId is null ? "Rol" : "Usuario") · desde «@h.FolderNombre»</small></span>
+                                <span class="pfi-niv-tx pfi-niv--@((int)h.Nivel)">@FolderAccesoReglas.Etiqueta(h.Nivel)</span>
+                                <span></span>
+                            </div>
+                        }
+                    </div>
+                }
+                <div class="pfi-sec">De este folder</div>
+                <div class="pfi-rows">
+                    @if (_reglas.Count == 0)
+                    {
+                        <div class="pfi-vacio">Ninguna: aplica lo heredado o el permiso de Documentos de cada rol.</div>
+                    }
+                    @foreach (var r in _reglas)
+                    {
+                        var regla = r;
+                        <div class="pfi-row" @key="regla.Clave">
+                            <span class="pfi-ic"><i class="fi @(regla.PersonaId is null ? "fi-rr-users" : "fi-rr-user")"></i></span>
+                            <span class="pfi-nom">@regla.Nombre<small>@(regla.PersonaId is null ? "Rol" : "Usuario")</small></span>
+                            <select class="doc-input pfi-niv" value="@((int)regla.Nivel)" aria-label="Nivel de acceso de @regla.Nombre" @onchange="e => CambiarNivel(regla, e.Value?.ToString())">
+                                @foreach (var n in Niveles) { <option value="@((int)n)">@FolderAccesoReglas.Etiqueta(n)</option> }
+                            </select>
+                            <button type="button" class="ftree-act" title="Quitar" aria-label="Quitar la regla de @regla.Nombre" @onclick="() => Quitar(regla)"><i class="fi fi-rr-trash"></i></button>
+                        </div>
+                    }
+                    <div class="pfi-row pfi-row--add">
+                        <span class="pfi-ic"><i class="fi fi-rr-add"></i></span>
+                        <select class="doc-input pfi-quien" @bind="_nuevoQuien" aria-label="Rol o usuario a agregar">
+                            <option value="">Agregar rol o usuario...</option>
+                            @if (RolesLibres.Any())
+                            {
+                                <optgroup label="Roles">
+                                    @foreach (var o in RolesLibres) { <option value="@("r:" + o.Id)">@o.Nombre</option> }
+                                </optgroup>
+                            }
+                            @if (UsuariosLibres.Any())
+                            {
+                                <optgroup label="Usuarios">
+                                    @foreach (var o in UsuariosLibres) { <option value="@("p:" + o.Id)">@o.Nombre</option> }
+                                </optgroup>
+                            }
+                        </select>
+                        <select class="doc-input pfi-niv" @bind="_nuevoNivel" aria-label="Nivel de acceso a agregar">
+                            @foreach (var n in Niveles) { <option value="@n">@FolderAccesoReglas.Etiqueta(n)</option> }
+                        </select>
+                        <button type="button" class="doc-btn-ghost pfi-add" disabled="@string.IsNullOrEmpty(_nuevoQuien)" @onclick="Agregar">Agregar</button>
+                    </div>
+                </div>
+                <div class="pfi-leyenda">
+                    <b>Ver:</b> navega y descarga. <b>Ver y subir:</b> además sube documentos y crea subcarpetas. <b>Editar:</b> además renombra, archiva y edita metadatos.
+                    <b>Administrar:</b> además elimina y cambia permisos. <b>Sin acceso:</b> no ve el folder ni lo que contiene.
+                </div>
+            }
+        }
+        @if (_error is not null) { <div class="doc-banner err" style="margin-top:10px;">@_error</div> }
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+            <button type="button" class="doc-btn-ghost" @onclick="Cerrar">Cancelar</button>
+            <button type="button" class="doc-btn-primary" @onclick="GuardarAsync" disabled="@(_busy || !HayCambios)">@(_busy ? "Guardando..." : "Guardar")</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? Jwt { get; set; }
+    [Parameter, EditorRequired] public Guid FolderId { get; set; }
+    [Parameter] public string? FolderNombre { get; set; }
+    /// <summary>Permiso propio actual del solicitante (null = hereda).</summary>
+    [Parameter] public RolVistaFolder? RolActual { get; set; }
+    /// <summary>Permiso del solicitante que heredaria del folder superior (null = ninguno lo fija).</summary>
+    [Parameter] public RolVistaFolder? RolHeredado { get; set; }
+    /// <summary>"equipo" (por defecto) o "solicitante".</summary>
+    [Parameter] public string? TabInicial { get; set; }
+    [Parameter] public EventCallback Guardado { get; set; }
+    [Parameter] public EventCallback Cerrado { get; set; }
+
+    private static readonly NivelAccesoFolder[] Niveles =
+    {
+        NivelAccesoFolder.Ver, NivelAccesoFolder.Subir, NivelAccesoFolder.Editar, NivelAccesoFolder.Administrar, NivelAccesoFolder.SinAcceso
+    };
+
+    private sealed class Regla
+    {
+        public Guid? RolId { get; init; }
+        public Guid? PersonaId { get; init; }
+        public string Nombre { get; init; } = "";
+        public NivelAccesoFolder Nivel { get; set; }
+        public string Clave => RolId is { } r ? "r:" + r : "p:" + PersonaId;
+    }
+
+    private string _tab = "equipo";
+    private RolVistaFolder? _sel;
+    private bool _busy;
+    private string? _error;
+
+    private bool _cargando;
+    private FolderPermisosDto? _datos;
+    private List<Regla> _reglas = new();
+    private string _original = "";
+    private string _nuevoQuien = "";
+    private NivelAccesoFolder _nuevoNivel = NivelAccesoFolder.Ver;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _sel = RolActual;
+        _tab = TabInicial == "solicitante" ? "solicitante" : "equipo";
+        if (_tab == "equipo") await CargarAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (!first) return;
+        try { await Js.InvokeVoidAsync("propiaUI.modalFocus", ".pf-modal"); } catch { }
+    }
+
+    private async Task IrAAsync(string tab)
+    {
+        if (_tab == tab) return;
+        _tab = tab;
+        _error = null;
+        if (tab == "equipo" && _datos is null) await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _cargando = true; _error = null;
+        try
+        {
+            var r = await Auth().GetAsync($"/api/folders/{FolderId}/permisos");
+            if (!r.IsSuccessStatusCode)
+            {
+                _error = (int)r.StatusCode == 403
+                    ? "No tienes permiso para administrar los permisos de este folder."
+                    : $"No se pudieron cargar los permisos (error {(int)r.StatusCode}).";
+                return;
+            }
+            _datos = await r.Content.ReadFromJsonAsync<FolderPermisosDto>();
+            _reglas = (_datos?.Propias ?? Array.Empty<FolderPermisoReglaDto>())
+                .Select(x => new Regla { RolId = x.RolId, PersonaId = x.PersonaId, Nombre = x.Nombre, Nivel = x.Nivel }).ToList();
+            _original = Firma();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _cargando = false; }
+    }
+
+    private string Firma() => string.Join("|", _reglas.OrderBy(x => x.Clave).Select(x => x.Clave + "=" + (int)x.Nivel));
+
+    private bool HayCambios => _tab == "solicitante" ? _sel != RolActual : _datos is not null && Firma() != _original;
+
+    private IEnumerable<OpcionPermisoDto> RolesLibres
+        => (_datos?.Roles ?? Array.Empty<OpcionPermisoDto>()).Where(o => !_reglas.Any(x => x.RolId == o.Id));
+
+    private IEnumerable<OpcionPermisoDto> UsuariosLibres
+        => (_datos?.Usuarios ?? Array.Empty<OpcionPermisoDto>()).Where(o => !_reglas.Any(x => x.PersonaId == o.Id));
+
+    private void CambiarNivel(Regla r, string? valor)
+    {
+        if (int.TryParse(valor, out var n) && Enum.IsDefined(typeof(NivelAccesoFolder), n)) r.Nivel = (NivelAccesoFolder)n;
+    }
+
+    private void Quitar(Regla r) => _reglas.Remove(r);
+
+    private void Agregar()
+    {
+        if (string.IsNullOrEmpty(_nuevoQuien) || _datos is null) return;
+        var esRol = _nuevoQuien.StartsWith("r:");
+        if (!Guid.TryParse(_nuevoQuien[2..], out var id)) return;
+        var nombre = (esRol ? _datos.Roles : _datos.Usuarios).FirstOrDefault(o => o.Id == id)?.Nombre ?? "";
+        _reglas.Add(new Regla { RolId = esRol ? id : null, PersonaId = esRol ? null : id, Nombre = nombre, Nivel = _nuevoNivel });
+        _nuevoQuien = "";
+        _nuevoNivel = NivelAccesoFolder.Ver;
+    }
+
+    private string TextoHeredado => RolHeredado is { } h
+        ? "Hoy: " + FolderUi.Permiso(h).Texto.Replace("El solicitante ", "") + "."
+        : "Ningún folder superior lo fija: el solicitante navega, pero no sube aquí.";
+
+    private RenderFragment Opcion(RolVistaFolder? valor, string? icono, string titulo, string detalle) => __builder =>
+    {
+        var sel = _sel == valor;
+        var (_, clase, ic) = valor is { } v ? FolderUi.Permiso(v) : ("", "hd", icono ?? "");
+        <button type="button" class="pf-opt @(sel ? "sel" : "")" role="radio" aria-checked="@(sel ? "true" : "false")" @onclick="() => _sel = valor">
+            <span class="pf-opt-ic fperm--@clase"><i class="fi @ic"></i></span>
+            <span class="pf-opt-tx">
+                <span class="pf-opt-tt">@titulo</span>
+                <span class="pf-opt-dt">@detalle</span>
+            </span>
+            <span class="pf-opt-radio"></span>
+        </button>
+    };
+
+    private async Task GuardarAsync()
+    {
+        _busy = true; _error = null;
+        try
+        {
+            HttpResponseMessage r;
+            if (_tab == "solicitante")
+                r = await Auth().PutAsJsonAsync($"/api/folders/{FolderId}/rol-vista", new ActualizarRolVistaRequest(_sel));
+            else
+                r = await Auth().PutAsJsonAsync($"/api/folders/{FolderId}/permisos",
+                    new GuardarFolderPermisosRequest(_reglas.Select(x => new FolderPermisoReglaRequest(x.RolId, x.PersonaId, x.Nivel)).ToList()));
+            if (!r.IsSuccessStatusCode)
+            {
+                _error = (int)r.StatusCode == 403
+                    ? "No tienes permiso para cambiar los permisos de este folder."
+                    : await MensajeErrorAsync(r);
+                return;
+            }
+            await Guardado.InvokeAsync();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+
+    private static async Task<string> MensajeErrorAsync(HttpResponseMessage r)
+    {
+        try
+        {
+            var j = await r.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            if (j.TryGetProperty("error", out var e) && e.GetString() is { Length: > 0 } m) return m;
+        }
+        catch { }
+        return $"No se pudo guardar (error {(int)r.StatusCode}).";
+    }
+
+    private Task Cerrar() => Cerrado.InvokeAsync();
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") await Cerrar();
+    }
+
+    private HttpClient Auth()
+    {
+        var http = HttpFactory.CreateClient("PropiaApi");
+        if (!string.IsNullOrEmpty(Jwt)) http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", Jwt);
+        return http;
+    }
+}

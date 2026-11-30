@@ -30,6 +30,18 @@ public static class ExpedienteReglas
         new SistemaExpedienteDto(SistemaAsamblea, "Asambleas")
     };
 
+    /// <summary>Modulos que HOY crean un expediente por registro (los demas llegan en la Ola 4).</summary>
+    public static readonly IReadOnlySet<string> SistemasConExpediente = new HashSet<string> { SistemaPqrsd };
+
+    public static bool EsSistema(string? clave) => Sistemas.Any(x => x.Clave == clave);
+
+    /// <summary>
+    /// Permiso EFECTIVO del solicitante: el propio de la carpeta o, si no tiene, el del ancestro mas cercano que lo
+    /// fije (cadena ordenada de la raiz a la carpeta). Null = nadie lo fija: el solicitante navega pero no sube.
+    /// </summary>
+    public static RolVistaFolder? Efectiva(IEnumerable<RolVistaFolder?> cadenaRaizAHoja)
+        => cadenaRaizAHoja.LastOrDefault(r => r is not null);
+
     public static string NombreSistema(string? clave) => Sistemas.FirstOrDefault(x => x.Clave == clave)?.Nombre ?? clave ?? "";
 
     /// <summary>Nombre y codigo de la carpeta raiz que agrupa los expedientes de un sistema.</summary>
@@ -64,6 +76,7 @@ public static class ExpedienteReglas
     public static IReadOnlyList<FolderNodoDto> PodarPorRol(IReadOnlyList<FolderNodoDto> nodos, bool comoSolicitante)
     {
         if (!comoSolicitante) return nodos;
+        // Una carpeta interna se quita con todo su contenido: sus hijas "heredan" lo oculto.
         return nodos.Where(n => PuedeVer(n.RolVista, true))
             .Select(n => n with { Hijos = PodarPorRol(n.Hijos, true), Subfolders = n.Hijos.Count(h => PuedeVer(h.RolVista, true)) })
             .ToList();

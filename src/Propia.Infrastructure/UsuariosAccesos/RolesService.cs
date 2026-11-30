@@ -344,6 +344,14 @@ public class RolesService : IRolesService
             .ToList();
     }
 
+    public async Task<Guid?> GetRolActivoIdAsync(Guid personaId, CancellationToken ct, Guid? rolActivoId = null)
+    {
+        var ut = await _db.UsuariosTenant
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.PersonaId == personaId && u.Estado == EstadoUsuarioTenant.Activo, ct);
+        return ut is null ? null : await ResolverRolActivoIdAsync(ut, rolActivoId, ct);
+    }
+
     public async Task<string?> GetRolActorAsync(Guid personaId, CancellationToken ct, Guid? rolActivoId = null)
     {
         // El query filter / RLS limitan a la copropiedad activa.

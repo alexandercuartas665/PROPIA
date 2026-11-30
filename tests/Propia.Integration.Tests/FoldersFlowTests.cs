@@ -507,6 +507,96 @@ public class FoldersFlowTests : IAsyncLifetime
         await CleanTenantAsync(t);
     }
 
+    [Fact]
+    public async Task Expedientes_por_modulo_raiz_elegible_plantilla_editable_y_permiso_heredado()
+    {
+        var tA = await SeedTenantAsync("[F] Ola2 A");
+        var tB = await SeedTenantAsync("[F] Ola2 B");
+        var (svc, db, sc) = Build(tA);
+        var (svcB, _, scB) = Build(tB);
+        using var _a = sc; using var _b = scB;
+        var ct = CancellationToken.None;
+        var pq = ExpedienteReglas.SistemaPqrsd;
+
+        // Nace con el modelo: los 7 modulos, PQRSD ligado a su raiz y con su plantilla de 3 subcarpetas.
+        var mods = await svc.ExpedientesPorModuloAsync(ct);
+        Assert.Equal(ExpedienteReglas.Sistemas.Select(s => s.Clave), mods.Select(m => m.Sistema));
+        var mPq = mods.Single(m => m.Sistema == pq);
+        Assert.True(mPq.CreaExpedientes);
+        Assert.False(mods.Single(m => m.Sistema == ExpedienteReglas.SistemaContrato).CreaExpedientes);
+        Assert.NotNull(mPq.RaizId);
+        Assert.Equal(new[] { "Soportes del solicitante", "Respuestas y oficios", "Anexos internos" }, mPq.Plantilla.Select(p => p.Nombre));
+
+        // Plantilla editable: renombrar, agregar, reordenar, quitar; nombres unicos.
+        var anexos = mPq.Plantilla.Single(p => p.Nombre == "Anexos internos");
+        Assert.True(await svc.ActualizarPlantillaSubcarpetaAsync(anexos.Id, new ActualizarPlantillaSubcarpetaRequest(Nombre: "Notas internas"), ct));
+        var fotos = await svc.CrearPlantillaSubcarpetaAsync(pq, new CrearPlantillaSubcarpetaRequest("Fotos", RolVistaFolder.Lectura), ct);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CrearPlantillaSubcarpetaAsync(pq, new CrearPlantillaSubcarpetaRequest("  fotos "), ct));
+        var respuestas = mPq.Plantilla.Single(p => p.Nombre == "Respuestas y oficios");
+        Assert.True(await svc.EliminarPlantillaSubcarpetaAsync(respuestas.Id, ct));
+        var soportesP = mPq.Plantilla.Single(p => p.Nombre == "Soportes del solicitante");
+        await svc.ReordenarPlantillaAsync(pq, new[] { fotos.Id, soportesP.Id, anexos.Id }, ct);
+        mPq = (await svc.ExpedientesPorModuloAsync(ct)).Single(m => m.Sistema == pq);
+        Assert.Equal(new[] { "Fotos", "Soportes del solicitante", "Notas internas" }, mPq.Plantilla.Select(p => p.Nombre));
+
+        // "Actualizar copropiedades" ya no le repone a la copropiedad lo que ella edito.
+        var rProp = await new ModeloDirectorioAplicador(db).AplicarAsync(tA, null, ct);
+        Assert.Equal(0, rProp.PlantillasAgregadas);
+        db.ChangeTracker.Clear();
+        Assert.Equal(3, await db.FolderPlantillaSubcarpetas.CountAsync(p => p.Sistema == pq, ct));
+
+        // Un PQR nuevo nace con la plantilla editada (orden y permisos).
+        var pqr1 = Guid.NewGuid();
+        var e1 = await svc.AsegurarExpedienteAsync(pq, ExpedienteReglas.OrigenPqrsd, pqr1, "PQRSD-1", "PQRSD-1", ct);
+        Assert.Equal(new[] { "Fotos", "Soportes del solicitante", "Notas internas" }, e1.Subcarpetas.Select(s => s.Nombre));
+        Assert.Equal(new[] { RolVistaFolder.Lectura, RolVistaFolder.Escritura, RolVistaFolder.Interna }, e1.Subcarpetas.Select(s => s.RolVista));
+        var raizVieja = (await db.Folders.AsNoTracking().SingleAsync(f => f.Id == e1.FolderId, ct)).ParentId;
+        Assert.Equal(mPq.RaizId, raizVieja);
+
+        // Permiso heredado: una subcarpeta sin permiso propio toma el del folder superior que lo fije.
+        var dentroSoportes = await svc.CrearFolderAsync(new CrearFolderRequest("Escaneos", e1.Subcarpetas[1].Id), ct);
+        var det = await svc.GetFolderAsync(dentroSoportes.Id, ct);
+        Assert.Null(det!.RolVista);
+        Assert.Equal(RolVistaFolder.Escritura, det.RolVistaEfectiva);
+        Assert.Null((await svc.GetFolderAsync(e1.FolderId, ct))!.RolVistaEfectiva); // la raiz del expediente: navega sin subir
+        var dentroInternas = await svc.CrearFolderAsync(new CrearFolderRequest("Borradores", e1.Subcarpetas[2].Id), ct);
+        Assert.Null(await svc.GetFolderAsync(dentroInternas.Id, true, ct)); // dentro de una interna: oculta al solicitante
+        Assert.NotNull(await svc.GetFolderAsync(dentroInternas.Id, false, ct));
+
+        // Cambiar la raiz del modulo: solo folders de primer nivel libres; los expedientes viejos no se mueven.
+        var nueva = await svc.CrearFolderAsync(new CrearFolderRequest("Atencion al residente"), ct);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CambiarRaizModuloAsync(pq, dentroSoportes.Id, ct));
+        var raizContratos = mods.Single(m => m.Sistema == ExpedienteReglas.SistemaContrato).RaizId!.Value;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CambiarRaizModuloAsync(pq, raizContratos, ct));
+        Assert.True(await svc.CambiarRaizModuloAsync(pq, nueva.Id, ct));
+        db.ChangeTracker.Clear();
+        Assert.Null((await db.Folders.AsNoTracking().SingleAsync(f => f.Id == raizVieja, ct)).Sistema);
+        var e2 = await svc.AsegurarExpedienteAsync(pq, ExpedienteReglas.OrigenPqrsd, Guid.NewGuid(), "PQRSD-2", "PQRSD-2", ct);
+        Assert.Equal(nueva.Id, (await db.Folders.AsNoTracking().SingleAsync(f => f.Id == e2.FolderId, ct)).ParentId);
+        Assert.Equal(raizVieja, (await db.Folders.AsNoTracking().SingleAsync(f => f.Id == e1.FolderId, ct)).ParentId);
+        Assert.Equal(e1.FolderId, (await svc.ExpedientePorOrigenAsync(ExpedienteReglas.OrigenPqrsd, pqr1, ct))!.FolderId);
+        var tarj = await svc.TarjetasAsync(ct);
+        Assert.Equal(pq, tarj.Single(t => t.Id == nueva.Id).Sistema);
+        Assert.Null(tarj.Single(t => t.Id == raizVieja).Sistema);
+
+        // La plantilla exige al menos una subcarpeta.
+        mPq = (await svc.ExpedientesPorModuloAsync(ct)).Single(m => m.Sistema == pq);
+        Assert.Equal(nueva.Id, mPq.RaizId);
+        Assert.Equal(2, mPq.Expedientes);
+        await svc.EliminarPlantillaSubcarpetaAsync(mPq.Plantilla[0].Id, ct);
+        await svc.EliminarPlantillaSubcarpetaAsync(mPq.Plantilla[1].Id, ct);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.EliminarPlantillaSubcarpetaAsync(mPq.Plantilla[2].Id, ct));
+
+        // Aislamiento: la otra copropiedad conserva su plantilla y no ve las filas de A.
+        var modsB = await svcB.ExpedientesPorModuloAsync(ct);
+        Assert.Equal(3, modsB.Single(m => m.Sistema == pq).Plantilla.Count);
+        Assert.False(await svcB.ActualizarPlantillaSubcarpetaAsync(mPq.Plantilla[2].Id, new ActualizarPlantillaSubcarpetaRequest(Nombre: "x"), ct));
+        Assert.False(await svcB.CambiarRaizModuloAsync(pq, nueva.Id, ct));
+
+        await CleanTenantAsync(tA);
+        await CleanTenantAsync(tB);
+    }
+
     private async Task<int> CountFoldersAsync(Guid tenantId)
     {
         var opts = new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options;

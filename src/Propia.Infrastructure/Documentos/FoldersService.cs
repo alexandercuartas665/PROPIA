@@ -35,13 +35,19 @@ public class FoldersService : IFoldersService
     private readonly ITenantContext _tenant;
     private readonly IBlobStorage _storage;
     private readonly IHttpContextAccessor _http;
+    private readonly IAccesoFolders? _acceso;
 
-    public FoldersService(PropiaDbContext db, ITenantContext tenant, IBlobStorage storage, IHttpContextAccessor http)
+    /// <summary>Acceso del equipo interno (Ola 3). Sin evaluador (pruebas / procesos internos) = todo visible.</summary>
+    private Task<AccesoFoldersContexto> AccesoAsync(CancellationToken ct)
+        => _acceso is null ? Task.FromResult(AccesoFoldersContexto.Total()) : _acceso.ContextoAsync(ct);
+
+    public FoldersService(PropiaDbContext db, ITenantContext tenant, IBlobStorage storage, IHttpContextAccessor http, IAccesoFolders? acceso = null)
     {
         _db = db;
         _tenant = tenant;
         _storage = storage;
         _http = http;
+        _acceso = acceso;
     }
 
     private Guid RequireTenant() => _tenant.CurrentTenantId ?? throw new InvalidOperationException("No hay copropiedad activa.");
@@ -70,6 +76,7 @@ public class FoldersService : IFoldersService
 
         var camposPorFolder = campos.GroupBy(c => c.FolderId!.Value).ToDictionary(g => g.Key, g => g.Select(c => MapCampo(c)).ToList());
         var hijosPor = folders.GroupBy(f => f.ParentId).ToDictionary(g => g.Key ?? Guid.Empty, g => g.ToList());
+        var conReglas = (await _db.FolderPermisos.AsNoTracking().Select(x => x.FolderId).Distinct().ToListAsync(ct)).ToHashSet();
 
         FolderNodoDto Nodo(Folder f)
         {
@@ -78,10 +85,12 @@ public class FoldersService : IFoldersService
             return new FolderNodoDto(f.Id, f.ParentId, f.Nombre, f.Codigo, f.Descripcion, f.Orden,
                 c?.Activos ?? 0, c?.Archivados ?? 0, hijos.Count,
                 camposPorFolder.TryGetValue(f.Id, out var cp) ? cp : new List<FolderCampoDto>(), hijos, f.Radicado,
-                f.Sistema, f.EsExpedienteRaiz, f.RolVista);
+                f.Sistema, f.EsExpedienteRaiz, f.RolVista, conReglas.Contains(f.Id));
         }
 
-        return (hijosPor.TryGetValue(Guid.Empty, out var raices) ? raices : new List<Folder>()).Select(Nodo).ToList();
+        var arbol = (hijosPor.TryGetValue(Guid.Empty, out var raices) ? raices : new List<Folder>()).Select(Nodo).ToList();
+        // Ola 3: el usuario solo ve las carpetas a las que tiene acceso (Sin acceso oculta todo lo que contiene).
+        return (await AccesoAsync(ct)).Podar(arbol);
     }
 
     public async Task<IReadOnlyList<FolderNodoDto>> ArbolDesdeAsync(Guid raizId, bool comoSolicitante, CancellationToken ct)
@@ -130,7 +139,8 @@ public class FoldersService : IFoldersService
                 foreach (var h in n.Hijos) Visitar(h, false);
             }
             Visitar(raiz, true);
-            tarjetas.Add(new FolderTarjetaDto(raiz.Id, raiz.Nombre, raiz.Codigo, raiz.Descripcion, subfolders, total, cargados, pendObl, ultima, raiz.Radicado));
+            tarjetas.Add(new FolderTarjetaDto(raiz.Id, raiz.Nombre, raiz.Codigo, raiz.Descripcion, subfolders, total, cargados, pendObl, ultima, raiz.Radicado,
+                raiz.EsExpedienteRaiz ? null : raiz.Sistema, raiz.RolVista, raiz.TieneReglasInternas));
         }
         return tarjetas;
     }
@@ -141,15 +151,19 @@ public class FoldersService : IFoldersService
     {
         var f = await _db.Folders.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (f is null) return null;
-        // Vista del solicitante: una carpeta interna no existe para el.
-        if (!ExpedienteReglas.PuedeVer(f.RolVista, comoSolicitante)) return null;
+        var acceso = await AccesoAsync(ct);
+        if (!acceso.PuedeVer(id)) return null;
 
         var cadena = await CadenaAsync(f, ct); // raiz .. f
+        // Permiso efectivo del solicitante: el propio o el del ancestro mas cercano que lo fije. Una carpeta interna
+        // (o dentro de una interna) no existe para el.
+        var efectiva = ExpedienteReglas.Efectiva(cadena.Select(x => x.RolVista));
+        if (cadena.Any(x => !ExpedienteReglas.PuedeVer(x.RolVista, comoSolicitante))) return null;
         var ruta = cadena.Select(x => new FolderRutaDto(x.Id, x.Nombre)).ToList();
         var expRaiz = cadena.LastOrDefault(x => x.EsExpedienteRaiz);
         var subfolders = (await _db.Folders.AsNoTracking().Where(x => x.ParentId == id).OrderBy(x => x.Orden).ThenBy(x => x.Nombre)
                 .Select(x => new { x.Id, x.Nombre, x.RolVista }).ToListAsync(ct))
-            .Where(x => ExpedienteReglas.PuedeVer(x.RolVista, comoSolicitante))
+            .Where(x => ExpedienteReglas.PuedeVer(x.RolVista, comoSolicitante) && acceso.PuedeVer(x.Id))
             .Select(x => new FolderRutaDto(x.Id, x.Nombre)).ToList();
 
         var idsCadena = cadena.Select(x => x.Id).ToList();
@@ -187,7 +201,7 @@ public class FoldersService : IFoldersService
 
         return new FolderDetalleDto(f.Id, f.ParentId, f.Nombre, f.Codigo, f.Descripcion, ruta, subfolders, propios, heredados,
             docsDto.Where(d => !d.Archivado).ToList(), docsDto.Where(d => d.Archivado).ToList(), f.Radicado,
-            f.RolVista, expRaiz is not null, expRaiz?.Id);
+            f.RolVista, expRaiz is not null, expRaiz?.Id, efectiva, acceso.Acceso(id));
     }
 
     // =====================================================================
@@ -310,6 +324,119 @@ public class FoldersService : IFoldersService
         f.RolVista = rolVista;
         await _db.SaveChangesAsync(ct);
         return true;
+    }
+
+    // =====================================================================
+    // Expedientes por modulo (Ola 2): raiz de cada modulo + plantilla editable
+    // =====================================================================
+
+    public async Task<IReadOnlyList<ExpedienteModuloDto>> ExpedientesPorModuloAsync(CancellationToken ct)
+    {
+        var tenantId = RequireTenant();
+        if (!await _db.Folders.AnyAsync(ct)) await SeedBaseAsync(tenantId, ct);
+        var raices = await _db.Folders.AsNoTracking().Where(x => x.ParentId == null && !x.EsExpedienteRaiz && x.Sistema != null)
+            .Select(x => new { x.Id, x.Nombre, x.Sistema }).ToListAsync(ct);
+        var conteos = await _db.Folders.AsNoTracking().Where(x => x.EsExpedienteRaiz && x.Sistema != null)
+            .GroupBy(x => x.Sistema!).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
+
+        var res = new List<ExpedienteModuloDto>();
+        foreach (var s in ExpedienteReglas.Sistemas)
+        {
+            var raiz = raices.FirstOrDefault(r => r.Sistema == s.Clave);
+            var plantilla = await PlantillaAsync(s.Clave, ct);
+            res.Add(new ExpedienteModuloDto(s.Clave, s.Nombre, raiz?.Id, raiz?.Nombre, conteos.GetValueOrDefault(s.Clave),
+                ExpedienteReglas.SistemasConExpediente.Contains(s.Clave),
+                plantilla.Select(p => new PlantillaSubcarpetaDto(p.Id, p.Nombre, p.RolVista, p.Orden)).ToList()));
+        }
+        // PlantillaAsync siembra (perezosa) la de los modulos que aun no la tenian.
+        if (_db.ChangeTracker.HasChanges()) await _db.SaveChangesAsync(ct);
+        return res;
+    }
+
+    public async Task<bool> CambiarRaizModuloAsync(string sistema, Guid folderId, CancellationToken ct)
+    {
+        if (!ExpedienteReglas.EsSistema(sistema)) throw new InvalidOperationException("M\u00f3dulo desconocido.");
+        var f = await _db.Folders.FirstOrDefaultAsync(x => x.Id == folderId, ct);
+        if (f is null) return false;
+        if (f.ParentId is not null || f.EsExpedienteRaiz)
+            throw new InvalidOperationException("Solo un folder ra\u00edz (de primer nivel) puede recibir los expedientes de un m\u00f3dulo.");
+        if (f.Sistema is not null && f.Sistema != sistema)
+            throw new InvalidOperationException($"\u201c{f.Nombre}\u201d ya recibe los expedientes de {ExpedienteReglas.NombreSistema(f.Sistema)}.");
+        if (f.Sistema == sistema) return true;
+
+        // La raiz anterior queda como un folder normal con los expedientes que ya tenia (se siguen abriendo desde el
+        // registro: se ubican por origen, no por ruta). Los expedientes nuevos nacen en la raiz nueva.
+        var anteriores = await _db.Folders.Where(x => x.ParentId == null && !x.EsExpedienteRaiz && x.Sistema == sistema).ToListAsync(ct);
+        foreach (var a in anteriores) a.Sistema = null;
+        f.Sistema = sistema;
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task<PlantillaSubcarpetaDto> CrearPlantillaSubcarpetaAsync(string sistema, CrearPlantillaSubcarpetaRequest req, CancellationToken ct)
+    {
+        var tenantId = RequireTenant();
+        if (!ExpedienteReglas.EsSistema(sistema)) throw new InvalidOperationException("M\u00f3dulo desconocido.");
+        var nombre = NombrePlantilla(req.Nombre);
+        var filas = await PlantillaAsync(sistema, ct);
+        if (filas.Any(p => ModeloDirectorioAplicador.Norm(p.Nombre) == ModeloDirectorioAplicador.Norm(nombre)))
+            throw new InvalidOperationException($"Ya hay una subcarpeta \u201c{nombre}\u201d en la plantilla.");
+        var fila = new FolderPlantillaSubcarpeta
+        {
+            TenantId = tenantId,
+            Sistema = sistema,
+            Nombre = nombre,
+            RolVista = req.RolVista,
+            Orden = (filas.Select(p => (int?)p.Orden).Max() ?? -1) + 1
+        };
+        _db.FolderPlantillaSubcarpetas.Add(fila);
+        await _db.SaveChangesAsync(ct);
+        return new PlantillaSubcarpetaDto(fila.Id, fila.Nombre, fila.RolVista, fila.Orden);
+    }
+
+    public async Task<bool> ActualizarPlantillaSubcarpetaAsync(Guid id, ActualizarPlantillaSubcarpetaRequest req, CancellationToken ct)
+    {
+        var fila = await _db.FolderPlantillaSubcarpetas.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (fila is null) return false;
+        if (req.Nombre is not null)
+        {
+            var nombre = NombrePlantilla(req.Nombre);
+            var otras = await _db.FolderPlantillaSubcarpetas.AsNoTracking().Where(x => x.Sistema == fila.Sistema && x.Id != id).Select(x => x.Nombre).ToListAsync(ct);
+            if (otras.Any(n => ModeloDirectorioAplicador.Norm(n) == ModeloDirectorioAplicador.Norm(nombre)))
+                throw new InvalidOperationException($"Ya hay una subcarpeta \u201c{nombre}\u201d en la plantilla.");
+            fila.Nombre = nombre;
+        }
+        if (req.RolVista is { } r) fila.RolVista = r;
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task<bool> EliminarPlantillaSubcarpetaAsync(Guid id, CancellationToken ct)
+    {
+        var fila = await _db.FolderPlantillaSubcarpetas.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (fila is null) return false;
+        // Una plantilla vacia se volveria a sembrar sola desde el modelo: se exige al menos una subcarpeta.
+        if (!await _db.FolderPlantillaSubcarpetas.AnyAsync(x => x.Sistema == fila.Sistema && x.Id != id, ct))
+            throw new InvalidOperationException("La plantilla necesita al menos una subcarpeta: agrega otra antes de quitar esta.");
+        _db.FolderPlantillaSubcarpetas.Remove(fila);
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task ReordenarPlantillaAsync(string sistema, IReadOnlyList<Guid> ids, CancellationToken ct)
+    {
+        var filas = await _db.FolderPlantillaSubcarpetas.Where(x => x.Sistema == sistema).ToListAsync(ct);
+        var o = 0;
+        foreach (var id in ids) if (filas.FirstOrDefault(x => x.Id == id) is { } f) f.Orden = o++;
+        foreach (var f in filas.Where(x => !ids.Contains(x.Id)).OrderBy(x => x.Orden)) f.Orden = o++;
+        await _db.SaveChangesAsync(ct);
+    }
+
+    private static string NombrePlantilla(string? nombre)
+    {
+        var n = (nombre ?? "").Trim();
+        if (n.Length == 0) throw new InvalidOperationException("El nombre de la subcarpeta es obligatorio.");
+        return n.Length > 200 ? n[..200] : n;
     }
 
     /// <summary>Plantilla de subcarpetas del sistema para la copropiedad; se siembra (perezosa) desde la de fabrica.</summary>
@@ -487,7 +614,10 @@ public class FoldersService : IFoldersService
     {
         var raiz = await _db.Folders.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (raiz is null) return null;
-        var ids = await DescendientesAsync(id, ct);
+        var acceso = await AccesoAsync(ct);
+        if (!acceso.PuedeVer(id)) return null;
+        // Ola 3: solo las subcarpetas que el usuario puede ver.
+        var ids = (await DescendientesAsync(id, ct)).Where(acceso.PuedeVer).ToList();
         var folders = await _db.Folders.AsNoTracking().Where(f => ids.Contains(f.Id)).ToListAsync(ct);
         var porId = folders.ToDictionary(f => f.Id);
         var docs = await _db.FolderDocumentos.AsNoTracking().Where(d => ids.Contains(d.FolderId) && d.ArchivoUrl != null).OrderBy(d => d.Orden).ToListAsync(ct);

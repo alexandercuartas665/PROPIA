@@ -35,6 +35,11 @@ public static class PermisoDenegado
         "permiso_insuficiente" =>
             "No tienes permiso para esta acci\u00f3n. P\u00eddele a un Administrador que lo habilite en "
             + "Usuarios y Accesos > Roles y permisos.",
+        "permiso_folder" when accion is { } a =>
+            $"No tienes permiso para {AccionPermisoTexto.Verbo(a)} en esta carpeta. "
+            + "P\u00eddele a quien la administra que te d\u00e9 acceso (clic derecho > Permisos\u2026).",
+        "permiso_folder" =>
+            "No tienes permiso para esta acci\u00f3n en esta carpeta. P\u00eddele a quien la administra que te d\u00e9 acceso.",
         "rol_insuficiente" =>
             "Tu rol no tiene acceso a esta acci\u00f3n. Se necesita un Administrador de la copropiedad.",
         "sin_persona" =>

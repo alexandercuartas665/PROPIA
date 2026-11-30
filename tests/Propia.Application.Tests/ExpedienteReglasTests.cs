@@ -61,4 +61,15 @@ public class ExpedienteReglasTests
         Assert.Equal(new[] { RolVistaFolder.Escritura, RolVistaFolder.Lectura, RolVistaFolder.Interna }, t.Select(x => x.RolVista));
         Assert.Empty(ExpedienteReglas.PlantillaBase("otro"));
     }
+
+    [Fact]
+    public void Permiso_efectivo_es_el_propio_o_el_del_ancestro_mas_cercano()
+    {
+        Assert.Null(ExpedienteReglas.Efectiva(new RolVistaFolder?[] { null, null }));
+        Assert.Equal(RolVistaFolder.Escritura, ExpedienteReglas.Efectiva(new RolVistaFolder?[] { null, RolVistaFolder.Escritura, null }));
+        Assert.Equal(RolVistaFolder.Lectura, ExpedienteReglas.Efectiva(new RolVistaFolder?[] { RolVistaFolder.Interna, RolVistaFolder.Escritura, RolVistaFolder.Lectura }));
+        Assert.True(ExpedienteReglas.SistemasConExpediente.Contains(ExpedienteReglas.SistemaPqrsd));
+        Assert.True(ExpedienteReglas.EsSistema(ExpedienteReglas.SistemaZona));
+        Assert.False(ExpedienteReglas.EsSistema("otro"));
+    }
 }

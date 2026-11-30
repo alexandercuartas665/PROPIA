@@ -216,3 +216,21 @@ public class FolderPlantillaSubcarpeta : TenantEntity
     public RolVistaFolder RolVista { get; set; } = RolVistaFolder.Escritura;
     public int Orden { get; set; }
 }
+
+/// <summary>
+/// Permiso del EQUIPO INTERNO sobre una carpeta (Ola 3): por ROL (RolId) o excepcion por USUARIO (PersonaId); exactamente
+/// uno de los dos. Se hereda a las subcarpetas; la excepcion del usuario gana sobre la regla del rol.
+/// </summary>
+public class FolderPermiso : TenantEntity
+{
+    public Guid FolderId { get; set; }
+    public Folder? Folder { get; set; }
+
+    /// <summary>Rol de la copropiedad (global o personalizado). Null si la regla es de un usuario.</summary>
+    public Guid? RolId { get; set; }
+
+    /// <summary>Persona (usuario de la copropiedad). Null si la regla es de un rol.</summary>
+    public Guid? PersonaId { get; set; }
+
+    public NivelAccesoFolder Nivel { get; set; }
+}

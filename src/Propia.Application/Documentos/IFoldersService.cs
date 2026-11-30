@@ -31,6 +31,15 @@ public interface IFoldersService
     Task<Guid> RegistrarDocumentoExistenteAsync(Guid folderId, RegistrarDocumentoExistenteRequest req, CancellationToken ct);
     /// <summary>Permiso del solicitante sobre una carpeta (null = Escritura).</summary>
     Task<bool> ActualizarRolVistaAsync(Guid folderId, RolVistaFolder? rolVista, CancellationToken ct);
+
+    // ----- Expedientes por modulo (Ola 2): carpeta raiz de cada modulo + plantilla de subcarpetas -----
+    Task<IReadOnlyList<ExpedienteModuloDto>> ExpedientesPorModuloAsync(CancellationToken ct);
+    /// <summary>Liga una carpeta raiz al modulo (desliga la anterior; los expedientes ya creados no se mueven).</summary>
+    Task<bool> CambiarRaizModuloAsync(string sistema, Guid folderId, CancellationToken ct);
+    Task<PlantillaSubcarpetaDto> CrearPlantillaSubcarpetaAsync(string sistema, CrearPlantillaSubcarpetaRequest req, CancellationToken ct);
+    Task<bool> ActualizarPlantillaSubcarpetaAsync(Guid id, ActualizarPlantillaSubcarpetaRequest req, CancellationToken ct);
+    Task<bool> EliminarPlantillaSubcarpetaAsync(Guid id, CancellationToken ct);
+    Task ReordenarPlantillaAsync(string sistema, IReadOnlyList<Guid> ids, CancellationToken ct);
     Task<FolderNodoDto> CrearFolderAsync(CrearFolderRequest req, CancellationToken ct);
     /// <summary>Radicado que tomaria el proximo folder (RAD-AAAA-NNNN, consecutivo anual de la copropiedad).</summary>
     Task<RadicadoSiguienteDto> RadicadoSiguienteAsync(CancellationToken ct);

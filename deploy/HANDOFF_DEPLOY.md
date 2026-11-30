@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.337 (2026-11-30): expedientes Olas 2+3 - permisos del equipo interno por carpeta (commit 09c73d18). 1 MIGRACION, aditiva (`20261130165348_AddFolderPermisos`). API y Web.**
+
 > **v0.0.336 (2026-11-30): fix Kanban drag - las tarjetas vuelven a arrastrarse entre etapas (commit 33cc2e36). Solo Web, sin migracion.**
 
 > **v0.0.335 (2026-11-29): modelos de directorio del Super Admin - expedientes Ola 1 (commit 36910da7). 1 MIGRACION, aditiva (`20261128232553_AddModelosDirectorio`). API y Web.**
@@ -16,6 +18,23 @@
 >   chips pastel, fila recien creada violeta fuerte. Ficha de unidad muestra nombre en Directorio y Usuario (Formula
 >   es solo lectura). (3) Usuario no admin: sin Crear => sin fila de alta ni "Cargar plantilla" ni boton flotante;
 >   sin Editar => celdas y ficha solo lectura; menu oculta modulos sin permiso Ver.
+
+> **PERMISOS DEL EQUIPO INTERNO POR CARPETA - EXPEDIENTES OLAS 2 Y 3 (2026-11-30): 1 MIGRACION NUEVA, ADITIVA. API y Web.**
+> - Ola 2 (sin migracion): Configurar folders > pestana "Expedientes por modulo" (carpeta raiz de cada modulo + plantilla de
+>   subcarpetas editable); clic derecho "Permisos..." por folder; icono de permiso del solicitante siempre visible (heredado
+>   atenuado). "Actualizar copropiedades" del Super Admin ya no repone subcarpetas de plantilla editadas.
+> - Ola 3: dialogo "Permisos" con pestana "Equipo interno": reglas por ROL (Administrativo / Personal operativo) y excepcion por
+>   USUARIO con nivel Sin acceso / Ver / Ver y subir / Editar / Administrar. Se heredan a las subcarpetas; la del usuario gana
+>   sobre la del rol; Sin acceso oculta la carpeta y todo lo que contiene. SIN reglas todo sigue como antes (matriz de
+>   Documentos). El Administrador siempre puede todo. Aplica en arbol, tarjetas, detalle, documentos, descargas, ZIP y chat IA.
+>   Endpoints nuevos: `GET/PUT /api/folders/{id}/permisos` (nivel Administrar). Los endpoints de folders/documentos pasaron de
+>   `[RequierePermiso(Documentos,...)]` a `[AccesoFolder(...)]` (mismo gate cuando no hay reglas).
+> - Migracion `20261130165348_AddFolderPermisos` (owner `propia`, `dotnet ef database update`): tabla nueva `folder_permisos`
+>   (folder_id, rol_id | persona_id, nivel) con CHECK rol-o-persona, indices unicos parciales y RLS ENABLE + FORCE + policy +
+>   GRANT propia_app. No toca datos existentes (ninguna copropiedad nace con reglas).
+> - Verificar en prod: (1) /documentos > clic derecho en un folder > Permisos... -> pestana "Equipo interno" con "Ninguna" y la
+>   lista de roles/usuarios del equipo (sin residentes); (2) Configurar folders > "Expedientes por modulo" lista los 7 modulos;
+>   (3) `select count(*) from folder_permisos` = 0 recien desplegado.
 
 > **MODELOS DE DIRECTORIO DEL SUPER ADMIN - EXPEDIENTES OLA 1 (2026-11-29): 1 MIGRACION NUEVA, ADITIVA. API y Web.**
 > - Consola A&D > Plantillas > "Modelos de directorio" (`/admin/plantillas/modelos-directorio`): modelos versionados con

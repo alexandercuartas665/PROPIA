@@ -7670,6 +7670,71 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.ToTable("folder_documento_versiones", (string)null);
                 });
 
+            modelBuilder.Entity("Propia.Domain.Entities.FolderPermiso", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("FolderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("folder_id");
+
+                    b.Property<int>("Nivel")
+                        .HasColumnType("integer")
+                        .HasColumnName("nivel");
+
+                    b.Property<Guid?>("PersonaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("persona_id");
+
+                    b.Property<Guid?>("RolId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rol_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FolderId");
+
+                    b.HasIndex("PersonaId");
+
+                    b.HasIndex("RolId");
+
+                    b.HasIndex("TenantId", "FolderId", "PersonaId")
+                        .IsUnique()
+                        .HasFilter("persona_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "FolderId", "RolId")
+                        .IsUnique()
+                        .HasFilter("rol_id IS NOT NULL");
+
+                    b.ToTable("folder_permisos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_folder_permisos_rol_o_persona", "(rol_id IS NULL) <> (persona_id IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Propia.Domain.Entities.FolderPlantillaSubcarpeta", b =>
                 {
                     b.Property<Guid>("Id")
@@ -24019,6 +24084,27 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Documento");
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.FolderPermiso", b =>
+                {
+                    b.HasOne("Propia.Domain.Entities.Folder", "Folder")
+                        .WithMany()
+                        .HasForeignKey("FolderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Propia.Domain.Entities.Persona", null)
+                        .WithMany()
+                        .HasForeignKey("PersonaId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Propia.Domain.Entities.Rol", null)
+                        .WithMany()
+                        .HasForeignKey("RolId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Folder");
                 });
 
             modelBuilder.Entity("Propia.Domain.Entities.GastoPresupuestal", b =>
