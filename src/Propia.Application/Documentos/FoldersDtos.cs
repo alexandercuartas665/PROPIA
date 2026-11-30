@@ -22,13 +22,17 @@ public record FolderNodoDto(
     IReadOnlyList<FolderNodoDto> Hijos,
     string? Radicado = null,
     /// <summary>Expediente por origen: modulo del que nace, si es la carpeta del registro y permiso del solicitante.</summary>
-    string? Sistema = null, bool EsExpedienteRaiz = false, RolVistaFolder? RolVista = null);
+    string? Sistema = null, bool EsExpedienteRaiz = false, RolVistaFolder? RolVista = null,
+    /// <summary>Ola 3: la carpeta tiene reglas propias de acceso del equipo interno (rol o usuario).</summary>
+    bool TieneReglasInternas = false);
 
 /// <summary>Tarjeta de la vista Folders (folders raiz con totales recursivos).</summary>
 public record FolderTarjetaDto(
     Guid Id, string Nombre, string? Codigo, string? Descripcion,
     int Subfolders, int Total, int Cargados, int PendientesObligatorios, DateTimeOffset? UltimaCarga,
-    string? Radicado = null);
+    string? Radicado = null,
+    /// <summary>Modulo cuyos expedientes nacen en esta carpeta raiz (null = ninguno) y permiso propio del solicitante.</summary>
+    string? Sistema = null, RolVistaFolder? RolVista = null, bool TieneReglasInternas = false);
 
 public record FolderRutaDto(Guid Id, string Nombre);
 
@@ -55,7 +59,11 @@ public record FolderDetalleDto(
     string? Radicado = null,
     /// <summary>Permiso del solicitante sobre este folder y si esta dentro de un expediente por origen (su cadena
     /// incluye una carpeta EsExpedienteRaiz). ExpedienteRaizId = esa carpeta.</summary>
-    RolVistaFolder? RolVista = null, bool EnExpediente = false, Guid? ExpedienteRaizId = null);
+    RolVistaFolder? RolVista = null, bool EnExpediente = false, Guid? ExpedienteRaizId = null,
+    /// <summary>Permiso efectivo del solicitante: el propio o el heredado del ancestro mas cercano que lo fije.</summary>
+    RolVistaFolder? RolVistaEfectiva = null,
+    /// <summary>Ola 3: lo que el usuario ACTUAL puede hacer en este folder (reglas del equipo interno o matriz).</summary>
+    AccesoFolderDto? MiAcceso = null);
 
 /// <summary>Radicado que se asignara al proximo folder (vista previa del modal "Nuevo folder").</summary>
 public record RadicadoSiguienteDto(string Radicado);
@@ -130,5 +138,53 @@ public record RegistrarDocumentoExistenteRequest(
     string Nombre, string ArchivoKey, string ArchivoNombre, string ArchivoMime, long ArchivoTamano,
     Guid? SubidoPorUsuarioId, string? SubidoPorNombre, DateTimeOffset? Fecha, string? Notas);
 
-/// <summary>Cambia el permiso del solicitante sobre una carpeta (null = Escritura).</summary>
+/// <summary>Cambia el permiso del solicitante sobre una carpeta (null = sin permiso propio: hereda del padre).</summary>
 public record ActualizarRolVistaRequest(RolVistaFolder? RolVista);
+
+// ----- Expedientes por modulo (configuracion de la copropiedad) -----
+
+/// <summary>Subcarpeta de la plantilla del expediente por registro de un modulo.</summary>
+public record PlantillaSubcarpetaDto(Guid Id, string Nombre, RolVistaFolder RolVista, int Orden);
+
+/// <summary>
+/// Configuracion del expediente por registro de un modulo en la copropiedad: carpeta raiz donde nacen los expedientes
+/// (null = se crea sola con el primer registro), cuantos hay y la plantilla de subcarpetas.
+/// CreaExpedientes = el modulo ya crea expedientes (hoy solo PQRSD; los demas en la Ola 4).
+/// </summary>
+public record ExpedienteModuloDto(
+    string Sistema, string Nombre, Guid? RaizId, string? RaizNombre, int Expedientes, bool CreaExpedientes,
+    IReadOnlyList<PlantillaSubcarpetaDto> Plantilla);
+
+public record CambiarRaizModuloRequest(Guid FolderId);
+
+public record CrearPlantillaSubcarpetaRequest(string Nombre, RolVistaFolder RolVista = RolVistaFolder.Escritura);
+
+/// <summary>MERGE.</summary>
+public record ActualizarPlantillaSubcarpetaRequest(string? Nombre = null, RolVistaFolder? RolVista = null);
+
+public record OrdenPlantillaRequest(IReadOnlyList<Guid> Ids);
+
+// ----- Ola 3: permisos del equipo interno por carpeta -----
+
+/// <summary>Lo que el usuario actual puede hacer en un folder.</summary>
+public record AccesoFolderDto(bool Ver, bool Subir, bool Editar, bool Eliminar, bool Administrar);
+
+/// <summary>Regla propia del folder: de un rol (RolId) o de un usuario (PersonaId).</summary>
+public record FolderPermisoReglaDto(Guid? RolId, Guid? PersonaId, string Nombre, NivelAccesoFolder Nivel);
+
+/// <summary>Regla que el folder hereda de un ancestro (solo lectura en la UI).</summary>
+public record FolderPermisoHeredadoDto(Guid FolderId, string FolderNombre, Guid? RolId, Guid? PersonaId, string Nombre, NivelAccesoFolder Nivel);
+
+public record OpcionPermisoDto(Guid Id, string Nombre);
+
+public record FolderPermisosDto(
+    Guid FolderId,
+    IReadOnlyList<FolderPermisoReglaDto> Propias,
+    IReadOnlyList<FolderPermisoHeredadoDto> Heredadas,
+    IReadOnlyList<OpcionPermisoDto> Roles,
+    IReadOnlyList<OpcionPermisoDto> Usuarios);
+
+public record FolderPermisoReglaRequest(Guid? RolId, Guid? PersonaId, NivelAccesoFolder Nivel);
+
+/// <summary>Reemplaza el conjunto de reglas propias del folder (lista vacia = hereda todo).</summary>
+public record GuardarFolderPermisosRequest(IReadOnlyList<FolderPermisoReglaRequest> Reglas);

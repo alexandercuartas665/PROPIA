@@ -96,6 +96,32 @@ public static class FolderUi
         return (p[0][..1] + (p.Length > 1 ? p[^1][..1] : "")).ToUpperInvariant();
     }
 
+    /// <summary>
+    /// Presentacion del permiso del solicitante (mismos iconos/colores que el panel del expediente en el PQR):
+    /// Escritura = ve y sube, Lectura = solo lee, Interna = oculta. Clase fperm--rw / --ro / --int.
+    /// </summary>
+    public static (string Texto, string Clase, string Icono) Permiso(RolVistaFolder r) => r switch
+    {
+        RolVistaFolder.Escritura => ("El solicitante ve y sube", "rw", "fi-rr-cloud-upload"),
+        RolVistaFolder.Lectura => ("El solicitante solo lee", "ro", "fi-rr-lock"),
+        _ => ("Interna · oculta al solicitante", "int", "fi-rr-eye-crossed")
+    };
+
+    /// <summary>Permiso que una carpeta hereda de sus ancestros (el del mas cercano que lo fije; null = ninguno).</summary>
+    public static RolVistaFolder? Heredado(IEnumerable<Propia.Application.Documentos.FolderNodoDto>? arbol, Guid id)
+    {
+        RolVistaFolder? res = null;
+        bool Visitar(Propia.Application.Documentos.FolderNodoDto n, RolVistaFolder? her)
+        {
+            if (n.Id == id) { res = her; return true; }
+            var ef = n.RolVista ?? her;
+            foreach (var h in n.Hijos) if (Visitar(h, ef)) return true;
+            return false;
+        }
+        foreach (var r in arbol ?? Enumerable.Empty<Propia.Application.Documentos.FolderNodoDto>()) if (Visitar(r, null)) break;
+        return res;
+    }
+
     public static string FormatBytes(long bytes)
     {
         if (bytes <= 0) return "-";

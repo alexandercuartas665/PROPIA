@@ -15,7 +15,7 @@ namespace Propia.Infrastructure.Documentos;
 ///   sin tildes ni mayusculas) para no duplicar la estructura base vieja;
 /// - si no existe, se crea con sus metadatos y documentos esperados (y su radicado RAD, como la siembra anterior).
 /// Nunca renombra, mueve ni borra. Las hijas marcadas "plantilla por registro" no se crean como carpetas: alimentan la
-/// plantilla del expediente por registro de la copropiedad (folder_plantilla_subcarpetas), agregando las que falten.
+/// plantilla del expediente por registro de la copropiedad (folder_plantilla_subcarpetas) solo si aun no tiene la suya.
 /// </summary>
 public sealed class ModeloDirectorioAplicador
 {
@@ -137,12 +137,15 @@ public sealed class ModeloDirectorioAplicador
 
         if (hijasDe.TryGetValue(Guid.Empty, out var raices)) foreach (var r in raices) Procesar(r, null);
 
-        // Plantilla del expediente por registro de cada modulo: agrega las subcarpetas que falten (por nombre).
+        // Plantilla del expediente por registro de cada modulo: solo se SIEMBRA si la copropiedad aun no tiene la suya.
+        // Desde la Ola 2 la copropiedad la edita (renombra, quita, cambia permisos): reponer "lo que falta por nombre"
+        // le desharia esos cambios en cada propagacion.
         var plantillas = 0;
         var actuales = await _db.FolderPlantillaSubcarpetas.ToListAsync(ct);
         foreach (var r in (raices ?? new()).Where(r => r.Sistema is not null))
         {
             var propias = actuales.Where(p => p.Sistema == r.Sistema).ToList();
+            if (propias.Count > 0) continue;
             var orden = propias.Select(p => (int?)p.Orden).Max() ?? -1;
             foreach (var h in (hijasDe.TryGetValue(r.Id, out var hs) ? hs : new()).Where(h => h.EsPlantillaRegistro))
             {

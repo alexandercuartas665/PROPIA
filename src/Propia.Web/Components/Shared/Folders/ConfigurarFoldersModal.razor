@@ -25,6 +25,16 @@
         </div>
         <button type="button" class="doc-x" @onclick="Cerrar" aria-label="Cerrar"><i class="fi fi-rr-cross-small"></i></button>
     </div>
+    <div class="cf-tabs" role="tablist">
+        <button type="button" class="cf-tab @(_tab == "estructura" ? "on" : "")" role="tab" aria-selected="@(_tab == "estructura" ? "true" : "false")" @onclick='() => SetTab("estructura")'><i class="fi fi-rr-folder-tree"></i> Estructura</button>
+        <button type="button" class="cf-tab @(_tab == "modulos" ? "on" : "")" role="tab" aria-selected="@(_tab == "modulos" ? "true" : "false")" @onclick='() => SetTab("modulos")'><i class="fi fi-rr-apps"></i> Expedientes por módulo</button>
+    </div>
+    @if (_tab == "modulos")
+    {
+        @VistaModulos
+    }
+    else
+    {
     <div class="cfg-cols">
         @* ---------------- COLUMNA 1: folders ---------------- *@
         <div class="cfg-col">
@@ -143,11 +153,19 @@
             }
         </div>
     </div>
+    }
     <div class="doc-modal-foot">
         <span class="doc-sub">@(_error ?? "Los cambios se guardan al instante.")</span>
         <button type="button" class="doc-btn-primary" @onclick="Cerrar">Listo</button>
     </div>
 </div>
+
+@if (_permisos is { } pfn)
+{
+    <PermisosFolderModal Jwt="@Jwt" FolderId="pfn.Id" FolderNombre="@pfn.Nombre" RolActual="pfn.RolVista"
+                         RolHeredado="FolderUi.Heredado(_arbol, pfn.Id)"
+                         Guardado="OnPermisosGuardados" Cerrado="() => _permisos = null" />
+}
 
 @if (_campoModal)
 {
@@ -171,6 +189,8 @@
     [Parameter] public EventCallback Cambio { get; set; }
     /// <summary>Folder seleccionado al abrir (clic derecho "Configurar folder" de la bandeja). Null = el primero.</summary>
     [Parameter] public Guid? FolderInicial { get; set; }
+    /// <summary>Pestana inicial: "estructura" (por defecto) o "modulos" (Expedientes por modulo).</summary>
+    [Parameter] public string? TabInicial { get; set; }
 
     private List<FolderNodoDto>? _arbol;
     private readonly HashSet<Guid> _abiertos = new();
@@ -179,6 +199,10 @@
     private FolderDetalleDto? _detalle;
     private string? _error;
     private bool _hubo;
+
+    // Pestanas: Estructura | Expedientes por modulo (Ola 2-A) + dialogo de permisos (Ola 2-B)
+    private string _tab = "estructura";
+    private FolderNodoDto? _permisos;
 
     // Edicion inline: (id, kind) con kind = ren | addsub | addroot | adddoc
     private string? _editId;
@@ -203,6 +227,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (TabInicial == "modulos") { _tab = "modulos"; await CargarModulosAsync(); }
         await CargarArbolAsync();
         if (_arbol is { Count: > 0 })
         {
@@ -222,9 +247,10 @@
     }
 
     // ===================== Arbol =====================
-    private RenderFragment Nodo(FolderNodoDto f, int depth) => __builder =>
+    private RenderFragment Nodo(FolderNodoDto f, int depth, RolVistaFolder? her = null) => __builder =>
     {
         var pad = depth * 16;
+        var ef = f.RolVista ?? her;
         var tieneHijos = f.Hijos.Count > 0;
         var abierto = _abiertos.Contains(f.Id);
         <div class="ftree-node" role="treeitem" aria-expanded="@(tieneHijos ? abierto.ToString().ToLowerInvariant() : null)" aria-selected="@((_sel == f.Id).ToString().ToLowerInvariant())">
@@ -246,8 +272,16 @@
                 {
                     <span class="ftree-name">@f.Nombre</span>
                 }
+                @if (f.ParentId is null && f.Sistema is not null && !f.EsExpedienteRaiz) { <span class="fmod-chip" title="Aquí nacen los expedientes de @ExpedienteReglas.NombreSistema(f.Sistema)"><i class="fi fi-rr-link-alt"></i>@ExpedienteReglas.NombreSistema(f.Sistema)</span> }
+                @if (ef is { } rv)
+                {
+                    var (pt, pc, pi) = FolderUi.Permiso(rv);
+                    <i class="fi @pi fperm fperm--@pc @(f.RolVista is null ? "fperm--her" : "")" title="@(pt + (f.RolVista is null ? " (heredado)" : ""))"></i>
+                }
+                @if (f.TieneReglasInternas) { <i class="fi fi-rr-users fint" title="Tiene permisos propios del equipo interno"></i> }
                 @if (f.Documentos > 0) { <span class="ftree-count">@f.Documentos</span> }
                 <span class="ftree-acts">
+                    <button type="button" class="ftree-act" title="Permisos" @onclick:stopPropagation="true" @onclick="() => _permisos = f"><i class="fi fi-rr-shield-check"></i></button>
                     <button type="button" class="ftree-act" title="Agregar subfolder" @onclick:stopPropagation="true" @onclick='() => Editar(f.Id.ToString(), "addsub")'><i class="fi fi-rr-add-folder"></i></button>
                     <button type="button" class="ftree-act" title="Renombrar" @onclick:stopPropagation="true" @onclick='() => Editar(f.Id.ToString(), "ren", f.Nombre)'><i class="fi fi-rr-pencil"></i></button>
                     <button type="button" class="ftree-act ftree-act--del" title="Eliminar folder" @onclick:stopPropagation="true" @onclick="() => EliminarFolder(f)"><i class="fi fi-rr-trash"></i></button>
@@ -260,7 +294,7 @@
                     {
                         <div class="ftree-add" style="padding-left:@(pad + 34)px"><i class="fi fi-rr-folder ftree-ic"></i><input class="ftree-inp cf-edit" placeholder="Nombre del subfolder... (Enter)" @bind="_editValor" @bind:event="oninput" @onkeydown="OnEditKey" @onblur="OnEditBlur" /></div>
                     }
-                    @foreach (var h in f.Hijos) { @Nodo(h, depth + 1) }
+                    @foreach (var h in f.Hijos) { @Nodo(h, depth + 1, ef) }
                 </div>
             }
         </div>
@@ -500,6 +534,190 @@
         _ => "fi-rr-text"
     };
 
+    // ===================== Expedientes por modulo (Ola 2-A) =====================
+    private List<ExpedienteModuloDto>? _modulos;
+    private string? _modSel;
+    private string _nuevaSub = "";
+    private RolVistaFolder _nuevaSubRol = RolVistaFolder.Escritura;
+    private bool _modBusy;
+
+    private ExpedienteModuloDto? ModSel => _modulos?.FirstOrDefault(m => m.Sistema == _modSel);
+
+    private async Task SetTab(string tab)
+    {
+        _tab = tab; _error = null;
+        if (tab == "modulos" && _modulos is null) await CargarModulosAsync();
+    }
+
+    private async Task CargarModulosAsync()
+    {
+        try
+        {
+            _modulos = await Auth().GetFromJsonAsync<List<ExpedienteModuloDto>>("/api/folders/expedientes-modulos") ?? new();
+            _modSel ??= _modulos.FirstOrDefault()?.Sistema;
+        }
+        catch (Exception ex) { _error = ex.Message; _modulos ??= new(); }
+    }
+
+    /// <summary>Folders de primer nivel que pueden recibir los expedientes del modulo (libres o ya suyos).</summary>
+    private IEnumerable<FolderNodoDto> RaicesElegibles(string sistema)
+        => (_arbol ?? new()).Where(f => f.ParentId is null && !f.EsExpedienteRaiz && (f.Sistema is null || f.Sistema == sistema));
+
+    private RenderFragment VistaModulos => __builder =>
+    {
+        <div class="cfg-cols cfg-cols--mod">
+            <div class="cfg-col">
+                <div class="cfg-col-title">Módulos</div>
+                <div class="cfg-list">
+                    @if (_modulos is null)
+                    {
+                        <div class="doc-sub" style="padding:10px;">Cargando...</div>
+                    }
+                    else
+                    {
+                        @foreach (var m in _modulos)
+                        {
+                            var mm = m;
+                            <div class="cfg-item @(_modSel == m.Sistema ? "sel" : "")" role="button" tabindex="0" @onclick="() => _modSel = mm.Sistema" @onkeydown="@(e => { if (e.Key == "Enter") _modSel = mm.Sistema; })">
+                                <span class="ftree-doc-ic"><i class="fi fi-rr-folder-open"></i></span>
+                                <div style="flex:1;min-width:0;">
+                                    <div class="cfg-item-name">@m.Nombre</div>
+                                    <div class="cfg-item-sub">@(m.RaizNombre is null ? "Sin carpeta raíz" : "En " + m.RaizNombre) &middot; @(m.Expedientes == 1 ? "1 expediente" : m.Expedientes + " expedientes")</div>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+            <div class="cfg-col">
+                @if (ModSel is { } md)
+                {
+                    <div class="cfg-col-title">Expedientes de @md.Nombre</div>
+                    <div class="cfm-body">
+                        @if (!md.CreaExpedientes)
+                        {
+                            <div class="cfm-note"><i class="fi fi-rr-info"></i> Este módulo todavía no crea un expediente por registro. Lo que configures aquí se usará cuando lo haga.</div>
+                        }
+                        <div class="cfm-sec">
+                            <label class="doc-lbl" for="cfm-raiz">Carpeta raíz</label>
+                            <select id="cfm-raiz" class="doc-input" value="@(md.RaizId?.ToString() ?? "")" disabled="@_modBusy" @onchange="e => CambiarRaizAsync(md, e.Value?.ToString())">
+                                @if (md.RaizId is null) { <option value="">Se crea sola con el primer registro</option> }
+                                @foreach (var r in RaicesElegibles(md.Sistema)) { <option value="@r.Id">@r.Nombre</option> }
+                            </select>
+                            <div class="cfm-help">Aquí nace un folder por cada registro. Si la cambias, los expedientes que ya existen se quedan donde están y los nuevos nacen en la carpeta nueva.</div>
+                        </div>
+                        <div class="cfm-sec">
+                            <div class="doc-lbl">Subcarpetas de cada expediente</div>
+                            <div class="cfm-help" style="margin:0 0 8px">Cada registro nuevo nace con estas subcarpetas y su permiso para el solicitante. Los expedientes ya creados no cambian.</div>
+                            <div class="cfm-rows">
+                                @for (var i = 0; i < md.Plantilla.Count; i++)
+                                {
+                                    var p = md.Plantilla[i];
+                                    var idx = i;
+                                    var (_, pc, pi) = FolderUi.Permiso(p.RolVista);
+                                    <div class="cfm-row" @key="p.Id">
+                                        <span class="cfm-ord">
+                                            <button type="button" class="ftree-act" title="Subir" disabled="@(idx == 0 || _modBusy)" @onclick="() => MoverSubAsync(md, idx, -1)"><i class="fi fi-rr-angle-small-up"></i></button>
+                                            <button type="button" class="ftree-act" title="Bajar" disabled="@(idx == md.Plantilla.Count - 1 || _modBusy)" @onclick="() => MoverSubAsync(md, idx, 1)"><i class="fi fi-rr-angle-small-down"></i></button>
+                                        </span>
+                                        <span class="cfm-perm fperm--@pc"><i class="fi @pi"></i></span>
+                                        <input class="doc-input cfm-nom" value="@p.Nombre" maxlength="200" aria-label="Nombre de la subcarpeta" @onchange="e => RenombrarSubAsync(p, e.Value?.ToString())" />
+                                        <select class="doc-input cfm-rol" value="@((int)p.RolVista)" aria-label="Permiso del solicitante" @onchange="e => CambiarRolSubAsync(p, e.Value?.ToString())">
+                                            <option value="@((int)RolVistaFolder.Escritura)">Ve y sube</option>
+                                            <option value="@((int)RolVistaFolder.Lectura)">Solo lee</option>
+                                            <option value="@((int)RolVistaFolder.Interna)">Interna</option>
+                                        </select>
+                                        <button type="button" class="exp-chip-x" title="Quitar subcarpeta" disabled="@_modBusy" @onclick="() => QuitarSubAsync(p)"><i class="fi fi-rr-trash"></i></button>
+                                    </div>
+                                }
+                                <div class="cfm-row cfm-row--add">
+                                    <span class="cfm-ord"></span>
+                                    <span class="cfm-perm"><i class="fi fi-rr-add-folder"></i></span>
+                                    <input class="doc-input cfm-nom" placeholder="Nueva subcarpeta... (Enter)" maxlength="200" @bind="_nuevaSub" @bind:event="oninput" @onkeydown="@(e => e.Key == "Enter" ? AgregarSubAsync(md) : Task.CompletedTask)" />
+                                    <select class="doc-input cfm-rol" @bind="_nuevaSubRol" aria-label="Permiso de la nueva subcarpeta">
+                                        <option value="@RolVistaFolder.Escritura">Ve y sube</option>
+                                        <option value="@RolVistaFolder.Lectura">Solo lee</option>
+                                        <option value="@RolVistaFolder.Interna">Interna</option>
+                                    </select>
+                                    <button type="button" class="doc-btn-soft sm" disabled="@(_modBusy || string.IsNullOrWhiteSpace(_nuevaSub))" @onclick="() => AgregarSubAsync(md)">Agregar</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="doc-sub" style="padding:10px;">Selecciona un módulo.</div>
+                }
+            </div>
+        </div>
+    };
+
+    private async Task CambiarRaizAsync(ExpedienteModuloDto m, string? valor)
+    {
+        if (!Guid.TryParse(valor, out var id) || id == m.RaizId) return;
+        await ModAccionAsync(() => Auth().PutAsJsonAsync($"/api/folders/expedientes-modulos/{m.Sistema}/raiz", new CambiarRaizModuloRequest(id)), arbol: true);
+    }
+
+    private Task RenombrarSubAsync(PlantillaSubcarpetaDto p, string? nombre)
+    {
+        if (string.IsNullOrWhiteSpace(nombre) || nombre.Trim() == p.Nombre) return Task.CompletedTask;
+        return ModAccionAsync(() => Auth().PutAsJsonAsync($"/api/folders/plantilla/{p.Id}", new ActualizarPlantillaSubcarpetaRequest(Nombre: nombre)));
+    }
+
+    private Task CambiarRolSubAsync(PlantillaSubcarpetaDto p, string? valor)
+    {
+        if (!int.TryParse(valor, out var n) || (RolVistaFolder)n == p.RolVista) return Task.CompletedTask;
+        return ModAccionAsync(() => Auth().PutAsJsonAsync($"/api/folders/plantilla/{p.Id}", new ActualizarPlantillaSubcarpetaRequest(RolVista: (RolVistaFolder)n)));
+    }
+
+    private Task QuitarSubAsync(PlantillaSubcarpetaDto p)
+        => ModAccionAsync(() => Auth().DeleteAsync($"/api/folders/plantilla/{p.Id}"));
+
+    private async Task AgregarSubAsync(ExpedienteModuloDto m)
+    {
+        var nombre = _nuevaSub.Trim();
+        if (nombre.Length == 0 || _modBusy) return;
+        var ok = await ModAccionAsync(() => Auth().PostAsJsonAsync($"/api/folders/expedientes-modulos/{m.Sistema}/plantilla", new CrearPlantillaSubcarpetaRequest(nombre, _nuevaSubRol)));
+        if (ok) { _nuevaSub = ""; _nuevaSubRol = RolVistaFolder.Escritura; }
+    }
+
+    private Task MoverSubAsync(ExpedienteModuloDto m, int idx, int delta)
+    {
+        var ids = m.Plantilla.Select(p => p.Id).ToList();
+        var j = idx + delta;
+        if (j < 0 || j >= ids.Count) return Task.CompletedTask;
+        (ids[idx], ids[j]) = (ids[j], ids[idx]);
+        return ModAccionAsync(() => Auth().PutAsJsonAsync($"/api/folders/expedientes-modulos/{m.Sistema}/plantilla/orden", new OrdenPlantillaRequest(ids)));
+    }
+
+    /// <summary>Ejecuta una escritura de la pestana de modulos, muestra el error del API y recarga.</summary>
+    private async Task<bool> ModAccionAsync(Func<Task<HttpResponseMessage>> accion, bool arbol = false)
+    {
+        _modBusy = true; _error = null;
+        try
+        {
+            var r = await accion();
+            if (!r.IsSuccessStatusCode) { _error = (int)r.StatusCode == 403 ? "No tienes permiso para cambiar la configuración de expedientes." : await LeerError(r); return false; }
+            _hubo = true;
+            return true;
+        }
+        catch (Exception ex) { _error = ex.Message; return false; }
+        finally
+        {
+            await CargarModulosAsync();
+            if (arbol) await CargarArbolAsync();
+            _modBusy = false;
+        }
+    }
+
+    // ===================== Permisos (Ola 2-B) =====================
+    private async Task OnPermisosGuardados()
+    {
+        _permisos = null;
+        await Recargar(arbol: true);
+    }
+
     // ===================== Infra =====================
     private async Task Cerrar()
     {
@@ -510,6 +728,7 @@
     private async Task OnKey(KeyboardEventArgs e)
     {
         if (e.Key != "Escape") return;
+        if (_permisos is not null) return; // lo cierra el propio dialogo de permisos
         if (_editId is not null) { _editId = null; _editKind = null; return; }
         if (_campoModal) return; // lo cierra el propio CrearCampoModal
         await Cerrar();

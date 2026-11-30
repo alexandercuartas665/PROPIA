@@ -303,6 +303,7 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
     public DbSet<FolderDocumentoTexto> FolderDocumentoTextos => Set<FolderDocumentoTexto>();
     public DbSet<FolderChatMensaje> FolderChatMensajes => Set<FolderChatMensaje>();
     public DbSet<FolderPlantillaSubcarpeta> FolderPlantillaSubcarpetas => Set<FolderPlantillaSubcarpeta>();
+    public DbSet<FolderPermiso> FolderPermisos => Set<FolderPermiso>();
     public DbSet<ModeloDirectorio> ModelosDirectorio => Set<ModeloDirectorio>();
     public DbSet<ModeloDirectorioCarpeta> ModeloDirectorioCarpetas => Set<ModeloDirectorioCarpeta>();
     public DbSet<ModeloDirectorioCampo> ModeloDirectorioCampos => Set<ModeloDirectorioCampo>();

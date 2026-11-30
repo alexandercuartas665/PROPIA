@@ -380,7 +380,14 @@ else
 @* ===================== Modal: configurar folders (3 columnas) ===================== *@
 @if (_showCfg)
 {
-    <ConfigurarFoldersModal Jwt="@_jwt" FolderInicial="_cfgFolderId" Cambio="CargarFoldersAsync" Cerrado="() => { _showCfg = false; _cfgFolderId = null; }" />
+    <ConfigurarFoldersModal Jwt="@_jwt" FolderInicial="_cfgFolderId" TabInicial="@_cfgTab" Cambio="CargarFoldersAsync" Cerrado="() => { _showCfg = false; _cfgFolderId = null; _cfgTab = null; }" />
+}
+
+@* ===================== Dialogo: permisos de un folder raiz (clic derecho) ===================== *@
+@if (_permisosFolder is { } pft)
+{
+    <PermisosFolderModal Jwt="@_jwt" FolderId="pft.Id" FolderNombre="@pft.Nombre" RolActual="pft.RolVista"
+                         Guardado="OnPermisosGuardados" Cerrado="() => _permisosFolder = null" />
 }
 
 @* ===================== Modal: explorador de folders (Estructura | Documentos | Chat) ===================== *@
@@ -831,7 +838,7 @@ else
         switch (k)
         {
             case "nombre":
-                return @<td><input class="tbl-cell" value="@t.Nombre" placeholder="-" @onchange="e => RenombrarAsync(t, e.Value?.ToString())" /></td>;
+                return @<td><div class="exp-nom-cell"><input class="tbl-cell" value="@t.Nombre" placeholder="-" @onchange="e => RenombrarAsync(t, e.Value?.ToString())" />@MarcasFolder(t)</div></td>;
             case "radicado":
                 return @<td class="tbl-ro" title="Se asigna al crear el folder"><span class="exp-rad exp-rad--tbl"><i class="fi fi-rr-hastag"></i>@(t.Radicado ?? "-")</span></td>;
             case "avance":
@@ -855,7 +862,7 @@ else
                 @if (!string.IsNullOrEmpty(t.Codigo)) { <span class="exp-codigo">@t.Codigo</span> }
                 @if (!string.IsNullOrEmpty(t.Radicado)) { <span class="exp-rad" title="Radicado del expediente"><i class="fi fi-rr-hastag"></i>@t.Radicado</span> }
             </div>
-            <div class="exp-nombre">@t.Nombre</div>
+            <div class="exp-nombre">@t.Nombre @MarcasFolder(t)</div>
             <div class="exp-subserie">@(t.Total == 1 ? "1 documento" : $"{t.Total} documentos")@(t.UltimaCarga is { } uc ? " · última carga " + FechaCorta(uc) : "")</div>
             <div class="exp-progress">
                 <div class="exp-bar" role="progressbar" aria-valuenow="@pct" aria-valuemin="0" aria-valuemax="100"><div class="exp-bar-fill" style="width:@(pct)%"></div></div>
@@ -873,6 +880,25 @@ else
             </div>
         </button>;
     }
+
+    // Modulo cuyos expedientes nacen en este folder + permiso propio del solicitante (Expedientes Ola 2-C).
+    private RenderFragment MarcasFolder(FolderTarjetaDto t) => __builder =>
+    {
+        if (t.Sistema is not null)
+        {
+            var mod = Propia.Application.Documentos.ExpedienteReglas.NombreSistema(t.Sistema);
+            <span class="fmod-chip" title="Aquí nacen los expedientes de @mod"><i class="fi fi-rr-link-alt"></i>@mod</span>
+        }
+        if (t.RolVista is { } rv)
+        {
+            var (pt, pc, pi) = Propia.Web.Components.Shared.Folders.FolderUi.Permiso(rv);
+            <i class="fi @pi fperm fperm--@pc" title="@pt"></i>
+        }
+        if (t.TieneReglasInternas)
+        {
+            <i class="fi fi-rr-users fint" title="Tiene permisos propios del equipo interno"></i>
+        }
+    };
 
     private RenderFragment SortInd(string k)
     {

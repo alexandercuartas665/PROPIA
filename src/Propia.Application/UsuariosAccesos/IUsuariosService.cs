@@ -107,6 +107,9 @@ public interface IRolesService
     /// </summary>
     Task<string?> GetRolActorAsync(Guid personaId, CancellationToken ct, Guid? rolActivoId = null);
 
+    /// <summary>Id del rol con el que se autoriza al actor (rol activo valido o el principal). null sin vinculo activo.</summary>
+    Task<Guid?> GetRolActivoIdAsync(Guid personaId, CancellationToken ct, Guid? rolActivoId = null);
+
     /// <summary>
     /// Idempotente: crea los roles base (globales) con su matriz por defecto si no existen y
     /// linkea los usuarios de la copropiedad activa a su rol base por nombre. Habilita que el

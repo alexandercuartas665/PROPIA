@@ -342,6 +342,13 @@
 
 <TablaCtxMenu Abierto="_ctxOpen" X="_ctxX" Y="_ctxY" Items="_ctxItems" Cerrado="() => _ctxOpen = false" />
 
+@if (_permisos is { } pfn)
+{
+    <PermisosFolderModal Jwt="@Jwt" FolderId="pfn.Id" FolderNombre="@pfn.Nombre" RolActual="pfn.RolVista"
+                         RolHeredado="FolderUi.Heredado(_arbol, pfn.Id)"
+                         Guardado="OnPermisosGuardados" Cerrado="() => _permisos = null" />
+}
+
 @code {
     [Parameter] public string? Jwt { get; set; }
     /// <summary>Folder con el que abre (tarjeta pulsada).</summary>
@@ -366,7 +373,11 @@
     private bool ComoSolicitante => _rol == "solicitante";
     private bool EnExpediente => RaizFolderId is not null || _detalle?.EnExpediente == true;
     private IReadOnlyList<FolderNodoDto> ArbolVisible => ExpedienteReglas.PodarPorRol(_arbol ?? new(), ComoSolicitante);
-    private bool PuedeSubirAqui => !EnExpediente || ExpedienteReglas.PuedeSubir(_detalle?.RolVista, ComoSolicitante);
+    // Permiso EFECTIVO: el propio de la carpeta o el heredado del folder superior que lo fije.
+    // Ola 3: ademas del permiso del solicitante (expediente), el del usuario actual en este folder (reglas o matriz).
+    private bool PuedeSubirAqui => (_detalle?.MiAcceso?.Subir ?? true)
+        && (!EnExpediente || ExpedienteReglas.PuedeSubir(_detalle?.RolVistaEfectiva, ComoSolicitante));
+    private FolderNodoDto? _permisos;
 
     private List<FolderNodoDto>? _arbol;
     private readonly HashSet<Guid> _abiertos = new();
@@ -475,13 +486,14 @@
     private void SetPanel(string p) { _panel = p; if (p == "chat") _chatScroll = true; }
 
     // ===================== Arbol =====================
-    private RenderFragment Nodo(FolderNodoDto f, int depth) => __builder =>
+    private RenderFragment Nodo(FolderNodoDto f, int depth, RolVistaFolder? her = null) => __builder =>
     {
         var pad = 8 + depth * 16;
+        var ef = f.RolVista ?? her;
         var tieneHijos = f.Hijos.Count > 0;
         var abierto = _abiertos.Contains(f.Id);
         <div class="ftree-node" role="treeitem" aria-expanded="@(tieneHijos ? abierto.ToString().ToLowerInvariant() : null)" aria-selected="@((_sel == f.Id).ToString().ToLowerInvariant())">
-            <div class="ftree-row @(_sel == f.Id ? "sel" : "")" style="padding-left:@(pad)px" tabindex="0" @onclick="() => Seleccionar(f.Id)" @onkeydown="@(e => OnNodoKey(e, f))">
+            <div class="ftree-row @(_sel == f.Id ? "sel" : "")" style="padding-left:@(pad)px" tabindex="0" @onclick="() => Seleccionar(f.Id)" @onkeydown="@(e => OnNodoKey(e, f))" @oncontextmenu="e => AbrirCtxFolder(e, f)" @oncontextmenu:preventDefault="true">
                 @if (tieneHijos)
                 {
                     <button type="button" class="ftree-caret" aria-label="@(abierto ? "Colapsar" : "Expandir")" @onclick:stopPropagation="true" @onclick="() => Toggle(f.Id)"><i class="fi @(abierto ? "fi-rr-angle-small-down" : "fi-rr-angle-small-right")"></i></button>
@@ -489,12 +501,18 @@
                 else { <span class="ftree-caret"></span> }
                 <i class="fi fi-rr-folder ftree-ic"></i>
                 <span class="ftree-name">@f.Nombre</span>
-                @if (ComoSolicitante && f.RolVista == RolVistaFolder.Lectura) { <i class="fi fi-rr-lock ftree-lock" title="Solo lectura para el solicitante"></i> }
+                @* Permiso del solicitante siempre a la vista (atenuado si es heredado del folder superior). *@
+                @if (ef is { } rv)
+                {
+                    var (pt, pc, pi) = FolderUi.Permiso(rv);
+                    <i class="fi @pi fperm fperm--@pc @(f.RolVista is null ? "fperm--her" : "")" title="@(pt + (f.RolVista is null ? " (heredado)" : ""))"></i>
+                }
+                @if (f.TieneReglasInternas) { <i class="fi fi-rr-users fint" title="Tiene permisos propios del equipo interno"></i> }
                 @if (f.Documentos > 0) { <span class="ftree-count">@f.Documentos</span> }
             </div>
             @if (abierto && tieneHijos)
             {
-                <div class="ftree-kids" role="group">@foreach (var h in f.Hijos) { @Nodo(h, depth + 1) }</div>
+                <div class="ftree-kids" role="group">@foreach (var h in f.Hijos) { @Nodo(h, depth + 1, ef) }</div>
             }
         </div>
     };
@@ -711,6 +729,26 @@
     private bool _ctxOpen;
     private double _ctxX, _ctxY;
     private List<TablaCtxMenu.Item> _ctxItems = new();
+    // Clic derecho en un folder del arbol: abrirlo y (vista del gestor) sus permisos.
+    private void AbrirCtxFolder(MouseEventArgs e, FolderNodoDto f)
+    {
+        _ctxX = e.ClientX; _ctxY = e.ClientY;
+        var items = new List<TablaCtxMenu.Item> { new("Abrir el folder", "fi-rr-folder-open", OnClick: async () => { await Seleccionar(f.Id); StateHasChanged(); }) };
+        if (!ComoSolicitante)
+        {
+            items.Add(new(Sep: true));
+            items.Add(new("Permisos\u2026", "fi-rr-shield-check", OnClick: () => { _permisos = f; StateHasChanged(); return Task.CompletedTask; }));
+        }
+        _ctxItems = items;
+        _ctxOpen = true;
+    }
+
+    private async Task OnPermisosGuardados()
+    {
+        _permisos = null;
+        await Recargar();
+    }
+
     private void AbrirCtxDoc(MouseEventArgs e, FolderDocumentoDto d)
     {
         _ctxX = e.ClientX; _ctxY = e.ClientY;
@@ -990,7 +1028,7 @@
     private async Task OnKey(KeyboardEventArgs e)
     {
         if (e.Key != "Escape") return;
-        if (_cargarAbierto || _versionesDoc is not null) return; // los cierra su propio modal
+        if (_cargarAbierto || _versionesDoc is not null || _permisos is not null) return; // los cierra su propio modal
         if (_verDoc) { CerrarDocumento(); return; }
         await Cerrar();
     }

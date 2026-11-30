@@ -336,11 +336,17 @@ public partial class Documentos
             new(Sep: true),
             new("Eliminar registro", "fi-rr-trash", Danger: true, OnClick: () => { _sel.Clear(); _sel.Add(t.Id); _confirmDelSel = true; StateHasChanged(); return Task.CompletedTask; }),
             new(Sep: true),
-            new("Configurar folder", "fi-rr-settings", OnClick: () => { _cfgFolderId = t.Id; _showCfg = true; StateHasChanged(); return Task.CompletedTask; }),
+            new("Configurar folder", "fi-rr-settings", OnClick: () => { _cfgFolderId = t.Id; _cfgTab = null; _showCfg = true; StateHasChanged(); return Task.CompletedTask; }),
+            new("Permisos\u2026", "fi-rr-shield-check", OnClick: () => { _permisosFolder = t; StateHasChanged(); return Task.CompletedTask; }),
+            new("Expedientes por m\u00f3dulo\u2026", "fi-rr-apps", OnClick: () => { _cfgFolderId = null; _cfgTab = "modulos"; _showCfg = true; StateHasChanged(); return Task.CompletedTask; }),
         };
         _ctxOpen = true;
     }
     private Guid? _cfgFolderId;
+    private string? _cfgTab;
+    // Dialogo "Permisos..." del folder raiz (clic derecho en la bandeja).
+    private FolderTarjetaDto? _permisosFolder;
+    private async Task OnPermisosGuardados() { _permisosFolder = null; await CargarFoldersAsync(); }
     private async Task CopiarEnlaceAsync(FolderTarjetaDto t)
     {
         var url = Nav.Uri.Split('#')[0] + "#" + t.Id;

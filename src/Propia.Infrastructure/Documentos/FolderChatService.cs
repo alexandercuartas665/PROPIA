@@ -37,11 +37,12 @@ public class FolderChatService : IFolderChatService
     private readonly ISecretProtector _secret;
     private readonly IAiDocumentExtractor _extractor;
     private readonly ILogger<FolderChatService> _logger;
+    private readonly IAccesoFolders? _acceso;
 
     public FolderChatService(PropiaDbContext db, ITenantContext tenant, IHttpContextAccessor http, IBlobStorage storage,
-        IAiProviderClient ai, IAiUsageService usage, ISecretProtector secret, IAiDocumentExtractor extractor, ILogger<FolderChatService> logger)
+        IAiProviderClient ai, IAiUsageService usage, ISecretProtector secret, IAiDocumentExtractor extractor, ILogger<FolderChatService> logger, IAccesoFolders? acceso = null)
     {
-        _db = db; _tenant = tenant; _http = http; _storage = storage; _ai = ai; _usage = usage; _secret = secret; _extractor = extractor; _logger = logger;
+        _db = db; _tenant = tenant; _http = http; _storage = storage; _ai = ai; _usage = usage; _secret = secret; _extractor = extractor; _logger = logger; _acceso = acceso;
     }
 
     private Guid RequireTenant() => _tenant.CurrentTenantId ?? throw new InvalidOperationException("No hay copropiedad activa.");
@@ -185,7 +186,9 @@ public class FolderChatService : IFolderChatService
         // Subarbol del folder raiz.
         var sub = new List<Folder>();
         var cola = new Queue<Folder>(); cola.Enqueue(raiz);
-        while (cola.Count > 0) { var f = cola.Dequeue(); sub.Add(f); foreach (var h in todos.Where(x => x.ParentId == f.Id)) cola.Enqueue(h); }
+        // Ola 3: la IA solo lee las carpetas que el usuario puede ver (una sin acceso se salta con todo su contenido).
+        var acceso = _acceso is null ? AccesoFoldersContexto.Total() : await _acceso.ContextoAsync(ct);
+        while (cola.Count > 0) { var f = cola.Dequeue(); if (!acceso.PuedeVer(f.Id)) continue; sub.Add(f); foreach (var h in todos.Where(x => x.ParentId == f.Id)) cola.Enqueue(h); }
         var ids = sub.Select(f => f.Id).ToList();
         var actual = actualId.HasValue && porId.TryGetValue(actualId.Value, out var a) && ids.Contains(a.Id) ? a : null;
 
