@@ -5,7 +5,9 @@
 @using Propia.Application.Tareas
 @using Propia.Domain.Enums
 
-<button class="tb-tcard" draggable="@Draggable"
+@* draggable es un atributo ENUMERADO ("true"/"false"): con un bool, Blazor lo pinta vacio (draggable="") y el navegador
+   lo toma como "auto" = un boton NO se arrastra. Por eso va el texto explicito. *@
+<button class="tb-tcard" draggable="@(Draggable ? "true" : "false")"
         @ondragstart="OnDragStartHandler" @ondragend="OnDragEndHandler"
         style="border-left-color:@(Tarea.Color ?? ColorFallback ?? "#6D4FE3")"
         @onclick="() => OnAbrir.InvokeAsync(Tarea)">
