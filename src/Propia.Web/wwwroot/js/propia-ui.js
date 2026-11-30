@@ -455,6 +455,22 @@
         });
     };
 
+    // Visor de PDF del explorador de folders: convierte el data: URI que entrega el API en un blob: local
+    // (la CSP solo deja enmarcar 'self' y blob:; un data: URI en un iframe sale "contenido bloqueado").
+    // Mantiene UN blob vivo: cada llamada libera el anterior; con null solo libera.
+    var _visorBlob = null;
+    window.propiaUI.visorBlobUrl = function (dataUri) {
+        if (_visorBlob) { try { URL.revokeObjectURL(_visorBlob); } catch (e) { } _visorBlob = null; }
+        if (!dataUri) return null;
+        var coma = dataUri.indexOf(',');
+        var mime = (dataUri.substring(5, coma).split(';')[0]) || 'application/pdf';
+        var bin = atob(dataUri.substring(coma + 1));
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        _visorBlob = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        return _visorBlob;
+    };
+
     // Helper para descargar bytes desde base64 (modulo 2.15 Documentos).
     window.propiaUI.downloadBase64 = function (filename, mime, base64) {
         var byteCharacters = atob(base64);

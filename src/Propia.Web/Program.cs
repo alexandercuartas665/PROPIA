@@ -271,6 +271,8 @@ app.UseForwardedHeaders();
 //   y la plantilla usan scripts/estilos inline, y los CDNs que la app carga de verdad (SignalR en
 //   unpkg, TinyMCE en jsdelivr, fuentes de Google). Aun con eso, object-src 'none', base-uri 'self'
 //   y frame-ancestors 'self' cierran vectores reales.
+//   frame-src admite blob: para el visor de PDF del explorador de folders (blob creado por la propia
+//   pagina desde el preview del API; un data: URI en iframe lo bloquea Chrome).
 const string Csp =
     "default-src 'self'; " +
     "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net; " +
@@ -278,7 +280,7 @@ const string Csp =
     "font-src 'self' https://fonts.gstatic.com data:; " +
     "img-src 'self' data: blob: https:; " +
     "connect-src 'self' https: wss: ws:; " +
-    "frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
+    "frame-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
 app.Use(async (ctx, next) =>
 {
     var h = ctx.Response.Headers;
