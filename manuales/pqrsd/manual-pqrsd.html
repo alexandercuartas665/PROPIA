@@ -1,0 +1,1174 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de PQRSD</title>
+<meta name="description" content="Simulador paso a paso del módulo PQRSD de PROPIA: radicación, gestión, respuesta y cierre con plazos legales.">
+<style>
+:root{
+  --brand:#6D4FE3; --brand-2:#5A3DD0; --brand-soft:#F1ECFD; --brand-soft-2:#F7F4FE; --brand-line:#DCD2F8;
+  --ink:#1F2D3D; --body:#33475B; --sec:#516F90; --muted:#7C98B6; --faint:#99AFC4;
+  --line:#E1E8EE; --line-2:#EEF2F6; --bg:#F5F8FA; --card:#FFFFFF; --head:#FAFBFC;
+  --ok:#1E9E5A; --ok-soft:#E7F7EE; --warn:#B7791F; --warn-soft:#FDF3E1; --err:#D64545; --err-soft:#FDECEC;
+  --info:#2F6FDB; --info-soft:#EAF1FD;
+  --page:#EEF1F6; --panel:#FFFFFF; --panel-ink:#1F2D3D; --panel-sec:#516F90; --panel-line:#E1E8EE;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --page:#12141B; --panel:#1B1E27; --panel-ink:#E8EAF2; --panel-sec:#A3ABC2; --panel-line:#2C3140; }
+}
+:root[data-theme="dark"]{ --page:#12141B; --panel:#1B1E27; --panel-ink:#E8EAF2; --panel-sec:#A3ABC2; --panel-line:#2C3140; }
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--page);color:var(--panel-ink);font:14px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif}
+button{font:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:360px 1fr;height:100vh}
+/* ---------- columna guia ---------- */
+.guide{background:var(--panel);border-right:1px solid var(--panel-line);display:flex;flex-direction:column;min-height:0}
+.g-brand{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--panel-line)}
+.g-logo{width:34px;height:34px;border-radius:10px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+.g-brand b{display:block;font-size:15px}
+.g-brand span{font-size:12px;color:var(--panel-sec)}
+.g-body{flex:1;overflow:auto;padding:16px 18px}
+.g-back{background:none;border:0;color:var(--brand);font-weight:600;font-size:12.5px;padding:0;margin-bottom:10px;display:inline-flex;gap:6px;align-items:center}
+.g-sc-num{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--brand)}
+.g-sc-t{font-size:18px;font-weight:700;margin:2px 0 6px;line-height:1.25}
+.g-sc-obj{font-size:13px;color:var(--panel-sec);margin:0 0 10px}
+.g-roles{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.g-role{font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--brand-soft);color:var(--brand)}
+.steps{list-style:none;margin:0;padding:0;counter-reset:st}
+.step{border:1px solid var(--panel-line);border-radius:12px;margin-bottom:8px;overflow:hidden}
+.step-h{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;text-align:left;padding:10px 12px;color:var(--panel-ink)}
+.step-n{flex:0 0 24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--panel-line);color:var(--panel-sec)}
+.step.done .step-n{background:var(--ok);color:#fff}
+.step.cur{border-color:var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.14)}
+.step.cur .step-n{background:var(--brand);color:#fff}
+.step-t{font-size:13.5px;font-weight:600;line-height:1.3}
+.step-d{display:none;padding:0 12px 12px 46px;font-size:13px;color:var(--panel-sec)}
+.step.cur .step-d{display:block}
+.step-d p{margin:0 0 8px}
+.step-d ul{margin:0 0 8px;padding-left:18px}
+.step-d b{color:var(--panel-ink)}
+.step-do{display:flex;gap:8px;align-items:flex-start;background:var(--brand-soft);color:var(--brand-2);border-radius:8px;padding:8px 10px;font-size:12.5px;font-weight:600;margin-top:6px}
+.step-note{background:var(--warn-soft);color:#7A5214;border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:6px}
+.g-nav{border-top:1px solid var(--panel-line);padding:12px 18px;display:flex;align-items:center;gap:10px}
+.g-prog{flex:1;font-size:12px;color:var(--panel-sec)}
+.g-bar{height:5px;border-radius:9px;background:var(--panel-line);margin-top:5px;overflow:hidden}
+.g-bar i{display:block;height:100%;background:var(--brand);transition:width .25s}
+.btn{border-radius:9px;padding:9px 14px;font-weight:600;font-size:13px;border:1px solid var(--panel-line);background:var(--panel);color:var(--panel-ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.pri:hover{background:var(--brand-2)}
+.sc-list{list-style:none;margin:0;padding:0}
+.sc-item{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:1px solid var(--panel-line);border-radius:12px;padding:10px 12px;margin-bottom:8px;color:var(--panel-ink)}
+.sc-item:hover{border-color:var(--brand)}
+.sc-item .step-n{background:var(--brand-soft);color:var(--brand)}
+.sc-item small{display:block;color:var(--panel-sec);font-size:12px;margin-top:2px}
+.sc-item.done .step-n{background:var(--ok);color:#fff}
+/* ---------- visor ---------- */
+.viewer{display:flex;flex-direction:column;min-width:0;min-height:0;padding:18px 22px 14px}
+.v-top{display:flex;align-items:center;gap:10px;margin-bottom:10px;min-height:34px}
+.v-title{font-weight:700;font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-hint{font-size:12.5px;color:var(--panel-sec)}
+.kbd{display:inline-block;border:1px solid var(--panel-line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font-size:11px;background:var(--panel)}
+.frame-wrap{flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center}
+.frame{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(20,30,60,.18),0 0 0 1px rgba(20,30,60,.08);background:#fff}
+.frame-bar{height:30px;background:#E9EDF3;display:flex;align-items:center;gap:6px;padding:0 12px}
+.frame-bar i{width:10px;height:10px;border-radius:50%;background:#CBD3DE}
+.frame-url{margin-left:14px;font-size:11.5px;color:#5E6E82;background:#fff;border-radius:6px;padding:2px 12px;flex:0 1 360px}
+.stage-box{position:relative;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1200px;height:740px;transform-origin:0 0;color:var(--body);font-size:13px;line-height:1.4;background:var(--bg)}
+/* home (bienvenida) */
+.home{max-width:980px;margin:0 auto;width:100%;overflow:auto}
+.home h1{font-size:26px;margin:4px 0 6px}
+.home .lead{color:var(--panel-sec);margin:0 0 18px;max-width:760px}
+.h-how{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:22px}
+.h-how div{background:var(--panel);border:1px solid var(--panel-line);border-radius:12px;padding:12px 14px;font-size:13px;color:var(--panel-sec)}
+.h-how b{display:block;color:var(--panel-ink);margin-bottom:2px}
+.h-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-bottom:26px}
+.h-card{background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;padding:14px 16px;text-align:left;color:var(--panel-ink);display:flex;flex-direction:column;gap:6px}
+.h-card:hover{border-color:var(--brand);box-shadow:0 6px 18px rgba(109,79,227,.12)}
+.h-card .g-sc-num{font-size:10.5px}
+.h-card b{font-size:15px;line-height:1.3}
+.h-card p{margin:0;color:var(--panel-sec);font-size:12.5px}
+.h-card .meta{font-size:11.5px;color:var(--panel-sec);margin-top:auto;display:flex;gap:8px;align-items:center}
+.h-card .meta .ok{color:var(--ok);font-weight:700}
+.rules{background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;padding:16px 18px;margin-bottom:30px}
+.rules h2{font-size:16px;margin:0 0 10px}
+.rules-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.rules h3{font-size:13px;margin:0 0 6px;color:var(--brand)}
+.rules table{border-collapse:collapse;width:100%;font-size:12.5px}
+.rules td{border-top:1px solid var(--panel-line);padding:6px 4px;vertical-align:top}
+.rules td:first-child{font-weight:700;white-space:nowrap;padding-right:10px}
+.rules ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--panel-sec)}
+/* resaltado */
+.hl-ring{position:absolute;border:2.5px solid var(--brand);border-radius:10px;box-shadow:0 0 0 4000px rgba(20,24,40,.28),0 0 0 6px rgba(109,79,227,.28);pointer-events:none;z-index:900;transition:all .25s ease}
+.hl-ring::after{content:"";position:absolute;inset:-8px;border-radius:14px;border:2px solid rgba(109,79,227,.55);animation:pulse 1.4s ease-out infinite}
+@keyframes pulse{0%{opacity:1;transform:scale(.96)}100%{opacity:0;transform:scale(1.08)}}
+.hl-tip{position:absolute;z-index:901;max-width:300px;background:#1F1B3A;color:#fff;border-radius:10px;padding:9px 12px;font-size:12.5px;line-height:1.4;box-shadow:0 10px 28px rgba(0,0,0,.25);pointer-events:none}
+.hl-tip b{color:#CFC2FF}
+.hl-tip.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.done-ov{position:absolute;inset:0;background:rgba(20,24,40,.35);display:grid;place-items:center;z-index:950}
+.done-card{background:#fff;border-radius:18px;padding:26px 30px;width:520px;box-shadow:0 20px 60px rgba(0,0,0,.25);color:var(--body)}
+.done-ic{width:52px;height:52px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center;margin-bottom:10px}
+.done-card h3{margin:0 0 6px;font-size:21px;color:var(--ink)}
+.done-card ul{margin:8px 0 0;padding-left:20px;font-size:14px}
+.done-card li{margin-bottom:5px}
+
+/* =================== MAQUETA DE LA APP (prefijo m-) =================== */
+.m-app{display:grid;grid-template-columns:200px 1fr;height:100%}
+.m-side{background:#fff;border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+.m-logo{display:flex;flex-direction:column;align-items:center;gap:2px;margin:2px 0 12px;font-weight:800;color:var(--ink);font-size:15px}
+.m-logo i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#8C74F0,#5A3DD0);display:block}
+.m-logo span b{color:var(--brand)}
+.m-srch{border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.m-nav{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:8px;color:var(--body);font-size:12.5px}
+.m-nav svg{color:var(--sec);flex:0 0 auto}
+.m-nav .cv{margin-left:auto;color:var(--muted)}
+.m-nav.kid{padding-left:28px;font-size:12px;color:var(--sec)}
+.m-nav.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.m-nav.on svg{color:var(--brand)}
+.m-main{display:flex;flex-direction:column;min-width:0;position:relative}
+.m-topbar{height:52px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 18px;font-size:12px;color:var(--sec)}
+.m-cop{margin:0 auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:5px 10px;font-weight:700;color:var(--ink);font-size:12.5px}
+.m-cop em{font-style:normal;font-size:10px;font-weight:700;color:var(--brand);background:var(--brand-soft);border-radius:5px;padding:1px 6px}
+.m-av{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink)}
+.m-av i{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-style:normal;font-size:11px}
+.m-page{flex:1;padding:18px 22px;overflow:hidden;position:relative}
+.m-h1{font-size:22px;font-weight:800;color:var(--ink);margin:0}
+.m-sub{font-size:12.5px;color:var(--sec);margin:2px 0 0}
+.m-row{display:flex;align-items:center;gap:8px}
+.m-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.m-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--sec);border-radius:9px;padding:7px 11px;font-size:12px;font-weight:600;white-space:nowrap}
+.m-btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.m-btn.soft{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand)}
+.m-btn.on{background:var(--brand-soft);color:var(--brand);border-color:var(--brand-line)}
+.m-btn.danger{color:var(--err)}
+.m-tabs{display:inline-flex;gap:4px;border:1px solid var(--line);background:#fff;border-radius:11px;padding:4px;margin-bottom:12px}
+.m-tab{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:600;color:var(--sec)}
+.m-tab.on{background:var(--brand-soft);color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand-line)}
+.m-tool{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.m-search{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 10px;font-size:12px;color:var(--muted);width:240px}
+.m-search.typed{color:var(--body);border-color:var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.12)}
+.m-sp{flex:1}
+.m-seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.m-seg span{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;font-size:12px;font-weight:600;color:var(--sec)}
+.m-seg span.on{background:var(--brand-soft);color:var(--brand)}
+.m-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.m-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:relative}
+.m-card.sel{border-color:var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.1)}
+.m-card-top{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:10.5px}
+.m-chip-sub{display:inline-flex;gap:4px;align-items:center;background:var(--brand-soft);color:var(--brand);border-radius:6px;padding:2px 7px;font-weight:600}
+.m-sis{color:var(--muted);font-weight:700;letter-spacing:.4px}
+.m-rad{margin-left:auto;border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--sec);font-family:Consolas,monospace;font-size:10px}
+.m-shield{margin-left:auto;color:var(--brand);display:inline-flex;align-items:center;gap:3px;font-weight:700}
+.m-rad+.m-shield{margin-left:0}
+.m-card-t{font-size:15px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:7px}
+.m-modchip{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:var(--brand);background:var(--brand-soft);border-radius:99px;padding:1px 8px}
+.m-card-s{font-size:11.5px;color:var(--sec);margin:2px 0 10px}
+.m-prog{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--ink)}
+.m-prog b{flex:1;height:5px;border-radius:9px;background:var(--line-2);overflow:hidden}
+.m-prog b i{display:block;height:100%;background:var(--brand)}
+.m-badge{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;border-radius:7px;padding:3px 8px;margin-top:10px}
+.m-badge.ok{background:var(--ok-soft);color:var(--ok)}
+.m-badge.pend{background:var(--warn-soft);color:var(--warn)}
+.m-tbl{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:12px}
+.m-tbl th{background:var(--head);color:var(--sec);font-size:10.5px;letter-spacing:.4px;text-transform:uppercase;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);font-weight:700;white-space:nowrap}
+.m-tbl td{padding:9px 10px;border-bottom:1px solid var(--line-2);white-space:nowrap;color:var(--body)}
+.m-tbl tr:last-child td{border-bottom:0}
+.m-tbl.ac{font-size:11px;table-layout:fixed}
+.m-tbl.ac th,.m-tbl.ac td{padding:7px 7px;white-space:normal;overflow:hidden}
+.m-tbl.ac th{font-size:9.5px}
+.m-tbl tr.sel td{background:var(--brand-soft-2)}
+.m-tbl .nm{font-weight:600;color:var(--ink)}
+.m-tbl .dim{color:var(--muted)}
+.m-pill{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 8px;font-size:10.5px;font-weight:700}
+.m-pill.ok{background:var(--ok-soft);color:var(--ok)}
+.m-pill.gray{background:var(--line-2);color:var(--sec)}
+.m-pill.warn{background:var(--warn-soft);color:var(--warn)}
+.m-pill.vio{background:var(--brand-soft);color:var(--brand)}
+.m-pill.info{background:var(--info-soft);color:var(--info)}
+.m-mini{display:inline-block;width:70px;height:5px;border-radius:9px;background:var(--line-2);overflow:hidden;vertical-align:middle;margin-right:6px}
+.m-mini i{display:block;height:100%;background:var(--brand)}
+.m-ctx{position:absolute;z-index:60;background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:0 12px 30px rgba(20,30,60,.16);padding:5px;width:210px}
+.m-ctx div{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:7px;font-size:12px;color:var(--body)}
+.m-ctx div svg{color:var(--sec)}
+.m-ctx div.danger{color:var(--err)}
+.m-ctx div.danger svg{color:var(--err)}
+.m-ctx hr{border:0;border-top:1px solid var(--line-2);margin:4px 2px}
+.m-toast{position:absolute;right:22px;bottom:18px;background:var(--ink);color:#fff;border-radius:10px;padding:9px 14px;font-size:12px;display:flex;gap:8px;align-items:center;z-index:70}
+.m-toast svg{color:#7EE2A8}
+/* overlay / modales */
+.m-ov{position:absolute;inset:0;background:rgba(31,45,61,.38);z-index:100}
+.m-ov.ov2{z-index:200}
+.m-ov.ov3{z-index:300}
+.m-modal{position:absolute;z-index:101;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(20,30,60,.28);display:flex;flex-direction:column;overflow:hidden}
+.m-modal.z2{z-index:201}
+.m-modal.z3{z-index:301}
+.m-mh{display:flex;align-items:flex-start;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.m-mh-ic{width:38px;height:38px;border-radius:10px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:0 0 auto}
+.m-mh h4{margin:0;font-size:16px;color:var(--ink)}
+.m-mh p{margin:2px 0 0;font-size:12px;color:var(--sec)}
+.m-x{width:30px;height:30px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;color:var(--sec);background:#fff;flex:0 0 auto}
+.m-mb{padding:14px 18px;flex:1;min-height:0;overflow:hidden}
+.m-mf{padding:12px 18px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;justify-content:flex-end;font-size:12px;color:var(--sec)}
+.m-lbl{font-size:11.5px;font-weight:700;color:var(--sec);margin:0 0 5px;display:block}
+.m-inp{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:12.5px;color:var(--body);background:#fff;min-height:35px;display:flex;align-items:center;gap:6px}
+.m-inp.ph{color:var(--muted)}
+.m-inp.foc{border-color:var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.14)}
+.m-inp .cv{margin-left:auto;color:var(--muted)}
+.m-g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.m-note{font-size:11.5px;color:var(--sec)}
+/* explorador */
+.m-exp{width:1140px;height:700px}
+.m-exp .m-mb{padding:0;display:grid;grid-template-columns:250px 1fr;overflow:hidden}
+.m-exp.chat .m-mb{grid-template-columns:250px 1fr 300px}
+.m-tree{border-right:1px solid var(--line);padding:12px 10px;overflow:hidden;background:#fff}
+.m-tree-h{font-size:10.5px;font-weight:700;letter-spacing:.5px;color:var(--muted);text-transform:uppercase;margin:0 0 8px 4px}
+.m-node{display:flex;align-items:center;gap:7px;padding:6px 6px;border-radius:8px;font-size:12.5px;color:var(--ink);font-weight:600}
+.m-node .fi{width:26px;height:26px;border-radius:7px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:0 0 auto}
+.m-node .ct{margin-left:auto;font-size:10.5px;color:var(--muted);font-weight:600}
+.m-node .rv{color:var(--muted);display:inline-flex}
+.m-node.on{background:var(--brand-soft)}
+.m-node .tw{color:var(--muted);width:12px;display:inline-flex}
+.m-node.k1{padding-left:22px;font-weight:500}
+.m-node.k2{padding-left:40px;font-weight:500}
+.m-docs{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.m-docs-h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:#fff}
+.m-bc{font-size:10.5px;font-weight:700;letter-spacing:.5px;color:var(--muted);text-transform:uppercase}
+.m-bc b{color:var(--brand)}
+.m-subtabs{display:inline-flex;gap:2px;margin-left:10px}
+.m-subtabs span{font-size:11.5px;font-weight:600;color:var(--sec);padding:4px 9px;border-radius:7px}
+.m-subtabs span.on{background:var(--brand-soft);color:var(--brand)}
+.m-icob{width:30px;height:30px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;color:var(--sec);background:#fff}
+.m-docs-b{flex:1;padding:12px 14px;overflow:hidden}
+.m-docs-f{padding:10px 14px;border-top:1px solid var(--line);background:#fff}
+.m-cargar{display:flex;align-items:center;justify-content:center;gap:7px;background:var(--brand);color:#fff;border-radius:9px;padding:9px;font-weight:700;font-size:12.5px}
+.m-ro{display:flex;align-items:center;gap:8px;background:var(--warn-soft);color:#7A5214;border-radius:9px;padding:9px 11px;font-size:12px;font-weight:600}
+.m-fic{width:26px;height:26px;border-radius:6px;display:inline-grid;place-items:center;font-size:8.5px;font-weight:800;color:#fff;vertical-align:middle;margin-right:8px}
+.m-fic.pdf{background:#E5484D}.m-fic.img{background:#2F9E6E}.m-fic.xls{background:#1F8A4C}.m-fic.doc{background:#2F6FDB}.m-fic.none{background:#fff;border:1.5px dashed var(--faint);color:var(--muted)}
+.m-exp-h-r{margin-left:auto;display:flex;align-items:center;gap:8px}
+.m-role{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.m-role span{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;font-size:11.5px;font-weight:600;color:var(--sec);background:#fff}
+.m-role span.on{background:var(--brand);color:#fff}
+.m-radchip{font-family:Consolas,monospace;font-size:11px;border:1px solid var(--brand-line);color:var(--brand);background:var(--brand-soft);border-radius:7px;padding:4px 8px;font-weight:700}
+.m-chat{border-left:1px solid var(--line);display:flex;flex-direction:column;background:#fff;min-width:0}
+.m-chat-h{display:flex;align-items:center;gap:7px;padding:11px 12px;border-bottom:1px solid var(--line);font-weight:700;font-size:12.5px;color:var(--ink)}
+.m-chat-h em{font-style:normal;font-size:10px;background:var(--brand-soft);color:var(--brand);border-radius:5px;padding:1px 6px;margin-left:auto}
+.m-chat-b{flex:1;padding:12px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.m-msg{display:flex;gap:8px;font-size:12px}
+.m-msg .av{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:9px;font-weight:800;flex:0 0 auto}
+.m-msg .bb{border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--body);background:#fff;box-shadow:0 2px 6px rgba(20,30,60,.05)}
+.m-msg .bb ul{margin:4px 0 0;padding-left:16px}
+.m-msg .who{font-size:10.5px;color:var(--brand);font-weight:700;margin-bottom:2px}
+.m-msg.me{justify-content:flex-end}
+.m-msg.me .bb{background:var(--brand);color:#fff;border-color:var(--brand)}
+.m-quick{padding:8px 12px;border-top:1px solid var(--line-2)}
+.m-quick .t{font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
+.m-chip{display:inline-block;border:1px solid var(--brand-line);background:var(--brand-soft);color:var(--brand);border-radius:99px;padding:4px 10px;font-size:11px;font-weight:600;margin:0 4px 5px 0}
+.m-chat-in{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--line)}
+.m-chat-in .m-inp{flex:1}
+/* visor */
+.m-visor{width:1000px;height:640px}
+.m-visor .m-mb{padding:0;display:grid;grid-template-columns:1fr 330px}
+.m-pv{background:#525B66;display:flex;align-items:flex-start;justify-content:center;padding:22px;overflow:hidden}
+.m-paper{width:380px;height:540px;background:#fff;border-radius:3px;box-shadow:0 6px 18px rgba(0,0,0,.3);padding:34px 30px;font-size:9px;color:#555}
+.m-paper h5{margin:0 0 4px;font-size:12px;color:#222;text-align:center}
+.m-paper .c{text-align:center;color:#777;margin-bottom:14px}
+.m-paper i{display:block;height:6px;background:#E4E7EC;border-radius:3px;margin:7px 0}
+.m-paper .photo{height:190px;border-radius:6px;background:linear-gradient(160deg,#9DB4C8,#6E8296 60%,#56697C);margin-bottom:10px}
+.m-vside{padding:14px 16px;overflow:hidden;border-left:1px solid var(--line)}
+.m-vside h5{margin:0 0 8px;font-size:12px;color:var(--ink)}
+.m-kv{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;font-size:11.5px;margin-bottom:12px}
+.m-kv span{display:block;color:var(--muted);font-size:10.5px}
+.m-kv b{color:var(--ink);font-weight:600}
+.m-ver{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:7px 9px;font-size:11.5px;margin-bottom:6px}
+.m-ver.on{border-color:var(--brand);background:var(--brand-soft-2)}
+.m-ver .n{width:28px;height:22px;border-radius:6px;background:var(--line-2);display:grid;place-items:center;font-weight:700;font-size:10.5px;color:var(--sec)}
+.m-ver.on .n{background:var(--brand);color:#fff}
+.m-ver em{font-style:normal;font-size:9.5px;font-weight:800;color:var(--ok);background:var(--ok-soft);border-radius:5px;padding:1px 5px;margin-left:auto}
+/* ficha de modulo */
+.m-ficha{width:880px;height:640px}
+.m-ftabs{display:flex;gap:2px;padding:0 18px;border-bottom:1px solid var(--line)}
+.m-ftabs span{padding:10px 12px;font-size:12.5px;font-weight:600;color:var(--sec);border-bottom:2px solid transparent;display:inline-flex;gap:6px;align-items:center}
+.m-ftabs span.on{color:var(--brand);border-bottom-color:var(--brand)}
+.m-ftabs .bd{font-size:10px;background:var(--brand);color:#fff;border-radius:99px;padding:0 6px;font-weight:700}
+.m-fld{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.m-desc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--body);background:var(--head)}
+/* tarjeta expediente */
+.m-xc{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.m-xc-h{display:flex;align-items:center;gap:12px;padding:14px 16px;background:linear-gradient(180deg,var(--brand-soft-2),#fff)}
+.m-xc-ic{width:40px;height:40px;border-radius:11px;background:var(--brand);color:#fff;display:grid;place-items:center}
+.m-xc-t{font-weight:700;font-size:14.5px;color:var(--ink)}
+.m-xc-s{font-size:11.5px;color:var(--sec)}
+.m-xc-h .m-btn{margin-left:auto}
+.m-xc-fs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:12px 16px 16px}
+.m-xf{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.m-xf .fi{width:30px;height:30px;border-radius:8px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:0 0 auto}
+.m-xf .nm{font-weight:600;font-size:12.5px;color:var(--ink)}
+.m-xf .pm{font-size:10.5px;display:inline-flex;gap:4px;align-items:center;margin-top:1px}
+.m-xf .pm.rw{color:var(--ok)} .m-xf .pm.ro{color:var(--info)} .m-xf .pm.int{color:var(--muted)}
+.m-xf .ct{margin-left:auto;font-size:11px;font-weight:700;color:var(--sec)}
+.m-xf.hot{border-color:var(--brand);background:var(--brand-soft-2)}
+/* configurar folders */
+.m-cfg{width:1020px;height:620px}
+.m-cfg .m-mb{padding:0;display:flex;flex-direction:column}
+.m-cfg-tabs{display:flex;gap:4px;padding:8px 18px 0;border-bottom:1px solid var(--line)}
+.m-cfg-tabs span{padding:8px 10px;font-size:12px;font-weight:600;color:var(--sec);border-bottom:2px solid transparent;display:inline-flex;gap:6px;align-items:center}
+.m-cfg-tabs span.on{color:var(--brand);border-bottom-color:var(--brand)}
+.m-cfg-b{flex:1;display:grid;grid-template-columns:260px 1fr;min-height:0}
+.m-cfg-b.three{grid-template-columns:250px 1fr 300px}
+.m-col{padding:12px 14px;border-right:1px solid var(--line);overflow:hidden}
+.m-col:last-child{border-right:0}
+.m-col-h{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:8px}
+.m-mod{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:7px;display:flex;gap:9px;align-items:center}
+.m-mod .fi{width:28px;height:28px;border-radius:8px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center}
+.m-mod b{display:block;font-size:12.5px;color:var(--ink)}
+.m-mod small{font-size:10.5px;color:var(--muted)}
+.m-mod.on{border-color:var(--brand);background:var(--brand-soft-2)}
+.m-pl{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.m-pl .ar{display:flex;gap:2px;color:var(--faint)}
+.m-pl .ar span{width:20px;height:20px;border:1px solid var(--line);border-radius:5px;display:grid;place-items:center;font-size:9px}
+.m-pl .pic{width:22px;display:grid;place-items:center}
+.m-pl .pic.rw{color:var(--ok)}.m-pl .pic.ro{color:var(--warn)}.m-pl .pic.int{color:var(--muted)}
+.m-pl .m-inp{flex:1}
+.m-pl .sel{width:130px}
+.m-pl .tr{color:var(--muted)}
+.m-pl.new .m-inp{border-style:dashed}
+.m-pl.added .m-inp{border-color:var(--brand);background:var(--brand-soft-2)}
+.m-docrow{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:7px 9px;margin-bottom:6px;font-size:12px}
+.m-docrow .ob{margin-left:auto;font-size:10px;font-weight:700;border-radius:5px;padding:1px 6px;background:var(--line-2);color:var(--sec)}
+.m-docrow .ob.on{background:var(--err-soft);color:var(--err)}
+.m-docrow.on{border-color:var(--brand);background:var(--brand-soft-2)}
+.m-meta{border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-bottom:6px;font-size:12px}
+.m-meta b{color:var(--ink)}
+.m-meta small{display:block;color:var(--muted);font-size:10.5px}
+.m-meta.added{border-color:var(--brand);background:var(--brand-soft-2)}
+/* permisos */
+.m-perm{width:560px}
+.m-ptabs{display:flex;gap:4px;padding:0 18px;border-bottom:1px solid var(--line)}
+.m-ptabs span{padding:9px 10px;font-size:12px;font-weight:600;color:var(--sec);border-bottom:2px solid transparent;display:inline-flex;gap:6px;align-items:center}
+.m-ptabs span.on{color:var(--brand);border-bottom-color:var(--brand)}
+.m-rule{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:7px 9px;margin-bottom:6px;font-size:12px}
+.m-rule .who{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--ink)}
+.m-rule .kind{font-size:10px;color:var(--muted);font-weight:600}
+.m-rule .lv{margin-left:auto}
+.m-rule.her{background:var(--head);color:var(--sec)}
+.m-sec-t{font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--brand);margin:12px 0 6px}
+.m-addrow{display:flex;gap:8px;align-items:center}
+.m-addrow .m-inp:first-child{flex:1}
+.m-legend{font-size:11px;color:var(--sec);margin-top:10px;line-height:1.55}
+/* listas de modulos */
+.m-list-row{display:flex;align-items:center;gap:6px}
+.m-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.m-up{display:flex;align-items:center;gap:12px;border:2px dashed var(--brand-line);background:var(--brand-soft-2);border-radius:12px;padding:16px;color:var(--sec);font-size:12px}
+.m-up .fi{width:40px;height:40px;border-radius:10px;background:#fff;color:var(--brand);display:grid;place-items:center}
+.m-up.has{border-style:solid;border-color:var(--brand)}
+
+@media (max-width:980px){
+  .app{grid-template-columns:1fr;height:auto}
+  .guide{border-right:0;border-bottom:1px solid var(--panel-line);max-height:none}
+  .g-body{max-height:none}
+  .step:not(.cur){display:none}
+  .viewer{padding:12px 16px 20px}
+  .v-hint{display:none}
+  .h-how{grid-template-columns:1fr}
+  .rules-grid{grid-template-columns:1fr}
+}
+/* ===== PQRSD ===== */
+.k-board{display:flex;gap:10px;align-items:flex-start}
+.k-col{flex:1 1 0;min-width:0;background:#EEF2F7;border-radius:12px;padding:9px}
+.k-h{display:flex;align-items:center;gap:6px;font-weight:700;font-size:12px;color:var(--ink);margin-bottom:8px}
+.k-h .dot{width:8px;height:8px;border-radius:50%}
+.k-h .n{margin-left:auto;font-size:11px;color:var(--muted);font-weight:600}
+.k-card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 9px;margin-bottom:7px;font-size:11px}
+.k-card.tut{border-left:3px solid var(--err)}
+.k-card.nuevo{background:var(--brand-soft-2);box-shadow:inset 3px 0 0 var(--brand)}
+.k-rad{font-family:Consolas,monospace;font-size:9.5px;color:var(--sec);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.k-cat{font-size:10.5px;color:var(--sec)}
+.k-res{color:var(--ink);font-size:11.5px;line-height:1.35;margin-bottom:6px}
+.k-foot{justify-content:space-between;color:var(--sec);font-size:10.5px}
+.k-d{font-weight:700;color:var(--ink)}
+.k-d.bad{color:var(--err)}
+.k-flag{margin-top:5px;font-size:10px;font-weight:700;color:var(--err)}
+.k-resp{margin-top:5px;font-size:10px;color:var(--brand);display:flex;gap:4px;align-items:center}
+.k-add{font-size:11px;color:var(--brand);font-weight:600;text-align:center;padding:5px;border:1px dashed var(--brand-line);border-radius:8px}
+.sem{font-size:9px;font-weight:800;border-radius:5px;padding:1px 6px;letter-spacing:.3px;white-space:nowrap}
+.sem.v{background:var(--ok-soft);color:var(--ok)}.sem.a{background:var(--warn-soft);color:var(--warn)}.sem.r{background:var(--err-soft);color:var(--err)}.sem.n{background:#1F2D3D;color:#fff}.sem.t{background:var(--err);color:#fff}
+.p-dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.p-dot.v{background:var(--ok)}.p-dot.a{background:#E6A23C}.p-dot.r{background:var(--err)}.p-dot.n{background:#1F2D3D}.p-dot.t{background:var(--err)}
+.p-tabs2{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.p-tabs2 span{padding:6px 2px;font-size:12.5px;font-weight:600;color:var(--sec);border-bottom:2px solid transparent}
+.p-tabs2 span.on{color:var(--brand);border-bottom-color:var(--brand)}
+.p-badge{background:var(--brand);color:#fff;border-radius:99px;padding:0 6px;font-size:10px}
+.p-tbl td{font-size:11.5px}
+.p-chk{width:15px;height:15px;border:1.5px solid var(--faint);border-radius:4px;display:inline-grid;place-items:center;flex:0 0 auto;background:#fff}
+.p-chk.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.p-selbar{display:flex;align-items:center;gap:10px;background:var(--brand-soft);border:1px solid var(--brand-line);border-radius:10px;padding:7px 12px;margin-bottom:8px;font-size:12px;font-weight:600;color:var(--brand)}
+.p-cal-g{display:grid;grid-template-columns:repeat(7,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.p-cal-dh{font-size:10px;font-weight:700;color:var(--muted);padding:6px 8px;background:var(--head);border-bottom:1px solid var(--line)}
+.p-cal-d{height:86px;border-right:1px solid var(--line-2);border-bottom:1px solid var(--line-2);padding:5px 6px;font-size:11px;color:var(--sec)}
+.p-cal-d.out{background:var(--head)}
+.p-cal-d.hoy span{background:var(--brand);color:#fff;border-radius:99px;padding:1px 6px}
+.p-cal-e{display:block;margin-top:5px;font-size:9.5px;padding:3px 5px}
+.p-area{align-items:flex-start;min-height:62px;position:relative;padding-right:36px;line-height:1.45}
+.p-mic{position:absolute;right:8px;bottom:8px;width:26px;height:26px;border-radius:50%;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center}
+.p-mic.rec{background:var(--err);color:#fff;box-shadow:0 0 0 5px rgba(214,69,69,.18)}
+.p-ia{border:1px solid var(--brand-line);background:var(--brand-soft-2);border-radius:10px;padding:10px 12px;margin-top:8px}
+.p-ia-h{display:flex;gap:6px;align-items:center;font-weight:700;color:var(--brand);font-size:12px;margin-bottom:5px}
+.p-ia-t{font-size:12.5px;color:var(--ink);margin-bottom:8px}
+.p-dd{position:absolute;z-index:80;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(20,30,60,.16);padding:5px;width:260px}
+.p-dd div{display:flex;gap:8px;align-items:center;padding:7px 9px;border-radius:7px;font-size:12px;color:var(--body)}
+.p-dd div small{margin-left:auto;color:var(--muted);font-size:10.5px}
+.p-dd div.on{background:var(--brand-soft)}
+.p-dd .p-dd-h{font-size:10.5px;color:var(--muted);font-weight:700}
+.p-pub{height:100%;background:linear-gradient(180deg,#F4F1FE,#F5F8FA 40%);overflow:hidden;padding-bottom:20px}
+.p-pub-top{background:#fff;border-bottom:1px solid var(--line);text-align:center;padding:10px;font-weight:800;color:var(--brand);letter-spacing:.5px}
+.p-pub-logo{width:52px;height:52px;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(20,30,60,.12);display:grid;place-items:center;margin:14px auto 6px;color:var(--brand)}
+.p-pub h2{text-align:center;margin:0;font-size:20px;color:var(--ink)}
+.p-pub-card{width:640px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:0 6px 20px rgba(20,30,60,.06)}
+.p-mail{display:grid;grid-template-columns:280px 1fr;gap:12px;height:560px}
+.p-mail-l{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.p-mail-i{padding:10px 12px;border-bottom:1px solid var(--line-2);font-size:11.5px;display:grid;grid-template-columns:1fr auto;gap:3px}
+.p-mail-i b{color:var(--ink)} .p-mail-i>span:first-of-type{color:var(--muted);font-size:10.5px}
+.p-mail-i div{grid-column:span 2;color:var(--sec)} .p-mail-i .m-pill{justify-self:start}
+.p-mail-i.on{background:var(--brand-soft-2);box-shadow:inset 3px 0 0 var(--brand)}
+.p-mail-r{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:hidden}
+.p-mailpq{border:1px solid var(--brand-line);background:var(--brand-soft-2);border-radius:12px;padding:12px 14px}
+.p-mailpq.ok{border-color:#BFE8D0;background:var(--ok-soft)}
+.p-ia-line{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--brand);font-weight:600;margin:8px 0}
+.p-ficha{width:1120px;height:710px}
+.p-body{display:grid;grid-template-columns:1fr 340px;height:100%}
+.p-left{padding:12px 14px;overflow:hidden;background:var(--bg)}
+.p-box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:10px}
+.p-kl{display:block;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--muted);margin-bottom:5px}
+.p-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;font-size:12px;color:var(--ink)}
+.p-resp{display:inline-flex;align-items:center;gap:7px;background:var(--brand-soft);color:var(--brand);border-radius:99px;padding:4px 10px 4px 4px;font-weight:600;font-size:12px}
+.p-resp i{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-style:normal;font-size:9px}
+.p-flag{margin-top:8px;background:var(--err-soft);color:var(--err);border-radius:8px;padding:6px 9px;font-size:11.5px;font-weight:700;display:flex;gap:6px;align-items:center}
+.p-contact{display:flex;gap:9px;align-items:center;font-size:12px}
+.p-contact>i{width:30px;height:30px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:700}
+.p-sla{font-size:19px;font-weight:800}
+.p-sla.a{color:var(--warn)}.p-sla.r{color:var(--err)}.p-sla.v{color:var(--ok)}
+.p-bar{height:7px;border-radius:9px;background:var(--line-2);overflow:hidden;margin:8px 0 6px}
+.p-bar i{display:block;height:100%}
+.p-inl{border:1px solid var(--brand-line);background:var(--brand-soft-2);border-radius:10px;padding:10px 12px;margin-top:10px}
+.p-cierre{border-color:var(--brand-line)}
+.p-act{border-left:1px solid var(--line);display:flex;flex-direction:column;background:#fff;min-height:0}
+.p-act-b{flex:1;padding:10px 12px;display:flex;flex-direction:column;gap:9px;overflow:hidden}
+.p-sys{align-self:center;font-size:10.5px;color:var(--muted);background:var(--line-2);border-radius:99px;padding:3px 10px}
+.p-rcards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.p-rcard{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12px;background:#fff}
+.p-tk{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.p-tk-c{background:#EEF2F7;border-radius:10px;padding:8px}
+.p-tl{border-left:2px solid var(--line);margin:8px 0 0 6px;padding-left:16px}
+.p-tl-i{position:relative;margin-bottom:14px;font-size:12px}
+.p-tl-i::before{content:"";position:absolute;left:-23px;top:3px;width:10px;height:10px;border-radius:50%;background:var(--brand);border:2px solid #fff}
+.p-tl-i.al::before{background:var(--warn)}
+.p-tl-i b{color:var(--ink)}
+.p-ed{width:1150px;height:700px}
+.p-ed-b{padding:0;display:grid;grid-template-columns:250px 1fr 270px}
+.p-ed-l,.p-ed-r{padding:12px 14px;overflow:hidden}
+.p-ed-l{border-right:1px solid var(--line)}
+.p-ed-r{border-left:1px solid var(--line);background:var(--head)}
+.p-ed-c{padding:12px 14px;overflow:hidden;display:flex;flex-direction:column}
+.p-para{border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:11.5px;background:#fff}
+.p-tg{display:flex;gap:6px;align-items:center;margin-top:7px;color:var(--sec);font-size:11px}
+.p-tb{border:1px solid var(--line);border-radius:9px 9px 0 0;padding:6px 10px;font-size:11px;color:var(--sec);background:var(--head)}
+.p-paper-w{flex:1;background:#E9EDF2;border:1px solid var(--line);border-top:0;padding:14px;overflow:hidden}
+.p-letter{background:#fff;padding:20px 26px;font-family:Georgia,serif;font-size:11.5px;line-height:1.55;color:#333;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.p-ph{color:var(--faint)}
+.p-pl{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px;font-size:11.5px}
+.p-pl.on{border-color:var(--brand);box-shadow:0 0 0 2px rgba(109,79,227,.15)}
+.p-pl-th{height:34px;margin-bottom:6px;overflow:hidden}
+.p-pl-th i{display:block;height:4px;background:var(--line);border-radius:2px;margin:3px 0}
+.p-memb{background:linear-gradient(90deg,#5A3DD0,#8C74F0);color:#fff;padding:14px 22px;display:flex;align-items:center;gap:8px;font-size:12px}
+.p-memb span{margin-left:auto;font-size:9px;opacity:.85}
+.p-memb-f{border-top:2px solid var(--brand);margin:0 22px;padding:8px 0;font-size:8.5px;color:#888;text-align:center}
+.p-sent{background:var(--ok-soft);color:var(--ok);border-radius:9px;padding:10px 12px;font-weight:700;font-size:12px;display:flex;gap:7px;align-items:center}
+.p-grp{display:inline-flex;gap:6px}
+.p-grp span{border:1px solid var(--line);border-radius:9px;padding:7px 12px;font-size:12px;font-weight:600;color:var(--sec)}
+.p-grp span.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.p-sw{width:22px;height:22px;border-radius:6px;flex:0 0 auto}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="guide">
+    <div class="g-brand"><div class="g-logo">P</div><div><b>Manual interactivo · PQRSD</b><span>PROPIA · Peticiones, quejas y reclamos</span></div></div>
+    <div class="g-body" id="gbody"></div>
+    <div class="g-nav" id="gnav"></div>
+  </aside>
+  <section class="viewer" id="viewer"></section>
+</div>
+
+<script>
+/* ================================================================
+   Manual interactivo del modulo PQRSD de PROPIA.
+   Cada escenario es una lista de pasos; cada paso dibuja una pantalla
+   (maqueta de la app) y resalta el elemento sobre el que se actua.
+   ================================================================ */
+const IC = {
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  download:'<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  eyeoff:'<path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.7M6.6 6.6C4.4 8 3 12 3 12s4 6 9 6a9 9 0 0 0 4.3-1.1"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  filter:'<path d="M3 5h18M6 12h12M10 19h4"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  cols:'<path d="M3 3h7v18H3zM14 3h7v18h-7z"/>',
+  sort:'<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>',
+  chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/>',
+  check:'<path d="M5 12l5 5L20 7"/>',
+  warn:'<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
+  chev:'<path d="M6 9l6 6 6-6"/>',
+  chevr:'<path d="M9 6l6 6-6 6"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  tree:'<path d="M4 4h6v6H4zM14 14h6v6h-6zM7 10v4a3 3 0 0 0 3 3h4"/>',
+  send:'<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  users:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  restore:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
+  home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  zip:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M10 6h2M10 10h2M10 14h2v3h-2z"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/>',
+  build:'<path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M9 17h1M14 17h1"/>',
+  task:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  cpu:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  door:'<path d="M4 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M2 21h20M12 12h.01"/>',
+  hash:'<path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/>',
+  copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  spark:'<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>'
+};
+const ic = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+
+IC.mic = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
+/* ---------------- shell de la app ---------------- */
+function shell(page, act = 'pqrsd', url = '/pqrs') {
+  const ops = ['tareas','pqrsd','contratos','seguros'].includes(act);
+  const infra = act === 'correos';
+  const it = (k, label, icon, extra = '') => `<div class="m-nav ${act === k ? 'on' : ''}" data-id="nav-${k}">${ic(icon,15)}<span>${label}</span>${extra}</div>`;
+  const kid = (k, label) => `<div class="m-nav kid ${act === k ? 'on' : ''}" data-id="nav-${k}"><span>${label}</span></div>`;
+  return `<div class="m-app" data-url="${url}">
+  <nav class="m-side">
+    <div class="m-logo"><i></i><span>Prop<b>IA</b></span></div>
+    <div class="m-srch">${ic('search',13)} Buscar...</div>
+    ${it('inicio','Inicio','home')}
+    ${it('micop','Mi Copropiedad','build')}
+    ${it('asambleas','Asambleas','users')}
+    ${it('ops','Gestión Operativa','task',`<span class="cv">${ic(ops || act === 'ops' ? 'chev' : 'chevr',13)}</span>`)}
+    ${ops || act === 'ops' ? kid('tareas','Tareas') + kid('reservas','Reservas Zonas Comunes') + kid('pqrsd','PQRSD') + kid('mant','Mantenimientos') + kid('contratos','Contratos') + kid('seguros','Seguros') : ''}
+    ${it('tableros','Tableros','grid')}
+    ${it('porteria','Portería y Accesos','door')}
+    ${it('docs','Documentos','folder',`<span class="cv">${ic('chevr',13)}</span>`)}
+    ${it('reportes','Reportes e indicadores','chart')}
+    ${it('infra','Infraestructura & IA','cpu',`<span class="cv">${ic(infra ? 'chev' : 'chevr',13)}</span>`)}
+    ${infra ? kid('conv','Conversaciones') + kid('agentes','Agentes de IA') + kid('correos','Correos recibidos') : ''}
+    ${it('config','Configuración','gear')}
+  </nav>
+  <div class="m-main">
+    <div class="m-topbar">martes, 01 de diciembre de 2026
+      <div class="m-cop">${ic('build',14)} Conjunto Altos del Bosque <em>PKFVUR</em></div>
+      ${ic('bell',17)}<div class="m-av"><i>AD</i> Admin</div>
+    </div>
+    <div class="m-page">${page}</div>
+  </div>
+</div>`;
+}
+
+/* ---------------- datos de ejemplo ---------------- */
+const SEM = { v:['v','A TIEMPO'], a:['a','POR VENCER'], r:['r','POR VENCER'], n:['n','VENCIDA'], t:['t','TUTELA'] };
+const P = {
+  '0142':{ r:'PQRSD-2026-0142', tipo:'Petición', cat:'Administración', res:'Solicitud de copia del acta de la asamblea ordinaria 2025', sol:'Andrea Rojas', u:'T2-504', sem:'v', dias:'12 d', col:'recibida', vence:'17 dic 2026' },
+  '0141':{ r:'PQRSD-2026-0141', tipo:'Reclamo', cat:'Financiero', res:'Cobro doble de la cuota de administración de noviembre', sol:'Carlos Gómez', u:'T1-703', sem:'r', dias:'2 d', col:'recibida', vence:'3 dic 2026' },
+  '0138':{ r:'PQRSD-2026-0138', tipo:'Queja', cat:'Convivencia', res:'Ruido después de las 10 p. m. en el apartamento 803', sol:'Marta Ruiz', u:'T1-802', sem:'n', dias:'vencida hace 3d', col:'recibida', vence:'26 nov 2026' },
+  '0136':{ r:'PQRSD-2026-0136', tipo:'Reclamo', cat:'Mantenimiento', res:'Filtración en el techo del parqueadero sótano 2', sol:'Luis Herrera', u:'T2-204', sem:'a', dias:'4 d', col:'gestion', vence:'7 dic 2026', resp:'Jorge Pérez' },
+  '0129':{ r:'PQRSD-2026-0129', tipo:'Petición', cat:'Consejo de Administración', res:'Solicitud de documentos del consejo para revisión de un propietario', sol:'Felipe Arango', u:'T3-1001', sem:'t', dias:'5 d', col:'gestion', vence:'8 dic 2026', tutela:true },
+  '0127':{ r:'PQRSD-2026-0127', tipo:'Consulta', cat:'Zonas Comunes', res:'Horario y reglamento del salón social', sol:'Sofía Castro', u:'T3-201', sem:'v', dias:'18 d', col:'respondida', vence:'22 dic 2026' }
+};
+const COLS = [['recibida','Recibida','#94A3B8'],['gestion','En gestión','#6D4FE3'],['respondida','Respondida','#2F9BE0'],['cerrada','Cerrada','#1E9E5A'],['via','Vía interna agotada','#D64545']];
+const semPill = k => `<span class="sem ${SEM[k][0]}">${SEM[k][1]}</span>`;
+function kCard(id, p) {
+  return `<div class="k-card ${p.sem === 't' ? 'tut' : ''} ${p.nuevo ? 'nuevo' : ''}" data-id="card-${id}">
+    <div class="m-row" style="justify-content:space-between"><span class="k-rad">${p.r}</span>${semPill(p.sem)}</div>
+    <div class="m-row" style="margin:5px 0"><span class="m-pill vio">${p.tipo}</span><span class="k-cat">${p.cat}</span></div>
+    <div class="k-res">${p.res}</div>
+    <div class="m-row k-foot"><span>${p.sol} · <b>${p.u}</b></span><span class="k-d ${p.sem === 'n' ? 'bad' : ''}">${p.dias}</span></div>
+    ${p.tutela ? '<div class="k-flag">Tutela activa</div>' : ''}${p.resp ? `<div class="k-resp">${ic('user',11)} ${p.resp}</div>` : ''}
+  </div>`;
+}
+function pData(o) {
+  const d = {};
+  Object.keys(P).forEach(k => { d[k] = Object.assign({}, P[k], (o.upd || {})[k] || {}); });
+  (o.extra || []).forEach(([k, p]) => { d[k] = p; });
+  (o.quitar || []).forEach(k => delete d[k]);
+  return d;
+}
+function kanban(o) {
+  const d = pData(o);
+  return `<div class="k-board">${COLS.map(([k, n, c]) => {
+    const cards = Object.keys(d).filter(id => d[id].col === k).sort((a, b) => (d[b].nuevo ? 1 : 0) - (d[a].nuevo ? 1 : 0));
+    return `<div class="k-col" data-id="col-${k}"><div class="k-h"><i class="dot" style="background:${c}"></i>${n}<span class="n">${cards.length}</span></div>
+      ${cards.map(id => kCard(id, d[id])).join('')}${cards.length ? '' : '<div class="m-note" style="text-align:center;padding:10px 0">Sin PQRs.</div>'}<div class="k-add">+ Nueva PQRSD</div></div>`;
+  }).join('')}</div>`;
+}
+function tabla(o) {
+  const d = pData(o);
+  const ids = o.cerrados ? ['0118', '0112'] : Object.keys(d);
+  const closed = { '0118':{ r:'PQRSD-2026-0118', res:'Solicitud de paz y salvo', tipo:'Solicitud de documentos', cat:'Financiero', etapa:'Cerrada', sem:'v', sol:'Diego Mora', u:'T1-305', vence:'20 nov 2026' }, '0112':{ r:'PQRSD-2026-0112', res:'Mascota sin correa en zonas comunes', tipo:'Queja', cat:'Convivencia', etapa:'Vía interna agotada', sem:'v', sol:'Paula Ortiz', u:'T2-110', vence:'14 nov 2026' } };
+  const rowOf = id => o.cerrados ? closed[id] : Object.assign({ etapa:COLS.find(c => c[0] === d[id].col)[1] }, d[id]);
+  return `${o.selBar ? `<div class="p-selbar" data-id="selbar">${o.selBar} seleccionada(s) <span class="m-btn ${o.cerrados ? 'soft' : ''}" data-id="${o.cerrados ? 'selbar-reabrir' : 'selbar-archivar'}">${ic(o.cerrados ? 'restore' : 'archive',13)} ${o.cerrados ? 'Reabrir' : 'Archivar'} (${o.selBar})</span><span class="m-btn">Deseleccionar</span></div>` : ''}
+  <table class="m-tbl p-tbl"><thead><tr><th style="width:26px"></th><th>Radicado</th><th>Asunto</th><th>Tipo</th><th>Categoría</th><th>Etapa</th><th>Estado</th><th>Solicitante</th><th>Unidad</th><th>Vence</th></tr></thead><tbody>
+  ${ids.map(id => { const r = rowOf(id); const sel = (o.sel || []).includes(id); return `<tr data-id="row-${id}" class="${sel ? 'sel' : ''}"><td><span class="p-chk ${sel ? 'on' : ''}">${sel ? ic('check',10) : ''}</span></td><td class="nm" style="color:var(--brand)">${r.r}</td><td style="max-width:230px;overflow:hidden;text-overflow:ellipsis">${r.res}</td><td><span class="m-pill vio">${r.tipo}</span></td><td>${r.cat}</td><td><span class="m-pill gray">${r.etapa}</span></td><td>${semPill(r.sem)}</td><td>${r.sol}</td><td>${r.u}</td><td>${r.vence}</td></tr>`; }).join('')}
+  </tbody></table><div class="m-note" style="margin-top:8px">${ids.length} PQRSD</div>`;
+}
+function calendario(o) {
+  const days = []; // diciembre 2026 empieza martes
+  for (let i = 0; i < 35; i++) days.push(i - 1);
+  const ev = { 3:['0141','r'], 7:['0136','a'], 8:['0129','t'], 17:['0142','v'], 22:['0127','v'] };
+  return `<div class="p-cal"><div class="m-row" style="margin-bottom:8px"><b style="font-size:15px;color:var(--ink)">Diciembre 2026</b><span class="m-btn">Hoy</span><span class="m-sp"></span><span class="m-note">Las PQR se ubican por su fecha de vencimiento legal.</span></div>
+    <div class="p-cal-g">${['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'].map(x => `<div class="p-cal-dh">${x}</div>`).join('')}
+    ${days.map(n => { const dd = n + 1; const e = dd >= 1 && dd <= 31 ? ev[dd] : null; return `<div class="p-cal-d ${dd === 1 ? 'hoy' : ''} ${dd < 1 || dd > 31 ? 'out' : ''}">${dd >= 1 && dd <= 31 ? `<span>${dd}</span>` : ''}${e ? `<div class="p-cal-e sem ${SEM[e[1]][0]}" data-id="cal-${e[0]}">${P[e[0]].r.slice(6)}</div>` : ''}</div>`; }).join('')}</div></div>`;
+}
+function pqrPage(o = {}) {
+  const view = o.view || 'tarjetas';
+  const tab = o.tab || 'activos';
+  const body = tab === 'cerrados' ? tabla(Object.assign({ cerrados:true }, o)) : view === 'tabla' ? tabla(o) : view === 'calendario' ? calendario(o) : kanban(o);
+  const page = `
+  <div class="m-head"><div><h1 class="m-h1">PQRSD</h1><p class="m-sub">Peticiones, quejas, reclamos, sugerencias y denuncias con plazos legales (Ley 1755).</p></div>
+    <div class="m-row"><span class="m-btn" data-id="btn-configurar">${ic('gear',13)} Configurar</span><span class="m-btn" data-id="btn-compartir">${ic('link',13)} Compartir</span><span class="m-btn pri" data-id="btn-radicar">${ic('plus',13)} Radicar nueva PQRSD</span></div></div>
+  <div class="p-tabs2"><span class="${tab === 'activos' ? 'on' : ''}" data-id="tab-activos">Activos</span><span class="${tab === 'cerrados' ? 'on' : ''}" data-id="tab-cerrados">Cerrados</span></div>
+  <div class="m-tool"><span class="m-btn ${o.filtros ? 'on' : ''}" data-id="btn-filtros">${ic('filter',13)} Filtros${o.filtros ? ' <b class="p-badge">1</b>' : ''}</span><span class="m-search ${o.q ? 'typed' : ''}" data-id="buscar">${ic('search',13)} ${o.q || 'Buscar por radicado o resumen...'}</span><span class="m-sp"></span>
+    ${view === 'tabla' || tab === 'cerrados' ? `<span class="m-btn">${ic('sort',13)} Ordenar</span>` : ''}<span class="m-btn">${ic('grid',13)} Agrupar</span>${view === 'tabla' || tab === 'cerrados' ? `<span class="m-btn">${ic('cols',13)} Columnas</span><span class="m-btn" data-id="btn-descargar">${ic('download',13)}</span>` : ''}
+    <span class="m-seg"><span class="${view === 'tarjetas' && tab !== 'cerrados' ? 'on' : ''}" data-id="vista-tarjetas">${ic('grid',13)} Tarjetas</span><span class="${view === 'tabla' || tab === 'cerrados' ? 'on' : ''}" data-id="vista-tabla">${ic('list',13)} Tabla</span><span class="${view === 'calendario' ? 'on' : ''}" data-id="vista-calendario">${ic('cal',13)} Calendario</span></span></div>
+  ${body}
+  ${o.dlMenu ? `<div class="m-ctx" style="left:770px;top:118px;width:200px" data-id="menu-descargar"><div style="font-size:10.5px;color:var(--muted);font-weight:700">DESCARGAR LA VISTA</div><div data-id="dl-excel">${ic('file',14)} Excel (.xlsx)</div><div>${ic('file',14)} CSV (.csv)</div></div>` : ''}
+  ${o.filtroPop ? `<div class="m-ctx" style="left:0;top:118px;width:420px" data-id="filtro-pop"><div style="font-size:11px;color:var(--sec);display:block">Donde</div><div style="display:flex;gap:6px;padding:4px 0"><span class="m-inp" style="flex:1">Estado</span><span class="m-inp">es</span><span class="m-inp" style="flex:1">Vencida</span></div><div style="gap:14px"><b style="color:var(--brand)">+ Agregar filtro</b><span style="margin-left:auto;color:var(--sec)">Limpiar todo</span></div></div>` : ''}
+  ${o.toast ? `<div class="m-toast">${ic('check',14)} ${o.toast}</div>` : ''}`;
+  return shell(page, 'pqrsd', tab === 'cerrados' ? '/pqrs?tab=cerrados' : '/pqrs') + (o.over || '');
+}
+
+/* ---------------- modales ---------------- */
+const TIPOS = [['Petición',15],['Solicitud de documentos',10],['Consulta',30],['Queja',15],['Reclamo',15],['Sugerencia',15],['Denuncia',15],['Felicitación',5]];
+function wizard(o = {}) {
+  if (o.exito) return `<div class="m-ov"></div><div class="m-modal" style="width:460px"><div class="m-mb" style="text-align:center;padding:30px 26px">
+    <div class="done-ic" style="margin:0 auto 12px">${ic('check',26)}</div><h4 style="margin:0 0 6px;font-size:18px;color:var(--ink)">PQRSD radicada con éxito</h4>
+    <div class="m-note">Número de radicado</div><div class="m-radchip" style="display:inline-block;font-size:16px;margin:6px 0 14px" data-id="wz-numero">PQRSD-2026-0143</div>
+    <div class="m-note" style="margin-bottom:16px">El plazo legal arrancó hoy. Vence el 15 dic 2026 (10 días hábiles).</div><span class="m-btn pri" data-id="wz-listo">Listo</span></div></div>`;
+  const f = (l, v, id, ph, extra = '') => `<div><span class="m-lbl">${l}</span><div class="m-inp ${v ? '' : 'ph'} ${o.foc === id ? 'foc' : ''}" ${id ? `data-id="${id}"` : ''}>${v || ph}${extra}</div></div>`;
+  const tipo = o.tipo ? TIPOS.find(t => t[0] === o.tipo) : null;
+  return `<div class="m-ov"></div><div class="m-modal" style="width:820px;height:700px">
+    <div class="m-mh"><div class="m-mh-ic">${ic('plus',18)}</div><div><h4>Radicar nueva PQRSD</h4><p>Completa los datos y queda asignada al solicitante. El plazo legal arranca inmediatamente.</p></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
+    <div class="m-mb" style="overflow:hidden"><div class="m-g2">
+      ${f('Tipo de PQRSD', o.tipo, 'wz-tipo', '- elegir -', `<span class="cv">${ic('chev',12)}</span>`)}
+      <div><span class="m-lbl">Tiempo de respuesta (días hábiles) <span class="m-pill vio">según el tipo</span></span><div class="m-inp" style="background:var(--line-2)" data-id="wz-plazo">${tipo ? tipo[1] : '15'}</div>${tipo ? `<div class="m-note" style="margin-top:4px;color:var(--brand)">Vence aprox. 15 dic 2026 (${tipo[1]} días hábiles)</div>` : '<div class="m-note" style="margin-top:4px">El plazo lo define el tipo.</div>'}</div>
+      ${f('Categoría', o.cat, 'wz-cat', '- elegir -', `<span class="cv">${ic('chev',12)}</span>`)}
+      ${f('Propiedad relacionada (código de unidad)', o.unidad, 'wz-unidad', 'Escribe el código de la unidad (ej. 101, A-203)...')}
+      <div><span class="m-lbl">Solicitante (persona asignada a la unidad)</span><div class="m-inp ${o.sol ? '' : 'ph'}" data-id="wz-sol">${o.sol || (o.unidad ? '- El radicador serás tú -' : 'Elige primero la unidad')}<span class="cv">${ic('chev',12)}</span></div>
+        ${o.solMenu ? `<div class="p-dd"><div class="p-dd-h">Personas de la unidad T2-504</div><div class="on" data-id="sol-andrea">${ic('user',13)} Andrea Rojas <small>Propietaria</small></div><div>${ic('user',13)} Mateo Rojas <small>Residente</small></div></div>` : ''}</div><div></div>
+    </div>
+    <div style="margin-top:10px">${f('Asunto', o.asunto, 'wz-asunto', 'Resumen del caso')}</div>
+    <div style="margin-top:10px"><span class="m-lbl">Descripción <span style="color:${o.desc ? 'var(--ok)' : 'var(--warn)'};float:right">${o.desc ? 'mínimo 20 caracteres · listo' : 'mínimo 20 caracteres'}</span></span>
+      <div class="m-inp p-area ${o.desc ? '' : 'ph'} ${o.dictando ? 'foc' : ''}" data-id="wz-desc">${o.desc || 'Detalle de la petición, queja o reclamo... (puedes dictarla con el micrófono)'}<span class="p-mic ${o.dictando ? 'rec' : ''}" data-id="wz-mic">${ic('mic',14)}</span></div>
+      ${o.mejorar ? `<div class="p-ia" data-id="ia-box"><div class="p-ia-h">${ic('spark',14)} Propuesta del corrector</div><div class="p-ia-t">${o.mejorar}</div><div class="m-row" style="justify-content:flex-end"><span class="m-btn">Mantener el mío</span><span class="m-btn pri" data-id="ia-usar">Usar este texto</span></div></div>` : o.desc && !o.adj ? `<div class="m-row" style="justify-content:flex-end;margin-top:6px"><span class="m-btn soft" data-id="btn-mejorar">${ic('spark',13)} Mejorar redacción con IA</span></div>` : ''}
+    </div>
+    ${o.mejorar ? '' : `<div style="margin-top:10px"><span class="m-lbl">Adjuntos (documentos o imágenes)</span><div class="m-up ${o.adj ? 'has' : ''}" data-id="wz-adj" style="padding:10px"><span class="fi">${ic(o.adj ? 'file' : 'upload',16)}</span><div>${o.adj ? `<b style="color:var(--ink)">${o.adj}</b>` : '<b style="color:var(--ink)">Arrastra aquí tus archivos</b>'}<br>JPG, PNG, MP4, PDF o DOCX · máximo 5 archivos · hasta 25 MB c/u</div></div></div>`}
+    </div>
+    <div class="m-mf"><span class="m-btn">Cancelar</span><span class="m-btn pri" data-id="wz-radicar">${ic('check',13)} Radicar PQRSD</span></div></div>`;
+}
+function compartir() {
+  return `<div class="m-ov"></div><div class="m-modal" style="width:620px"><div class="m-mh"><div><h4>Compartir formulario de radicación</h4></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
+  <div class="m-mb"><p class="m-note" style="font-size:12.5px;margin:0 0 12px">Cualquier persona con este enlace puede radicar una PQRSD para tu copropiedad, sin necesidad de iniciar sesión. Por seguridad, el formulario no permite buscar unidades: el solicitante escribe su unidad exacta y su identificación.</p>
+  <span class="m-lbl">ENLACE PÚBLICO</span><div class="m-row"><div class="m-inp" style="flex:1">https://app.propia-ad.com/pqr/6d93d9fa-…-51e1139c408f</div><span class="m-btn pri" data-id="share-copiar">${ic('copy',13)} Copiar</span></div>
+  <span class="m-lbl" style="margin-top:12px">INSERTAR EN UN SITIO WEB (IFRAME)</span><div class="m-row"><div class="m-inp" style="flex:1;font-family:Consolas;font-size:11px;color:var(--sec)">&lt;iframe src="https://app.propia-ad.com/pqr/6d93…" width="100%" height="860"&gt;&lt;/iframe&gt;</div><span class="m-btn pri">Copiar</span></div>
+  <span class="m-lbl" style="margin-top:12px">COMPARTIR POR</span><div class="m-row"><span class="m-btn" style="color:var(--ok)" data-id="share-wa">WhatsApp</span><span class="m-btn">Correo</span><span class="m-btn">Abrir en pestaña nueva</span></div></div></div>`;
+}
+function publicForm(o = {}) {
+  const f = (l, v, id, ph) => `<div><span class="m-lbl">${l}</span><div class="m-inp ${v ? '' : 'ph'}" ${id ? `data-id="${id}"` : ''}>${v || ph}</div></div>`;
+  const inner = o.exito ? `<div style="text-align:center;padding:40px 20px"><div class="done-ic" style="margin:0 auto 12px">${ic('check',26)}</div><h3 style="margin:0 0 6px;color:var(--ink)">Tu solicitud fue radicada</h3><div class="m-note">Guarda este número para hacerle seguimiento</div>
+     <div class="m-radchip" style="display:inline-block;font-size:17px;margin:10px 0 16px" data-id="pf-numero">PQRSD-2026-0144</div><div class="m-note" style="margin-bottom:16px">Te enviamos la confirmación a ${o.correo || 'tu correo'}. La administración tiene 15 días hábiles para responder.</div><span class="m-btn">Radicar otra solicitud</span></div>`
+  : `<div class="m-g2">${f('Tipo de solicitud *', o.tipo, 'pf-tipo', 'Selecciona...')}${f('Categoría *', o.cat, '', 'Selecciona...')}${f('Torre / Bloque', o.torre, '', 'Opcional (ej. Torre 1)')}${f('Unidad *', o.unidad, 'pf-unidad', 'Tu unidad exacta (ej. 101, A-203)')}${f('Tipo de documento *', 'Cédula de ciudadanía', '', '')}${f('Número de identificación *', o.doc, '', 'Sin puntos ni comas')}${f('Nombres *', o.nom, '', '')}${f('Apellidos', o.ape, '', '')}${f('Correo electrónico', o.correo, '', 'Para recibir respuesta')}${f('Teléfono', o.tel, '', '')}</div>
+     <div style="margin-top:10px"><span class="m-lbl">Descripción de la solicitud *</span><div class="m-inp p-area ${o.desc ? '' : 'ph'}" style="min-height:70px">${o.desc || 'Describe tu petición, queja o reclamo con el mayor detalle posible (mínimo 20 caracteres).'}<span class="p-mic">${ic('mic',14)}</span></div></div>
+     <div class="m-row" style="margin-top:12px;align-items:flex-start" data-id="pf-consent"><span class="p-chk ${o.ok ? 'on' : ''}" style="margin-top:2px">${o.ok ? ic('check',10) : ''}</span><span class="m-note" style="font-size:12px">Autorizo el tratamiento de mis datos personales conforme a la política de la copropiedad para atender esta solicitud.</span></div>
+     <div class="m-cargar" style="margin-top:12px" data-id="pf-radicar">Radicar solicitud</div><div class="m-note" style="text-align:center;margin-top:8px">Solo la administración de la copropiedad podrá ver tu solicitud.</div>`;
+  return `<div class="p-pub" data-url="/pqr/6d93d9fa-d69c-4b23-bcc9-51e1139c408f"><div class="p-pub-top">PROPIA</div><div class="p-pub-logo">${ic('build',26)}</div><h2>Conjunto Altos del Bosque</h2><div class="m-note" style="text-align:center;margin-bottom:12px">Peticiones, Quejas, Reclamos, Sugerencias y Denuncias</div><div class="p-pub-card">${inner}</div></div>`;
+}
+
+/* correos recibidos */
+function correosPage(o = {}) {
+  const mails = [['Andrés Villa', 'Cobro de intereses que no corresponden', 'PQRSD', '9:14'], ['Seguros del Valle', 'Renovación póliza áreas comunes', 'Proveedor', '8:40'], ['Laura Méndez', 'Estados financieros noviembre', 'Interno', 'ayer']];
+  const pq = o.radicado ? `<div class="p-mailpq ok" data-id="pq-block"><div class="m-row"><span class="m-pill ok">${ic('check',11)} Radicado PQRSD-2026-0145</span><span class="m-note">Radicado por la administración</span><span class="m-sp"></span><span class="m-btn pri" data-id="pq-ver">Ver en PQRSD</span></div></div>`
+    : `<div class="p-mailpq" data-id="pq-block"><div class="m-row"><span class="m-pill warn">Pendiente de radicar</span><span class="m-note">La confianza está por debajo del umbral del buzón (90 %).</span></div>
+      <div class="p-ia-line">${ic('spark',13)} Radicador de PQRSD · confianza 78 % · urgencia Media</div>
+      <div class="m-g2" style="grid-template-columns:repeat(3,1fr)" data-id="pq-form"><div><span class="m-lbl">Tipo</span><div class="m-inp">Reclamo<span class="cv">${ic('chev',12)}</span></div></div><div><span class="m-lbl">Categoría</span><div class="m-inp">Financiero<span class="cv">${ic('chev',12)}</span></div></div><div><span class="m-lbl">Unidad</span><div class="m-inp">T3-402</div></div></div>
+      <div style="margin-top:8px"><span class="m-lbl">Descripción del radicado</span><div class="m-inp p-area" style="min-height:48px">El propietario del T3-402 reclama el cobro de intereses de mora en noviembre; afirma que pagó a tiempo y adjunta el comprobante.</div></div>
+      <div class="m-row" style="justify-content:flex-end;margin-top:8px"><span class="m-btn pri" data-id="pq-radicar">Radicar PQRSD</span></div></div>`;
+  return shell(`<div class="m-head"><div><h1 class="m-h1">Correos recibidos</h1><p class="m-sub">Bandeja de los buzones de la copropiedad, clasificada por IA.</p></div></div>
+  <div class="p-mail"><div class="p-mail-l">${mails.map((m, i) => `<div class="p-mail-i ${i === 0 ? 'on' : ''}" ${i === 0 ? 'data-id="mail-0"' : ''}><b>${m[0]}</b><span>${m[3]}</span><div>${m[1]}</div><span class="m-pill ${m[2] === 'PQRSD' ? 'vio' : 'gray'}">${m[2]}</span></div>`).join('')}</div>
+  <div class="p-mail-r"><div class="m-row"><b style="font-size:15px;color:var(--ink)">Cobro de intereses que no corresponden</b><span class="m-sp"></span><span class="m-btn">Radicar como PQRSD</span></div><div class="m-note" style="margin:3px 0 10px">De: Andrés Villa &lt;andres.villa@correo.com&gt; · 1 dic 2026, 9:14 · 1 adjunto</div>
+  <div class="m-desc" style="margin-bottom:10px">Buenos días. En la factura de noviembre me cobraron $38.500 de intereses de mora, pero pagué el 5 de noviembre (adjunto comprobante). Solicito que se reverse el cobro. Andrés Villa, apartamento 402 torre 3.</div>${pq}</div></div>`, 'correos', '/correos');
+}
+
+/* ficha del PQR */
+const USERS = [['jorge','Jorge Pérez','Administrativo'],['laura','Laura Méndez','Contadora'],['admin','Admin','Administrador']];
+function pqrFicha(id, o = {}) {
+  const p = Object.assign({}, P[id], o.p || {});
+  const estado = o.estado || ({ recibida:'Recibida', gestion:'En gestión', respondida:'Respondida' })[p.col];
+  const tabs = [['detalle','Detalle'],['responder','Responder'],['tareas','Tareas'],['historial',`Historial (${o.nHist || 3})`],['documentos',`Documentos (${o.nDocs || 1})`]];
+  let body = '';
+  const tab = o.tab || 'detalle';
+  if (tab === 'detalle') body = detalle(p, o);
+  else if (tab === 'responder') body = responderTab(o);
+  else if (tab === 'tareas') body = tareasTab(o);
+  else if (tab === 'historial') body = historialTab(o);
+  else body = documentosTab(o);
+  return `<div class="m-ov"></div><div class="m-modal p-ficha">
+    <div class="m-mh"><div class="m-mh-ic">${ic('file',18)}</div><div><h4>${p.r}</h4><p>${p.tipo} · ${p.cat} · radicada ${o.radicada || '26 nov 2026'}</p></div><span class="m-sp"></span><span class="m-pill info" style="margin-right:6px">${estado.toUpperCase()}</span><span class="p-dot ${SEM[o.sem || p.sem][0]}"></span><span class="m-x" style="margin-left:8px" data-id="btn-cerrar-ficha">${ic('x',14)}</span></div>
+    <div class="m-ftabs">${tabs.map(([k, l]) => `<span class="${tab === k ? 'on' : ''}" data-id="ptab-${k}">${l}</span>`).join('')}</div>
+    <div class="m-mb" style="padding:0;overflow:hidden">${body}</div></div>`;
+}
+function detalle(p, o) {
+  const resp = o.resp !== undefined ? o.resp : p.resp;
+  const S = {
+    strip:`<div class="p-box"><div class="p-strip"><div><span class="p-kl">TIPO</span><span class="m-pill vio">${p.tipo}</span></div><div><span class="p-kl">DEPENDENCIA</span><b>${p.cat}</b></div><div><span class="p-kl">RADICADA</span><b>Hace 4 días</b></div><div><span class="p-kl">RADICADO</span><b>${o.radicada || '26 nov 2026'}</b></div>
+      <div><span class="p-kl">ESTADO OPERATIVO</span><span class="m-inp" style="min-height:30px;padding:5px 8px" data-id="det-estado">${o.estado || ({ recibida:'Recibida', gestion:'En gestión', respondida:'Respondida' })[p.col]}<span class="cv">${ic('chev',12)}</span></span></div><div><span class="p-kl">UNIDAD AFECTADA</span><b>${p.u}</b></div>
+      <div style="grid-column:span 2;position:relative"><span class="p-kl">RESPONSABLE</span><span class="${resp ? 'p-resp' : 'm-btn'}" data-id="det-resp">${resp ? `<i>${resp.split(' ').map(x => x[0]).join('')}</i> ${resp}` : '+ Asignar responsable'}</span>
+      ${o.respMenu ? `<div class="p-dd" style="top:44px"><div class="p-dd-h">Usuarios del sistema</div><div>Sin asignar</div>${USERS.map(u => `<div data-id="resp-opt-${u[0]}">${ic('user',13)} ${u[1]} <small>${u[2]}</small></div>`).join('')}</div>` : ''}</div></div>
+      ${p.tutela || o.tutelaOn ? `<div class="p-flag">${ic('warn',13)} Tutela activa desde 1 dic 2026</div>` : ''}</div>`,
+    desc:`<div class="p-box"><span class="p-kl">DESCRIPCIÓN DEL CASO</span><div style="font-size:12.5px">${o.descTxt || p.res + '. ' + (p.desc || 'El solicitante pide revisar el caso y dar respuesta dentro del plazo legal.')}</div></div>`,
+    recep:`<div class="p-box"><span class="p-kl">DATOS DE RECEPCIÓN</span><div class="m-g2"><div><span class="m-lbl">Medio de recibido</span><div class="m-inp ${o.foc === 'rec-medio' ? 'foc' : ''}" data-id="rec-medio">${o.medio || 'Sin especificar'}<span class="cv">${ic('chev',12)}</span></div></div><div><span class="m-lbl">Fecha de recibido</span><div class="m-inp" data-id="rec-fecha">${o.fechaRec || 'dd/mm/aaaa'}</div></div><div><span class="m-lbl">Seccional</span><div class="m-inp ph">Ej. Valle</div></div><div><span class="m-lbl">Administrador</span><div class="m-inp ph">Nombre del administrador</div></div></div><div class="m-note" style="margin-top:6px">Si cambias la fecha de recibido, se recalcula el plazo legal. Se guarda solo.</div></div>`,
+    contacto:`<div class="p-box"><span class="p-kl">CONTACTO HUMANO (1)</span><div class="p-contact"><i>${p.sol.split(' ').map(x => x[0]).join('')}</i><div><b>${p.sol}</b> <span class="m-pill gray">RADICADOR</span><div class="m-note">${p.sol.toLowerCase().replace(/ /g, '.').normalize('NFD').replace(/[̀-ͯ]/g, '')}@correo.com · 300 555 01${id2(p)}</div></div></div><div class="m-note" style="margin-top:6px;color:var(--brand)">Cambiar solicitante (directorio - se puede crear)</div></div>`,
+    sla:`<div class="p-box" data-id="sla-box"><span class="p-kl">PLAZO LEGAL (SLA)</span><div class="m-row"><div class="p-sla ${o.slaCls || 'a'}">${o.slaTxt || 'Quedan 4 días hábiles'}</div><span class="m-sp"></span><span class="m-btn" data-id="btn-prorroga">${ic('history',13)} Prórroga</span><span class="m-btn danger" data-id="btn-tutela">${ic('warn',13)} Tutela</span></div>
+      <div class="p-bar"><i style="width:${o.slaPct || 73}%;background:${(o.slaPct || 73) >= 80 ? 'var(--err)' : 'var(--warn)'}"></i></div><div class="m-row m-note" style="justify-content:space-between"><span>Radicada ${o.radicada || '26 nov'}</span><span>Transcurrido ${o.transc || '11 días hábiles'}</span><span>Vence <b>${o.vence || p.vence}</b></span></div>
+      ${o.prorrogaOn ? `<div class="m-pill info" style="margin-top:8px">Prórroga aplicada +10 días hábiles</div>` : ''}${o.tutelaOn ? `<div class="m-pill" style="margin-top:8px;background:var(--err);color:#fff">EN TUTELA</div>` : ''}
+      ${o.prorroga ? `<div class="p-inl"><div class="m-g2"><div><span class="m-lbl">Días hábiles a agregar</span><div class="m-inp foc">10</div></div><div><span class="m-lbl">Motivo de la prórroga *</span><div class="m-inp">Se requiere concepto técnico del contratista de impermeabilización</div></div></div><div class="m-note" style="margin:6px 0">Suma N día(s) hábil(es) al vencimiento. El motivo queda en el historial.</div><div class="m-row" style="justify-content:flex-end"><span class="m-btn">Cancelar</span><span class="m-btn pri" data-id="prorroga-aplicar">Aplicar</span></div></div>` : ''}
+      ${o.tutela ? `<div class="p-inl"><span class="m-lbl">Justificación de la tutela *</span><div class="m-inp p-area">El propietario interpuso acción de tutela por no respuesta; el juzgado dio 48 horas para responder.</div><div class="m-note" style="margin:6px 0">Marca el expediente EN TUTELA (prioridad crítica). Queda en el historial.</div><div class="m-row" style="justify-content:flex-end"><span class="m-btn">Cancelar</span><span class="m-btn pri" style="background:var(--err);border-color:var(--err)" data-id="tutela-activar">Activar tutela</span></div></div>` : ''}</div>`,
+    cierre:`<div class="p-box p-cierre" data-id="cierre-box"><span class="p-kl">LA PQRSD FUE RESPONDIDA</span><div class="m-row"><span class="m-btn pri" data-id="btn-cerrar-def">${ic('check',13)} Cerrar definitivamente</span><span class="m-btn" data-id="btn-inconf">${ic('warn',13)} Registrar inconformidad</span></div>
+      ${o.cerrarForm ? `<div class="p-inl"><span class="m-lbl">Motivo de cierre *</span><div class="m-inp ${o.motivo ? '' : 'ph'}" data-id="cierre-motivo">${o.motivo || 'Elige un motivo'}<span class="cv">${ic('chev',12)}</span></div>
+        ${o.motivoMenu ? `<div class="p-dd" style="position:relative;top:4px"><div data-id="mot-correcto">Respuesta satisfactoria <small>Cierre correcto</small></div><div>Sin respuesta del solicitante <small>Cierre correcto</small></div><div>Comité sin acuerdo <small>Vía interna agotada</small></div><div>Desistimiento <small>Pérdida</small></div></div>` : ''}
+        <span class="m-lbl" style="margin-top:8px">Respuesta definitiva *</span><div class="m-inp p-area ${o.defTxt ? '' : 'ph'}" data-id="cierre-def">${o.defTxt || 'Resumen de la respuesta final al solicitante'}</div><div class="m-row" style="justify-content:flex-end;margin-top:8px"><span class="m-btn">Cancelar</span><span class="m-btn pri" data-id="btn-cerrar-exp">Cerrar expediente</span></div></div>` : ''}</div>`
+  };
+  const order = o.secciones || ['strip', 'desc', 'recep', 'contacto', 'sla'];
+  const msgs = o.msgs || [{ who:'Sistema', t:`Expediente radicado: ${p.r}`, sys:true }];
+  return `<div class="p-body"><div class="p-left">${order.map(k => S[k]).join('')}</div>
+    <div class="p-act"><div class="p-kl" style="padding:12px 14px 0">ACTIVIDAD</div><div class="p-act-b">${msgs.map((m, i) => m.sys ? `<div class="p-sys">${m.t}</div>` : `<div class="m-msg ${m.me ? 'me' : ''}" ${i === msgs.length - 1 ? 'data-id="act-last"' : ''}>${m.me ? '' : '<span class="av">AD</span>'}<div>${m.me ? '' : `<div class="who">${m.who}</div>`}<div class="bb">${m.t}</div></div></div>`).join('')}</div>
+    ${o.mention ? `<div class="p-dd" style="position:relative;margin:0 12px 6px"><div class="p-dd-h">Mencionar</div><div class="on">${ic('user',13)} Jorge Pérez <small>Administrativo</small></div><div>${ic('user',13)} Laura Méndez <small>Contadora</small></div></div>` : ''}
+    <div class="m-quick"><div class="t">Respuesta rápida</div>${['Gracias, lo reviso', 'En proceso', 'Agendo visita', 'Resuelto'].map(x => `<span class="m-chip">${x}</span>`).join('')}</div>
+    <div class="m-chat-in"><span class="m-inp ${o.typing ? 'foc' : 'ph'}" data-id="act-input">${o.typing || 'Escribe un comentario o @menciona...'}</span><span class="m-btn pri" data-id="act-send">${ic('send',13)}</span></div></div></div>`;
+}
+function id2(p) { return p.r.slice(-2); }
+function responderTab(o) {
+  const resps = o.resps || [];
+  return `<div style="padding:16px 18px"><div class="p-box"><div class="m-row"><div><span class="p-kl">RESPUESTAS AL SOLICITANTE</span><div class="m-note">Redacta con un editor enriquecido; al guardar queda como tarjeta con su trazabilidad (autor y fecha) y puedes adjuntarle archivos.</div></div><span class="m-sp"></span><span class="m-btn pri" data-id="btn-nueva-resp">+ Nueva respuesta</span></div>
+  ${resps.length ? `<div class="p-rcards">${resps.map(r => `<div class="p-rcard" data-id="${r.id || ''}"><div class="m-row"><b>${r.asunto}</b><span class="m-sp"></span><span class="m-pill ${r.est === 'Enviada' ? 'ok' : 'warn'}">${r.est}</span></div><div class="m-note" style="margin:4px 0">${r.ext}</div><div class="m-row m-note"><span>Admin · 1 dic 2026 · v${r.v || 1}</span><span class="m-sp"></span><span>Archivar</span></div></div>`).join('')}</div>` : '<div class="m-note" style="margin-top:10px">Aún no hay respuestas activas. Crea la primera con "+ Nueva respuesta".</div>'}</div></div>`;
+}
+function tareasTab(o) {
+  const cols = ['Pendiente','En progreso','En revisión','Bloqueada','Completada','Cancelada'];
+  const t = o.tareas || [];
+  return `<div style="padding:14px 18px"><div class="m-row" style="margin-bottom:10px"><div><b style="color:var(--ink)">Tareas generadas desde PQRSD</b><div class="m-note">Se crean en el módulo Tareas con origen PQRSD y quedan ligadas a este radicado.</div></div><span class="m-sp"></span><span class="m-btn pri" data-id="btn-nueva-tarea">${ic('plus',13)} Nueva tarea</span></div>
+  ${o.composer ? `<div class="p-inl" style="margin-bottom:10px"><span class="m-lbl">Título de la tarea</span><div class="m-row"><div class="m-inp foc" style="flex:1" data-id="tarea-input">Visita técnica con el contratista de impermeabilización</div><span class="m-btn pri" data-id="tarea-crear">Crear</span></div></div>` : ''}
+  <div class="p-tk">${cols.map((c, i) => `<div class="p-tk-c"><div class="k-h">${c}<span class="n">${t.filter(x => x.c === i).length}</span></div>${t.filter(x => x.c === i).map(x => `<div class="k-card ${x.nuevo ? 'nuevo' : ''}" ${x.id ? `data-id="${x.id}"` : ''}><b style="font-size:11.5px;color:var(--ink)">${x.t}</b><div class="m-row m-note" style="margin-top:4px"><span class="m-pill gray">${x.prio || 'Normal'}</span>${x.resp || 'Sin asignar'}</div></div>`).join('')}<div class="k-add" style="font-size:10.5px">Agregar</div></div>`).join('')}</div></div>`;
+}
+function historialTab(o) {
+  const items = o.hist || [];
+  return `<div style="padding:16px 22px"><span class="p-kl">HISTORIAL</span><div class="p-tl">${items.map(h => `<div class="p-tl-i ${h.alert ? 'al' : ''}" ${h.id ? `data-id="${h.id}"` : ''}><b>${h.t}</b><div class="m-note">${h.f} · ${h.src}</div><div>${h.n}</div></div>`).join('')}</div></div>`;
+}
+function documentosTab(o) {
+  return `<div style="padding:16px 18px"><div class="p-box"><span class="p-kl">COMPARTIR SEGUIMIENTO CON EL SOLICITANTE</span><div class="m-note" style="margin-bottom:8px">Genera un enlace para que el solicitante consulte el estado, las respuestas enviadas y los documentos compartidos, sin iniciar sesión.</div>
+    ${o.link ? `<div class="m-row"><div class="m-inp" style="flex:1">https://app.propia-ad.com/pqr-seguimiento/6d93…/k7Q2mX9</div><span class="m-btn pri" data-id="btn-copiar-link">${ic('copy',13)} Copiar</span><span class="m-btn" data-id="btn-abrir-link">Abrir</span><span class="m-btn">Regenerar link</span></div>` : `<span class="m-btn pri" data-id="btn-generar-link">${ic('link',13)} Generar link</span>`}</div>
+    <div class="p-box"><div class="m-row"><div class="m-mh-ic" style="width:34px;height:34px">${ic('tree',16)}</div><div><b style="color:var(--ink)">Expediente ${P[o.pid || '0136'].r}</b><div class="m-note">Soportes del solicitante · Respuestas y oficios · Anexos internos</div></div><span class="m-sp"></span><span class="m-btn">Abrir expediente</span></div><div class="m-note" style="margin-top:6px">Los documentos del caso viven en su expediente de Documentos (ver el manual de Expedientes).</div></div></div>`;
+}
+function editor(o = {}) {
+  const PL = [['acuse','Acuse de recibo'],['peticion','Respuesta a petición'],['info','Solicitud de información adicional'],['reclamo','Respuesta a queja o reclamo'],['cierre','Cierre de PQRSD']];
+  const carta = o.carta ? `<div class="p-letter"><b>Conjunto Altos del Bosque - NIT 900.123.456-7</b><br>Calle 11 # 21-51, Medellín<br>1 de diciembre de 2026<br><br>Señor(a) <b>Luis Herrera</b><br>Unidad T2-204<br><br><b>Asunto: Respuesta al radicado PQRSD-2026-0136</b><br><br>En atención a su reclamo radicado el 26 de noviembre de 2026, nos permitimos informar lo siguiente:<br><br><span class="${o.texto ? '' : 'p-ph'}">${o.texto || '[Escriba aquí la respuesta]'}</span><br><br>Cordialmente,<br><b>Jorge Pérez</b><br>Administración</div>` : '<div class="p-letter p-ph" style="min-height:300px"></div>';
+  return `<div class="m-ov ov2"></div><div class="m-modal z2 p-ed"><div class="m-mh"><div><span class="p-kl">NUEVA RESPUESTA</span><h4>Redactar respuesta</h4></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
+  <div class="m-mb p-ed-b"><div class="p-ed-l"><span class="p-kl">PARA <span class="m-pill gray">1 contacto</span></span><div class="m-inp ph" style="margin:6px 0">${ic('search',12)} Buscar contactos...</div><div class="m-btn" style="width:100%;justify-content:center;margin-bottom:8px">+ Contacto manual</div>
+    <div class="p-para" data-id="para-card"><div class="m-row"><b>Luis Herrera</b><span class="m-sp"></span>×</div><div class="p-tg"><span class="p-chk on">${ic('check',10)}</span><span class="m-pill vio">CORREO</span> luis.herrera@correo.com</div><div class="p-tg"><span class="p-chk on">${ic('check',10)}</span><span class="m-pill ok">WHATSAPP</span> 300 555 0136</div></div></div>
+  <div class="p-ed-c"><div class="m-inp ${o.asunto ? '' : 'ph'}">${o.asunto || 'Asunto (opcional)'}</div><div class="m-row" style="margin:8px 0"><span class="p-kl">ADJUNTOS (0)</span><span class="m-btn">+ Agregar</span></div><div class="p-tb">↶ ↷ | Paragraph ▾ | Georgia ▾ | 15px ▾ | <b>B</b> <i>I</i> <u>U</u> | ≡ ≡ ≡ | • 1. | 🔗 ▦</div><div class="p-paper-w">${carta}</div></div>
+  <div class="p-ed-r"><span class="p-kl">PLANTILLAS</span><div class="m-note" style="margin:4px 0 8px">Al usar una plantilla, los datos ({unidad.numero}, {copropiedad.nombre}, {radicado.numero}...) se reemplazan por los reales. Se crean y editan en Configuración › Plantillas de documentos (categoría PQRSD).</div>
+    ${PL.map(([k, n]) => `<div class="p-pl ${o.usada === k ? 'on' : ''}"><div class="p-pl-th">${'<i></i>'.repeat(5)}</div><div class="m-row"><b>${n}</b><span class="m-sp"></span><span class="m-btn pri" style="padding:4px 9px" data-id="usar-${k}">Usar</span></div></div>`).join('')}</div></div>
+  <div class="m-mf"><span style="margin-right:auto">Se guarda como borrador con trazabilidad.</span><span class="m-btn">Cancelar</span><span class="m-btn" data-id="btn-preview">Vista previa</span><span class="m-btn pri" data-id="btn-guardar-resp">Guardar respuesta</span></div></div>`;
+}
+function vistaPrevia() {
+  return `<div class="m-ov ov3"></div><div class="m-modal z3" style="width:560px;height:690px"><div class="m-mh"><div><h4>Vista previa — documento oficial</h4><p>Así se verá el PDF con el membrete de la copropiedad.</p></div><span class="m-sp"></span><span class="m-x" data-id="prev-cerrar">${ic('x',14)}</span></div>
+  <div class="m-mb" style="background:#525B66;display:flex;justify-content:center;padding:16px"><div class="m-paper" style="width:420px;height:560px;padding:0;overflow:hidden" data-id="prev-page"><div class="p-memb">${ic('build',18)} <b>CONJUNTO ALTOS DEL BOSQUE</b><span>NIT 900.123.456-7 · Medellín</span></div><div style="padding:18px 26px;font-size:9.5px;line-height:1.55;color:#333">1 de diciembre de 2026<br><br>Señor(a) <b>Luis Herrera</b> · Unidad T2-204<br><b>Asunto: Respuesta al radicado PQRSD-2026-0136</b><br><br>En atención a su reclamo radicado el 26 de noviembre de 2026, nos permitimos informar que el 3 de diciembre el contratista hará la inspección del techo del sótano 2 y la impermeabilización quedará programada para la semana siguiente...<br>${'<i style="display:block;height:6px;background:#E4E7EC;border-radius:3px;margin:7px 0"></i>'.repeat(8)}<br>Cordialmente,<br><b>Jorge Pérez</b> · Administración</div><div class="p-memb-f">Calle 11 # 21-51 · administracion@altosdelbosque.co</div></div></div></div>`;
+}
+function respuestaGuardada(o = {}) {
+  return `<div class="m-ov ov2"></div><div class="m-modal z2" style="width:980px;height:640px"><div class="m-mh"><div class="m-mh-ic">${ic('file',18)}</div><div><h4>Respuesta al radicado PQRSD-2026-0136</h4><p>Radicado de salida: <b data-id="resp-num">RESP-2026-0088</b> · ${o.sent ? 'Enviada' : 'Borrador'}</p></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
+  <div class="m-mb" style="display:grid;grid-template-columns:1fr 330px;gap:0;padding:0"><div style="background:var(--bg);padding:16px;overflow:hidden"><div class="p-letter" style="font-size:11px">En atención a su reclamo radicado el 26 de noviembre de 2026, nos permitimos informar que el 3 de diciembre el contratista hará la inspección del techo del sótano 2 y la impermeabilización quedará programada para la semana siguiente. Mientras tanto se instaló una canaleta provisional sobre el parqueadero 214.<br><br>Cordialmente,<br><b>Jorge Pérez</b> · Administración</div></div>
+  <div style="padding:14px 16px;border-left:1px solid var(--line)"><span class="p-kl">ADJUNTOS</span><div style="margin:6px 0 12px">${o.pdf ? `<span class="m-pill vio" data-id="pdf-chip">${ic('file',11)} RESP-2026-0088.pdf · documento oficial</span>` : '<span class="m-note">Sin adjuntos</span>'}</div>
+    <span class="p-kl">HISTORIAL DE VERSIONES</span><div class="m-ver on" style="margin:6px 0 12px"><span class="n">v1</span><div><b style="font-size:11.5px">Jorge Pérez</b><div style="font-size:10.5px;color:var(--muted)">1 dic 2026 · 10:42</div></div><em>ACTUAL</em></div>
+    <span class="p-kl">ENVIAR DESDE</span><div class="m-inp" style="margin:6px 0 12px" data-id="btn-buzon">Administración Altos del Bosque<span class="cv">${ic('chev',12)}</span></div>
+    ${o.sent ? `<div class="p-sent" data-id="sent-msg">${ic('check',14)} Respuesta enviada: 1 por correo y 1 por WhatsApp.</div><div class="m-note" style="margin-top:6px">La PQRSD pasó a <b>Respondida</b>. El correo lleva el PDF; el WhatsApp, el enlace de seguimiento.</div>` : `<div style="display:grid;gap:7px"><span class="m-btn">${ic('edit',13)} Editar</span><span class="m-btn soft" data-id="btn-pdf">${ic('file',13)} Generar PDF</span><span class="m-btn pri" data-id="btn-enviar">${ic('send',13)} Enviar respuesta</span></div>`}</div></div></div>`;
+}
+function seguimientoPage(o = {}) {
+  return `<div class="p-pub" data-url="/pqr-seguimiento/6d93d9fa/k7Q2mX9"><div class="p-pub-top">PROPIA</div><div class="p-pub-logo">${ic('build',26)}</div><h2>Seguimiento de tu solicitud</h2><div class="m-note" style="text-align:center;margin-bottom:12px">Conjunto Altos del Bosque</div>
+  <div class="p-pub-card"><div class="m-row"><div><span class="p-kl">RADICADO</span><div class="m-radchip" style="display:inline-block;font-size:15px">PQRSD-2026-0136</div></div><span class="m-sp"></span><span class="m-pill info" style="font-size:12px" data-id="seg-etapa">Respondida</span></div>
+  <div class="p-strip" style="grid-template-columns:repeat(3,1fr);margin:12px 0"><div><span class="p-kl">TIPO</span><b>Reclamo</b></div><div><span class="p-kl">CATEGORÍA</span><b>Mantenimiento</b></div><div><span class="p-kl">RADICADO EL</span><b>26 nov 2026</b></div></div>
+  <span class="p-kl">TU SOLICITUD</span><div class="m-desc" style="margin:4px 0 12px">Filtración en el techo del parqueadero sótano 2. Cuando llueve cae agua sobre el parqueadero 214.</div>
+  <div data-id="seg-resp"><span class="p-kl">RESPUESTAS DE LA ADMINISTRACIÓN (1)</span><div class="p-rcard" style="margin:6px 0 12px"><div class="m-row"><b>Respuesta al radicado PQRSD-2026-0136</b><span class="m-sp"></span><span class="m-note">1 dic 2026</span></div><div class="m-note" style="margin:4px 0">En atención a su reclamo... el 3 de diciembre el contratista hará la inspección...</div><span class="m-pill vio">${ic('file',11)} RESP-2026-0088.pdf</span></div></div>
+  <span class="p-kl">DOCUMENTOS COMPARTIDOS (0)</span><div class="m-note" style="margin-top:4px">No hay documentos compartidos.</div></div><div class="m-note" style="text-align:center;margin-top:12px">Operado por A&amp;D GROUP S.A.S. · PROPIA</div></div>`;
+}
+
+/* configurar PQRSD */
+function configModal(o = {}) {
+  const g = o.g || 'flujo', s = o.s || 'columnas';
+  const subs = { flujo:[['columnas','Columnas'],['motivos','Motivos de cierre'],['tipos','Tipos de PQRSD'],['categorias','Categorías'],['tareas','Tareas']], radic:[['form','Formulario público'],['consec','Consecutivos']], resp:[['buzones','Buzones'],['wa','WhatsApp']] }[g];
+  let body = '';
+  if (s === 'columnas') body = `<div class="m-note" style="margin-bottom:8px">Columnas (etapas) del tablero. Las columnas legales manejan los plazos de ley.</div>${COLS.map(([k, n, c]) => `<div class="m-pl"><span class="ar"><span>▲</span><span>▼</span></span><span class="p-sw" style="background:${c}"></span><div class="m-inp">${n}</div><span class="m-pill vio">LEGAL</span><span class="tr">${ic('eyeoff',14)}</span></div>`).join('')}${o.colNueva ? `<div class="m-pl added"><span class="ar"><span>▲</span><span>▼</span></span><span class="p-sw" style="background:#F59E0B"></span><div class="m-inp">Revisión jurídica</div><span class="m-pill gray">PROPIA</span><span class="tr">${ic('trash',14)}</span></div>` : ''}<div class="m-row" style="margin-top:6px"><div class="m-inp ${o.colTyping ? 'foc' : 'ph'}" style="flex:1" data-id="cfg-col-input">${o.colTyping ? 'Revisión jurídica' : 'Nombre de nueva columna...'}</div><span class="m-btn ${o.colTyping ? 'pri' : ''}" data-id="cfg-col-agregar">Agregar</span></div>`;
+  else if (s === 'tipos') body = `<div class="m-note" style="margin-bottom:8px">Cada tipo define su plazo (días hábiles) y hereda una conducta legal (Ley 1755).</div><div data-id="cfg-tipos">${TIPOS.map(([n, d]) => `<div class="m-pl"><span class="p-sw" style="background:var(--brand)"></span><div class="m-inp">${n}</div><div class="m-inp" style="width:64px;justify-content:center" ${n === 'Solicitud de documentos' ? 'data-id="cfg-dias-sol"' : ''}>${d}</div><span class="m-note">días</span><div class="m-inp sel">como ${n.replace('Solicitud de documentos', 'Solicitud docs')}<span class="cv">${ic('chev',12)}</span></div><span class="m-pill gray">base</span></div>`).join('')}</div><span class="m-btn soft">${ic('plus',13)} Agregar tipo</span>`;
+  else if (s === 'motivos') body = `<div class="m-note" style="margin-bottom:8px">Al cerrar una PQRSD se elige uno de estos motivos; cada uno trae su clasificación.</div><div data-id="cfg-motivos">${[['Respuesta satisfactoria','Cierre correcto'],['Sin respuesta del solicitante','Cierre correcto'],['Comité sin acuerdo','Vía interna agotada'],['Desistimiento','Pérdida']].map(([n, c]) => `<div class="m-pl"><div class="m-inp">${n}</div><div class="m-inp sel" style="width:170px">${c}<span class="cv">${ic('chev',12)}</span></div><span class="m-btn" style="padding:4px 8px">Desactivar</span></div>`).join('')}</div><span class="m-btn soft">${ic('plus',13)} Agregar motivo</span>`;
+  else if (s === 'form') body = `<div class="m-note" style="margin-bottom:8px">Personaliza el formulario público de radicación (enlace /pqr).</div><div class="m-g2" style="margin-bottom:10px"><div><span class="m-lbl">Encabezado (instrucciones arriba del formulario)</span><div class="m-inp p-area" style="min-height:44px">Radica aquí tus solicitudes. Te responderemos dentro de los términos de ley.</div></div><div><span class="m-lbl">Pie de página</span><div class="m-inp p-area ph" style="min-height:44px">Texto al final del formulario</div></div></div>
+    <span class="m-lbl">Campos del formulario</span><div class="m-note" style="margin-bottom:6px">Ordena los campos con las flechas y usa el ojo para mostrarlos u ocultarlos. Los que tienen candado siempre se piden.</div><div data-id="cfg-form-campos">${[['Tipo de solicitud',1],['Categoría',1],['Torre / Bloque',0],['Unidad',1],['Tipo de documento',1],['Número de identificación',1],['Nombres',1],['Correo electrónico',0],['Placa del vehículo',2]].map(([n, l], i) => `<div class="m-pl" style="margin-bottom:5px"><span class="m-note" style="width:16px">${i + 1}</span><span class="ar"><span>▲</span><span>▼</span></span><div class="m-inp" style="min-height:30px;padding:5px 9px">${n}${l === 2 ? ' <span class="m-pill gray">PROPIO</span>' : ''}</div><span class="tr" style="color:${l === 1 ? 'var(--sec)' : 'var(--brand)'}">${ic(l === 1 ? 'lock' : 'eye',14)}</span></div>`).join('')}</div>`;
+  else if (s === 'consec') body = `<div class="m-note" style="margin-bottom:10px">Numeración del radicado de entrada (la PQRSD) y del radicado de salida (cada respuesta).</div><div class="m-g2" data-id="cfg-consec">${[['Radicado de la PQRSD','PQRSD','4','0146','PQRSD-2026-0146'],['Radicado de salida (respuestas)','RESP','4','0089','RESP-2026-0089']].map(([t, pre, dg, nx, ej]) => `<div class="p-box"><b style="color:var(--ink)">${t}</b><div class="m-g2" style="margin-top:8px"><div><span class="m-lbl">Prefijo</span><div class="m-inp">${pre}</div></div><div><span class="m-lbl">Dígitos</span><div class="m-inp">${dg}</div></div><div><span class="m-lbl">Siguiente número</span><div class="m-inp">${nx}</div></div><div><span class="m-lbl">Incluir año · reinicio anual</span><div class="m-inp">Sí</div></div></div><div class="m-note" style="margin-top:8px">Ejemplo: <b>${ej}</b></div></div>`).join('')}</div>`;
+  else if (s === 'buzones') body = `<div class="m-note" style="margin-bottom:10px">Buzones desde los que se envían las respuestas de PQRSD. Marca uno o varios y elige el predeterminado; al enviar una respuesta, si hay varios, se puede escoger desde cuál sale. Las cuentas se crean en Configuración › Buzones de correo.</div><div data-id="cfg-buzon">${[['Administración Altos del Bosque','administracion@altosdelbosque.co',1],['Consejo de administración','consejo@altosdelbosque.co',0]].map(([n, m, d]) => `<div class="m-rule"><span class="p-chk on">${ic('check',10)}</span><span class="who">${n}</span><span class="m-note">${m}</span>${d ? '<span class="lv m-pill vio">Predeterminado</span>' : '<span class="lv m-note">Hacer predeterminado</span>'}</div>`).join('')}</div><span class="m-btn pri" style="margin-top:6px">Guardar buzones</span>`;
+  return `<div class="m-ov"></div><div class="m-modal" style="width:900px;height:640px"><div class="m-mh"><div><h4>Configurar PQRSD</h4></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
+  <div class="m-mb" style="overflow:hidden"><div class="p-grp">${[['flujo','Flujo del PQRSD'],['radic','Radicación'],['resp','Respuestas']].map(([k, n]) => `<span class="${g === k ? 'on' : ''}" data-id="cfg-g-${k}">${n}</span>`).join('')}</div>
+  <div class="m-cfg-tabs" style="padding:8px 0 0;margin-bottom:12px">${subs.map(([k, n]) => `<span class="${s === k ? 'on' : ''}" data-id="cfg-s-${k}">${n}</span>`).join('')}</div>${body}</div></div>`;
+}
+
+/* ================================================================
+   ESCENARIOS
+   ================================================================ */
+const NUEVA143 = ['0143', { r:'PQRSD-2026-0143', tipo:'Solicitud de documentos', cat:'Administración', res:'Copia del acta de la asamblea ordinaria 2025', sol:'Andrea Rojas', u:'T2-504', sem:'v', dias:'10 d', col:'recibida', vence:'15 dic 2026', nuevo:true }];
+const NUEVA144 = ['0144', { r:'PQRSD-2026-0144', tipo:'Queja', cat:'Zonas Comunes', res:'La piscina lleva dos fines de semana cerrada sin aviso a los residentes', sol:'Valentina Gil', u:'T1-1204', sem:'v', dias:'15 d', col:'recibida', vence:'22 dic 2026', nuevo:true }];
+const DESC_DICT = 'necesito copia del acta de la asamblea del año pasado porque la pide el banco para un credito y no la encuentro en el correo';
+const DESC_IA = 'Solicito una copia del acta de la asamblea ordinaria de 2025. La requiere el banco para el estudio de un crédito y no la encuentro en mis correos.';
+const H0136 = [{ t:'Recibida', f:'26 nov 2026 08:12', src:'Manual', n:'Expediente radicado: PQRSD-2026-0136' }, { t:'Recibida → En gestión', f:'26 nov 2026 09:40', src:'Manual', n:'Jorge Pérez tomó el expediente' }];
+const MSG0136 = [{ sys:true, t:'Expediente radicado: PQRSD-2026-0136' }, { who:'Jorge Pérez', t:'Revisé el sótano: la filtración viene de la junta del tanque. Pido cotización.' }];
+
+const SC = [
+{
+  id:'bandeja', t:'Conocer la bandeja de PQRSD', roles:['Administrador','Gestor de PQRSD'],
+  obj:'Ubicar el módulo, leer el tablero por etapas y el semáforo de plazos, y usar la tabla y el calendario.',
+  learn:['El tablero muestra una columna por etapa: Recibida, En gestión, Respondida, Cerrada y Vía interna agotada.','El semáforo dice cuánto plazo legal queda: A tiempo, Por vencer, Vencida o Tutela.','La tabla permite filtrar, agrupar y descargar a Excel; el calendario ubica cada PQR en su fecha de vencimiento.'],
+  steps:[
+    { t:'Entra al módulo', d:'<p>En el menú abre <b>Gestión Operativa</b> y luego <b>PQRSD</b>.</p>', s:() => shell(`<h1 class="m-h1">Buenos días, Admin</h1><p class="m-sub">Resumen de la copropiedad</p><div class="m-cards" style="margin-top:16px;grid-template-columns:repeat(3,1fr)"><div class="m-card"><div class="m-card-t">PQRSD en gestión</div><div class="m-card-s">6 en gestión · 1 vencida</div></div><div class="m-card"><div class="m-card-t">Tareas vencidas</div><div class="m-card-s">3</div></div><div class="m-card"><div class="m-card-t">Pólizas por vencer</div><div class="m-card-s">1</div></div></div>`, 'ops', '/dashboard-ph'), hl:'nav-pqrsd', tip:'Clic en <b>PQRSD</b>.' },
+    { t:'El tablero por etapas', d:'<p>La vista <b>Tarjetas</b> tiene una columna por etapa del trámite:</p><ul><li><b>Recibida</b>: recién radicada, nadie la ha tomado.</li><li><b>En gestión</b>: tiene responsable.</li><li><b>Respondida</b>: ya se envió respuesta.</li><li><b>Cerrada</b> y <b>Vía interna agotada</b>: finales.</li></ul><p>Las tarjetas se arrastran entre columnas.</p>', s:() => pqrPage(), hl:'col-recibida', tip:'Etapa <b>Recibida</b>: 3 sin tomar.' },
+    { t:'Lee una tarjeta', d:'<p>Cada tarjeta muestra el <b>radicado</b>, el <b>semáforo</b>, el tipo y la categoría, el resumen, el solicitante con su unidad y los <b>días que quedan</b>.</p><p>Este reclamo vence en 2 días hábiles: está <b>Por vencer</b>.</p>', s:() => pqrPage(), hl:'card-0141', tip:'Quedan 2 días hábiles.' },
+    { t:'El semáforo de plazos', d:'<ul><li><b>A tiempo</b> (verde): va en menos de la mitad del plazo.</li><li><b>Por vencer</b>: consumió el 50 % (amarillo) o el 80 % (rojo).</li><li><b>Vencida</b> (negro): pasó la fecha legal.</li><li><b>Tutela</b>: tiene prioridad sobre todo.</li></ul>', s:() => pqrPage(), hl:'card-0129', tip:'<b>Tutela activa</b>: prioridad crítica.' },
+    { t:'Pasa a la vista Tabla', d:'<p>Con el selector de vistas cambia a <b>Tabla</b>.</p>', s:() => pqrPage(), hl:'vista-tabla', tip:'Clic en <b>Tabla</b>.' },
+    { t:'Filtra lo urgente', d:'<p><b>Filtros</b> arma condiciones: “Donde <b>Estado</b> es <b>Vencida</b>”. Se combinan con Y / O. También puedes buscar por radicado o resumen, ordenar, agrupar y elegir columnas.</p>', s:() => pqrPage({ view:'tabla', filtroPop:true }), hl:'filtro-pop', tip:'Filtro por estado del semáforo.' },
+    { t:'Descarga la vista', d:'<p>El botón de descarga exporta lo que ves, con los filtros aplicados, a <b>Excel</b> o <b>CSV</b>. Requiere el permiso de exportar.</p>', s:() => pqrPage({ view:'tabla', dlMenu:true }), hl:'dl-excel', tip:'<b>Excel (.xlsx)</b>' },
+    { t:'Mira el calendario', d:'<p>La vista <b>Calendario</b> ubica cada PQR en su <b>fecha de vencimiento legal</b>, con su color de semáforo. Sirve para planear la semana.</p>', s:() => pqrPage({ view:'calendario' }), hl:'cal-0141', tip:'Vence el 3 de diciembre.' }
+  ]
+},
+{
+  id:'radicar', t:'Radicar una PQRSD desde la administración', roles:['Administrador','Gestor de PQRSD'],
+  obj:'Caso: una propietaria llama a pedir copia del acta de asamblea. La administración la radica, dicta la descripción y la mejora con IA.',
+  learn:['El tipo define el plazo legal en días hábiles; se calcula solo.','Al escribir la unidad se elige el solicitante entre las personas de esa unidad.','La descripción se puede dictar y mejorar con IA antes de radicar.','Al radicar se asigna el número y el solicitante recibe la notificación.'],
+  steps:[
+    { t:'Clic en “Radicar nueva PQRSD”', d:'<p>El botón morado arriba a la derecha abre el formulario.</p>', s:() => pqrPage(), hl:'btn-radicar', tip:'Clic en <b>Radicar nueva PQRSD</b>.' },
+    { t:'Elige el tipo: el plazo sale solo', d:'<p>Elige <b>Solicitud de documentos</b>. El <b>tiempo de respuesta</b> cambia a <b>10 días hábiles</b> y se muestra la fecha aproximada de vencimiento.</p><p>Los plazos por tipo se configuran en Configurar › Tipos de PQRSD.</p>', s:() => pqrPage({ over:wizard({ tipo:'Solicitud de documentos' }) }), hl:'wz-plazo', tip:'10 días hábiles según el tipo.' },
+    { t:'Unidad y solicitante', d:'<p>Elige la categoría y escribe la unidad <b>T2-504</b>. El campo <b>Solicitante</b> muestra las personas de esa unidad: elige a <b>Andrea Rojas</b>.</p><p>Si lo dejas vacío, el radicador serás tú.</p>', s:() => pqrPage({ over:wizard({ tipo:'Solicitud de documentos', cat:'Administración', unidad:'T2-504', solMenu:true }) }), hl:'sol-andrea', tip:'Personas asignadas a la unidad.' },
+    { t:'Dicta la descripción', d:'<p>Escribe un asunto corto. En la descripción, toca el <b>micrófono</b> y dicta lo que cuenta la propietaria. Mínimo 20 caracteres.</p>', s:() => pqrPage({ over:wizard({ tipo:'Solicitud de documentos', cat:'Administración', unidad:'T2-504', sol:'Andrea Rojas', asunto:'Copia del acta de la asamblea ordinaria 2025', dictando:true }) }), hl:'wz-mic', tip:'Dictar con la voz.' },
+    { t:'Mejora la redacción', d:'<p>El texto dictado queda tal cual. Con <b>Mejorar redacción con IA</b> el corrector propone una versión clara y con ortografía.</p>', s:() => pqrPage({ over:wizard({ tipo:'Solicitud de documentos', cat:'Administración', unidad:'T2-504', sol:'Andrea Rojas', asunto:'Copia del acta de la asamblea ordinaria 2025', desc:DESC_DICT }) }), hl:'btn-mejorar', tip:'Clic en <b>Mejorar redacción con IA</b>.' },
+    { t:'Acepta la propuesta', d:'<p>Compara y elige: <b>Usar este texto</b> o <b>Mantener el mío</b>.</p>', s:() => pqrPage({ over:wizard({ tipo:'Solicitud de documentos', cat:'Administración', unidad:'T2-504', sol:'Andrea Rojas', asunto:'Copia del acta de la asamblea ordinaria 2025', desc:DESC_DICT, mejorar:DESC_IA }) }), hl:'ia-usar', tip:'Clic en <b>Usar este texto</b>.' },
+    { t:'Adjunta y radica', d:'<p>Si hay soportes, arrástralos (hasta 5 archivos de 25 MB). Luego <b>Radicar PQRSD</b>.</p>', s:() => pqrPage({ over:wizard({ tipo:'Solicitud de documentos', cat:'Administración', unidad:'T2-504', sol:'Andrea Rojas', asunto:'Copia del acta de la asamblea ordinaria 2025', desc:DESC_IA, adj:'carta-banco.pdf · 240 KB' }) }), hl:'wz-radicar', tip:'Clic en <b>Radicar PQRSD</b>.' },
+    { t:'Número de radicado', d:'<p>Queda radicada con el número <b>PQRSD-2026-0143</b>. El plazo legal arrancó hoy.</p><p>La solicitante recibe la notificación “Radicado recibido” con el número y la fecha límite.</p>', s:() => pqrPage({ over:wizard({ exito:true }) }), hl:'wz-listo', tip:'Clic en <b>Listo</b>.' },
+    { t:'Aparece en “Recibida”', d:'<p>La nueva PQRSD encabeza la columna <b>Recibida</b>, <b>A tiempo</b>, con 10 días hábiles.</p>', s:() => pqrPage({ extra:[NUEVA143], toast:'PQRSD radicada correctamente.' }), hl:'card-0143', tip:'Recién radicada.' }
+  ]
+},
+{
+  id:'publico', t:'El residente radica desde el formulario público', roles:['Residente','Administrador'],
+  obj:'Compartir el enlace público y ver cómo un residente radica una queja sin iniciar sesión.',
+  learn:['“Compartir” da un enlace público, un código para insertar en la web y atajos para WhatsApp y correo.','El residente llena el formulario sin cuenta, con su unidad e identificación.','Recibe el número al instante y la PQRSD aparece en “Recibida”.'],
+  steps:[
+    { t:'Clic en “Compartir”', d:'<p>En la cabecera de PQRSD, <b>Compartir</b> abre las opciones del formulario público.</p>', s:() => pqrPage(), hl:'btn-compartir', tip:'Clic en <b>Compartir</b>.' },
+    { t:'Copia o envía el enlace', d:'<p>Copia el <b>enlace público</b> para el grupo de WhatsApp de residentes, el correo o la cartelera con un código QR. También puedes insertar el formulario en la página web del conjunto con el código <b>iframe</b>.</p>', s:() => pqrPage({ over:compartir() }), hl:'share-copiar', tip:'Clic en <b>Copiar</b>.' },
+    { t:'El residente abre el formulario', d:'<p>El residente entra al enlace desde su celular o computador. <b>No necesita cuenta</b>. Ve el nombre y logo del conjunto.</p>', s:() => publicForm(), hl:'pf-tipo', tip:'Tipo de solicitud y categoría.' },
+    { t:'Llena sus datos', d:'<p>Escribe su unidad exacta, documento, nombre, correo (para recibir respuesta) y la descripción. Al final autoriza el tratamiento de datos.</p>', s:() => publicForm({ tipo:'Queja', cat:'Zonas Comunes', torre:'Torre 1', unidad:'1204', doc:'1036654321', nom:'Valentina', ape:'Gil', correo:'valentina.gil@correo.com', tel:'300 555 0144', desc:'La piscina lleva dos fines de semana cerrada sin aviso a los residentes. Pedimos que informen la causa y la fecha de reapertura.' }), hl:'pf-consent', tip:'Autorización de datos personales.' },
+    { t:'Radica', d:'<p>Clic en <b>Radicar solicitud</b>.</p>', s:() => publicForm({ tipo:'Queja', cat:'Zonas Comunes', torre:'Torre 1', unidad:'1204', doc:'1036654321', nom:'Valentina', ape:'Gil', correo:'valentina.gil@correo.com', tel:'300 555 0144', desc:'La piscina lleva dos fines de semana cerrada sin aviso a los residentes. Pedimos que informen la causa y la fecha de reapertura.', ok:true }), hl:'pf-radicar', tip:'Clic en <b>Radicar solicitud</b>.' },
+    { t:'Recibe su número', d:'<p>El residente ve su número de radicado al instante y le llega la confirmación.</p>', s:() => publicForm({ exito:true, correo:'valentina.gil@correo.com' }), hl:'pf-numero', tip:'PQRSD-2026-0144.' },
+    { t:'Llega al tablero', d:'<p>En la administración aparece en <b>Recibida</b>.</p><div class="step-note">Si la unidad escrita no coincide exacto con una unidad del conjunto, la descripción empieza con “[Radicado externo] Unidad indicada por el solicitante: …” para revisarla. Por seguridad, el formulario acepta máximo 5 envíos cada 10 minutos desde la misma conexión.</div>', s:() => pqrPage({ extra:[NUEVA144] }), hl:'card-0144', tip:'Radicada desde el formulario público.' }
+  ]
+},
+{
+  id:'correo', t:'Una PQRSD que llega por correo', roles:['Administrador','Gestor de PQRSD'],
+  obj:'Caso: un propietario escribe al correo del conjunto reclamando un cobro. La IA lo clasifica y la administración lo radica con un clic.',
+  learn:['Los correos de los buzones se clasifican con IA; los de tipo PQRSD traen una propuesta de radicado.','Si la confianza supera el umbral del buzón se radica solo; si no, una persona confirma.','El plazo cuenta desde la fecha del correo, y el correo original y sus adjuntos quedan en la PQRSD.'],
+  steps:[
+    { t:'Abre “Correos recibidos”', d:'<p>En <b>Infraestructura &amp; IA</b> abre <b>Correos recibidos</b>: la bandeja de los buzones de la copropiedad.</p>', s:() => correosPage(), hl:'nav-correos', tip:'Bandeja de correos.' },
+    { t:'La IA lo marcó como PQRSD', d:'<p>El correo de Andrés Villa quedó clasificado como <b>PQRSD</b>. El agente <b>Radicador de PQRSD</b> propone tipo, categoría, unidad y urgencia, con su nivel de confianza.</p><p>Como la confianza (78 %) está por debajo del umbral del buzón, queda <b>Pendiente de radicar</b>.</p>', s:() => correosPage(), hl:'pq-block', tip:'Propuesta del Radicador de PQRSD.' },
+    { t:'Revisa la propuesta', d:'<p>Corrige lo que haga falta: tipo, categoría, unidad o descripción del radicado.</p>', s:() => correosPage(), hl:'pq-form', tip:'Todo se puede editar.' },
+    { t:'Radica', d:'<p>Clic en <b>Radicar PQRSD</b>.</p>', s:() => correosPage(), hl:'pq-radicar', tip:'Clic en <b>Radicar PQRSD</b>.' },
+    { t:'Queda radicada', d:'<p>Queda <b>PQRSD-2026-0145</b> “Radicado por la administración”. Con <b>Ver en PQRSD</b> abres el caso.</p><ul><li>Medio de recibido: <b>Correo electrónico</b>.</li><li>El plazo cuenta desde la <b>fecha del correo</b>.</li><li>El correo original y el comprobante quedan adjuntos.</li><li>Si el buzón lo tiene activo, se responde un acuse en el mismo hilo.</li></ul><div class="step-note">El umbral se ajusta por buzón (Nunca, 95, 90, 80 o 70 %). Un correo que menciona un radicado existente nunca se radica solo.</div>', s:() => correosPage({ radicado:true }), hl:'pq-ver', tip:'Clic en <b>Ver en PQRSD</b>.' }
+  ]
+},
+{
+  id:'gestionar', t:'Tomar y gestionar un caso', roles:['Gestor de PQRSD','Administrador'],
+  obj:'Caso: el reclamo por cobro doble está por vencer. Se asigna a la contadora, se completan los datos de recepción y se coordina por el chat interno.',
+  learn:['Asignar responsable pasa la PQRSD a “En gestión” y avisa a esa persona.','Los datos de recepción se guardan solos; cambiar la fecha de recibido recalcula el plazo.','“Actividad” es un chat interno con @menciones; el solicitante no lo ve.'],
+  steps:[
+    { t:'Abre la PQRSD', d:'<p>Clic sobre la tarjeta <b>PQRSD-2026-0141</b> (reclamo por cobro doble, por vencer).</p>', s:() => pqrPage(), hl:'card-0141', tip:'Clic en la tarjeta.' },
+    { t:'Asigna un responsable', d:'<p>La pestaña <b>Detalle</b> muestra tipo, dependencia, fechas y estado. En <b>Responsable</b>, clic en <b>+ Asignar responsable</b>.</p>', s:() => pqrPage() + pqrFicha('0141', {}), hl:'det-resp', tip:'Clic en <b>+ Asignar responsable</b>.' },
+    { t:'Elige a la persona', d:'<p>La lista muestra los usuarios del sistema. Elige a <b>Laura Méndez</b> (contadora).</p><p>La PQRSD pasa sola de <b>Recibida</b> a <b>En gestión</b> y Laura recibe el aviso “PQR asignado”.</p>', s:() => pqrPage() + pqrFicha('0141', { respMenu:true }), hl:'resp-opt-laura', tip:'Clic en <b>Laura Méndez</b>.' },
+    { t:'Completa los datos de recepción', d:'<p>Más abajo, en <b>Datos de recepción</b>, indica el <b>Medio de recibido</b> (llamada telefónica) y la <b>Fecha de recibido</b>.</p><p>Si la fecha real es anterior al registro, el plazo se recalcula desde esa fecha. Todo se guarda solo.</p>', s:() => pqrPage() + pqrFicha('0141', { resp:'Laura Méndez', estado:'En gestión', secciones:['recep', 'contacto', 'sla'], medio:'Telefonico', fechaRec:'30/11/2026', foc:'rec-medio', slaCls:'r', slaTxt:'Quedan 2 días hábiles', slaPct:87, transc:'13 días hábiles' }), hl:'rec-medio', tip:'Se guarda solo.' },
+    { t:'Coordina por el chat interno', d:'<p>A la derecha está <b>Actividad</b>: el chat interno del caso. Escribe <b>@</b> para mencionar a alguien del equipo.</p>', s:() => pqrPage() + pqrFicha('0141', { resp:'Laura Méndez', estado:'En gestión', typing:'@Jorge confirma en el banco si el pago del T1-703 entró dos veces', mention:true }), hl:'act-input', tip:'Escribe y menciona con <b>@</b>.' },
+    { t:'Queda en la actividad', d:'<p>El comentario queda con autor y hora. Jorge recibe el aviso de la mención.</p><p>Las respuestas rápidas (“Gracias, lo reviso”, “En proceso”...) agilizan el seguimiento. <b>El solicitante no ve este chat.</b></p>', s:() => pqrPage() + pqrFicha('0141', { resp:'Laura Méndez', estado:'En gestión', msgs:[{ sys:true, t:'Expediente radicado: PQRSD-2026-0141' }, { sys:true, t:'Laura Méndez tomó el expediente' }, { who:'Laura Méndez', t:'@Jorge confirma en el banco si el pago del T1-703 entró dos veces' }] }), hl:'act-last', tip:'Comentario interno.' },
+    { t:'Mueve la etapa cuando corresponda', d:'<p>El <b>Estado operativo</b> mueve la PQRSD de etapa (igual que arrastrar la tarjeta en el tablero). Si la etapa es legal, el solicitante recibe el aviso del cambio. Las etapas finales piden un cierre formal.</p>', s:() => pqrPage() + pqrFicha('0141', { resp:'Laura Méndez', estado:'En gestión' }), hl:'det-estado', tip:'Mover a otra etapa.' }
+  ]
+},
+{
+  id:'responder', t:'Redactar y enviar la respuesta oficial', roles:['Gestor de PQRSD','Administrador'],
+  obj:'Caso: responder el reclamo por la filtración con una plantilla, generar el PDF con membrete y enviarlo por correo y WhatsApp.',
+  learn:['Cada respuesta tiene destinatarios por correo y WhatsApp, editor y plantillas con datos automáticos.','Se guarda como borrador con su radicado de salida y su historial de versiones.','“Generar PDF” crea el documento oficial con membrete; “Enviar respuesta” lo manda y pasa la PQRSD a Respondida.'],
+  steps:[
+    { t:'Ve a “Responder”', d:'<p>En la PQRSD <b>PQRSD-2026-0136</b>, abre la pestaña <b>Responder</b>.</p>', s:() => pqrPage() + pqrFicha('0136', { msgs:MSG0136 }), hl:'ptab-responder', tip:'Clic en <b>Responder</b>.' },
+    { t:'Nueva respuesta', d:'<p>Clic en <b>+ Nueva respuesta</b>.</p>', s:() => pqrPage() + pqrFicha('0136', { tab:'responder' }), hl:'btn-nueva-resp', tip:'Clic en <b>+ Nueva respuesta</b>.' },
+    { t:'Revisa los destinatarios', d:'<p>En <b>Para</b> ya viene el solicitante con su <b>correo</b> y su <b>WhatsApp</b> marcados. Puedes agregar contactos del directorio o un contacto manual.</p>', s:() => pqrPage() + pqrFicha('0136', { tab:'responder' }) + editor(), hl:'para-card', tip:'Correo y WhatsApp del solicitante.' },
+    { t:'Usa una plantilla', d:'<p>A la derecha están las <b>plantillas</b>. Usa <b>Respuesta a queja o reclamo</b>: los datos ({radicado.numero}, {unidad.numero}, nombre...) se reemplazan por los reales.</p>', s:() => pqrPage() + pqrFicha('0136', { tab:'responder' }) + editor(), hl:'usar-reclamo', tip:'Clic en <b>Usar</b>.' },
+    { t:'Escribe la respuesta y revísala', d:'<p>Completa el cuerpo de la carta en el editor y abre la <b>Vista previa</b>.</p>', s:() => pqrPage() + pqrFicha('0136', { tab:'responder' }) + editor({ carta:true, usada:'reclamo', asunto:'Respuesta al radicado PQRSD-2026-0136', texto:'El 3 de diciembre el contratista hará la inspección del techo del sótano 2 y la impermeabilización quedará programada para la semana siguiente. Mientras tanto se instaló una canaleta provisional sobre el parqueadero 214.' }), hl:'btn-preview', tip:'Clic en <b>Vista previa</b>.' },
+    { t:'Así se ve el documento oficial', d:'<p>La vista previa muestra la carta con el <b>membrete</b> de la copropiedad, tal como saldrá en el PDF.</p>', s:() => pqrPage() + pqrFicha('0136', { tab:'responder' }) + editor({ carta:true, usada:'reclamo', asunto:'Respuesta al radicado PQRSD-2026-0136', texto:'El 3 de diciembre el contratista hará la inspección...' }) + vistaPrevia(), hl:'prev-page', tip:'Encabezado y pie con membrete.' },
+    { t:'Guarda la respuesta', d:'<p>Cierra la vista previa y pulsa <b>Guardar respuesta</b>. Queda como <b>borrador</b> con autor y fecha.</p>', s:() => pqrPage() + pqrFicha('0136', { tab:'responder' }) + editor({ carta:true, usada:'reclamo', asunto:'Respuesta al radicado PQRSD-2026-0136', texto:'El 3 de diciembre el contratista hará la inspección del techo del sótano 2 y la impermeabilización quedará programada para la semana siguiente. Mientras tanto se instaló una canaleta provisional sobre el parqueadero 214.' }), hl:'btn-guardar-resp', tip:'Clic en <b>Guardar respuesta</b>.' },
+    { t:'Genera el PDF', d:'<p>La respuesta tiene su <b>radicado de salida</b> (RESP-2026-0088) e <b>historial de versiones</b>. Con <b>Generar PDF</b> se crea el documento oficial con membrete y queda adjunto.</p>', s:() => pqrPage() + pqrFicha('0136', { tab:'responder' }) + respuestaGuardada(), hl:'btn-pdf', tip:'Clic en <b>Generar PDF</b>.' },
+    { t:'Envía', d:'<p>Elige el buzón desde el que sale (si hay varios) y pulsa <b>Enviar respuesta</b>.</p>', s:() => pqrPage() + pqrFicha('0136', { tab:'responder' }) + respuestaGuardada({ pdf:true }), hl:'btn-enviar', tip:'Clic en <b>Enviar respuesta</b>.' },
+    { t:'Respuesta enviada', d:'<p>Sale por <b>correo</b> con el PDF adjunto y por <b>WhatsApp</b> con el enlace de seguimiento. La PQRSD pasa a <b>Respondida</b>.</p><div class="step-note">Si el buzón de Gmail no está conectado, aparece el aviso “Conectar Gmail”. Los buzones de envío se eligen en Configurar › Respuestas.</div>', s:() => pqrPage() + pqrFicha('0136', { tab:'responder', estado:'Respondida' }) + respuestaGuardada({ pdf:true, sent:true }), hl:'sent-msg', tip:'1 por correo y 1 por WhatsApp.' }
+  ]
+},
+{
+  id:'plazos', t:'Controlar el plazo legal: alertas, prórroga y tutela', roles:['Gestor de PQRSD','Administrador'],
+  obj:'Caso: el reclamo de la filtración necesita un concepto técnico y no alcanzará en el plazo; además, otro propietario interpone una tutela.',
+  learn:['El plazo se cuenta en días hábiles y se ve en la sección Plazo legal.','El sistema avisa al 80 % del plazo y al vencer, y lo deja en el historial.','La prórroga suma días hábiles con un motivo obligatorio; la tutela marca prioridad crítica.'],
+  steps:[
+    { t:'Abre la PQRSD', d:'<p>Clic en <b>PQRSD-2026-0136</b>, en gestión, con el semáforo en amarillo.</p>', s:() => pqrPage(), hl:'card-0136', tip:'Clic en la tarjeta.' },
+    { t:'Lee el plazo legal', d:'<p>La sección <b>Plazo legal (SLA)</b> dice cuántos <b>días hábiles</b> quedan, la barra de avance y las fechas de radicación y vencimiento. Los días hábiles son de lunes a viernes, sin festivos.</p>', s:() => pqrPage() + pqrFicha('0136', { secciones:['sla', 'strip'], msgs:MSG0136 }), hl:'sla-box', tip:'Quedan 4 días hábiles.' },
+    { t:'Las alertas quedan en el historial', d:'<p>Dos veces al día el sistema revisa los plazos. Al <b>80 %</b> envía “PQRSD por vencer” al responsable y, si se vence, “PQRSD vencida”. Abre <b>Historial</b>.</p>', s:() => pqrPage() + pqrFicha('0136', { secciones:['sla', 'strip'], msgs:MSG0136 }), hl:'ptab-historial', tip:'Clic en <b>Historial</b>.' },
+    { t:'Revisa la alerta', d:'<p>El historial registra cada cambio con fecha y origen: manual, sistema o prórroga. Aquí está la alerta automática del 80 %.</p>', s:() => pqrPage() + pqrFicha('0136', { tab:'historial', nHist:3, hist:H0136.concat([{ t:'En gestión', f:'1 dic 2026 06:00', src:'Sistema', n:'Alerta de plazo: 80% del plazo consumido (sistema).', alert:true, id:'hist-alert' }]).reverse() }), hl:'hist-alert', tip:'Alerta del 80 %.' },
+    { t:'Pide una prórroga', d:'<p>De vuelta en Detalle, en Plazo legal, pulsa <b>Prórroga</b>: indica los días hábiles a agregar y el <b>motivo</b> (obligatorio). Luego <b>Aplicar</b>.</p>', s:() => pqrPage() + pqrFicha('0136', { secciones:['sla', 'strip'], msgs:MSG0136, prorroga:true }), hl:'prorroga-aplicar', tip:'Clic en <b>Aplicar</b>.' },
+    { t:'Nuevo vencimiento', d:'<p>Se suman 10 días hábiles: el vencimiento pasa al <b>21 dic 2026</b> y el motivo queda en el historial.</p>', s:() => pqrPage() + pqrFicha('0136', { secciones:['sla', 'strip'], msgs:MSG0136, prorrogaOn:true, slaCls:'v', slaTxt:'Quedan 14 días hábiles', slaPct:44, vence:'21 dic 2026', sem:'v' }), hl:'sla-box', tip:'Prórroga aplicada +10 días hábiles.' },
+    { t:'Activa una tutela', d:'<p>Cuando un solicitante interpone una <b>acción de tutela</b>, usa el botón <b>Tutela</b>: escribe la justificación y pulsa <b>Activar tutela</b>. Los administradores reciben el aviso.</p>', s:() => pqrPage() + pqrFicha('0129', { secciones:['sla', 'strip'], p:{ tutela:false }, tutela:true, slaTxt:'Quedan 5 días hábiles', slaPct:62, transc:'10 días hábiles' }), hl:'tutela-activar', tip:'Clic en <b>Activar tutela</b>.' },
+    { t:'Prioridad crítica', d:'<p>La PQRSD queda <b>EN TUTELA</b>: la tarjeta se marca en rojo con “Tutela activa” y el semáforo muestra <b>TUTELA</b> por encima de cualquier otro estado.</p>', s:() => pqrPage(), hl:'card-0129', tip:'Tutela activa.' }
+  ]
+},
+{
+  id:'cerrar', t:'Inconformidad, cierre y reapertura', roles:['Administrador','Gestor con permiso de aprobar'],
+  obj:'Caso: la consulta del salón social ya fue respondida. Se cierra con su motivo; si el solicitante no queda conforme, se registra la inconformidad.',
+  learn:['En “Respondida” aparecen dos caminos: cerrar definitivamente o registrar inconformidad.','La inconformidad se registra una sola vez y devuelve el caso a En gestión.','Cerrar pide motivo y respuesta definitiva; el caso pasa a “Cerrados” y se puede reabrir.'],
+  steps:[
+    { t:'Abre la PQRSD respondida', d:'<p>Clic en <b>PQRSD-2026-0127</b>, en la columna <b>Respondida</b>.</p>', s:() => pqrPage(), hl:'card-0127', tip:'Clic en la tarjeta.' },
+    { t:'Dos caminos', d:'<ul><li><b>Registrar inconformidad</b>: el solicitante no está de acuerdo con la respuesta. Se permite <b>una vez</b> y devuelve el caso a <b>En gestión</b>.</li><li><b>Cerrar definitivamente</b>: el caso termina.</li></ul>', s:() => pqrPage() + pqrFicha('0127', { secciones:['cierre', 'strip', 'desc'], resp:'Jorge Pérez' }), hl:'cierre-box', tip:'Inconformidad o cierre.' },
+    { t:'Cerrar definitivamente', d:'<p>Clic en <b>Cerrar definitivamente</b>.</p>', s:() => pqrPage() + pqrFicha('0127', { secciones:['cierre', 'strip', 'desc'], resp:'Jorge Pérez' }), hl:'btn-cerrar-def', tip:'Clic en <b>Cerrar definitivamente</b>.' },
+    { t:'Elige el motivo', d:'<p>Cada motivo trae su clasificación: <b>Cierre correcto</b> (pasa a Cerrada), <b>Vía interna agotada</b> o <b>Pérdida</b>. Elige <b>Respuesta satisfactoria</b>.</p>', s:() => pqrPage() + pqrFicha('0127', { secciones:['cierre', 'strip'], resp:'Jorge Pérez', cerrarForm:true, motivoMenu:true }), hl:'mot-correcto', tip:'Motivo de cierre.' },
+    { t:'Respuesta definitiva y cierre', d:'<p>Escribe la <b>respuesta definitiva</b> (obligatoria) y pulsa <b>Cerrar expediente</b>. El solicitante recibe el aviso “Tu PQRSD fue cerrada”.</p><div class="step-note">Cerrar requiere el permiso de <b>aprobar</b> en PQRSD.</div>', s:() => pqrPage() + pqrFicha('0127', { secciones:['cierre', 'strip'], resp:'Jorge Pérez', cerrarForm:true, motivo:'Respuesta satisfactoria · Cierre correcto', defTxt:'Se informó el horario (8 a. m. a 10 p. m.) y se envió el reglamento del salón social. La solicitante confirmó que la información es suficiente.' }), hl:'btn-cerrar-exp', tip:'Clic en <b>Cerrar expediente</b>.' },
+    { t:'Sale del tablero', d:'<p>El caso cerrado se archiva: sale de Activos y pasa a la pestaña <b>Cerrados</b>.</p>', s:() => pqrPage({ quitar:['0127'], toast:'PQRSD archivada.' }), hl:'tab-cerrados', tip:'Clic en <b>Cerrados</b>.' },
+    { t:'Reabre si hace falta', d:'<p>En <b>Cerrados</b> (vista tabla) selecciona uno o varios casos y usa <b>Reabrir</b>. Desde Activos también se pueden archivar en bloque. Nada se borra.</p>', s:() => pqrPage({ tab:'cerrados', sel:['0118'], selBar:1 }), hl:'selbar-reabrir', tip:'Clic en <b>Reabrir (1)</b>.' }
+  ]
+},
+{
+  id:'tareas', t:'Crear tareas desde una PQRSD', roles:['Gestor de PQRSD','Administrador'],
+  obj:'Caso: el reclamo de la filtración necesita una visita técnica. Se crea la tarea sin salir de la PQRSD.',
+  learn:['La pestaña Tareas muestra el tablero de tareas de esa PQRSD.','La tarea queda en el módulo Tareas con origen PQRSD y ligada al radicado.'],
+  steps:[
+    { t:'Abre la pestaña “Tareas”', d:'<p>En la PQRSD <b>PQRSD-2026-0136</b>, abre <b>Tareas</b>.</p>', s:() => pqrPage() + pqrFicha('0136', { msgs:MSG0136 }), hl:'ptab-tareas', tip:'Clic en <b>Tareas</b>.' },
+    { t:'Nueva tarea', d:'<p>Pulsa <b>Nueva tarea</b> y escribe el título.</p>', s:() => pqrPage() + pqrFicha('0136', { tab:'tareas' }), hl:'btn-nueva-tarea', tip:'Clic en <b>Nueva tarea</b>.' },
+    { t:'Crea la tarea', d:'<p>Escribe <b>Visita técnica con el contratista de impermeabilización</b> y pulsa <b>Crear</b>.</p>', s:() => pqrPage() + pqrFicha('0136', { tab:'tareas', composer:true }), hl:'tarea-crear', tip:'Clic en <b>Crear</b>.' },
+    { t:'Queda en “Pendiente”', d:'<p>La tarea aparece en <b>Pendiente</b>. Ábrela para asignar responsable, fecha y subtareas, igual que en el módulo Tareas.</p>', s:() => pqrPage() + pqrFicha('0136', { tab:'tareas', tareas:[{ c:0, t:'Visita técnica con el contratista de impermeabilización', nuevo:true, id:'tarea-new' }] }), hl:'tarea-new', tip:'Tarea creada.' },
+    { t:'También en el módulo Tareas', d:'<p>En <b>Tareas</b> aparece con origen <b>PQRSD</b> y el radicado, para que el responsable la trabaje con el resto de su agenda.</p>', s:() => shell(`<div class="m-head"><div><h1 class="m-h1">Tareas</h1><p class="m-sub">Tablero General</p></div></div><table class="m-tbl"><thead><tr><th>Tarea</th><th>Origen</th><th>Responsable</th><th>Estado</th><th>Vence</th></tr></thead><tbody><tr data-id="row-0" class="sel"><td class="nm">Visita técnica con el contratista de impermeabilización</td><td><span class="m-pill vio">PQRSD · PQRSD-2026-0136</span></td><td>Jorge Pérez</td><td><span class="m-pill gray">Pendiente</span></td><td>3 dic 2026</td></tr><tr><td class="nm">Cambio de luminarias torre 2</td><td><span class="dim">-</span></td><td>Jorge Pérez</td><td><span class="m-pill warn">En curso</span></td><td>5 dic 2026</td></tr></tbody></table>`, 'tareas', '/tareas'), hl:'row-0', tip:'Origen PQRSD.' }
+  ]
+},
+{
+  id:'seguimiento', t:'Compartir el seguimiento con el solicitante', roles:['Gestor de PQRSD'],
+  obj:'Dar al solicitante un enlace para consultar el estado y las respuestas enviadas, sin iniciar sesión.',
+  learn:['Desde Documentos se genera (o regenera) el enlace de seguimiento.','La página pública muestra la etapa, la solicitud, las respuestas enviadas y los documentos compartidos.','Los borradores y el chat interno nunca se muestran.'],
+  steps:[
+    { t:'Pestaña “Documentos”', d:'<p>En la PQRSD respondida, abre <b>Documentos</b>.</p>', s:() => pqrPage() + pqrFicha('0136', { estado:'Respondida', msgs:MSG0136 }), hl:'ptab-documentos', tip:'Clic en <b>Documentos</b>.' },
+    { t:'Genera el enlace', d:'<p>En <b>Compartir seguimiento con el solicitante</b>, pulsa <b>Generar link</b>.</p>', s:() => pqrPage() + pqrFicha('0136', { estado:'Respondida', tab:'documentos' }), hl:'btn-generar-link', tip:'Clic en <b>Generar link</b>.' },
+    { t:'Cópialo o ábrelo', d:'<p><b>Copiar</b> para enviarlo al solicitante o <b>Abrir</b> para ver lo que verá. <b>Regenerar link</b> invalida el anterior.</p><div class="step-note">Al enviar una respuesta por WhatsApp, el mensaje ya incluye este enlace.</div>', s:() => pqrPage() + pqrFicha('0136', { estado:'Respondida', tab:'documentos', link:true }), hl:'btn-abrir-link', tip:'Clic en <b>Abrir</b>.' },
+    { t:'Lo que ve el solicitante', d:'<p>La página muestra el radicado y su etapa, los datos de la solicitud, las <b>respuestas enviadas</b> con su PDF y los documentos marcados como compartidos.</p><p>No ve borradores ni el chat interno. Desde aquí no puede responder.</p>', s:() => seguimientoPage(), hl:'seg-resp', tip:'Solo respuestas enviadas.' }
+  ]
+},
+{
+  id:'config', t:'Configurar el módulo PQRSD', roles:['Administrador'],
+  obj:'Ajustar etapas, tipos y plazos, motivos de cierre, el formulario público, los consecutivos y los buzones de envío.',
+  learn:['Las etapas legales no se borran; se pueden agregar etapas propias de trabajo.','Cada tipo tiene su plazo en días hábiles y una conducta legal base.','El formulario público, los consecutivos y los buzones de respuesta se ajustan por copropiedad.'],
+  steps:[
+    { t:'Abre “Configurar”', d:'<p>En la cabecera de PQRSD, <b>Configurar</b>.</p>', s:() => pqrPage(), hl:'btn-configurar', tip:'Clic en <b>Configurar</b>.' },
+    { t:'Agrega una etapa propia', d:'<p>En <b>Flujo del PQRSD › Columnas</b> están las etapas legales (marca <b>LEGAL</b>: se renombran o se ocultan, pero no se borran). Agrega una etapa de trabajo, por ejemplo <b>Revisión jurídica</b>.</p>', s:() => pqrPage({ over:configModal({ colTyping:true }) }), hl:'cfg-col-agregar', tip:'Clic en <b>Agregar</b>.' },
+    { t:'Revisa tipos y plazos', d:'<p>En <b>Tipos de PQRSD</b> cada tipo tiene su <b>plazo en días hábiles</b> (1 a 90) y hereda una conducta legal (“como Petición”...). Los 8 tipos <b>base</b> no se eliminan. Puedes crear tipos propios.</p>', s:() => pqrPage({ over:configModal({ s:'tipos' }) }), hl:'cfg-dias-sol', tip:'Solicitud de documentos: 10 días.' },
+    { t:'Motivos de cierre', d:'<p>Cada <b>motivo de cierre</b> trae su clasificación: Cierre correcto, Vía interna agotada o Pérdida. Decide en qué etapa final termina el caso.</p>', s:() => pqrPage({ over:configModal({ s:'motivos' }) }), hl:'cfg-motivos', tip:'Motivo + clasificación.' },
+    { t:'Formulario público', d:'<p>En <b>Radicación › Formulario público</b> escribe el encabezado y el pie, ordena los campos, muestra u oculta los opcionales (el candado indica obligatorio) y agrega campos propios.</p>', s:() => pqrPage({ over:configModal({ g:'radic', s:'form' }) }), hl:'cfg-form-campos', tip:'Orden y visibilidad de campos.' },
+    { t:'Consecutivos', d:'<p>En <b>Consecutivos</b> se define la numeración del radicado de la PQRSD y del radicado de salida de cada respuesta: prefijo, dígitos, siguiente número y reinicio anual.</p>', s:() => pqrPage({ over:configModal({ g:'radic', s:'consec' }) }), hl:'cfg-consec', tip:'PQRSD-2026-0146 · RESP-2026-0089.' },
+    { t:'Buzones de respuesta', d:'<p>En <b>Respuestas › Buzones</b> marca desde qué correos salen las respuestas y cuál es el predeterminado. En <b>WhatsApp</b> se elige la plantilla aprobada con el enlace de seguimiento.</p><div class="step-note">Los tipos base y sus plazos de fábrica los mantiene A&amp;D desde Super Admin. Si la copropiedad cambia un plazo, se respeta su cambio.</div>', s:() => pqrPage({ over:configModal({ g:'resp', s:'buzones' }) }), hl:'cfg-buzon', tip:'Buzón predeterminado.' }
+  ]
+}
+];
+
+/* portada del manual */
+function home() {
+  cur = null; idx = 0;
+  setHash('');
+  $g.innerHTML = `<div class="g-sc-num">Escenarios</div><p class="g-sc-obj" style="margin-top:4px">Elige un caso de uso. Cada uno se recorre paso a paso.</p>
+    <ul class="sc-list">${SC.map((s, i) => `<li><button class="sc-item ${done.has(s.id) ? 'done' : ''}" data-sc="${i}"><span class="step-n">${done.has(s.id) ? '✓' : i + 1}</span><span><b>${s.t}</b><small>${s.steps.length} pasos · ${s.roles.join(', ')}</small></span></button></li>`).join('')}</ul>`;
+  $n.innerHTML = `<div class="g-prog">${done.size} de ${SC.length} escenarios completados<div class="g-bar"><i style="width:${done.size * 100 / SC.length}%"></i></div></div><button class="btn pri" data-sc="0">Empezar</button>`;
+  $v.innerHTML = `<div class="home">
+    <div class="g-sc-num">PROPIA · Gestión Operativa</div>
+    <h1>Manual interactivo del módulo PQRSD</h1>
+    <p class="lead">PQRSD recibe y gestiona las peticiones, quejas, reclamos, sugerencias y denuncias de los residentes con los plazos legales de la Ley 1755. Llegan desde la administración, el formulario público o el correo; se asignan, se responden con documento oficial y se cierran dejando trazabilidad completa. Este simulador recorre los casos de uso más comunes con pantallas que imitan la aplicación.</p>
+    <div class="h-how"><div><b>1. Elige un escenario</b>Cada uno es un caso real de trabajo.</div><div><b>2. Sigue los pasos</b>La columna izquierda explica qué hacer y por qué.</div><div><b>3. Avanza</b>Con <span class="kbd">Siguiente</span>, la tecla <span class="kbd">→</span> o haciendo clic en el elemento resaltado.</div></div>
+    <div class="h-grid">${SC.map((s, i) => `<button class="h-card" data-sc="${i}"><span class="g-sc-num">Escenario ${i + 1}</span><b>${s.t}</b><p>${s.obj}</p><span class="meta">${s.steps.length} pasos · ${s.roles[0]}${done.has(s.id) ? ' · <span class="ok">✓ Completado</span>' : ''}</span></button>`).join('')}</div>
+    <div class="rules"><h2>Reglas clave del módulo</h2><div class="rules-grid">
+      <div><h3>Plazos legales por tipo (días hábiles)</h3><table>${TIPOS.map(([n, d]) => `<tr><td>${n}</td><td>${d} días hábiles</td></tr>`).join('')}</table>
+        <ul style="margin-top:8px"><li>Cuentan de lunes a viernes, sin festivos, desde la fecha de recibido.</li><li>La prórroga suma de 1 a 60 días hábiles con motivo obligatorio.</li></ul></div>
+      <div><h3>Semáforo</h3><table><tr><td>A tiempo</td><td>Menos del 50 % del plazo consumido.</td></tr><tr><td>Por vencer</td><td>50 % (amarillo) u 80 % (rojo) del plazo consumido.</td></tr><tr><td>Vencida</td><td>Pasó la fecha legal.</td></tr><tr><td>Tutela</td><td>Prioridad crítica, por encima de todo.</td></tr></table>
+        <h3 style="margin-top:14px">Etapas y avisos</h3><ul><li>Recibida → En gestión (al asignar responsable) → Respondida (al enviar la respuesta) → Cerrada o Vía interna agotada.</li><li>El solicitante recibe aviso al radicar, al cambiar de etapa legal y al cerrar.</li><li>El responsable recibe aviso al asignarle el caso, al 80 % del plazo y al vencer.</li><li>Nada se borra: los casos se archivan y se pueden reabrir.</li></ul></div>
+    </div></div></div>`;
+}
+
+/* ================================================================
+   MOTOR DEL SIMULADOR
+   ================================================================ */
+const STAGE_W = 1200, STAGE_H = 740;
+let cur = null;      // indice del escenario
+let idx = 0;         // indice del paso
+let scale = 1;
+const done = new Set(JSON.parse(safeGet('propia_manual_pqrsd_done') || '[]'));
+
+function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function setHash(h) { try { history.replaceState(null, '', h || location.href.split('#')[0]); } catch (e) {} }
+
+const $g = document.getElementById('gbody');
+const $n = document.getElementById('gnav');
+const $v = document.getElementById('viewer');
+
+function start(i, step = 0) {
+  cur = i; idx = step;
+  render();
+}
+
+function render() {
+  const sc = SC[cur], st = sc.steps[idx], last = idx === sc.steps.length - 1;
+  setHash('#' + sc.id + '-' + (idx + 1));
+  $g.innerHTML = `<button class="g-back" data-home>${ic('chevr',13).replace('M9 6l6 6-6 6', 'M15 6l-6 6 6 6')} Todos los escenarios</button>
+    <div class="g-sc-num">Escenario ${cur + 1} de ${SC.length}</div><div class="g-sc-t">${sc.t}</div><p class="g-sc-obj">${sc.obj}</p>
+    <div class="g-roles">${sc.roles.map(r => `<span class="g-role">${r}</span>`).join('')}</div>
+    <ol class="steps">${sc.steps.map((s, i) => `<li class="step ${i === idx ? 'cur' : ''} ${i < idx ? 'done' : ''}"><button class="step-h" data-step="${i}"><span class="step-n">${i < idx ? '✓' : i + 1}</span><span class="step-t">${s.t}</span></button>
+      <div class="step-d">${s.d}${i === idx && s.hl ? `<div class="step-do">${ic('chevr',14)}<span>${s.tip.replace(/<[^>]+>/g, '')}</span></div>` : ''}</div></li>`).join('')}</ol>`;
+  $n.innerHTML = `<button class="btn" data-prev ${idx === 0 ? 'disabled' : ''}>Anterior</button><div class="g-prog">Paso ${idx + 1} de ${sc.steps.length}<div class="g-bar"><i style="width:${(idx + 1) * 100 / sc.steps.length}%"></i></div></div><button class="btn pri" data-next>${last ? 'Terminar' : 'Siguiente'}</button>`;
+  $v.innerHTML = `<div class="v-top"><div class="v-title">${idx + 1}. ${st.t}</div><div class="v-hint"><span class="kbd">←</span> <span class="kbd">→</span> para moverte · clic en lo resaltado para avanzar</div></div>
+    <div class="frame-wrap" id="fw"><div class="frame" id="frame"><div class="frame-bar"><i></i><i></i><i></i><span class="frame-url" id="furl">app.propia-ad.com</span></div><div class="stage-box" id="sbox"><div id="stage"></div></div></div></div>`;
+  const stage = document.getElementById('stage');
+  stage.innerHTML = st.s();
+  const app = stage.querySelector('[data-url]');
+  document.getElementById('furl').textContent = 'app.propia-ad.com' + (app ? app.dataset.url : '');
+  fit();
+  placeHighlight();
+  const curStep = $g.querySelector('.step.cur');
+  if (curStep) curStep.scrollIntoView({ block:'nearest' });
+}
+
+function fit() {
+  const fw = document.getElementById('fw');
+  const sbox = document.getElementById('sbox');
+  const stage = document.getElementById('stage');
+  if (!fw || !stage) return;
+  const narrow = window.innerWidth <= 980;
+  const availW = fw.clientWidth;
+  const availH = narrow ? Infinity : Math.max(260, fw.clientHeight - 30);
+  scale = Math.min(availW / STAGE_W, availH / STAGE_H, 1.15);
+  stage.style.transform = `scale(${scale})`;
+  sbox.style.width = STAGE_W * scale + 'px';
+  sbox.style.height = STAGE_H * scale + 'px';
+  document.getElementById('frame').style.width = STAGE_W * scale + 'px';
+}
+
+function placeHighlight() {
+  const stage = document.getElementById('stage');
+  if (!stage) return;
+  stage.querySelectorAll('.hl-ring,.hl-tip').forEach(e => e.remove());
+  const st = SC[cur].steps[idx];
+  if (!st.hl) return;
+  const el = stage.querySelector(`[data-id="${st.hl}"]`);
+  if (!el) return;
+  const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const x = (r.left - s.left) / scale, y = (r.top - s.top) / scale, w = r.width / scale, h = r.height / scale;
+  const pad = 5;
+  const ring = document.createElement('div');
+  ring.className = 'hl-ring';
+  Object.assign(ring.style, { left:(x - pad) + 'px', top:(y - pad) + 'px', width:(w + pad * 2) + 'px', height:(h + pad * 2) + 'px' });
+  stage.appendChild(ring);
+  const tip = document.createElement('div');
+  tip.className = 'hl-tip';
+  tip.innerHTML = st.tip;
+  stage.appendChild(tip);
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  let tx = x + w / 2 - tw / 2, ty = y + h + pad + 12;
+  if (ty + th > STAGE_H - 8) ty = y - pad - 12 - th;
+  if (ty < 8) { ty = Math.min(STAGE_H - th - 8, y + 8); tx = x + w + 16; if (tx + tw > STAGE_W - 8) tx = x - tw - 16; }
+  tx = Math.max(8, Math.min(STAGE_W - tw - 8, tx));
+  tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
+}
+
+function next() {
+  const sc = SC[cur];
+  if (idx < sc.steps.length - 1) { idx++; render(); return; }
+  done.add(sc.id); safeSet('propia_manual_pqrsd_done', JSON.stringify([...done]));
+  const stage = document.getElementById('stage');
+  const nxt = cur < SC.length - 1 ? SC[cur + 1] : null;
+  const ov = document.createElement('div');
+  ov.className = 'done-ov';
+  ov.innerHTML = `<div class="done-card"><div class="done-ic">${ic('check',26)}</div><h3>Escenario completado</h3><div style="color:var(--sec)">${sc.t}</div>
+    <b style="display:block;margin-top:14px;color:var(--ink)">Lo que aprendiste</b><ul>${sc.learn.map(l => `<li>${l}</li>`).join('')}</ul>
+    <div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end"><button class="btn" data-home>Ver todos</button>${nxt ? `<button class="btn pri" data-sc="${cur + 1}">Siguiente escenario: ${nxt.t}</button>` : '<button class="btn pri" data-home>Terminar</button>'}</div></div>`;
+  stage.appendChild(ov);
+  $n.querySelector('[data-next]').textContent = nxt ? 'Siguiente escenario' : 'Terminar';
+  $n.querySelector('[data-next]').setAttribute('data-sc', nxt ? cur + 1 : '');
+  if (!nxt) $n.querySelector('[data-next]').setAttribute('data-home', '');
+  $n.querySelector('[data-next]').removeAttribute('data-next');
+}
+function prev() { if (idx > 0) { idx--; render(); } }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-sc],[data-home],[data-next],[data-prev],[data-step]');
+  if (t) {
+    if (t.hasAttribute('data-home')) return home();
+    if (t.hasAttribute('data-sc') && t.dataset.sc !== '') return start(+t.dataset.sc);
+    if (t.hasAttribute('data-next')) return next();
+    if (t.hasAttribute('data-prev')) return prev();
+    if (t.hasAttribute('data-step')) { idx = +t.dataset.step; return render(); }
+  }
+  if (cur === null) return;
+  const stage = document.getElementById('stage');
+  if (!stage || !stage.contains(e.target) || e.target.closest('.done-ov')) return;
+  const st = SC[cur].steps[idx];
+  if (st.hl && e.target.closest(`[data-id="${st.hl}"]`)) return next();
+  const tip = stage.querySelector('.hl-tip');
+  if (tip) { tip.classList.remove('shake'); void tip.offsetWidth; tip.classList.add('shake'); }
+});
+document.addEventListener('keydown', e => {
+  if (cur === null) return;
+  if (e.key === 'ArrowRight') { const b = $n.querySelector('.btn.pri'); if (b) b.click(); }
+  else if (e.key === 'ArrowLeft') prev();
+  else if (e.key === 'Escape') home();
+});
+let rz;
+window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (cur !== null) { fit(); placeHighlight(); } }, 80); });
+
+/* enlace directo: #pqr-3 */
+(function boot() {
+  const m = location.hash.match(/^#([a-z]+)-(\d+)$/);
+  const i = m ? SC.findIndex(s => s.id === m[1]) : -1;
+  if (i >= 0) start(i, Math.min(SC[i].steps.length - 1, Math.max(0, +m[2] - 1)));
+  else home();
+})();
+</script>
+</body>
+</html>
