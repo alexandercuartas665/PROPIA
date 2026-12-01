@@ -77,6 +77,9 @@ public interface IFoldersService
     /// <summary>Lista plana de todos los folders (para selectores de otros modulos: contratos, polizas).</summary>
     Task<IReadOnlyList<FolderListaDto>> ListaAsync(CancellationToken ct);
 
+    /// <summary>Archivo central: todos los documentos con archivo (activos y archivados) de los folders visibles.</summary>
+    Task<IReadOnlyList<ArchivoCentralFilaDto>> ArchivoCentralAsync(CancellationToken ct);
+
     // ----- Metadatos (definiciones) -----
     /// <summary>Esquema efectivo del documento: campos de su cadena de folders + propios.</summary>
     Task<IReadOnlyList<FolderCampoDto>> CamposEfectivosAsync(Guid documentoId, CancellationToken ct);

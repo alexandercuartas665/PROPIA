@@ -906,6 +906,48 @@ public class FoldersService : IFoldersService
         return res;
     }
 
+    public async Task<IReadOnlyList<ArchivoCentralFilaDto>> ArchivoCentralAsync(CancellationToken ct)
+    {
+        // El arbol ya viene podado por las reglas de acceso del usuario (Ola 3): lo que no ve no aparece.
+        var arbol = await ArbolAsync(ct);
+        var info = new Dictionary<Guid, (string Ruta, string Carpeta, string? Exp, string? Rad, string? Sis)>();
+        void Visitar(FolderNodoDto n, string ruta, string? exp, string? rad, string? sis)
+        {
+            var r = string.IsNullOrEmpty(ruta) ? n.Nombre : ruta + " / " + n.Nombre;
+            var e = n.EsExpedienteRaiz || exp is null ? n.Nombre : exp;
+            var ra = string.IsNullOrEmpty(n.Radicado) ? rad : n.Radicado;
+            var si = string.IsNullOrEmpty(n.Sistema) ? sis : n.Sistema;
+            info[n.Id] = (r, n.Nombre, e, ra, si);
+            foreach (var h in n.Hijos) Visitar(h, r, e, ra, si);
+        }
+        foreach (var raiz in arbol) Visitar(raiz, "", null, null, null);
+        if (info.Count == 0) return Array.Empty<ArchivoCentralFilaDto>();
+
+        var docs = (await _db.FolderDocumentos.AsNoTracking().Where(d => d.ArchivoUrl != null)
+                .Select(d => new { d.Id, d.FolderId, d.Nombre, d.ArchivoNombre, d.ArchivoMime, d.ArchivoTamano, d.NumeroVersiones, d.Archivado, d.CreatedAt, d.UpdatedAt })
+                .ToListAsync(ct))
+            .Where(d => info.ContainsKey(d.FolderId)).ToList();
+        if (docs.Count == 0) return Array.Empty<ArchivoCentralFilaDto>();
+
+        // Version actual de cada documento: quien la subio (propietario estilo Drive) y cuando.
+        var versiones = await _db.FolderDocumentoVersiones.AsNoTracking()
+            .Select(v => new { v.DocumentoId, v.Numero, v.CreatedAt, v.SubidoPorUsuarioId, v.SubidoPorNombre }).ToListAsync(ct);
+        var actuales = versiones.GroupBy(v => v.DocumentoId).ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.Numero).First());
+        var nombresUsuarios = await NombresUsuariosAsync(docs.Where(d => actuales.ContainsKey(d.Id))
+            .Select(d => actuales[d.Id]).Where(v => v.SubidoPorUsuarioId != null).Select(v => v.SubidoPorUsuarioId!.Value), ct);
+
+        return docs.Select(d =>
+        {
+            var i = info[d.FolderId];
+            actuales.TryGetValue(d.Id, out var v);
+            var propietario = v?.SubidoPorUsuarioId is { } uid && nombresUsuarios.TryGetValue(uid, out var nu) ? nu : v?.SubidoPorNombre;
+            return new ArchivoCentralFilaDto(d.Id, d.FolderId, d.Nombre, d.ArchivoNombre, d.ArchivoMime, d.ArchivoTamano,
+                d.NumeroVersiones, d.Archivado, i.Ruta, i.Carpeta, i.Exp, i.Rad,
+                i.Sis is null ? null : ExpedienteReglas.NombreSistema(i.Sis), propietario,
+                v?.CreatedAt ?? d.UpdatedAt ?? d.CreatedAt);
+        }).OrderByDescending(x => x.Fecha).ToList();
+    }
+
     public async Task<IReadOnlyList<FolderCampoDto>> ListarCamposAsync(Guid? folderId, Guid? documentoId, CancellationToken ct)
     {
         if (folderId.HasValue == documentoId.HasValue) return Array.Empty<FolderCampoDto>();

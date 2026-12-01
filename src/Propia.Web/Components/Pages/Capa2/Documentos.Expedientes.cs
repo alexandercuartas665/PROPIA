@@ -78,6 +78,7 @@ public partial class Documentos
     public async Task OnColReorder(string src, string dest)
     {
         if (src == dest) return;
+        if (EnArchivo) { await AcReorder(src, dest); return; }
         var from = _cols.FindIndex(c => c.Key == src); var to = _cols.FindIndex(c => c.Key == dest);
         if (from <= 0 || to <= 0) return;   // FOLDER queda primera
         var c = _cols[from]; _cols.RemoveAt(from); _cols.Insert(to, c);
@@ -92,6 +93,7 @@ public partial class Documentos
     [JSInvokable]
     public async Task OnColResize(string clave, int width)
     {
+        if (EnArchivo) { await AcResize(clave, width); return; }
         var c = _cols.FirstOrDefault(x => x.Key == clave); if (c is null) return;
         c.W = width <= 0 ? null : Math.Max(70, width);
         StateHasChanged();

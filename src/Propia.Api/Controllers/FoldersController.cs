@@ -145,6 +145,10 @@ public class FoldersController : ControllerBase
         catch (InvalidOperationException ex) { return Conflict(new { error = ex.Message }); }
     }
 
+    /// <summary>Archivo central: todos los documentos con archivo de los folders que el usuario puede ver.</summary>
+    [HttpGet("archivo-central")]
+    public async Task<IActionResult> ArchivoCentral(CancellationToken ct) => Ok(await _svc.ArchivoCentralAsync(ct));
+
     [HttpGet("tarjetas")]
     public async Task<IActionResult> Tarjetas(CancellationToken ct) => Ok(await _svc.TarjetasAsync(ct));
 
