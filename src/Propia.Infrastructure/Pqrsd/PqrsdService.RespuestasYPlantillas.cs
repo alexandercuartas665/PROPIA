@@ -548,12 +548,14 @@ public partial class PqrsdService
             Tipo: tipo.Legal,
             CategoriaId: categoria.Id,
             Descripcion: descr,
-            IdentidadReservada: false,
+            IdentidadReservada: req.IdentidadReservada && tipo.Legal == TipoPqrsd.Denuncia,
             Adjuntos: null,
             UnidadPrivadaId: unidadId,
             RadicadorPersonaId: persona.Id,
             Campos: camposVals,
-            TipoId: tipo.Id);
+            TipoId: tipo.Id,
+            // Bitacora legal: el formulario publico (/pqr) es el portal web de la copropiedad.
+            MedioRecepcion: MedioRecepcionPqrsd.PortalWeb);
 
         var detalle = await RadicarAsync(radReq, ct);
         return new RadicarPublicoResultDto(detalle.NumeroRadicado);

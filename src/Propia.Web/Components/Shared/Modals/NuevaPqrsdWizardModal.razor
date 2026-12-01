@@ -116,6 +116,28 @@
                 }
             </div>
 
+            <div class="npq-field">
+                <label class="npq-lbl">Medio de recibido</label>
+                <select class="npq-input" @bind="_medioStr">
+                    <option value="">Sin especificar</option>
+                    @foreach (var (valor, nombre) in MediosRecepcion)
+                    {
+                        <option value="@valor">@nombre</option>
+                    }
+                </select>
+                <span class="npq-helper-muted">Cómo llegó la solicitud a la administración (queda en la bitácora legal).</span>
+            </div>
+
+            @if (TipoSel()?.Legal == TipoPqrsd.Denuncia)
+            {
+                <div class="npq-field npq-field--full">
+                    <label class="npq-check">
+                        <input type="checkbox" @bind="_identidadReservada" />
+                        <span><b>Reservar la identidad del denunciante</b><br />El nombre queda guardado, pero no se muestra en la bandeja, en la ficha ni en las respuestas.</span>
+                    </label>
+                </div>
+            }
+
             <div class="npq-field npq-field--full">
                 <label class="npq-lbl">Asunto</label>
                 <input class="npq-input" @bind="_asunto" @bind:event="oninput" placeholder="Resumen del caso" />
@@ -286,6 +308,18 @@
     private string _asunto = "";
     private string _descripcion = "";
     private bool _identidadReservada = false;
+    private string _medioStr = "";
+    // Medios que la administracion registra al radicar (el formulario publico guarda Portal web y el correo, Correo electronico).
+    private static readonly (string Valor, string Nombre)[] MediosRecepcion =
+    {
+        (nameof(MedioRecepcionPqrsd.Telefonico), "Telef\u00f3nico"),
+        (nameof(MedioRecepcionPqrsd.Presencial), "Presencial"),
+        (nameof(MedioRecepcionPqrsd.Fisico), "F\u00edsico (carta)"),
+        (nameof(MedioRecepcionPqrsd.CorreoElectronico), "Correo electr\u00f3nico"),
+        (nameof(MedioRecepcionPqrsd.WhatsApp), "WhatsApp"),
+        (nameof(MedioRecepcionPqrsd.PortalWeb), "Portal web"),
+        (nameof(MedioRecepcionPqrsd.Otro), "Otro")
+    };
     private bool _busy;
     private string _busyMsg = "Radicando...";
     private string? _msg;
@@ -304,7 +338,8 @@
     private PqrsdTipoDto? TipoSel() => Guid.TryParse(_tipoIdSel, out var id) ? _tipos.FirstOrDefault(t => t.Id == id) : null;
     private bool EsDenuncia => TipoSel()?.Legal == TipoPqrsd.Denuncia;
 
-    private const int MinDescripcion = 10;
+    // Mismo minimo que exige el backend (RadicarAsync): 20 caracteres.
+    private const int MinDescripcion = 20;
 
     private bool PuedeRadicar =>
         !string.IsNullOrEmpty(_tipoIdSel) &&
@@ -492,7 +527,10 @@
             var campos = _campoValores.Where(kv => !string.IsNullOrWhiteSpace(kv.Value))
                 .Select(kv => new PqrsdCampoValorDto(kv.Key, kv.Value)).ToList();
 
-            var req = new RadicarPqrsdRequest(tipoSel.Legal, catId, desc, _identidadReservada, null, unidadId, radId, campos, tipoSel.Id);
+            MedioRecepcionPqrsd? medio = Enum.TryParse<MedioRecepcionPqrsd>(_medioStr, out var m) ? m : null;
+            var req = new RadicarPqrsdRequest(tipoSel.Legal, catId, desc,
+                _identidadReservada && tipoSel.Legal == TipoPqrsd.Denuncia, null, unidadId, radId, campos, tipoSel.Id,
+                MedioRecepcion: medio);
             var resp = await Auth().PostAsJsonAsync("/api/pqrsd", req);
             if (!resp.IsSuccessStatusCode)
             {

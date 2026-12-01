@@ -35,7 +35,7 @@ public partial class PqrsdService
         var tipos = await _db.PqrsdTipos.AsNoTracking()
             .Where(t => t.Activo)
             .OrderBy(t => t.Orden).ThenBy(t => t.Nombre)
-            .Select(t => new PqrsdTipoPublicoDto(t.Id, t.Nombre, t.DiasHabiles))
+            .Select(t => new PqrsdTipoPublicoDto(t.Id, t.Nombre, t.DiasHabiles, t.Legal == TipoPqrsd.Denuncia))
             .ToListAsync(ct);
 
         var cats = await _db.PqrsdCategorias.AsNoTracking()

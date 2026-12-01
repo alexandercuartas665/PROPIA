@@ -526,21 +526,75 @@ public partial class PqrsdService
         return true;
     }
 
-    // ===================== Tareas enlazadas al PQR (tablero configurable) =====================
-    private const string TableroPqrsdNombre = "PQRSD";
+    // ===================== Tareas enlazadas al PQR =====================
+    // Decision (a42b3d6b): las tareas creadas desde un PQR viven en el tablero GENERAL del modulo Tareas,
+    // marcadas con Origen = PQRSD. Antes la pestana Tareas del PQR usaba un tablero propio "PQRSD": sus
+    // tareas se pasan al General la primera vez que se pide el tablero (idempotente, por copropiedad).
+    private const string TableroPqrsdLegacyNombre = "PQRSD";
 
     private async Task<Guid> AsegurarTableroPqrsdAsync(CancellationToken ct)
     {
-        // Si el administrador configuro un tablero destino (y sigue existiendo), se respeta.
-        var cfg = await _db.PqrsdTareasConfigs.AsNoTracking().FirstOrDefaultAsync(ct);
-        if (cfg?.TableroId is Guid elegido && await _db.Tableros.AnyAsync(t => t.Id == elegido, ct))
-            return elegido;
-        // Fallback: tablero "PQRSD" por defecto (se crea si no existe).
-        var board = await _db.Tableros.FirstOrDefaultAsync(t => t.Nombre == TableroPqrsdNombre, ct);
-        if (board is not null) return board.Id;
-        var dto = await _tareas.CrearTableroAsync(
-            new Propia.Application.Tareas.GuardarTableroRequest(TableroPqrsdNombre, "Tareas generadas desde PQRSD", "#7C5CFA", new List<Guid>()), ct);
-        return dto.Id;
+        // Copropiedad que nunca abrio Tareas: su unico tablero puede ser el viejo "PQRSD" y AsegurarTableroGeneral
+        // lo marcaria como General. En ese caso se crea un General real (con sus columnas) y se marca.
+        if (!await _db.Tableros.AnyAsync(t => t.EsGeneral, ct))
+        {
+            var primero = await _db.Tableros.AsNoTracking().OrderBy(t => t.Orden).Select(t => t.Nombre).FirstOrDefaultAsync(ct);
+            if (primero == TableroPqrsdLegacyNombre)
+            {
+                var nuevo = await _tareas.CrearTableroAsync(new Propia.Application.Tareas.GuardarTableroRequest(
+                    "General", "Tablero principal de tareas.", "#6D4FE3", new List<Guid>()), ct);
+                await _db.Tableros.Where(t => t.Id == nuevo.Id).ExecuteUpdateAsync(x => x.SetProperty(t => t.EsGeneral, true), ct);
+            }
+        }
+        var general = await _tareas.AsegurarTableroGeneralAsync(ct);
+        await MoverTareasDelTableroPqrsdAsync(general, ct);
+        return general;
+    }
+
+    /// <summary>
+    /// Pasa al tablero General las tareas de PQRSD (y sus subtareas) que quedaron en el tablero viejo "PQRSD".
+    /// Cada tarea toma la columna del General con el mismo nombre; si no existe, una de la misma clase
+    /// (terminal o no) en el menor orden. Devuelve cuantas tareas movio.
+    /// </summary>
+    public async Task<int> MoverTareasDelTableroPqrsdAsync(Guid generalId, CancellationToken ct)
+    {
+        var viejo = await _db.Tableros.AsNoTracking()
+            .Where(t => t.Nombre == TableroPqrsdLegacyNombre && t.Id != generalId && !t.EsGeneral)
+            .Select(t => (Guid?)t.Id).FirstOrDefaultAsync(ct);
+        if (viejo is not Guid viejoId) return 0;
+
+        var tareas = await _db.Tareas.Where(t => t.TableroId == viejoId).ToListAsync(ct);
+        if (tareas.Count == 0) return 0;
+        // Solo las de origen PQRSD y sus descendientes; lo que alguien haya creado a mano en ese tablero se queda.
+        var mover = tareas.Where(t => t.ModuloOrigenCodigo == OrigenModulo.Pqrsd).Select(t => t.Id).ToHashSet();
+        bool agrego;
+        do
+        {
+            agrego = false;
+            foreach (var t in tareas)
+                if (t.PadreId is Guid pid && mover.Contains(pid) && mover.Add(t.Id)) agrego = true;
+        } while (agrego);
+        if (mover.Count == 0) return 0;
+
+        var estadosViejos = await _db.TareasEstados.AsNoTracking().Where(e => e.TableroId == viejoId).ToDictionaryAsync(e => e.Id, ct);
+        var estadosGeneral = await _db.TareasEstados.AsNoTracking().Where(e => e.TableroId == generalId)
+            .OrderBy(e => e.Orden).ToListAsync(ct);
+        if (estadosGeneral.Count == 0) return 0;
+
+        Guid Mapear(Guid estadoId)
+        {
+            if (!estadosViejos.TryGetValue(estadoId, out var ev)) return estadosGeneral.First(e => !e.EsTerminal).Id;
+            var mismo = estadosGeneral.FirstOrDefault(e => string.Equals(e.Nombre.Trim(), ev.Nombre.Trim(), StringComparison.OrdinalIgnoreCase));
+            return (mismo ?? estadosGeneral.FirstOrDefault(e => e.EsTerminal == ev.EsTerminal) ?? estadosGeneral[0]).Id;
+        }
+
+        foreach (var t in tareas.Where(t => mover.Contains(t.Id)))
+        {
+            t.TableroId = generalId;
+            t.EstadoId = Mapear(t.EstadoId);
+        }
+        await _db.SaveChangesAsync(ct);
+        return mover.Count;
     }
 
     public async Task<Guid?> ObtenerTableroTareasConfigAsync(CancellationToken ct)

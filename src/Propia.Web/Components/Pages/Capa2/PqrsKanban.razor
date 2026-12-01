@@ -594,7 +594,7 @@
                     @foreach (var t in _tipos.OrderBy(x => x.Orden).ThenBy(x => x.Nombre))
                     {
                         var tt = t;
-                        <div class="pk-cfg-row">
+                        <div class="pk-cfg-row @(t.Activo ? "" : "is-off")" title="@(t.Activo ? null : "Desactivado: no aparece al radicar")">
                             <input type="color" class="pk-cfg-color" value="@(t.Color ?? "#6D4FE3")" title="Color del chip" @onchange="(ev) => CambiarColorTipo(tt, ev)" />
                             <input class="pk-cfg-name" value="@t.Nombre" @onchange="(ev) => RenombrarTipo(tt, ev)" />
                             <input class="pk-cfg-dias" type="number" min="1" max="90" value="@t.DiasHabiles" title="Días hábiles de plazo" @onchange="(ev) => CambiarDiasTipo(tt, ev)" />
@@ -602,7 +602,14 @@
                                 @foreach (var lg in Enum.GetValues<TipoPqrsd>()) { <option value="@lg" selected="@(t.Legal == lg)">como @TipoLabel(lg)</option> }
                             </select>
                             @if (t.EsBase) { <span class="pk-cfg-badge" title="Tipo base del sistema">base</span> }
-                            <button class="pk-cfg-del" @onclick="() => EliminarTipo(tt.Id)">@(t.EsBase ? "Desactivar" : "Eliminar")</button>
+                            @if (!t.Activo)
+                            {
+                                <button class="pk-cfg-del pk-cfg-on" @onclick="() => ReactivarTipo(tt)">Activar</button>
+                            }
+                            else
+                            {
+                                <button class="pk-cfg-del" @onclick="() => EliminarTipo(tt)">@(t.EsBase ? "Desactivar" : "Eliminar")</button>
+                            }
                         </div>
                     }
                     <div class="pk-cfg-add">
@@ -2389,7 +2396,34 @@
         await Auth().PutAsJsonAsync($"/api/pqrsd/tipos/{t.Id}", new GuardarTipoPqrsdRequest(t.Nombre, t.DiasHabiles, t.DiasInconformidad, t.NivelUrgencia, t.Legal, color));
         await CargarTiposCatAsync();
     }
-    private async Task EliminarTipo(Guid id) { await Auth().DeleteAsync($"/api/pqrsd/tipos/{id}"); await CargarTiposCatAsync(); }
+    private async Task EliminarTipo(PqrsdTipoDto t)
+    {
+        var resp = await Auth().DeleteAsync($"/api/pqrsd/tipos/{t.Id}");
+        if (!resp.IsSuccessStatusCode) { Toast(await LeerErrorTipoAsync(resp), true); return; }
+        await CargarTiposCatAsync();
+        var sigue = _tipos.FirstOrDefault(x => x.Id == t.Id);
+        Toast(sigue is null ? $"Tipo “{t.Nombre}” eliminado."
+            : $"Tipo “{t.Nombre}” desactivado: ya no aparece al radicar.", false);
+    }
+    private async Task ReactivarTipo(PqrsdTipoDto t)
+    {
+        var resp = await Auth().PutAsJsonAsync($"/api/pqrsd/tipos/{t.Id}",
+            new GuardarTipoPqrsdRequest(t.Nombre, t.DiasHabiles, t.DiasInconformidad, t.NivelUrgencia, t.Legal, t.Color, Activo: true));
+        if (!resp.IsSuccessStatusCode) { Toast(await LeerErrorTipoAsync(resp), true); return; }
+        await CargarTiposCatAsync();
+        Toast($"Tipo “{t.Nombre}” activado.", false);
+    }
+    private static async Task<string> LeerErrorTipoAsync(HttpResponseMessage resp)
+    {
+        try
+        {
+            var j = await resp.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            if (j.TryGetProperty("error", out var e) && e.GetString() is { Length: > 0 } m) return m;
+        }
+        catch { }
+        return resp.StatusCode == System.Net.HttpStatusCode.Forbidden
+            ? "No tienes permiso para cambiar los tipos de PQRSD." : "No se pudo actualizar el tipo.";
+    }
     private async Task AgregarCategoria()
     {
         var resp = await Auth().PostAsJsonAsync("/api/pqrsd/categorias", new CrearCategoriaRequest(_nuevaCatNombre.Trim(), _categorias.Count));

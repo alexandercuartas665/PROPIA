@@ -454,6 +454,7 @@ public partial class PqrsdService
         t.Color = string.IsNullOrWhiteSpace(req.Color) ? null : req.Color;
         // La conducta legal de los tipos base NO se cambia (protege reserva/comite); los custom si.
         if (!t.EsBase) t.Legal = req.Legal;
+        if (req.Activo is bool activo) t.Activo = activo;
         t.UpdatedAt = DateTimeOffset.UtcNow;
         // Mantener el plazo legacy en sync para los tipos base (misma fuente que el semaforo/urgencia).
         if (t.EsBase)
@@ -475,9 +476,10 @@ public partial class PqrsdService
     {
         var t = await _db.PqrsdTipos.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (t is null) return false;
-        if (t.EsBase) throw new InvalidOperationException("Los tipos legales base no se pueden eliminar; puedes editarlos o desactivarlos.");
         var enUso = await _db.PqrsdExpedientes.AnyAsync(e => e.TipoId == id, ct);
-        if (enUso)
+        // Los tipos base nunca se borran (conducta legal de la Ley 1755): "Desactivar" los saca de las listas de
+        // radicacion; las PQRSD que ya los usan los conservan y se pueden reactivar.
+        if (t.EsBase || enUso)
         {
             t.Activo = false; // conserva historia
             t.UpdatedAt = DateTimeOffset.UtcNow;

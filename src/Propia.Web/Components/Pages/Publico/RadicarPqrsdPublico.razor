@@ -181,6 +181,16 @@ else if (_cfg is not null)
             <input type="text" class="pqrpub-hp" tabindex="-1" autocomplete="off" aria-hidden="true"
                    @bind="_website" name="website" />
 
+            @if (_cfg.Tipos.FirstOrDefault(t => t.Id == _tipoId)?.PermiteReserva == true)
+            {
+                <div class="pqrpub-field pqrpub-full">
+                    <label class="pqrpub-check">
+                        <input type="checkbox" @bind="_reserva" />
+                        <span><b>Reservar mi identidad.</b> Mis datos quedan guardados para el trámite, pero mi nombre no se muestra en la gestión de la denuncia ni en las respuestas.</span>
+                    </label>
+                </div>
+            }
+
             <div class="pqrpub-field pqrpub-full">
                 <label class="pqrpub-check">
                     <input type="checkbox" @bind="_acepta" />
@@ -264,6 +274,7 @@ else if (_cfg is not null)
 
     // Modelo del formulario
     private Guid _tipoId = Guid.Empty;
+    private bool _reserva;
     private Guid _categoriaId = Guid.Empty;
     private string? _torreTexto;
     private string _unidadTexto = "";
@@ -378,7 +389,8 @@ else if (_cfg is not null)
                 string.IsNullOrWhiteSpace(_email) ? null : _email.Trim(),
                 string.IsNullOrWhiteSpace(_telefono) ? null : _telefono.Trim(),
                 _descripcion.Trim(), _acepta, _website,
-                camposDin.Count > 0 ? camposDin : null);
+                camposDin.Count > 0 ? camposDin : null,
+                IdentidadReservada: _reserva && _cfg?.Tipos.FirstOrDefault(t => t.Id == _tipoId)?.PermiteReserva == true);
             var resp = await http.PostAsJsonAsync($"/api/publico/pqrsd/{TenantId}/radicar", req);
             if (resp.IsSuccessStatusCode)
             {
@@ -408,6 +420,7 @@ else if (_cfg is not null)
         if (_cfg is not null)
         {
             _tipoId = _cfg.Tipos.Count > 0 ? _cfg.Tipos[0].Id : Guid.Empty;
+            _reserva = false;
             _categoriaId = _cfg.Categorias.Count > 0 ? _cfg.Categorias[0].Id : Guid.Empty;
         }
     }
