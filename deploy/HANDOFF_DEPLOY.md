@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.342 (2026-12-01): manuales de Expedientes y PQRSD + arreglos de PQRSD (commits b4e76bde, 52c91d17, 1e7ed2e3). Sin migracion ni config. DATO: al abrir pestana Tareas de una PQRSD, las tareas origen PQRSD que esten en tablero "PQRSD" se migran solas al tablero General (columna homonima).**
+
 > **v0.0.341 (2026-12-01): Documentos del contrato y de la poliza = su expediente en Documentos (commit b1b6c36b, Ola 4). Sin migracion ni config.**
 
 > **v0.0.340 (2026-12-01): pestana Documentos de la tarea = expediente en Documentos (commit 4a751811, Ola 4 Tareas). Sin migracion ni config.**
