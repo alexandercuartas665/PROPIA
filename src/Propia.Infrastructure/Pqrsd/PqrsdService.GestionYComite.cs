@@ -33,12 +33,13 @@ public partial class PqrsdService
 
         var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
         var plazos = await _db.PqrsdConfiguracionPlazos.AsNoTracking().ToDictionaryAsync(p => p.Tipo, ct);
+        var festivos = await _calendario.FestivosAsync(ct);
 
         return rows.Select(x =>
         {
             var fechaCreacion = DateOnly.FromDateTime(x.CreatedAt.UtcDateTime);
-            var semaforo = CalcularSemaforo(x.Estado, x.TutelaActiva, fechaCreacion, x.FechaVencimiento, hoy);
-            var diasHasta = x.FechaVencimiento.DayNumber - hoy.DayNumber;
+            var semaforo = CalcularSemaforo(x.Estado, x.TutelaActiva, fechaCreacion, x.FechaVencimiento, hoy, festivos);
+            var diasHasta = ContarDiasHabilesEntre(hoy, x.FechaVencimiento, festivos);
             var urgencia = plazos.TryGetValue(x.Tipo, out var pl) ? pl.NivelUrgencia : NivelUrgenciaPqrsd.Media;
             var resumen = x.Descripcion.Length > 100 ? x.Descripcion[..100] + "..." : x.Descripcion;
             return new PqrsdBandejaItemDto(
@@ -341,7 +342,7 @@ public partial class PqrsdService
 
         var anterior = x.FechaVencimiento;
         // La prorroga se suma en dias habiles a la fecha de vencimiento vigente (aumenta el tiempo de entrega).
-        x.FechaVencimiento = SumarDiasHabiles(x.FechaVencimiento, req.Dias);
+        x.FechaVencimiento = await _calendario.SumarDiasHabilesAsync(x.FechaVencimiento, req.Dias, ct);
         x.ProrrogaDias += req.Dias;
         x.UpdatedAt = DateTimeOffset.UtcNow;
 

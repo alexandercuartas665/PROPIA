@@ -371,6 +371,10 @@
     // Ola 3: ademas del permiso del solicitante (expediente), el del usuario actual en este folder (reglas o matriz).
     private bool PuedeSubirAqui => (_detalle?.MiAcceso?.Subir ?? true)
         && (!EnExpediente || ExpedienteReglas.PuedeSubir(_detalle?.RolVistaEfectiva, ComoSolicitante));
+    // Archivar / restaurar piden Editar y quitar una casilla pide Eliminar (FoldersController). Antes se mostraban con
+    // solo "Subir" y un usuario "Ver y subir" recibia 403 al usarlos.
+    private bool PuedeEditarAqui => PuedeSubirAqui && (_detalle?.MiAcceso?.Editar ?? true);
+    private bool PuedeEliminarAqui => PuedeSubirAqui && (_detalle?.MiAcceso?.Eliminar ?? true);
     private FolderNodoDto? _permisos;
 
     private List<FolderNodoDto>? _arbol;
@@ -610,7 +614,7 @@
                 @if (archivado)
                 {
                     <div class="exp-thumb-archtag"><i class="fi fi-rr-archive"></i> Archivado</div>
-                    @if (PuedeSubirAqui) { <div class="exp-thumb-hacts"><button type="button" class="exp-thumb-hact" title="Restaurar documento" @onclick:stopPropagation="true" @onclick="() => Restaurar(d)"><i class="fi fi-rr-rotate-right"></i></button></div> }
+                    @if (PuedeEditarAqui) { <div class="exp-thumb-hacts"><button type="button" class="exp-thumb-hact" title="Restaurar documento" @onclick:stopPropagation="true" @onclick="() => Restaurar(d)"><i class="fi fi-rr-rotate-right"></i></button></div> }
                 }
                 else
                 {
@@ -618,7 +622,7 @@
                         @if (!d.Cargado && PuedeSubirAqui) { <button type="button" class="exp-thumb-hact is-up" title="Cargar archivo" @onclick:stopPropagation="true" @onclick="() => AbrirCargarVersion(d)"><i class="fi fi-rr-cloud-upload"></i></button> }
                         @if (PuedeSubirAqui) { <button type="button" class="exp-thumb-hact" title="Duplicar documento" @onclick:stopPropagation="true" @onclick="() => Duplicar(d)"><i class="fi fi-rr-copy-alt"></i></button> }
                         <button type="button" class="exp-thumb-hact" title="Ver versiones (@d.NumeroVersiones)" @onclick:stopPropagation="true" @onclick="() => VerVersiones(d)"><i class="fi fi-rr-time-past"></i></button>
-                        @if (PuedeSubirAqui)
+                        @if (d.Cargado ? PuedeEditarAqui : PuedeEliminarAqui)
                         {
                             if (d.Cargado) { <button type="button" class="exp-thumb-hact is-arch" title="Archivar (no se elimina)" @onclick:stopPropagation="true" @onclick="() => Archivar(d)"><i class="fi fi-rr-archive"></i></button> }
                             else { <button type="button" class="exp-thumb-hact is-arch" title="Quitar casilla vacía" @onclick:stopPropagation="true" @onclick="() => QuitarCasilla(d)"><i class="fi fi-rr-trash"></i></button> }
@@ -759,7 +763,7 @@
         var puede = PuedeSubirAqui;
         if (d.Archivado)
         {
-            if (puede)
+            if (PuedeEditarAqui)
             {
                 items.Add(new(Sep: true));
                 items.Add(new("Restaurar documento", "fi-rr-rotate-right", OnClick: async () => { await Restaurar(d); StateHasChanged(); }));
@@ -774,7 +778,7 @@
             }
             items.Add(new($"Ver versiones ({d.NumeroVersiones})", "fi-rr-time-past", OnClick: async () => { await VerVersiones(d); StateHasChanged(); }));
             if (d.Cargado) items.Add(new("Descargar", "fi-rr-download", OnClick: () => Descargar(d)));
-            if (puede)
+            if (d.Cargado ? PuedeEditarAqui : PuedeEliminarAqui)
             {
                 items.Add(new(Sep: true));
                 items.Add(d.Cargado

@@ -110,6 +110,8 @@ public interface IPqrsdService
     Task<bool> SetAdjuntoCompartidoAsync(Guid expedienteId, Guid adjuntoId, bool compartido, CancellationToken ct);
     /// <summary>Devuelve (creando si hace falta) el token del link publico de seguimiento del expediente. Null si no existe.</summary>
     Task<Guid?> ObtenerOCrearShareTokenAsync(Guid expedienteId, CancellationToken ct);
+    /// <summary>Reemplaza el token del link publico de seguimiento: el link anterior deja de funcionar.</summary>
+    Task<Guid?> RegenerarShareTokenAsync(Guid expedienteId, CancellationToken ct);
     /// <summary>Vista publica del seguimiento resuelta por (tenant, token). Null si no matchea. Solo adjuntos compartidos.</summary>
     Task<PqrsdSeguimientoPublicoDto?> GetSeguimientoPublicoAsync(Guid tenantId, Guid token, CancellationToken ct);
 

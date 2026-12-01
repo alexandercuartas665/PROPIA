@@ -171,6 +171,103 @@ public class PqrsdArreglosHttpTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task Plazo_con_festivos_recalculo_dias_habiles_menciones_y_regenerar_link()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var um = sp.GetRequiredService<UserManager<ApplicationUser>>();
+        var db = sp.GetRequiredService<PropiaDbContext>();
+
+        var tenant = new Tenant { Nombre = "CP Festivos PQRSD", Estado = EstadoCopropiedad.Activa, EstadoCustodia = EstadoCustodia.ConAdmin };
+        var otro = new Tenant { Nombre = "CP Festivos Otro", Estado = EstadoCopropiedad.Activa, EstadoCustodia = EstadoCustodia.ConAdmin };
+        db.Tenants.AddRange(tenant, otro);
+        await db.SaveChangesAsync();
+        var (admEmail, adm) = await CrearUsuarioAsync(um, db, "Admin", "Festivos");
+        // Dos homonimos con tilde: uno es usuario de esta copropiedad y el otro de otra. Solo el primero debe enterarse.
+        var (_, jorge) = await CrearUsuarioAsync(um, db, "Jorge", "P\u00e9rez");
+        var (_, jorgeOtro) = await CrearUsuarioAsync(um, db, "Jorge", "P\u00e9rez");
+        await SqlTenantAsync(db, tenant.Id, $@"
+            INSERT INTO usuarios_tenant (id, tenant_id, persona_id, rol, estado, created_at) VALUES ('{Guid.NewGuid()}', '{tenant.Id}', '{adm.Id}', 'Administrador', 1, now());
+            INSERT INTO usuarios_tenant (id, tenant_id, persona_id, rol, estado, created_at) VALUES ('{Guid.NewGuid()}', '{tenant.Id}', '{jorge.Id}', 'Administrativo', 1, now());");
+        await SqlTenantAsync(db, otro.Id, $@"
+            INSERT INTO usuarios_tenant (id, tenant_id, persona_id, rol, estado, created_at) VALUES ('{Guid.NewGuid()}', '{otro.Id}', '{jorgeOtro.Id}', 'Administrativo', 1, now());");
+
+        try
+        {
+            var admin = await LoginAsync(admEmail, tenant.Id);
+            var cat = (await admin.GetFromJsonAsync<List<JsonElement>>("/api/pqrsd/categorias"))![0].GetProperty("id").GetGuid();
+
+            // ---- 1) Festivos: Peticion (15 habiles) recibida el 1/12/2026. El 8/12 es festivo -> vence 23/12 (no 22/12).
+            var r = await admin.PostAsJsonAsync("/api/pqrsd", new RadicarPqrsdRequest(TipoPqrsd.Peticion, cat,
+                "Solicitud de prueba para validar el plazo con festivos.", false, null, FechaRecibido: new DateOnly(2026, 12, 1)));
+            Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync());
+            var pqrId = (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+            var det = await admin.GetFromJsonAsync<JsonElement>($"/api/pqrsd/{pqrId}");
+            Assert.Equal("2026-12-23", det.GetProperty("fechaVencimiento").GetString());
+
+            // ---- 2) Dias que quedan = dias HABILES (con festivos) entre hoy y el vencimiento.
+            var cal = sp.GetRequiredService<Propia.Application.Common.ICalendarioHabilService>();
+            // Migracion AddFestivoAsuncion: la Asuncion (lunes festivo de agosto) faltaba en la tabla 2024-2032.
+            Assert.False(await cal.EsHabilAsync(new DateOnly(2026, 8, 17), CancellationToken.None));
+            Assert.False(await cal.EsHabilAsync(new DateOnly(2027, 8, 16), CancellationToken.None));
+            var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+            var esperado = await cal.ContarDiasHabilesAsync(hoy, new DateOnly(2026, 12, 23), CancellationToken.None);
+            Assert.Equal(esperado, det.GetProperty("diasHastaVencimiento").GetInt32());
+
+            // ---- 3) Recalculo de abiertas: se simula un vencimiento viejo (sin festivos = 22/12) y otro cambiado a mano.
+            var r2 = await admin.PostAsJsonAsync("/api/pqrsd", new RadicarPqrsdRequest(TipoPqrsd.Peticion, cat,
+                "Segunda solicitud de prueba con vencimiento puesto a mano.", false, null, FechaRecibido: new DateOnly(2026, 12, 1)));
+            var manualId = (await r2.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+            await SqlOwnerAsync($"UPDATE pqrsd_expedientes SET fecha_vencimiento = '2026-12-22' WHERE id = '{pqrId}'");
+            await SqlOwnerAsync($"UPDATE pqrsd_expedientes SET fecha_vencimiento = '2026-12-30' WHERE id = '{manualId}'");
+            var mant = sp.GetRequiredService<Propia.Infrastructure.Pqrsd.PqrsdMantenimientoService>();
+            Assert.True(await mant.RecalcularPlazosConFestivosAsync(CancellationToken.None) >= 1);
+            Assert.Equal("2026-12-23", (await admin.GetFromJsonAsync<JsonElement>($"/api/pqrsd/{pqrId}")).GetProperty("fechaVencimiento").GetString());
+            Assert.Equal("2026-12-30", (await admin.GetFromJsonAsync<JsonElement>($"/api/pqrsd/{manualId}")).GetProperty("fechaVencimiento").GetString());
+            // Idempotente: otra pasada no cambia nada ni duplica la traza.
+            await mant.RecalcularPlazosConFestivosAsync(CancellationToken.None);
+            Assert.Equal("2026-12-23", (await admin.GetFromJsonAsync<JsonElement>($"/api/pqrsd/{pqrId}")).GetProperty("fechaVencimiento").GetString());
+            Assert.Equal(1L, await ContarAsync($"SELECT count(*) FROM pqrsd_historial_estados WHERE expediente_id = '{pqrId}' AND nota LIKE 'Plazo recalculado con festivos%'"));
+
+            // ---- 4) Mencion con tilde: llega al usuario de esta copropiedad, no al homonimo de otra.
+            var act = await admin.PostAsJsonAsync($"/api/pqrsd/{pqrId}/actividad", new ReportarActividadPqrsdRequest("@jorge.p\u00e9rez revisa este caso por favor"));
+            Assert.True(act.IsSuccessStatusCode, await act.Content.ReadAsStringAsync());
+            Assert.True(await ContarAsync($"SELECT count(*) FROM notificaciones WHERE persona_destinataria_id = '{jorge.Id}' AND asunto LIKE 'Mencion en PQR%'") >= 1);
+            Assert.Equal(0L, await ContarAsync($"SELECT count(*) FROM notificaciones WHERE persona_destinataria_id = '{jorgeOtro.Id}'"));
+
+            // ---- 5) Regenerar link: el token cambia y el anterior deja de funcionar.
+            var anon = _factory.CreateClient();
+            var t1 = (await (await admin.PostAsync($"/api/pqrsd/{pqrId}/compartir", null)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetGuid();
+            var t1b = (await (await admin.PostAsync($"/api/pqrsd/{pqrId}/compartir", null)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetGuid();
+            Assert.Equal(t1, t1b);
+            var t2 = (await (await admin.PostAsync($"/api/pqrsd/{pqrId}/compartir/regenerar", null)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetGuid();
+            Assert.NotEqual(t1, t2);
+            Assert.Equal(HttpStatusCode.NotFound, (await anon.GetAsync($"/api/publico/pqrsd/{tenant.Id}/seguimiento/{t1}")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync($"/api/publico/pqrsd/{tenant.Id}/seguimiento/{t2}")).StatusCode);
+        }
+        finally
+        {
+            await CleanAsync(new[] { tenant.Id, otro.Id }, new[] { adm.Id, jorge.Id, jorgeOtro.Id });
+        }
+    }
+
+    private async Task SqlOwnerAsync(string sql)
+    {
+        await using var conn = new Npgsql.NpgsqlConnection(_fx.OwnerConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new Npgsql.NpgsqlCommand(sql, conn);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    private async Task<long> ContarAsync(string sql)
+    {
+        await using var conn = new Npgsql.NpgsqlConnection(_fx.OwnerConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new Npgsql.NpgsqlCommand(sql, conn);
+        return Convert.ToInt64(await cmd.ExecuteScalarAsync());
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private readonly List<string> _docsPublicos = new();

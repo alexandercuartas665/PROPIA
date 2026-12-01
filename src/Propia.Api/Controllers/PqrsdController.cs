@@ -692,6 +692,15 @@ public class PqrsdController : ControllerBase
         return token is null ? NotFound() : Ok(new PqrsdShareLinkDto(token.Value));
     }
 
+    // --- Regenerar el link publico: el anterior deja de funcionar (antes "Regenerar" devolvia el mismo) ---
+    [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Editar)]
+    [HttpPost("{id:guid}/compartir/regenerar")]
+    public async Task<IActionResult> RegenerarSeguimiento(Guid id, CancellationToken ct)
+    {
+        var token = await _svc.RegenerarShareTokenAsync(id, ct);
+        return token is null ? NotFound() : Ok(new PqrsdShareLinkDto(token.Value));
+    }
+
     // --- Respuestas tipo correo (borradores con editor enriquecido) ---
     [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Ver)]
     [HttpGet("{id:guid}/respuestas")]

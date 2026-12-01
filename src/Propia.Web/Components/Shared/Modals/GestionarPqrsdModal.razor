@@ -907,10 +907,23 @@
                             <div class="gpq-share-tit">Compartir seguimiento con el solicitante</div>
                             <div class="gpq-share-sub">Genera un link público para que el solicitante consulte el estado de su PQR y la respuesta oficial.</div>
                         </div>
-                        <button class="gpq-btn-brand" type="button" @onclick="GenerarLinkSeguimiento" disabled="@_shareBusy">
-                            @(_shareBusy ? "Generando..." : (string.IsNullOrEmpty(_shareLink) ? "Generar link" : "Regenerar link"))
-                        </button>
+                        @if (string.IsNullOrEmpty(_shareLink))
+                        {
+                            <button class="gpq-btn-brand" type="button" @onclick="() => GenerarLinkSeguimiento(false)" disabled="@_shareBusy">@(_shareBusy ? "Generando..." : "Generar link")</button>
+                        }
+                        else if (!_confirmRegenerar)
+                        {
+                            <button class="gpq-btn-soft" type="button" @onclick="() => _confirmRegenerar = true" disabled="@_shareBusy">Regenerar link</button>
+                        }
                     </div>
+                    @if (_confirmRegenerar)
+                    {
+                        <div class="gpq-prorroga-hint" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <span>El enlace actual dejará de funcionar y habrá que enviar el nuevo al solicitante.</span>
+                            <button class="gpq-btn-ghost gpq-btn-sm" type="button" @onclick="() => _confirmRegenerar = false">Cancelar</button>
+                            <button class="gpq-btn-brand gpq-btn-sm" type="button" @onclick="() => GenerarLinkSeguimiento(true)" disabled="@_shareBusy">Sí, regenerar</button>
+                        </div>
+                    }
                     @if (!string.IsNullOrEmpty(_shareLink))
                     {
                         <div class="gpq-share-linkrow">
@@ -1246,12 +1259,14 @@
         return null;
     }
 
-    private async Task GenerarLinkSeguimiento()
+    private bool _confirmRegenerar;
+    private async Task GenerarLinkSeguimiento(bool regenerar)
     {
         _shareBusy = true; _shareCopiado = false;
         try
         {
-            var resp = await Auth().PostAsync($"/api/pqrsd/{ExpedienteId}/compartir", null);
+            var resp = await Auth().PostAsync($"/api/pqrsd/{ExpedienteId}/compartir{(regenerar ? "/regenerar" : "")}", null);
+            if (regenerar && resp.IsSuccessStatusCode) { _confirmRegenerar = false; ShowMsg("Link regenerado: el anterior ya no funciona.", false); }
             if (resp.IsSuccessStatusCode)
             {
                 var dto = await resp.Content.ReadFromJsonAsync<PqrsdShareLinkDto>();
@@ -2025,7 +2040,8 @@
     private string PlazoTexto()
     {
         var r = _detalle?.DiasHastaVencimiento ?? 0;
-        return r < 0 ? $"Vencida hace {Math.Abs(r)} dias" : r == 0 ? "Vence hoy" : $"Quedan {r} dias habiles";
+        // DiasHastaVencimiento viene en dias HABILES (sin fines de semana ni festivos) desde el servidor.
+        return r < 0 ? $"Vencida hace {Math.Abs(r)} días hábiles" : r == 0 ? "Vence hoy" : $"Quedan {r} días hábiles";
     }
     private string PlazoPillClass()
     {

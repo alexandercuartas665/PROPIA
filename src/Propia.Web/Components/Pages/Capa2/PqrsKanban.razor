@@ -196,8 +196,8 @@
                                             @if (!string.IsNullOrEmpty(it.UnidadNumero)) { <span> - <span class="u-cod">@it.UnidadNumero</span></span> }
                                         </span>
                                         <span class="pk-vence @(it.DiasHastaVencimiento < 0 ? "pk-vence-err" : it.DiasHastaVencimiento <= 3 ? "pk-vence-warn" : "")">
-                                            @if (it.DiasHastaVencimiento < 0) { <span>vencida hace @Math.Abs(it.DiasHastaVencimiento)d</span> }
-                                            else { <span>@it.DiasHastaVencimiento d</span> }
+                                            @if (it.DiasHastaVencimiento < 0) { <span title="Días hábiles desde el vencimiento">vencida hace @Math.Abs(it.DiasHastaVencimiento) d háb.</span> }
+                                            else { <span title="Días hábiles que quedan (sin fines de semana ni festivos)">@it.DiasHastaVencimiento d háb.</span> }
                                         </span>
                                     </div>
                                     @if (it.TutelaActiva || it.TieneComiteActivo)
@@ -1146,7 +1146,7 @@
         if (clave == "vence")
         {
             var d = x.DiasHastaVencimiento;
-            var vt = d < 0 ? $"-{Math.Abs(d)}d" : $"{d}d";
+            var vt = d < 0 ? $"-{Math.Abs(d)} d háb." : $"{d} d háb.";
             yield return new ValorGrupo(vt, vt, Orden: d);
             yield break;
         }
@@ -1206,7 +1206,7 @@
                     case "unidad": <span class="u-cod">@it.UnidadNumero</span> break;
                     case "vence":
                         <span class="pk-vence @(it.DiasHastaVencimiento < 0 ? "pk-vence-err" : it.DiasHastaVencimiento <= 3 ? "pk-vence-warn" : "")">
-                            @(it.DiasHastaVencimiento < 0 ? $"-{Math.Abs(it.DiasHastaVencimiento)}d" : $"{it.DiasHastaVencimiento}d")
+                            @(it.DiasHastaVencimiento < 0 ? $"-{Math.Abs(it.DiasHastaVencimiento)} d háb." : $"{it.DiasHastaVencimiento} d háb.")
                         </span>
                         break;
                 }
@@ -2973,6 +2973,6 @@
     private static string DiasSlaTexto(PqrsdBandejaItemDto it)
     {
         if (it.Semaforo == SemaforoPqrsd.Verde && it.DiasHastaVencimiento < 0) return "";
-        return it.DiasHastaVencimiento < 0 ? $"hace {Math.Abs(it.DiasHastaVencimiento)} d" : $"{it.DiasHastaVencimiento} d";
+        return it.DiasHastaVencimiento < 0 ? $"hace {Math.Abs(it.DiasHastaVencimiento)} d háb." : $"{it.DiasHastaVencimiento} d háb.";
     }
 }

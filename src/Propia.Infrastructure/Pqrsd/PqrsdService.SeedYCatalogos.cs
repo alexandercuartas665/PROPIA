@@ -228,37 +228,23 @@ public partial class PqrsdService
 
     // ===================== Calculo de plazo en dias habiles =====================
 
-    /// <summary>Suma N dias habiles a partir de una fecha (excluye sabados y domingos).
-    /// En MVP no se consideran festivos colombianos - se anadiran via tabla de festivos en Fase 2.</summary>
-    private static DateOnly SumarDiasHabiles(DateOnly desde, int dias)
+    /// <summary>Dias habiles entre dos fechas: cuenta (desde, hasta], sin sabados, domingos ni festivos.
+    /// Si hasta &lt; desde devuelve el conteo en negativo.</summary>
+    internal static int ContarDiasHabilesEntre(DateOnly desde, DateOnly hasta, IReadOnlySet<DateOnly> festivos)
     {
-        var d = desde;
-        var anadidos = 0;
-        while (anadidos < dias)
-        {
-            d = d.AddDays(1);
-            if (d.DayOfWeek != DayOfWeek.Saturday && d.DayOfWeek != DayOfWeek.Sunday)
-                anadidos++;
-        }
-        return d;
-    }
-
-    /// <summary>Cuenta dias habiles entre dos fechas (incluyendo `desde`).</summary>
-    private static int ContarDiasHabilesEntre(DateOnly desde, DateOnly hasta)
-    {
-        if (hasta < desde) return -ContarDiasHabilesEntre(hasta, desde);
+        if (hasta < desde) return -ContarDiasHabilesEntre(hasta, desde, festivos);
         var count = 0;
         var d = desde;
         while (d < hasta)
         {
             d = d.AddDays(1);
-            if (d.DayOfWeek != DayOfWeek.Saturday && d.DayOfWeek != DayOfWeek.Sunday)
+            if (d.DayOfWeek != DayOfWeek.Saturday && d.DayOfWeek != DayOfWeek.Sunday && !festivos.Contains(d))
                 count++;
         }
         return count;
     }
 
-    private static SemaforoPqrsd CalcularSemaforo(EstadoPqrsd estado, bool tutelaActiva, DateOnly fechaCreacion, DateOnly fechaVencimiento, DateOnly hoy)
+    private static SemaforoPqrsd CalcularSemaforo(EstadoPqrsd estado, bool tutelaActiva, DateOnly fechaCreacion, DateOnly fechaVencimiento, DateOnly hoy, IReadOnlySet<DateOnly> festivos)
     {
         if (tutelaActiva) return SemaforoPqrsd.TutelaActiva;
         if (estado == EstadoPqrsd.Cerrada || estado == EstadoPqrsd.ViaInternaAgotada) return SemaforoPqrsd.Verde;
@@ -266,8 +252,8 @@ public partial class PqrsdService
         // Si ya vencio sin respuesta -> Negro
         if (hoy > fechaVencimiento) return SemaforoPqrsd.Negro;
 
-        var totalHabiles = ContarDiasHabilesEntre(fechaCreacion, fechaVencimiento);
-        var consumidos = ContarDiasHabilesEntre(fechaCreacion, hoy);
+        var totalHabiles = ContarDiasHabilesEntre(fechaCreacion, fechaVencimiento, festivos);
+        var consumidos = ContarDiasHabilesEntre(fechaCreacion, hoy, festivos);
         var pct = totalHabiles == 0 ? 0 : (double)consumidos / totalHabiles;
         if (pct >= 0.8) return SemaforoPqrsd.Rojo;
         if (pct >= 0.5) return SemaforoPqrsd.Amarillo;

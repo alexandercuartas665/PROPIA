@@ -1,5 +1,20 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **PQRSD: PLAZOS CON FESTIVOS + DIAS HABILES + ARREGLOS (2026-12-01): 1 MIGRACION NUEVA DE DATOS, ADITIVA. API y Web.**
+> - Migracion `20261201204439_AddFestivoAsuncion`: inserta en `festivos_colombianos` (tabla global, sin RLS) las 9 fechas de
+>   la Asuncion 2024-2032 que la siembra original omitio. Idempotente (NOT EXISTS). Down las borra.
+>   **Aplicarla ANTES de arrancar la API nueva**: el job `PqrsdAlertaPlazo` (cada 12 h, primer tick ~30 s tras arrancar si
+>   esta atrasado) recalcula los vencimientos con esa tabla y el recalculo reconoce solo los calculados SIN festivos.
+> - El plazo legal de PQRSD (radicar, prorroga, recalculo por fecha de recibido), el semaforo y los "dias que quedan" usan
+>   `ICalendarioHabilService` (sin sabados, domingos ni festivos). Las tarjetas/tabla muestran "N d hab.".
+> - DATO: el job recalcula UNA vez las PQRSD abiertas cuyo vencimiento coincide con el calculo viejo; deja nota en su
+>   historial "Plazo recalculado con festivos: vence X (antes Y)" y reinicia la marca de alerta. Decision de Alex.
+> - Regenerar link de seguimiento crea token nuevo (`POST /api/pqrsd/{id}/compartir/regenerar`, permiso Editar).
+> - @menciones: aceptan tildes/enie y solo resuelven usuarios de la copropiedad (antes buscaba en todas las personas).
+> - Explorador de Documentos: Archivar/Restaurar solo con nivel Editar; Quitar casilla con Eliminar (antes daban 403).
+> - Sin config nueva.
+
+
 > **PERMISOS DEL EQUIPO INTERNO POR CARPETA - EXPEDIENTES OLAS 2 Y 3 (2026-11-30): 1 MIGRACION NUEVA, ADITIVA. API y Web.**
 > - Ola 2 (sin migracion): Configurar folders > pestana "Expedientes por modulo" (carpeta raiz de cada modulo + plantilla de
 >   subcarpetas editable); clic derecho "Permisos..." por folder; icono de permiso del solicitante siempre visible (heredado

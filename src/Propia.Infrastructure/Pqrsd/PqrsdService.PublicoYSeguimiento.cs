@@ -79,6 +79,16 @@ public partial class PqrsdService
         return true;
     }
 
+    public async Task<Guid?> RegenerarShareTokenAsync(Guid expedienteId, CancellationToken ct)
+    {
+        var exp = await _db.PqrsdExpedientes.FirstOrDefaultAsync(e => e.Id == expedienteId, ct);
+        if (exp is null) return null;
+        exp.ShareToken = Guid.NewGuid();
+        exp.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return exp.ShareToken;
+    }
+
     public async Task<Guid?> ObtenerOCrearShareTokenAsync(Guid expedienteId, CancellationToken ct)
     {
         var exp = await _db.PqrsdExpedientes.FirstOrDefaultAsync(e => e.Id == expedienteId, ct);

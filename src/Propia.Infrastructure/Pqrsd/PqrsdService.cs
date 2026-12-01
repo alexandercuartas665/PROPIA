@@ -22,6 +22,8 @@ public partial class PqrsdService : IPqrsdService
     private readonly Propia.Application.Notificaciones.INotificacionDispatcher _noti;
     private readonly Propia.Application.Tareas.ITareasService _tareas;
     private readonly Propia.Application.Documents.IMembreteDocumentBuilder _membrete;
+    // Dias habiles con festivos colombianos (Ley 1755): plazo legal, prorroga, dias restantes y semaforo.
+    private readonly ICalendarioHabilService _calendario;
 
     public PqrsdService(
         PropiaDbContext db,
@@ -29,8 +31,10 @@ public partial class PqrsdService : IPqrsdService
         IHttpContextAccessor http,
         Propia.Application.Notificaciones.INotificacionDispatcher noti,
         Propia.Application.Tareas.ITareasService tareas,
-        Propia.Application.Documents.IMembreteDocumentBuilder membrete)
+        Propia.Application.Documents.IMembreteDocumentBuilder membrete,
+        ICalendarioHabilService? calendario = null)
     {
+        _calendario = calendario ?? new Propia.Infrastructure.Common.CalendarioHabilService(db);
         _db = db;
         _tenantContext = tenantContext;
         _http = http;

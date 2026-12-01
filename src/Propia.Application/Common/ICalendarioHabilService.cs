@@ -19,6 +19,9 @@ public interface ICalendarioHabilService
     /// <summary>Cuenta dias habiles entre desde (exclusivo) y hasta (inclusivo).</summary>
     Task<int> ContarDiasHabilesAsync(DateOnly desde, DateOnly hasta, CancellationToken ct);
 
+    /// <summary>Festivos colombianos cargados (para calculos sincronos en lote, ej. bandeja de PQRSD).</summary>
+    Task<IReadOnlySet<DateOnly>> FestivosAsync(CancellationToken ct);
+
     /// <summary>Invalida el cache - util tras una migracion o seed de festivos nuevos.</summary>
     void InvalidarCache();
 }
