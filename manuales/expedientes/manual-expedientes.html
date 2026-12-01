@@ -67,7 +67,15 @@ button{font:inherit;cursor:pointer}
 .sc-item.done .step-n{background:var(--ok);color:#fff}
 /* ---------- visor ---------- */
 .viewer{display:flex;flex-direction:column;min-width:0;min-height:0;padding:18px 22px 14px}
-.v-top{display:flex;align-items:center;gap:10px;margin-bottom:10px;min-height:34px}
+.v-top{display:flex;align-items:center;gap:10px;margin-bottom:10px;min-height:34px;flex-wrap:wrap}
+.v-tools{display:flex;gap:6px;align-items:center}
+.vbtn{border:1px solid var(--panel-line);background:var(--panel);color:var(--panel-ink);border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.vbtn:hover{border-color:var(--brand);color:var(--brand)}
+.vbtn.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+.vbtn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.vbtn:disabled{opacity:.4;cursor:default}
+.app.sin-guia{grid-template-columns:0 1fr}
+.app.sin-guia .guide{display:none}
 .v-title{font-weight:700;font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v-hint{font-size:12.5px;color:var(--panel-sec)}
 .kbd{display:inline-block;border:1px solid var(--panel-line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font-size:11px;background:var(--panel)}
@@ -102,7 +110,7 @@ button{font:inherit;cursor:pointer}
 .rules td:first-child{font-weight:700;white-space:nowrap;padding-right:10px}
 .rules ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--panel-sec)}
 /* resaltado */
-.hl-ring{position:absolute;border:2.5px solid var(--brand);border-radius:10px;box-shadow:0 0 0 4000px rgba(20,24,40,.28),0 0 0 6px rgba(109,79,227,.28);pointer-events:none;z-index:900;transition:all .25s ease}
+.hl-ring{position:absolute;border:2.5px solid var(--brand);border-radius:10px;box-shadow:0 0 0 4000px rgba(20,24,40,.14),0 0 0 6px rgba(109,79,227,.28);pointer-events:none;z-index:900;transition:all .25s ease}
 .hl-ring::after{content:"";position:absolute;inset:-8px;border-radius:14px;border:2px solid rgba(109,79,227,.55);animation:pulse 1.4s ease-out infinite}
 @keyframes pulse{0%{opacity:1;transform:scale(.96)}100%{opacity:0;transform:scale(1.08)}}
 .hl-tip{position:absolute;z-index:901;max-width:300px;background:#1F1B3A;color:#fff;border-radius:10px;padding:9px 12px;font-size:12.5px;line-height:1.4;box-shadow:0 10px 28px rgba(0,0,0,.25);pointer-events:none}
@@ -110,7 +118,7 @@ button{font:inherit;cursor:pointer}
 .hl-tip.shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .done-ov{position:absolute;inset:0;background:rgba(20,24,40,.35);display:grid;place-items:center;z-index:950}
-.done-card{background:#fff;border-radius:18px;padding:26px 30px;width:520px;box-shadow:0 20px 60px rgba(0,0,0,.25);color:var(--body)}
+.done-card{background:#fff;border-radius:18px;padding:26px 30px;width:min(520px,92%);max-height:92%;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25);color:var(--body)}
 .done-ic{width:52px;height:52px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center;margin-bottom:10px}
 .done-card h3{margin:0 0 6px;font-size:21px;color:var(--ink)}
 .done-card ul{margin:8px 0 0;padding-left:20px;font-size:14px}
@@ -366,6 +374,21 @@ button{font:inherit;cursor:pointer}
 .m-up .fi{width:40px;height:40px;border-radius:10px;background:#fff;color:var(--brand);display:grid;place-items:center}
 .m-up.has{border-style:solid;border-color:var(--brand)}
 
+/* ajustes: explorador, visor y configuracion */
+.m-docs-b{position:relative}
+.m-int{color:var(--brand);display:inline-flex;align-items:center}
+.m-2l{display:inline-flex;flex-direction:column;vertical-align:middle;line-height:1.3}
+.m-2l small{font-size:10.5px;color:var(--muted);font-weight:500}
+.m-fic.none{font-size:6.5px}
+.m-vmeta{display:flex;flex-direction:column;gap:10px}
+.m-vmeta-h{display:flex;align-items:center;gap:6px;font-size:11.5px;margin-bottom:4px}
+.m-vmeta-h b{color:var(--ink)}
+.m-macts{margin-left:auto;display:inline-flex;align-items:center;gap:7px;color:var(--muted)}
+.m-macts span{display:inline-flex;font-size:15px;line-height:1}
+.m-macts span.on{color:var(--warn)}
+.m-pv-empty{align-self:center;display:flex;flex-direction:column;align-items:center;gap:12px;color:#E4E7EC;font-size:13px;text-align:center}
+.m-vnav{white-space:nowrap;flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--sec);font-weight:600;align-self:center;border:1px solid var(--line);border-radius:8px;padding:4px 6px}
+
 @media (max-width:980px){
   .app{grid-template-columns:1fr;height:auto}
   .guide{border-right:0;border-bottom:1px solid var(--panel-line);max-height:none}
@@ -373,6 +396,8 @@ button{font:inherit;cursor:pointer}
   .step:not(.cur){display:none}
   .viewer{padding:12px 16px 20px}
   .v-hint{display:none}
+  .v-guia{display:none}
+  .v-title{flex-basis:100%;white-space:normal}
   .h-how{grid-template-columns:1fr}
   .rules-grid{grid-template-columns:1fr}
 }
@@ -478,25 +503,32 @@ function shell(page, act = 'expedientes', url = '/documentos') {
 }
 
 /* ---------------- datos de ejemplo ---------------- */
+/* Radicados: cada folder que se crea (raiz o subfolder) recibe el siguiente RAD-AAAA-NNNN del consecutivo anual.
+   Actas y gobierno 0001 (Actas de asamblea 0002, Actas de consejo 0003, Convocatorias 0004), Financieros 0005
+   (0006-0007), Legal y constitucion 0008 (0009-0011); el folder nuevo del escenario recibe 0012. Las carpetas de
+   modulo y los expedientes los crea el sistema al usarse y no llevan radicado. */
+const RAD_NUEVO = 'RAD-2026-0012';
 const FOLDERS = [
-  { id:'actas', n:'Actas y gobierno', rad:'RAD-2026-0001', sub:3, docs:8, carg:4, pend:4, ult:'12 nov 2026', cod:'-' },
-  { id:'fin', n:'Financieros', rad:'RAD-2026-0003', sub:2, docs:7, carg:7, pend:0, ult:'28 nov 2026', cod:'-' },
-  { id:'legal', n:'Legal y constitución', rad:'RAD-2026-0004', sub:3, docs:6, carg:2, pend:4, cod:'-' },
-  { id:'pqrsd', n:'PQRSD', mod:'PQRSD', sis:'PQRSD', sub:4, docs:7, carg:7, pend:0, ult:'30 nov 2026', cod:'PQRSD' },
+  { id:'actas', n:'Actas y gobierno', rad:'RAD-2026-0001', sub:3, docs:8, carg:4, pend:4, ult:'3 nov 2026', cod:'-' },
+  { id:'fin', n:'Financieros', rad:'RAD-2026-0005', sub:2, docs:7, carg:7, pend:0, ult:'28 nov 2026', cod:'-' },
+  { id:'legal', n:'Legal y constitución', rad:'RAD-2026-0008', sub:3, docs:6, carg:2, pend:4, ult:'2 oct 2026', cod:'-' },
+  { id:'pqrsd', n:'PQRSD', mod:'PQRSD', sis:'PQRSD', sub:4, docs:4, carg:4, pend:0, ult:'1 dic 2026', cod:'PQRSD' },
   { id:'tareas', n:'Tareas', mod:'Tareas', sis:'TAREA', sub:6, docs:5, carg:5, pend:0, ult:'13 nov 2026', cod:'TAREA' },
   { id:'contratos', n:'Contratos', mod:'Contratos', sis:'CONTRATO', sub:5, docs:1, carg:1, pend:0, ult:'13 nov 2026', cod:'CONTRATO' },
   { id:'seguros', n:'Seguros', mod:'Seguros', sis:'POLIZA', sub:4, docs:2, carg:2, pend:0, ult:'20 nov 2026', cod:'POLIZA' }
 ];
+/* Actas y gobierno despues de crear "Asamblea Ordinaria 2026" con sus 3 casillas (escenario 2). */
+const ACTAS_CON_AO26 = { actas:{ sub:4, docs:11 } };
 
 function card(f, o) {
   const pct = f.docs ? Math.round(f.carg * 100 / f.docs) : 0;
-  const shield = (o.shield || []).includes(f.id) ? `<span class="m-shield" title="Tiene permisos propios">${ic('shield',12)}</span>` : '';
+  const intr = (o.intRules || []).includes(f.id) ? `<span class="m-int" title="Tiene permisos propios del equipo interno">${ic('users',13)}</span>` : '';
   return `<div class="m-card ${o.selCard === f.id ? 'sel' : ''}" data-id="card-${f.id}">
-    <div class="m-card-top"><span class="m-chip-sub">${ic('folder',11)} ${f.sub} subfolders</span>${f.sis ? `<span class="m-sis">${f.sis}</span>` : ''}${f.rad ? `<span class="m-rad"># ${f.rad}</span>` : ''}${shield}</div>
-    <div class="m-card-t">${f.n}${f.mod ? `<span class="m-modchip">${ic('link',10)} ${f.mod}</span>` : ''}</div>
+    <div class="m-card-top"><span class="m-chip-sub">${ic('folder',11)} ${f.sub} subfolders</span>${f.sis ? `<span class="m-sis">${f.sis}</span>` : ''}${f.rad ? `<span class="m-rad"># ${f.rad}</span>` : ''}</div>
+    <div class="m-card-t">${f.n}${f.mod ? `<span class="m-modchip">${ic('link',10)} ${f.mod}</span>` : ''}${intr}</div>
     <div class="m-card-s">${f.docs} documentos${f.ult ? ' · última carga ' + f.ult : ''}</div>
     <div class="m-prog"><b><i style="width:${pct}%"></i></b>${f.carg}/${f.docs}</div>
-    ${f.docs && f.pend === 0 ? `<span class="m-badge ok">${ic('check',11)} Folder completo</span>` : f.pend ? `<span class="m-badge pend">${ic('warn',11)} ${f.pend} ${f.pend === 1 ? 'obligatorio sin cargar' : 'obligatorios sin cargar'}</span>` : ''}
+    ${f.docs && f.carg === f.docs ? `<span class="m-badge ok">${ic('check',11)} Folder completo</span>` : f.pend ? `<span class="m-badge pend">${ic('warn',11)} ${f.pend} ${f.pend === 1 ? 'obligatorio sin cargar' : 'obligatorios sin cargar'}</span>` : ''}
   </div>`;
 }
 
@@ -532,7 +564,7 @@ function bandeja(o = {}) {
   let ctx = '';
   if (o.ctx) ctx = folderCtx(o.ctx[0], o.ctx[1]);
   let menu = '';
-  if (o.agrMenu) menu = `<div class="m-ctx" style="left:770px;top:118px;width:180px" data-id="menu-agrupar"><div style="font-size:10.5px;color:var(--muted);font-weight:700">AGRUPAR POR</div><div>Sin agrupar</div><div data-id="agr-modulo" style="background:var(--brand-soft);color:var(--brand);font-weight:600">Módulo</div><div>Tipo</div><div>Estado</div><div>Subido por</div></div>`;
+  if (o.agrMenu) menu = `<div class="m-ctx" style="left:770px;top:118px;width:180px" data-id="menu-agrupar"><div style="font-size:10.5px;color:var(--muted);font-weight:700">AGRUPAR POR</div><div>Tipo</div><div>Carpeta</div><div>Expediente</div><div data-id="agr-modulo" style="background:var(--brand-soft);color:var(--brand);font-weight:600">Módulo</div><div>Estado</div><div>Subido por</div></div>`;
   const page = `
     <div class="m-head"><div><h1 class="m-h1">Documentos</h1><p class="m-sub">Archivo digital de la copropiedad — folders de documentos y archivo central.</p></div>
       <div class="m-row"><span class="m-btn soft" data-id="btn-config">${ic('gear',13)} Configurar folders</span><span class="m-btn pri" data-id="btn-nuevo">${ic('folder',13)} Nuevo folder</span></div></div>
@@ -541,112 +573,149 @@ function bandeja(o = {}) {
   return shell(page, 'expedientes', tab === 'archivo' ? '/documentos?tab=archivo' : '/documentos') + (o.over || '');
 }
 
+/* Archivo central: un documento con archivo por fila. d = nombre del documento; ruta = carpeta completa;
+   e = expediente (folder de primer nivel o expediente del registro); r = radicado mas cercano; m = modulo
+   ("Documentos" para los folders propios); f = fecha de la version actual. */
 const AC_ROWS = [
-  { d:'Acta asamblea ordinaria 2025.pdf', t:'pdf', tipo:'PDF', c:'Actas de asamblea', e:'Actas y gobierno', r:'RAD-2026-0001', m:'-', est:'Activo', v:2, sz:'2,1 MB', by:'Admin', f:'1 dic 2026' },
-  { d:'Estados financieros oct 2026.xlsx', t:'xls', tipo:'Excel', c:'Estados financieros', e:'Financieros', r:'RAD-2026-0003', m:'-', est:'Activo', v:3, sz:'480 KB', by:'Laura Méndez', f:'28 nov 2026' },
-  { d:'Respuesta PQRSD-2026-0142.pdf', t:'pdf', tipo:'PDF', c:'Respuestas y oficios', e:'PQRSD-2026-0142', r:'-', m:'PQRSD', est:'Activo', v:1, sz:'220 KB', by:'Admin', f:'1 dic 2026' },
-  { d:'foto-filtracion-1.jpg', t:'img', tipo:'Imagen', c:'Soportes del solicitante', e:'PQRSD-2026-0142', r:'-', m:'PQRSD', est:'Activo', v:1, sz:'1,4 MB', by:'Andrea Rojas', f:'30 nov 2026' },
-  { d:'Contrato firmado CT-2026-018.pdf', t:'pdf', tipo:'PDF', c:'Contrato firmado', e:'CT-2026-018 · Aseo Total SAS', r:'-', m:'Contratos', est:'Activo', v:1, sz:'3,4 MB', by:'Admin', f:'13 nov 2026' },
-  { d:'Carátula PZ-2026-044.pdf', t:'pdf', tipo:'PDF', c:'Póliza y anexos', e:'PZ-2026-044 · Seguros del Valle', r:'-', m:'Seguros', est:'Activo', v:1, sz:'890 KB', by:'Admin', f:'20 nov 2026' },
-  { d:'foto-despues.jpg', t:'img', tipo:'Imagen', c:'Evidencias', e:'T-2026-0031', r:'-', m:'Tareas', est:'Activo', v:1, sz:'2,3 MB', by:'Jorge Pérez', f:'13 nov 2026' },
-  { d:'Acta consejo octubre.pdf', t:'pdf', tipo:'PDF', c:'Actas de consejo', e:'Actas y gobierno', r:'RAD-2026-0001', m:'-', est:'Archivado', v:1, sz:'640 KB', by:'Admin', f:'1 dic 2026' },
-  { d:'Reglamento de propiedad horizontal.pdf', t:'pdf', tipo:'PDF', c:'Constitución', e:'Legal y constitución', r:'RAD-2026-0004', m:'-', est:'Activo', v:2, sz:'5,8 MB', by:'Admin', f:'2 oct 2026' }
+  { d:'Acta firmada', t:'pdf', tipo:'PDF', ruta:'Actas y gobierno / Actas de asamblea / Asamblea Ordinaria 2026', e:'Actas y gobierno', r:RAD_NUEVO, m:'Documentos', est:'Activo', v:2, sz:'2,3 MB', by:'Admin', f:'1 dic 2026' },
+  { d:'Respuesta PQRSD-2026-0142', t:'pdf', tipo:'PDF', ruta:'PQRSD / PQRSD-2026-0142 · Reclamo / Respuestas y oficios', e:'PQRSD-2026-0142 · Reclamo', r:'', m:'PQRSD', est:'Activo', v:1, sz:'220 KB', by:'Admin', f:'1 dic 2026' },
+  { d:'Cotización impermeabilización', t:'pdf', tipo:'PDF', ruta:'PQRSD / PQRSD-2026-0142 · Reclamo / Anexos internos', e:'PQRSD-2026-0142 · Reclamo', r:'', m:'PQRSD', est:'Activo', v:1, sz:'310 KB', by:'Admin', f:'1 dic 2026' },
+  { d:'foto-filtracion-1', t:'img', tipo:'Imagen', ruta:'PQRSD / PQRSD-2026-0142 · Reclamo / Soportes del solicitante', e:'PQRSD-2026-0142 · Reclamo', r:'', m:'PQRSD', est:'Activo', v:1, sz:'1,4 MB', by:'Andrea Rojas', f:'30 nov 2026' },
+  { d:'Estados financieros oct 2026', t:'xls', tipo:'Excel', ruta:'Financieros / Estados financieros', e:'Financieros', r:'RAD-2026-0006', m:'Documentos', est:'Activo', v:3, sz:'480 KB', by:'Laura Méndez', f:'28 nov 2026' },
+  { d:'Carátula PZ-2026-044', t:'pdf', tipo:'PDF', ruta:'Seguros / PZ-2026-044 · Seguros del Valle / Póliza y anexos', e:'PZ-2026-044 · Seguros del Valle', r:'', m:'Seguros', est:'Activo', v:1, sz:'890 KB', by:'Admin', f:'20 nov 2026' },
+  { d:'Contrato firmado CT-2026-018', t:'pdf', tipo:'PDF', ruta:'Contratos / CT-2026-018 · Aseo Total SAS / Contrato firmado', e:'CT-2026-018 · Aseo Total SAS', r:'', m:'Contratos', est:'Activo', v:1, sz:'3,4 MB', by:'Admin', f:'13 nov 2026' },
+  { d:'foto-despues', t:'img', tipo:'Imagen', ruta:'Tareas / T-2026-0031 · Cambio de luminarias torre 2 / Evidencias', e:'T-2026-0031 · Cambio de luminarias torre 2', r:'', m:'Tareas', est:'Activo', v:1, sz:'2,3 MB', by:'Jorge Pérez', f:'13 nov 2026' },
+  { d:'Acta consejo octubre', t:'pdf', tipo:'PDF', ruta:'Actas y gobierno / Actas de consejo', e:'Actas y gobierno', r:'RAD-2026-0003', m:'Documentos', est:'Archivado', v:1, sz:'640 KB', by:'Admin', f:'3 nov 2026' },
+  { d:'Reglamento de propiedad horizontal', t:'pdf', tipo:'PDF', ruta:'Legal y constitución / Constitución', e:'Legal y constitución', r:'RAD-2026-0009', m:'Documentos', est:'Activo', v:2, sz:'5,8 MB', by:'Admin', f:'2 oct 2026' },
+  { d:'Acta de entrega de zonas comunes', t:'pdf', tipo:'PDF', ruta:'Archivo central anterior / Actas', e:'', r:'', m:'Archivo central anterior', est:'Activo', v:1, sz:'1,2 MB', by:'', f:'15 mar 2024' }
 ];
 function archivoCentral(o) {
   let rows = AC_ROWS;
-  if (o.q) rows = rows.filter(r => (r.d + r.c + r.e).toLowerCase().includes(o.q.toLowerCase()));
-  const tr = (r, i) => `<tr data-id="ac-row-${i}" class="${o.selRow === i ? 'sel' : ''}"><td class="nm"><span class="m-fic ${r.t}">${r.t === 'img' ? 'IMG' : r.t.toUpperCase()}</span>${r.d}</td><td>${r.tipo}</td><td>${r.c}</td><td>${r.e}</td><td class="dim">${r.r}</td><td>${r.m === '-' ? '<span class="dim">-</span>' : `<span class="m-pill vio">${r.m}</span>`}</td><td><span class="m-pill ${r.est === 'Activo' ? 'ok' : 'gray'}">${r.est}</span></td><td>${r.v}</td><td>${r.sz}</td><td>${r.by}</td></tr>`;
+  if (o.q) rows = rows.filter(r => (r.d + ' ' + r.ruta + ' ' + r.e + ' ' + r.r).toLowerCase().includes(o.q.toLowerCase()));
+  const dash = '<span class="dim">-</span>';
+  const tr = (r, i) => `<tr data-id="ac-row-${i}" class="${o.selRow === i ? 'sel' : ''}"><td class="nm"><span class="m-fic ${r.t}">${r.t === 'img' ? 'IMG' : r.t.toUpperCase()}</span>${r.d}</td><td>${r.tipo}</td><td>${r.ruta}</td><td>${r.e || dash}</td><td>${r.r || dash}</td><td><span class="m-pill ${r.m === 'Documentos' ? 'gray' : 'vio'}">${r.m}</span></td><td><span class="m-pill ${r.est === 'Activo' ? 'ok' : 'gray'}">${r.est}</span></td><td>v${r.v}</td><td>${r.sz}</td><td>${r.by || dash}</td><td>${r.f}</td></tr>`;
+  const head = `<thead><tr data-id="ac-tabla"><th style="width:15%">Documento</th><th style="width:6%">Tipo</th><th style="width:17%">Carpeta</th><th style="width:11%">Expediente</th><th style="width:8.5%">Radicado</th><th style="width:9%">Módulo</th><th style="width:7%">Estado</th><th style="width:5.5%">Vers.</th><th style="width:6%">Tamaño</th><th style="width:7%">Subido por</th><th style="width:8%">Última modificación</th></tr></thead>`;
   if (o.agr) {
     const groups = {};
-    rows.forEach((r, i) => { const k = r.m === '-' ? 'Sin módulo' : r.m; (groups[k] = groups[k] || []).push([r, i]); });
-    return `<table class="m-tbl ac"><thead><tr><th style="width:21%">Documento</th><th style="width:6%">Tipo</th><th>Carpeta</th><th>Expediente</th><th>Radicado</th><th>Módulo</th><th>Estado</th><th>Vers.</th><th>Tamaño</th><th>Subido por</th></tr></thead><tbody>
-      ${Object.keys(groups).map(k => `<tr><td colspan="10" style="background:var(--head);font-weight:700;color:var(--ink)">${k} <span class="m-pill gray">${groups[k].length}</span></td></tr>` + groups[k].map(([r, i]) => tr(r, i)).join('')).join('')}</tbody></table>`;
+    rows.forEach(r => { (groups[r.m] = groups[r.m] || []).push(r); });
+    return `<table class="m-tbl ac">${head}<tbody>
+      ${Object.keys(groups).map(k => `<tr><td colspan="11" style="background:var(--head);font-weight:700;color:var(--ink)">${k} <span class="m-pill gray">${groups[k].length}</span></td></tr>` + groups[k].map(r => tr(r, AC_ROWS.indexOf(r))).join('')).join('')}</tbody></table>`;
   }
-  return `<table class="m-tbl ac"><thead><tr><th style="width:21%">Documento</th><th style="width:6%">Tipo</th><th>Carpeta</th><th>Expediente</th><th>Radicado</th><th>Módulo</th><th>Estado</th><th>Vers.</th><th>Tamaño</th><th>Subido por</th></tr></thead><tbody>${rows.map((r) => tr(r, AC_ROWS.indexOf(r))).join('')}</tbody></table>`;
+  return `<table class="m-tbl ac">${head}<tbody>${rows.map(r => tr(r, AC_ROWS.indexOf(r))).join('')}</tbody></table>`;
 }
 
 /* ---------------- explorador de folders ---------------- */
 const RVI = { rw:['upload','El solicitante ve y sube'], ro:['lock','El solicitante solo lee'], int:['eyeoff','Interna · oculta al solicitante'] };
+/* El contador de cada carpeta = sus documentos activos propios (casillas vacias incluidas); con 0 no se muestra.
+   c:1 = carpeta con hijas pero cerrada. */
 function treeHtml(nodes, sel, depth = 0, solicitante = false) {
   return nodes.filter(n => !(solicitante && n.rv === 'int')).map(n => `
     <div class="m-node k${Math.min(depth,2)} ${sel === n.id ? 'on' : ''}" data-id="node-${n.id}">
-      <span class="tw">${n.kids && n.kids.length ? ic('chev',12) : ''}</span><span class="fi">${ic('folder',13)}</span><span>${n.n}</span>
-      ${n.rv ? `<span class="rv" title="${RVI[n.rv][1]}">${ic(RVI[n.rv][0],12)}</span>` : ''}<span class="ct">${n.ct ?? ''}</span>
-    </div>${n.kids ? treeHtml(n.kids, sel, depth + 1, solicitante) : ''}`).join('');
+      <span class="tw">${n.c ? ic('chevr',12) : n.kids && n.kids.length ? ic('chev',12) : ''}</span><span class="fi">${ic('folder',13)}</span><span>${n.n}</span>
+      ${n.rv ? `<span class="rv" title="${RVI[n.rv][1]}">${ic(RVI[n.rv][0],12)}</span>` : ''}<span class="ct">${n.ct || ''}</span>
+    </div>${n.kids && !n.c ? treeHtml(n.kids, sel, depth + 1, solicitante) : ''}`).join('');
 }
+/* Tabla de documentos del explorador. d: { id, n, t (tipo; sin t = casilla vacia), file, sz, by, f, ob, arch } */
 function docTable(docs, o) {
-  if (!docs.length) return `<div class="m-note" style="padding:6px 2px">${o.vacio || 'Este folder no tiene documentos activos. Cárgalos abajo.'}</div>`;
-  return `<table class="m-tbl"><thead><tr><th>Documento</th><th>Tamaño</th><th>Subido por</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>
-  ${docs.map(d => `<tr data-id="doc-${d.id}" class="${o.selDoc === d.id ? 'sel' : ''}"><td class="nm"><span class="m-fic ${d.t || 'none'}">${d.t ? (d.t === 'img' ? 'IMG' : d.t.toUpperCase()) : ''}</span>${d.n}${d.ob ? ' <span class="m-pill warn" style="margin-left:4px">Obligatorio</span>' : ''}</td><td>${d.sz || '<span class="dim">-</span>'}</td><td>${d.by || '<span class="dim">-</span>'}</td><td>${d.f || '<span class="dim">-</span>'}</td><td>${d.t ? '<span class="m-pill ok">Cargado</span>' : '<span class="m-pill gray">Sin archivo</span>'}</td></tr>`).join('')}
-  </tbody></table>`;
+  if (!docs.length) return `<div class="m-note" style="padding:6px 2px">${o.vacio || 'Este folder no tiene documentos activos.' + (o.readonly ? '' : ' Cárgalos abajo.')}</div>`;
+  const dash = '<span class="dim">-</span>';
+  const est = d => d.arch ? '<span class="m-pill gray">Archivado</span>' : d.t ? '<span class="m-pill ok">Cargado</span>' : d.ob ? '<span class="m-pill warn">Falta (obligatorio)</span>' : '<span class="m-pill gray">Sin archivo</span>';
+  return `<table class="m-tbl"><thead><tr><th>Nombre</th><th>Propietario</th><th>Modificado</th><th>Tamaño</th><th>Estado</th></tr></thead><tbody>
+  ${docs.map(d => `<tr data-id="doc-${d.id}" class="${o.selDoc === d.id ? 'sel' : ''}"><td class="nm"><span class="m-fic ${d.t || 'none'}">${d.t ? (d.t === 'img' ? 'IMG' : d.t.toUpperCase()) : 'VACÍO'}</span><span class="m-2l">${d.n}<small>${d.t ? (d.file || '') : 'Sin archivo cargado'}</small></span></td><td>${d.by || dash}</td><td>${d.f || dash}</td><td>${d.sz || dash}</td><td>${est(d)}</td></tr>`).join('')}
+  </tbody></table><div class="m-note" style="margin-top:6px">${docs.length === 1 ? '1 documento' : docs.length + ' documentos'} · clic derecho en una fila para más acciones</div>`;
 }
+/* o.exp = la carpeta es parte de un expediente (aparece "Ver como"); o.sinChat = explorador abierto desde un
+   modulo (MostrarChat=false); o.rad = radicado del folder seleccionado; o.nArch = documentos archivados. */
 function explorer(o) {
   const sol = o.rol === 'solicitante';
-  const chat = !!o.chat;
+  const chat = !!o.chat && !o.sinChat;
   const head = `<div class="m-mh"><div class="m-mh-ic">${ic('tree',18)}</div><div><h4>${o.title}</h4><p>${o.sub}</p></div>
-    <div class="m-exp-h-r">${o.rad ? `<span class="m-radchip" title="Radicado del expediente">${o.rad}</span>` : ''}
-    ${o.rad ? `<span class="m-role"><span class="${sol ? '' : 'on'}" data-id="rol-gestor">${ic('users',12)} Gestor</span><span class="${sol ? 'on' : ''}" data-id="rol-solicitante">${ic('user',12)} Solicitante</span></span>` : ''}
+    <div class="m-exp-h-r">
+    ${o.exp ? `<span class="m-note" style="font-weight:600">Ver como</span><span class="m-role"><span class="${sol ? '' : 'on'}" data-id="rol-gestor">${ic('shield',12)} Gestor</span><span class="${sol ? 'on' : ''}" data-id="rol-solicitante">${ic('user',12)} Solicitante</span></span>` : ''}
     <span class="m-seg"><span>${ic('grid',12)} Miniaturas</span><span class="on">${ic('list',12)} Tabla</span></span>
-    <span class="m-btn" data-id="btn-chat">${ic('chat',13)} ${chat ? 'Ocultar chat' : 'Mostrar chat'}</span>
+    ${o.sinChat ? '' : `<span class="m-btn" data-id="btn-chat">${ic('chat',13)} ${chat ? 'Ocultar chat' : 'Mostrar chat'}</span>`}
     <span class="m-x" data-id="btn-cerrar-exp">${ic('x',14)}</span></div></div>`;
   const tabArch = o.tab === 'archivados';
+  const tabs = o.nArch ? `<div class="m-subtabs" style="margin:0 0 10px"><span class="${tabArch ? '' : 'on'}" data-id="tab-activos">${ic('file',12)} Activos ${o.nAct ?? 0}</span><span class="${tabArch ? 'on' : ''}" data-id="tab-archivados">${ic('archive',12)} Archivados ${o.nArch}</span></div>` : '';
   const docsCol = `<div class="m-docs"><div class="m-docs-h"><span class="m-bc">Documentos · <b>${o.selName}</b></span>
-      <span class="m-subtabs"><span class="${tabArch ? '' : 'on'}" data-id="tab-activos">Activos</span><span class="${tabArch ? 'on' : ''}" data-id="tab-archivados">Archivados</span></span>
+      ${o.rad ? `<span class="m-rad" style="margin:0" title="Radicado"># ${o.rad}</span>` : ''}
       <span class="m-sp"></span><span class="m-icob" data-id="btn-zip" title="Descargar el folder y sus subfolders en un ZIP">${ic('zip',14)}</span></div>
-    <div class="m-docs-b">${o.banner || ''}${docTable(o.docs || [], o)}${o.docCtx || ''}</div>
+    <div class="m-docs-b">${o.banner || ''}${tabs}${docTable(o.docs || [], o)}${o.docCtx || ''}</div>
     <div class="m-docs-f">${o.readonly ? `<div class="m-ro" data-id="aviso-ro">${ic('lock',14)} Solo lectura: en esta carpeta el solicitante no puede subir documentos.</div>` : `<div class="m-cargar" data-id="btn-cargar">${ic('upload',14)} Cargar documento</div>`}</div></div>`;
-  const chatCol = chat ? `<div class="m-chat"><div class="m-chat-h">${ic('chat',14)} Conversar con los documentos <em>IA</em></div>
+  const chatCol = chat ? `<div class="m-chat"><div class="m-chat-h">${ic('chat',14)} Conversar con los documentos <em>${o.sinIa ? 'Sin IA' : 'IA'}</em></div>
       <div class="m-chat-b">${(o.msgs || [{ a:1, t:'Hola. Puedo responder sobre los documentos de este folder: resumir, decir qué falta o buscar datos dentro de los archivos. Pregúntame lo que necesites.' }]).map(m => m.a ? `<div class="m-msg" ${m.id ? `data-id="${m.id}"` : ''}><span class="av">IA</span><div><div class="who">Asistente</div><div class="bb">${m.t}</div></div></div>` : `<div class="m-msg me"><div class="bb">${m.t}</div></div>`).join('')}</div>
       <div class="m-quick"><div class="t">Respuesta rápida</div><span class="m-chip" data-id="chip-resumen">Resume el folder</span><span class="m-chip" data-id="chip-faltan">Qué documentos faltan</span><span class="m-chip" data-id="chip-fechas">Extrae las fechas clave</span></div>
       <div class="m-chat-in"><span class="m-inp ${o.typing ? 'foc' : 'ph'}" data-id="chat-input">${o.typing || 'Pregunta sobre los documentos...'}</span><span class="m-btn pri">${ic('send',13)}</span></div></div>` : '';
-  return `<div class="m-ov ${o.lvl === 2 ? 'ov2' : ''}"></div><div class="m-modal m-exp ${chat ? 'chat' : ''} ${o.lvl === 2 ? 'z2' : ''}">${head}<div class="m-mb"><div class="m-tree"><div class="m-tree-h">${o.rad ? 'Expediente' : 'Estructura de folders'}</div>${treeHtml(o.tree, o.sel, 0, sol)}</div>${docsCol}${chatCol}</div></div>`;
+  return `<div class="m-ov ${o.lvl === 2 ? 'ov2' : ''}"></div><div class="m-modal m-exp ${chat ? 'chat' : ''} ${o.lvl === 2 ? 'z2' : ''}">${head}<div class="m-mb"><div class="m-tree"><div class="m-tree-h">Estructura de folders</div>${treeHtml(o.tree, o.sel, 0, sol)}</div>${docsCol}${chatCol}</div></div>`;
 }
-function docCtx(x, y, archivado) {
-  return `<div class="m-ctx" style="left:${x}px;top:${y}px" data-id="ctx-doc">
-    <div>${ic('eye',14)} Abrir documento</div>
-    ${archivado ? `<div data-id="ctx-restaurar">${ic('restore',14)} Restaurar documento</div>` : `<div>${ic('copy',14)} Duplicar documento</div><div>${ic('download',14)} Descargar</div><hr><div data-id="ctx-archivar">${ic('archive',14)} Archivar (no se elimina)</div>`}
-  </div>`;
+/* Clic derecho sobre un documento. o.arch = archivado; o.cargado = tiene archivo; o.nv = versiones. */
+function docCtx(x, y, o = {}) {
+  let items = `<div>${ic('eye',14)} Abrir documento</div>`;
+  if (o.arch) items += `<hr><div data-id="ctx-restaurar">${ic('restore',14)} Restaurar documento</div>`;
+  else {
+    items += `<div data-id="ctx-cargar">${ic('upload',14)} ${o.cargado ? 'Reemplazar archivo' : 'Cargar archivo'}</div><div>${ic('copy',14)} Duplicar documento</div><div>${ic('history',14)} Ver versiones (${o.nv || 0})</div>`;
+    if (o.cargado) items += `<div>${ic('download',14)} Descargar</div><hr><div data-id="ctx-archivar">${ic('archive',14)} Archivar (no se elimina)</div>`;
+    else items += `<hr><div class="danger" data-id="ctx-quitar">${ic('trash',14)} Quitar casilla vacía</div>`;
+  }
+  return `<div class="m-ctx" style="left:${x}px;top:${y}px" data-id="ctx-doc">${items}</div>`;
 }
 
-/* visor de documento con versiones */
+/* Modal "Documento" (visor + metadatos), encima del explorador.
+   o.nv = versiones (0 = casilla vacia); o.meta = [[etiqueta, valor, obligatorio, tipo]]; o.pos = "2 / 3". */
 function visor(o) {
-  const vers = o.vers || [{ n:1, f:'1 dic 2026', by:'Admin', act:true }];
+  const nv = o.nv ?? 1, vacia = nv === 0;
+  const sub = vacia ? `Sin archivo · ${o.folder}` : `${o.file} · ${o.folder}${nv > 1 ? ` · versión actual (v${nv})` : ''}`;
+  const meta = (o.meta || []).length
+    ? `<div class="m-vmeta">${o.meta.map(([k, v, ob, tipo]) => `<div><div class="m-vmeta-h"><b>${k}${ob ? ' *' : ''}</b>${tipo ? `<span class="m-pill vio">${tipo}</span>` : ''}</div><div class="m-inp ${v ? '' : 'ph'}">${v || 'Sin valor'}</div></div>`).join('')}</div>`
+    : '<div class="m-note">Este documento no tiene metadatos definidos. Agrégalos en “Configurar folders”.</div>';
+  const pv = vacia
+    ? `<div class="m-pv-empty">${ic('upload',30)}<div>Esta casilla aún no tiene archivo.${o.ob ? ' Es obligatoria en el folder.' : ''}</div><span class="m-btn pri" data-id="visor-cargar">${ic('upload',13)} Cargar archivo</span></div>`
+    : `<div class="m-paper">${o.photo ? '<div class="photo"></div>' : ''}<h5>${o.paperT || 'ACTA DE ASAMBLEA GENERAL ORDINARIA 2026'}</h5><div class="c">${o.paperS || 'Conjunto Altos del Bosque · Propiedad horizontal'}</div>${'<i></i>'.repeat(o.photo ? 8 : 22)}</div>`;
   return `<div class="m-ov ov3"></div><div class="m-modal m-visor z3">
-    <div class="m-mh"><div class="m-mh-ic">${ic('file',18)}</div><div><h4>${o.name}</h4><p>${o.folder} · ${o.verLabel || 'versión actual (v' + vers.length + ')'}</p></div>
-    <div class="m-exp-h-r"><span class="m-btn">${ic('download',13)} Descargar</span><span class="m-btn soft" data-id="btn-version">${ic('upload',13)} Subir nueva versión</span><span class="m-x" data-id="btn-cerrar-visor">${ic('x',14)}</span></div></div>
-    <div class="m-mb"><div class="m-pv"><div class="m-paper">${o.photo ? '<div class="photo"></div>' : ''}<h5>${o.paperT || 'ACTA DE ASAMBLEA GENERAL ORDINARIA'}</h5><div class="c">${o.paperS || 'Conjunto Altos del Bosque · Propiedad horizontal'}</div>${'<i></i>'.repeat(o.photo ? 8 : 22)}</div></div>
-    <div class="m-vside"><h5>Metadatos del documento</h5><div class="m-kv">${(o.meta || []).map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
-      <div data-id="lista-versiones"><h5>Versiones (${vers.length})</h5>${vers.slice().reverse().map(v => `<div class="m-ver ${v.on ? 'on' : ''}" ${v.id ? `data-id="${v.id}"` : ''}><span class="n">v${v.n}</span><div><b style="font-size:11.5px">${v.by}</b><div style="font-size:10.5px;color:var(--muted)">${v.f}${v.nota ? ' · ' + v.nota : ''}</div></div>${v.act ? '<em>ACTUAL</em>' : ''}</div>`).join('')}</div>
-      ${o.prev ? `<div class="m-note" style="margin-top:8px">Estás viendo la versión anterior · <b style="color:var(--brand)" data-id="volver-actual">volver a la actual</b></div>` : ''}
-    </div></div></div>`;
+    <div class="m-mh" data-id="visor-head"><span class="m-vnav">${ic('chevr',12).replace('M9 6l6 6-6 6', 'M15 6l-6 6 6 6')} ${o.pos || '1 / 1'} ${ic('chevr',12)}</span><div class="m-mh-ic">${ic('file',18)}</div><div><h4>${o.name}</h4><p>${sub}</p></div>
+    <div class="m-exp-h-r">${nv > 0 ? `<span class="m-btn" data-id="btn-versiones">${ic('history',13)} Versiones (${nv})</span>` : ''}<span class="m-btn soft" data-id="btn-reemplazar">${ic('upload',13)} ${vacia ? 'Cargar archivo' : 'Reemplazar'}</span><span class="m-btn pri" data-id="visor-descargar" style="${vacia ? 'opacity:.5' : ''}">${ic('download',13)} Descargar</span><span class="m-x" data-id="btn-cerrar-visor">${ic('x',14)}</span></div></div>
+    <div class="m-mb"><div class="m-pv">${pv}</div>
+    <div class="m-vside"><h5>Metadatos del documento</h5><div class="m-note" style="margin-bottom:10px">Captura los valores. Una IA los usa para indexar y buscar dentro del documento.</div>${meta}</div></div></div>`;
 }
 
-/* modal Cargar documento */
+/* Modal "Versiones · <documento>" (desde el boton Versiones del visor o el clic derecho). */
+function versionesModal(o) {
+  return `<div class="m-ov" style="z-index:400"></div><div class="m-modal" style="z-index:401;width:500px">
+    <div class="m-mh"><div class="m-mh-ic">${ic('history',18)}</div><div><h4>Versiones · ${o.name}</h4><p>${o.vers.length} versión(es). Reemplazar el documento crea una nueva y conserva las anteriores.</p></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
+    <div class="m-mb" data-id="lista-versiones">${o.vers.slice().reverse().map((v, i) => `<div class="m-ver ${i === 0 ? 'on' : ''}"><span class="n">v${v.n}</span><div style="flex:1;min-width:0"><b style="font-size:12px;color:var(--ink)">Versión ${v.n}</b>${i === 0 ? '<em style="margin-left:6px">ACTUAL</em>' : ''}<div style="font-size:10.5px;color:var(--muted)">${v.f} · ${v.file} · ${v.sz}${v.nota ? ' · ' + v.nota : ''}</div></div><span style="color:var(--sec)">${ic('eye',14)}</span><span style="color:var(--sec)">${ic('download',14)}</span></div>`).join('')}</div>
+    <div class="m-mf"><span class="m-btn soft" data-id="btn-subir-version">${ic('upload',13)} Subir nueva versión</span><span class="m-btn pri">Cerrar</span></div></div>`;
+}
+
+/* Modal "Cargar documento" (crea un documento nuevo en el folder) o "Nueva version" (llena una casilla o la
+   reemplaza). o.meta = [[etiqueta, valor, obligatorio, tipo]]. */
 function cargarModal(o) {
-  return `<div class="m-ov ov3"></div><div class="m-modal z3" style="width:560px">
-    <div class="m-mh"><div class="m-mh-ic">${ic('upload',18)}</div><div><h4>${o.version ? 'Subir nueva versión' : 'Cargar documento'}</h4><p>${o.folder}</p></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
+  const ver = !!o.version;
+  return `<div class="m-ov" style="z-index:400"></div><div class="m-modal" style="z-index:401;width:560px">
+    <div class="m-mh"><div class="m-mh-ic">${ic('upload',18)}</div><div><h4>${ver ? 'Nueva versión' : 'Cargar documento'}</h4><p>${ver ? `Reemplazar “${o.doc}”: se guarda una versión nueva y las anteriores se conservan.` : `El documento queda dentro del folder “${o.folder}”.`}</p></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
     <div class="m-mb">
       <span class="m-lbl">Archivo *</span>
-      <div class="m-up ${o.file ? 'has' : ''}" data-id="drop"><span class="fi">${ic(o.file ? 'file' : 'upload',18)}</span><div>${o.file ? `<b style="color:var(--ink)">${o.file}</b><br>${o.size}` : '<b style="color:var(--ink)">Arrastra el archivo aquí</b> o haz clic para elegirlo<br>PDF, imágenes, Word o Excel'}</div></div>
-      ${o.version ? `<div style="margin-top:10px"><span class="m-lbl">Notas del cambio (opcional)</span><div class="m-inp ${o.nota ? '' : 'ph'}">${o.nota || 'Ej. Se corrigió la lista de asistentes'}</div></div>` : `
-      <div style="margin-top:10px"><span class="m-lbl">Nombre del documento</span><div class="m-inp">${o.nombre || ''}</div></div>
-      ${o.meta ? `<div style="margin-top:12px"><span class="m-lbl">Metadatos</span><div class="m-note" style="margin-bottom:8px">Una IA los usa para indexar y buscar dentro del documento. Los marcados con * son obligatorios.</div><div class="m-g2" data-id="metadatos">${o.meta.map(([k, v]) => `<div><span class="m-lbl">${k}</span><div class="m-inp ${v ? '' : 'ph'}">${v || 'Escribe...'}</div></div>`).join('')}</div></div>` : ''}`}
+      <div class="m-up ${o.file ? 'has' : ''}" data-id="drop"><span class="fi">${ic(o.file ? 'file' : 'upload',18)}</span><div>${o.file ? `<b style="color:var(--ink)">${o.file}</b><br>${o.size}` : '<b style="color:var(--ink)">Arrastra o selecciona el archivo</b><br>PDF, imagen, Office o texto (máx. 20 MB)'}</div></div>
+      ${ver ? '' : `<div style="margin-top:10px"><span class="m-lbl">Nombre del documento</span><div class="m-inp ${o.nombre ? '' : 'ph'}">${o.nombre || 'Se toma del archivo si lo dejas vacío'}</div></div>`}
+      <div style="margin-top:10px"><span class="m-lbl">Notas del cambio (opcional)</span><div class="m-inp ${o.nota ? '' : 'ph'}">${o.nota || (ver ? 'Ej. Versión firmada' : 'Ej. Original escaneado')}</div></div>
+      ${o.meta ? `<div style="margin-top:12px"><span class="m-lbl">Metadatos</span><div class="m-note" style="margin-bottom:8px">Una IA los usa para indexar y buscar dentro del documento. Los marcados con * son obligatorios.</div><div class="m-g2" data-id="metadatos">${o.meta.map(([k, v, ob, tipo]) => `<div><span class="m-lbl">${k}${ob ? ' *' : ''} ${tipo ? `<span class="m-pill vio" style="font-size:9.5px">${tipo}</span>` : ''}</span><div class="m-inp ${v ? '' : 'ph'}">${v || 'Escribe...'}</div></div>`).join('')}</div></div>` : ''}
     </div>
-    <div class="m-mf"><span class="m-btn">Cancelar</span><span class="m-btn pri" data-id="btn-guardar">${ic('check',13)} Guardar</span></div></div>`;
+    <div class="m-mf"><span class="m-btn">Cancelar</span><span class="m-btn pri" data-id="btn-guardar">${ic('upload',13)} ${ver ? 'Subir versión' : 'Cargar documento'}</span></div></div>`;
 }
 
 /* ficha de un registro de modulo (PQR, tarea, contrato, poliza) */
 function ficha(o) {
   return `<div class="m-ov"></div><div class="m-modal m-ficha">
     <div class="m-mh"><div class="m-mh-ic">${ic(o.icon || 'file',18)}</div><div><h4>${o.title}</h4><p>${o.sub}</p></div><span class="m-sp"></span>${o.state ? `<span class="m-pill ${o.stateCls || 'info'}" style="margin-right:8px">${o.state}</span>` : ''}<span class="m-x" data-id="btn-cerrar-ficha">${ic('x',14)}</span></div>
-    <div class="m-ftabs">${o.tabs.map(t => `<span class="${t.on ? 'on' : ''}" data-id="ftab-${t.k}">${t.l}${t.b !== undefined ? ` <span class="bd">${t.b}</span>` : ''}</span>`).join('')}</div>
+    <div class="m-ftabs">${o.tabs.map(t => `<span class="${t.on ? 'on' : ''}" data-id="ftab-${t.k}">${t.l}${t.b ? ` <span class="bd">${t.b}</span>` : ''}</span>`).join('')}</div>
     <div class="m-mb" style="overflow:hidden">${o.body}</div></div>`;
 }
+/* Tarjeta "Expediente" de la pestana Documentos de un registro. o.perms = etiquetas del permiso del solicitante
+   (solo el PQR y las tareas que nacen de un PQR las muestran). */
 function expCard(o) {
   const tc = o.subs.reduce((a, s) => a + s.c, 0), td = o.subs.reduce((a, s) => a + s.d, 0);
-  return `<div class="m-xc" data-id="exp-card"><div class="m-xc-h"><div class="m-xc-ic">${ic('tree',19)}</div><div><div class="m-xc-t">${o.title}</div><div class="m-xc-s">${o.desc || `${td} documentos · ${tc} cargados`}</div></div><span class="m-btn pri" data-id="btn-abrir-exp">${ic('file',13)} Abrir expediente</span></div>
-    <div class="m-xc-fs">${o.subs.map((s, i) => `<div class="m-xf ${o.hot === i ? 'hot' : ''}" data-id="xf-${i}"><span class="fi">${ic('folder',14)}</span><div><div class="nm">${s.n}</div>${o.perms !== false ? `<div class="pm ${s.rv}">${ic(RVI[s.rv][0],11)} ${RVI[s.rv][1]}</div>` : ''}</div><span class="ct">${s.c}/${s.d}</span></div>`).join('')}</div>
-    <div class="m-note" style="padding:0 16px 14px">Clic en una carpeta para abrirla, o en “Abrir expediente” para ver todo.</div></div>`;
+  return `<div class="m-xc" data-id="exp-card"><div class="m-xc-h"><div class="m-xc-ic">${ic('tree',19)}</div><div style="max-width:600px"><div class="m-xc-t">${o.title}</div>${o.desc ? `<div class="m-xc-s">${o.desc}</div>` : ''}</div><span class="m-btn pri" data-id="btn-abrir-exp">${ic('file',13)} Abrir expediente</span></div>
+    <div class="m-xc-fs">${o.subs.map((s, i) => `<div class="m-xf ${o.hot === i ? 'hot' : ''}" data-id="xf-${i}"><span class="fi">${ic('folder',14)}</span><div><div class="nm">${s.n}</div>${o.perms ? `<div class="pm ${s.rv}">${ic(RVI[s.rv][0],11)} ${RVI[s.rv][1]}</div>` : ''}</div><span class="ct">${s.c}/${s.d}</span></div>`).join('')}</div>
+    <div class="m-note" style="padding:0 16px 14px;display:flex;gap:12px;align-items:center"><b style="color:var(--ok);display:inline-flex;gap:5px;align-items:center">${ic('check',12)} ${tc} de ${td} documento(s) cargado(s)</b><span>Clic en una carpeta para abrirla, o en “Abrir expediente” para ver todo.</span></div></div>`;
 }
 
 /* paginas de lista de modulos (fondo de las fichas) */
@@ -661,41 +730,46 @@ const PQR_ROWS = [
   ['PQRSD-2026-0131', 'Solicitud de paz y salvo', 'Petición', '<span class="m-pill ok">Respondido</span>', 'T3-201', 'Marta Ruiz'],
   ['PQRSD-2026-0127', 'Sugerencia horario del gimnasio', 'Sugerencia', '<span class="m-pill ok">Cerrado</span>', 'T1-1102', 'Luis Herrera']
 ];
-const pqrList = hl => listPage('pqrsd', 'PQRSD', 'Peticiones, quejas, reclamos, sugerencias y denuncias de los residentes.', ['Radicado', 'Asunto', 'Tipo', 'Estado', 'Unidad', 'Solicitante'], PQR_ROWS, hl);
-const PQR_SUBS = (resp = 0) => [
+const pqrList = hl => listPage('pqrsd', 'PQRSD', 'Peticiones, quejas, reclamos, sugerencias y denuncias de la copropiedad.', ['Radicado', 'Asunto', 'Tipo', 'Estado', 'Unidad', 'Solicitante'], PQR_ROWS, hl);
+/* Expediente del PQR: resp / int = documentos en Respuestas y oficios / Anexos internos. */
+const PQR_SUBS = (resp = 0, int = 0) => [
   { n:'Soportes del solicitante', rv:'rw', c:2, d:2 },
   { n:'Respuestas y oficios', rv:'ro', c:resp, d:resp },
-  { n:'Anexos internos', rv:'int', c:1, d:1 }
+  { n:'Anexos internos', rv:'int', c:int, d:int }
 ];
-const PQR_TREE = (sel, resp = 0) => [{ id:'raiz', n:'PQRSD-2026-0142', ct:'', kids:[
+const PQR_TREE = (resp = 0, int = 0) => [{ id:'raiz', n:'PQRSD-2026-0142 · Reclamo', kids:[
   { id:'sop', n:'Soportes del solicitante', rv:'rw', ct:2 },
   { id:'resp', n:'Respuestas y oficios', rv:'ro', ct:resp },
-  { id:'int', n:'Anexos internos', rv:'int', ct:1 }] }];
+  { id:'int', n:'Anexos internos', rv:'int', ct:int }] }];
 const PQR_DOCS = {
-  sop:[{ id:'f1', n:'foto-filtracion-1.jpg', t:'img', sz:'1,4 MB', by:'Andrea Rojas', f:'30 nov 2026' }, { id:'f2', n:'foto-filtracion-2.jpg', t:'img', sz:'1,1 MB', by:'Andrea Rojas', f:'30 nov 2026' }],
-  resp:[{ id:'r1', n:'Respuesta PQRSD-2026-0142.pdf', t:'pdf', sz:'220 KB', by:'Admin', f:'1 dic 2026' }],
-  int:[{ id:'i1', n:'Cotización impermeabilización.pdf', t:'pdf', sz:'310 KB', by:'Admin', f:'1 dic 2026' }]
+  sop:[{ id:'f1', n:'foto-filtracion-1', t:'img', file:'foto-filtracion-1.jpg', sz:'1,4 MB', by:'Andrea Rojas', f:'30 nov 2026' }, { id:'f2', n:'foto-filtracion-2', t:'img', file:'foto-filtracion-2.jpg', sz:'1,1 MB', by:'Andrea Rojas', f:'30 nov 2026' }],
+  resp:[{ id:'r1', n:'Respuesta PQRSD-2026-0142', t:'pdf', file:'respuesta-PQRSD-2026-0142.pdf', sz:'220 KB', by:'Admin', f:'1 dic 2026' }],
+  int:[{ id:'i1', n:'Cotización impermeabilización', t:'pdf', file:'Cotización impermeabilización.pdf', sz:'310 KB', by:'Admin', f:'1 dic 2026' }]
 };
+const PQR_DESC = 'Los documentos de este PQR viven en el módulo de Documentos, organizados en carpetas. Este PQR ve <b>solo su expediente</b>; el solicitante accede nada más a lo que cada carpeta le permite.';
 function pqrFicha(tab, body, extra = {}) {
   return ficha(Object.assign({ icon:'chat', title:'PQRSD-2026-0142 · Filtración en el techo del parqueadero sótano 2', sub:'Reclamo · T2-504 · Andrea Rojas · radicado el 30 nov 2026', state:'Radicado',
-    tabs:[{ k:'detalle', l:'Detalle', on:tab === 'detalle' }, { k:'seguimiento', l:'Seguimiento' }, { k:'respuesta', l:'Respuesta' }, { k:'documentos', l:'Documentos', b:extra.badge ?? 3, on:tab === 'documentos' }], body }, extra));
+    tabs:[{ k:'detalle', l:'Detalle', on:tab === 'detalle' }, { k:'responder', l:'Responder' }, { k:'tareas', l:'Tareas' }, { k:'historial', l:'Historial' }, { k:'documentos', l:'Documentos', b:extra.badge ?? 2, on:tab === 'documentos' }], body }, extra));
 }
 const pqrDetalle = `<div class="m-fld"><div><span class="m-lbl">Tipo</span><div class="m-inp">Reclamo</div></div><div><span class="m-lbl">Unidad</span><div class="m-inp">T2-504</div></div>
   <div><span class="m-lbl">Solicitante</span><div class="m-inp">Andrea Rojas</div></div><div><span class="m-lbl">Canal</span><div class="m-inp">Portal del residente</div></div></div>
   <div style="margin-top:12px"><span class="m-lbl">Descripción</span><div class="m-desc">Desde hace una semana cae agua del techo sobre el parqueadero 214 del sótano 2 cuando llueve. Adjunto dos fotos de la mancha y del charco.</div></div>
   <div style="margin-top:12px"><span class="m-lbl">Adjuntos del solicitante</span><div class="m-row"><span class="m-pill gray">${ic('file',11)} foto-filtracion-1.jpg</span><span class="m-pill gray">${ic('file',11)} foto-filtracion-2.jpg</span></div></div>`;
+/* Explorador acotado al expediente del PQR (se abre desde la ficha: sin chat). */
 function pqrExplorer(o) {
-  const sel = o.sel || 'raiz';
-  const names = { raiz:'PQRSD-2026-0142', sop:'Soportes del solicitante', resp:'Respuestas y oficios', int:'Anexos internos' };
-  const resp = o.resp ?? 0;
-  const docs = sel === 'raiz' ? [] : sel === 'resp' ? (resp ? PQR_DOCS.resp : []) : PQR_DOCS[sel];
-  return explorer(Object.assign({ lvl:2, title:'Expediente PQRSD-2026-0142', sub:'Filtración en el techo del parqueadero sótano 2', rad:'PQRSD-2026-0142', tree:PQR_TREE(sel, resp), sel, selName:names[sel], docs,
-    vacio: sel === 'raiz' ? 'Elige una carpeta del expediente en la estructura.' : undefined }, o));
+  const sel = o.sel || 'sop';
+  const names = { raiz:'PQRSD-2026-0142 · Reclamo', sop:'Soportes del solicitante', resp:'Respuestas y oficios', int:'Anexos internos' };
+  const resp = o.resp ?? 0, int = o.int ?? 0;
+  const docs = sel === 'raiz' ? [] : sel === 'resp' ? (resp ? PQR_DOCS.resp : []) : sel === 'int' ? (int ? PQR_DOCS.int : []) : PQR_DOCS[sel];
+  return explorer(Object.assign({ lvl:2, title:'Expediente PQRSD-2026-0142', sub:'Reclamo · Andrea Rojas', exp:true, sinChat:true, tree:PQR_TREE(resp, int), sel, selName:names[sel], docs }, o));
 }
 
 /* configurar folders */
 const MODS = [['pqrsd','PQRSD','En PQRSD · 1 expediente'],['contratos','Contratos','En Contratos · 1 expediente'],['seguros','Seguros','En Seguros · 1 expediente'],['tareas','Tareas','En Tareas · 2 expedientes'],['equipos','Equipos','Sin carpeta raíz · 0 expedientes'],['zonas','Zonas comunes','Sin carpeta raíz · 0 expedientes'],['asambleas','Asambleas','Sin carpeta raíz · 0 expedientes']];
 const RVSEL = { rw:'Ve y sube', ro:'Solo lee', int:'Interna' };
+/* Arbol de la columna Folders: [id, nombre, profundidad, estado] (a = abierta, c = cerrada, '' = sin hijas). */
+const CFG_TREE = [['actas','Actas y gobierno',0,'a'],['asam','Actas de asamblea',1,'a'],['ao26','Asamblea Ordinaria 2026',2,''],['cons','Actas de consejo',1,''],['conv','Convocatorias',1,''],
+  ['fin','Financieros',0,'c'],['legal','Legal y constitución',0,'c'],['pq','PQRSD',0,'c'],['ta','Tareas',0,'c'],['co','Contratos',0,'c'],['se','Seguros',0,'c']];
 function cfgModal(o) {
   const tab = o.tab || 'estructura';
   let body;
@@ -707,23 +781,22 @@ function cfgModal(o) {
         <div class="m-note" style="margin:5px 0 14px">Aquí nace un folder por cada registro. Si la cambias, los expedientes que ya existen se quedan donde están y los nuevos nacen en la carpeta nueva.</div>
         <span class="m-lbl">Subcarpetas de cada expediente</span><div class="m-note" style="margin-bottom:8px">Cada registro nuevo nace con estas subcarpetas y su permiso para el solicitante. Los expedientes ya creados no cambian.</div>
         <div data-id="plantilla">${pl.map((p, i) => `<div class="m-pl ${p.added ? 'added' : ''}" ${p.id ? `data-id="${p.id}"` : ''}><span class="ar"><span>▲</span><span>▼</span></span><span class="pic ${p.rv}">${ic(RVI[p.rv][0],15)}</span><div class="m-inp">${p.n}</div><div class="m-inp sel" ${p.selId ? `data-id="${p.selId}"` : ''}>${RVSEL[p.rv]} <span class="cv">${ic('chev',12)}</span></div><span class="tr">${ic('trash',14)}</span></div>`).join('')}</div>
-        <div class="m-pl new" data-id="nueva-sub"><span class="ar" style="visibility:hidden"><span>▲</span><span>▼</span></span><span class="pic" style="color:var(--muted)">${ic('folder',15)}</span><div class="m-inp ${o.nueva ? 'foc' : 'ph'}">${o.nueva || 'Nueva subcarpeta... (Enter)'}</div><div class="m-inp sel">${o.nueva ? 'Ve y sube' : 'Ve y sube'} <span class="cv">${ic('chev',12)}</span></div><span class="m-btn ${o.nueva ? 'pri' : ''}" data-id="btn-agregar-sub">Agregar</span></div>
+        <div class="m-pl new" data-id="nueva-sub"><span class="ar" style="visibility:hidden"><span>▲</span><span>▼</span></span><span class="pic" style="color:var(--muted)">${ic('folder',15)}</span><div class="m-inp ${o.nueva ? 'foc' : 'ph'}">${o.nueva || 'Nueva subcarpeta... (Enter)'}</div><div class="m-inp sel">Ve y sube <span class="cv">${ic('chev',12)}</span></div><span class="m-btn ${o.nueva ? 'pri' : ''}" data-id="btn-agregar-sub">Agregar</span></div>
       </div></div>`;
   } else {
-    const docs = o.docs || [{ n:'Convocatoria', ob:false }, { n:'Acta firmada', ob:false }];
+    const sel = o.sel || 'actas';
+    const selName = (CFG_TREE.find(n => n[0] === sel) || [])[1];
+    const docs = o.docs || [];
+    const docSel = docs.find(d => d.sel);
+    const metas = o.metas || [];
     body = `<div class="m-cfg-b three"><div class="m-col"><div class="m-col-h">Folders</div>
-        <div class="m-node"><span class="tw">${ic('chev',12)}</span><span class="fi">${ic('folder',13)}</span>Actas y gobierno</div>
-        <div class="m-node k1"><span class="tw">${ic('chev',12)}</span><span class="fi">${ic('folder',13)}</span>Actas de asamblea</div>
-        <div class="m-node k2 on" data-id="cfg-node-nuevo"><span class="tw"></span><span class="fi">${ic('folder',13)}</span>Asamblea Ordinaria 2026</div>
-        <div class="m-node k1"><span class="tw"></span><span class="fi">${ic('folder',13)}</span>Actas de consejo</div>
-        <div class="m-node"><span class="tw">${ic('chevr',12)}</span><span class="fi">${ic('folder',13)}</span>Financieros</div>
-        <div class="m-node"><span class="tw">${ic('chevr',12)}</span><span class="fi">${ic('folder',13)}</span>Legal y constitución</div>
-        <div class="m-inp ph" style="margin-top:10px">Nombre del folder raíz... (Enter)</div></div>
-      <div class="m-col"><div class="m-col-h">Documentos · Asamblea Ordinaria 2026</div>
-        ${docs.map((d, i) => `<div class="m-docrow ${d.sel ? 'on' : ''}" ${d.id ? `data-id="${d.id}"` : ''}>${ic('file',14)} ${d.n}<span class="ob ${d.ob ? 'on' : ''}" ${d.obId ? `data-id="${d.obId}"` : ''}>${d.ob ? 'Obligatorio' : 'Opcional'}</span></div>`).join('')}
-        <div class="m-inp ${o.nuevoDoc ? 'foc' : 'ph'}" data-id="cfg-nuevo-doc">${o.nuevoDoc || 'Nombre del documento... (Enter)'}</div></div>
-      <div class="m-col"><div class="m-col-h">Metadatos · ${o.metaDe || 'Acta firmada'}</div>
-        ${(o.metas || []).map(m => `<div class="m-meta ${m.added ? 'added' : ''}"><b>${m.n}</b>${m.ob ? ' <span class="m-pill warn">*</span>' : ''}<small>${m.tipo} · ${m.desc}</small></div>`).join('') || '<div class="m-note">Sin metadatos. Agrégalos con el catálogo de tipos.</div>'}
+        ${CFG_TREE.map(([id, n, k, st]) => `<div class="m-node k${k} ${id === sel ? 'on' : ''}" data-id="cfg-node-${id}"><span class="tw">${st === 'a' ? ic('chev',12) : st === 'c' ? ic('chevr',12) : ''}</span><span class="fi">${ic('folder',13)}</span>${n}</div>`).join('')}
+        <span class="m-btn" style="margin-top:8px">${ic('plus',13)} Agregar folder raíz</span></div>
+      <div class="m-col"><div class="m-col-h">Documentos <span class="m-note">· ${selName}</span></div>
+        ${docs.length ? docs.map(d => `<div class="m-docrow ${d.sel ? 'on' : ''}">${ic('file',14)}<div style="flex:1"><div style="font-weight:600;color:var(--ink)">${d.n}</div><div class="m-note" style="font-size:10.5px">${d.m || 0} metadato(s)</div></div><span style="color:var(--muted)">${ic('trash',13)}</span></div>`).join('') : '<div class="m-note" style="padding:6px 2px 10px">Sin documentos en este folder.</div>'}
+        ${o.nuevoDoc !== undefined ? `<div class="m-inp foc" data-id="cfg-nuevo-doc">${ic('file',14)} ${o.nuevoDoc || 'Nombre del documento... (Enter)'}</div>` : `<span class="m-btn" data-id="cfg-btn-nuevo-doc">${ic('plus',13)} Nuevo documento</span>`}</div>
+      <div class="m-col"><div class="m-col-h">Metadatos <span class="m-note">· ${docSel ? 'documento · ' + docSel.n : 'folder · ' + selName}</span></div>
+        ${metas.map(m => `<div class="m-meta ${m.added ? 'added' : ''}"><div style="display:flex;align-items:center;gap:6px"><b>${m.n}${m.ob ? ' *' : ''}</b><span class="m-pill vio">${m.tipo}</span><span class="m-macts"><span class="${m.ob ? 'on' : ''}" ${m.starId ? `data-id="${m.starId}"` : ''} title="${m.ob ? 'Obligatorio: quitar' : 'Marcar como obligatorio'}">${m.ob ? '★' : '☆'}</span><span>${ic('edit',12)}</span><span>${ic('trash',12)}</span></span></div><small>${m.desc}</small></div>`).join('') || '<div class="m-note">Sin metadatos. Agrégalos con el catálogo de tipos.</div>'}
         <span class="m-btn soft" data-id="cfg-agregar-campo" style="margin-top:6px">${ic('plus',13)} Agregar campo</span></div></div>`;
   }
   return `<div class="m-ov"></div><div class="m-modal m-cfg"><div class="m-mh"><div><h4>Configurar folders</h4><p>Folders y subfolders (árbol a cualquier profundidad) · documentos del folder · metadatos de cada entidad.</p></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
@@ -732,22 +805,22 @@ function cfgModal(o) {
 }
 
 /* permisos de un folder */
-const NIVEL = ['Sin acceso','Ver','Ver y subir','Editar','Administrar'];
 function permModal(o) {
   const tab = o.tab || 'equipo';
   let body;
   if (tab === 'equipo') {
     body = `<div class="m-col-h">¿Qué puede hacer el equipo en este folder?</div>
       <div class="m-note" data-id="perm-nota">Sin reglas, cada quien usa su permiso de Documentos (Roles y permisos). Las reglas pasan a las subcarpetas y la de un usuario gana sobre la de su rol. El Administrador siempre puede todo.</div>
-      ${o.heredadas ? `<div data-id="perm-heredadas"><div class="m-sec-t">Heredadas</div>${o.heredadas.map(r => `<div class="m-rule her"><span class="who">${ic(r.k === 'rol' ? 'users' : 'user',13)} ${r.w}</span><span class="kind">· de ${r.de}</span><span class="lv m-pill gray">${r.lv}</span></div>`).join('')}</div>` : ''}
+      ${o.heredadas ? `<div data-id="perm-heredadas"><div class="m-sec-t">Heredadas</div>${o.heredadas.map(r => `<div class="m-rule her"><span class="who">${ic(r.k === 'rol' ? 'users' : 'user',13)} ${r.w}</span><span class="kind">${r.k === 'rol' ? 'Rol' : 'Usuario'} · desde «${r.de}»</span><span class="lv m-pill gray">${r.lv}</span></div>`).join('')}</div>` : ''}
       <div class="m-sec-t">De este folder</div>
       ${(o.reglas || []).length ? o.reglas.map(r => `<div class="m-rule" ${r.id ? `data-id="${r.id}"` : ''}><span class="who">${ic(r.k === 'rol' ? 'users' : 'user',13)} ${r.w}</span><span class="kind">${r.k === 'rol' ? 'Rol' : 'Usuario'}</span><span class="lv m-pill ${r.lv === 'Sin acceso' ? 'gray' : 'vio'}">${r.lv}</span><span style="color:var(--muted)">${ic('trash',13)}</span></div>`).join('') : '<div class="m-note">Ninguna: aplica lo heredado o el permiso de Documentos de cada rol.</div>'}
       <div class="m-addrow" style="margin-top:10px"><div class="m-inp ${o.addWho ? 'foc' : 'ph'}" data-id="perm-quien">${o.addWho || 'Agregar rol o usuario...'} <span class="cv">${ic('chev',12)}</span></div><div class="m-inp" style="width:130px" data-id="perm-nivel">${o.addLv || 'Ver'} <span class="cv">${ic('chev',12)}</span></div><span class="m-btn ${o.addWho ? 'pri' : ''}" data-id="perm-agregar">Agregar</span></div>
       <div class="m-legend"><b>Ver:</b> navega y descarga. <b>Ver y subir:</b> además sube documentos y crea subcarpetas. <b>Editar:</b> además renombra, archiva y edita metadatos. <b>Administrar:</b> además elimina y cambia permisos. <b>Sin acceso:</b> no ve el folder ni lo que contiene.</div>`;
   } else {
+    const ops = [['her','Igual que el folder superior', o.herTxt || 'Ningún folder superior lo fija: el solicitante navega, pero no sube aquí.'],['rw','Ve y sube','Ve el contenido y puede subir documentos aquí.'],['ro','Solo lee','Ve y descarga, pero no puede subir.'],['int','Interna','Oculta al solicitante, con todo lo que contiene.']];
     body = `<div class="m-col-h">¿Qué puede hacer el solicitante en este folder?</div>
       <div class="m-note" style="margin-bottom:10px">Aplica a quien radica el registro (por ejemplo, quien abrió el PQR) cuando ve su expediente.</div>
-      ${[['rw','Ve y sube','Ve los documentos y puede cargar los suyos.'],['ro','Solo lee','Ve y descarga, pero no sube.'],['int','Interna','No ve esta carpeta ni su contenido.']].map(([k, t, d]) => `<div class="m-rule" style="${o.solRv === k ? 'border-color:var(--brand);background:var(--brand-soft-2)' : ''}"><span class="pic" style="color:${k === 'rw' ? 'var(--ok)' : k === 'ro' ? 'var(--warn)' : 'var(--muted)'}">${ic(RVI[k][0],15)}</span><div><b style="color:var(--ink)">${t}</b><div class="m-note">${d}</div></div>${o.solRv === k ? `<span class="lv m-pill vio">${ic('check',11)} Actual</span>` : ''}</div>`).join('')}`;
+      <div data-id="perm-sol-ops">${ops.map(([k, t, d]) => `<div class="m-rule" style="${o.solRv === k ? 'border-color:var(--brand);background:var(--brand-soft-2)' : ''}"><span class="pic" style="color:${k === 'rw' ? 'var(--ok)' : k === 'ro' ? 'var(--warn)' : 'var(--muted)'}">${k === 'her' ? ic('chevr',15) : ic(RVI[k][0],15)}</span><div><b style="color:var(--ink)">${t}</b><div class="m-note">${d}</div></div>${o.solRv === k ? `<span class="lv m-pill vio">${ic('check',11)} Actual</span>` : ''}</div>`).join('')}</div>`;
   }
   return `<div class="m-ov ov2"></div><div class="m-modal m-perm z2"><div class="m-mh"><div><h4>Permisos</h4><p>${ic('folder',12)} ${o.folder}</p></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
     <div class="m-ptabs"><span class="${tab === 'equipo' ? 'on' : ''}" data-id="perm-tab-equipo">${ic('users',13)} Equipo interno</span><span class="${tab === 'sol' ? 'on' : ''}" data-id="perm-tab-sol">${ic('user',13)} Solicitante</span></div>
@@ -758,34 +831,59 @@ function permModal(o) {
 function nuevoFolder(o) {
   return `<div class="m-ov"></div><div class="m-modal" style="width:560px"><div class="m-mh"><div><h4>Nuevo folder</h4></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
     <div class="m-mb"><span class="m-lbl">Nombre del folder *</span><div class="m-inp ${o.nombre ? 'foc' : 'ph'}" data-id="nf-nombre">${o.nombre || 'Ej. Asamblea Ordinaria 2026'}</div>
-      <div class="m-row" style="margin:10px 0 12px"><span class="m-rad" style="margin:0" data-id="nf-rad"># RAD-2026-0005</span><span class="m-note">Radicado que se asignará al expediente. Lo genera el sistema.</span></div>
+      <div class="m-row" style="margin:10px 0 12px"><span class="m-rad" style="margin:0" data-id="nf-rad"># ${RAD_NUEVO}</span><span class="m-note">Radicado que se asignará al expediente. Lo genera el sistema.</span></div>
       <div class="m-g2"><div><span class="m-lbl">Folder *</span><div class="m-inp ${o.padre ? '' : 'ph'}" data-id="nf-padre">${o.padre || 'Seleccionar...'} <span class="cv">${ic('chev',12)}</span></div></div>
       <div><span class="m-lbl">Subfolder</span><div class="m-inp ${o.subf ? '' : 'ph'}" data-id="nf-sub">${o.subf || 'Seleccionar...'} <span class="cv">${ic('chev',12)}</span></div></div></div>
-      ${o.subf ? `<div style="margin-top:12px"><span class="m-lbl">Documentos del subfolder</span><div class="m-row" style="flex-wrap:wrap">${['Convocatoria','Acta firmada','Lista de asistencia','Poderes'].map(d => `<span class="m-pill gray">${ic('file',11)} ${d}</span>`).join('')}</div><div class="m-note" style="margin-top:6px">Podrás agregar o quitar documentos y metadatos después.</div></div>` : ''}
+      ${o.subf ? `<div style="margin-top:12px"><span class="m-lbl">Documentos del subfolder</span><div class="m-row" style="flex-wrap:wrap">${ASAM_DOCS.map(d => `<span class="m-pill gray">${ic('file',11)} ${d.n}</span>`).join('')}</div><div class="m-note" style="margin-top:6px">Podrás agregar o quitar documentos y metadatos después.</div></div>` : ''}
     </div><div class="m-mf"><span class="m-btn">Cancelar</span><span class="m-btn pri" data-id="nf-crear">${ic('folder',13)} Crear folder</span></div></div>`;
 }
 
-/* ---------------- explorador de Actas y gobierno ---------------- */
-const ACTAS_TREE = (asamblea = 4) => [{ id:'actas', n:'Actas y gobierno', ct:3, kids:[
-  { id:'asam', n:'Actas de asamblea', ct:asamblea, kids:[{ id:'ao26', n:'Asamblea Ordinaria 2026', ct:2 }] },
-  { id:'cons', n:'Actas de consejo', ct:3 },
+/* ---------------- explorador general: Actas y gobierno ---------------- */
+const RADS = { actas:'RAD-2026-0001', asam:'RAD-2026-0002', cons:'RAD-2026-0003', conv:'RAD-2026-0004', ao26:RAD_NUEVO };
+const ACTAS_NOMBRES = { actas:'Actas y gobierno', asam:'Actas de asamblea', ao26:'Asamblea Ordinaria 2026', cons:'Actas de consejo', conv:'Convocatorias' };
+const ACTAS_TREE = (cons = 3) => [{ id:'actas', n:'Actas y gobierno', kids:[
+  { id:'asam', n:'Actas de asamblea', ct:4, kids:[{ id:'ao26', n:'Asamblea Ordinaria 2026', ct:3 }] },
+  { id:'cons', n:'Actas de consejo', ct:cons },
   { id:'conv', n:'Convocatorias', ct:1 }] },
-  { id:'fin', n:'Financieros', ct:2 }, { id:'legal', n:'Legal y constitución', ct:3 }, { id:'pq', n:'PQRSD', ct:1 }, { id:'ta', n:'Tareas', ct:2 }];
-const ACTAS_DOCS = (cargado = false) => [
-  cargado ? { id:'ao25', n:'Acta asamblea ordinaria 2025', t:'pdf', sz:'2,1 MB', by:'Admin', f:'1 dic 2026', ob:true } : { id:'ao25', n:'Acta asamblea ordinaria 2025', ob:true },
-  { id:'ae25', n:'Acta asamblea extraordinaria 2025', t:'pdf', sz:'1,6 MB', by:'Admin', f:'14 jul 2025' },
-  { id:'la25', n:'Lista de asistencia 2025', t:'xls', sz:'96 KB', by:'Admin', f:'30 mar 2025' },
+  { id:'fin', n:'Financieros', c:1 }, { id:'legal', n:'Legal y constitución', c:1 }, { id:'pq', n:'PQRSD', c:1 }, { id:'ta', n:'Tareas', c:1 }, { id:'co', n:'Contratos', c:1 }, { id:'se', n:'Seguros', c:1 }];
+const ASAM_DOCS = [
+  { id:'ao25', n:'Acta asamblea ordinaria 2025', ob:true },
+  { id:'ae25', n:'Acta asamblea extraordinaria 2025', t:'pdf', file:'Acta extraordinaria 2025.pdf', sz:'1,6 MB', by:'Admin', f:'14 jul 2025' },
+  { id:'la25', n:'Lista de asistencia 2025', t:'xls', file:'Asistencia asamblea 2025.xlsx', sz:'96 KB', by:'Admin', f:'30 mar 2025' },
   { id:'pod', n:'Poderes de representación', ob:true }];
+/* af = versiones de "Acta firmada" (0 = casilla vacia). */
+const AO26_DOCS = (af = 0) => [
+  { id:'conv26', n:'Convocatoria' },
+  af ? { id:'af', n:'Acta firmada', t:'pdf', file:af > 1 ? 'Acta asamblea 2026 - firmas completas.pdf' : 'Acta asamblea ordinaria 2026.pdf', sz:af > 1 ? '2,3 MB' : '2,1 MB', by:'Admin', f:'1 dic 2026' } : { id:'af', n:'Acta firmada' },
+  { id:'lista26', n:'Lista de asistencia' }];
+const CONS_DOCS = [
+  { id:'c1', n:'Acta consejo octubre', t:'pdf', file:'Acta consejo octubre.pdf', sz:'640 KB', by:'Admin', f:'3 nov 2026' },
+  { id:'c2', n:'Acta consejo septiembre', t:'pdf', file:'Acta consejo septiembre.pdf', sz:'580 KB', by:'Admin', f:'2 oct 2026' },
+  { id:'c3', n:'Acta consejo noviembre', ob:true }];
+const CONV_DOCS = [{ id:'cv26', n:'Convocatoria asamblea 2026', ob:true }];
 function actasExplorer(o = {}) {
+  const sel = o.sel || 'actas';
+  const porSel = { actas:[], asam:ASAM_DOCS, ao26:AO26_DOCS(o.af || 0), cons:CONS_DOCS, conv:CONV_DOCS };
   return explorer(Object.assign({ title:'Folders de la copropiedad', sub:'Navega la estructura, abre un documento para verlo y capturar sus metadatos, y conversa con la IA.',
-    tree:ACTAS_TREE(), sel:'asam', selName:'Actas de asamblea', docs:ACTAS_DOCS(false) }, o));
+    tree:ACTAS_TREE(), sel, selName:ACTAS_NOMBRES[sel], rad:RADS[sel], docs:porSel[sel] }, o));
 }
+/* Metadatos de "Acta firmada" (definidos en el escenario 2). */
+const AF_META = (fecha = '28/03/2026', quorum = '68,4') => [['Fecha de la asamblea', fecha, true, 'Fecha'], ['Quórum (%)', quorum, false, 'Número']];
+const afVisor = (nv, extra = {}) => visor(Object.assign({ name:'Acta firmada', folder:'Asamblea Ordinaria 2026 (' + RAD_NUEVO + ')', pos:'2 / 3', nv,
+  file:nv > 1 ? 'Acta asamblea 2026 - firmas completas.pdf' : 'Acta asamblea ordinaria 2026.pdf', meta:nv ? AF_META() : AF_META('', '') }, extra));
 
 /* ================================================================
    ESCENARIOS
    Cada paso: t = titulo, d = explicacion (HTML), s = () => pantalla,
    hl = data-id del elemento resaltado, tip = burbuja sobre la pantalla.
    ================================================================ */
+const CT_TREE = [{ id:'r', n:'CT-2026-018 · Aseo Total SAS', kids:[{ id:'cf', n:'Contrato firmado', rv:'ro', ct:1 }, { id:'pg', n:'Pólizas y garantías', rv:'rw' }, { id:'ac', n:'Actas de inicio, entrega y liquidación', rv:'ro' }, { id:'fp', n:'Facturas y pagos', rv:'rw' }] }];
+const CT_SUBS = [{ n:'Contrato firmado', rv:'ro', c:1, d:1 }, { n:'Pólizas y garantías', rv:'rw', c:0, d:0 }, { n:'Actas de inicio, entrega y liquidación', rv:'ro', c:0, d:0 }, { n:'Facturas y pagos', rv:'rw', c:0, d:0 }];
+const ctList = () => listPage('contratos', 'Contratos', 'Contratos de servicios de la copropiedad.', ['Número', 'Proveedor', 'Tipo', 'Inicio', 'Estado'], [['CT-2026-018', 'Aseo Total SAS', 'Aseo', '1 ene 2026', '<span class="m-pill ok">Vigente</span>'], ['CT-2025-044', 'Vigilancia Andina Ltda.', 'Vigilancia', '1 mar 2025', '<span class="m-pill ok">Vigente</span>'], ['CT-2025-012', 'Ascensores del Norte', 'Mantenimiento', '1 feb 2025', '<span class="m-pill gray">Terminado</span>']], 0);
+const ctFicha = () => ficha({ icon:'file', title:'Contrato CT-2026-018 · Aseo Total SAS', sub:'Aseo · 1 ene 2026 – 31 dic 2026', state:'Vigente', stateCls:'ok', tabs:[{ k:'contrato', l:'Contrato' }, { k:'documentos', l:'Documentos', b:1, on:true }, { k:'historial', l:'Historial' }],
+  body:expCard({ title:'Expediente CT-2026-018', desc:'Los documentos de este contrato viven en el módulo de Documentos, organizados en carpetas: contrato firmado, pólizas y garantías, actas, facturas y pagos.', subs:CT_SUBS, hot:0 }) });
+const tareaList = () => listPage('tareas', 'Tareas', 'Tablero de tareas de la administración.', ['Código', 'Tarea', 'Responsable', 'Estado', 'Vence'], [['T-2026-0031', 'Cambio de luminarias torre 2', 'Jorge Pérez', '<span class="m-pill warn">En curso</span>', '5 dic 2026'], ['T-2026-0030', 'Revisión bombas de agua', 'Mantenimiento SAS', '<span class="m-pill info">Por hacer</span>', '10 dic 2026'], ['T-2026-0027', 'Pintura de fachada bloque A', 'Jorge Pérez', '<span class="m-pill ok">Hecha</span>', '20 nov 2026']], 0);
+const ACTAS_RESP_FALTAN = 'En <b>Actas y gobierno</b> faltan 4 documentos obligatorios:<ul><li>Acta asamblea ordinaria 2025 (Actas de asamblea)</li><li>Poderes de representación (Actas de asamblea)</li><li>Acta consejo noviembre (Actas de consejo)</li><li>Convocatoria asamblea 2026 (Convocatorias)</li></ul>Además, <b>Asamblea Ordinaria 2026</b> tiene 2 casillas opcionales sin archivo: Convocatoria y Lista de asistencia.';
 const SC = [
 {
   id:'bandeja', t:'Conocer la bandeja de Documentos', roles:['Administrador','Equipo administrativo'],
@@ -793,8 +891,8 @@ const SC = [
   learn:['Dónde está el módulo: Documentos → Expedientes.','Qué indica cada tarjeta: radicado, avance y obligatorios pendientes.','Qué son los folders de módulo (PQRSD, Tareas, Contratos, Seguros).','Las acciones del clic derecho sobre un folder.'],
   steps:[
     { t:'Entra al módulo', d:'<p>En el menú lateral abre <b>Documentos</b> y luego <b>Expedientes</b>. Ahí vive todo el archivo digital de la copropiedad.</p>', s:() => shell(`<h1 class="m-h1">Buenos días, Admin</h1><p class="m-sub">Resumen de la copropiedad</p><div class="m-cards" style="margin-top:16px">${['PQRSD abiertos · 6','Tareas vencidas · 3','Pólizas por vencer · 1'].map(x => `<div class="m-card"><div class="m-card-t">${x.split(' · ')[1]}</div><div class="m-card-s">${x.split(' · ')[0]}</div></div>`).join('')}</div>`, 'docs', '/dashboard-ph'), hl:'nav-expedientes', tip:'Haz clic en <b>Expedientes</b>.' },
-    { t:'Lee una tarjeta de folder', d:'<p>Cada tarjeta es un folder raíz. Muestra:</p><ul><li>cuántos <b>subfolders</b> tiene,</li><li>su <b>radicado</b> (RAD-AAAA-NNNN), que lo asigna el sistema,</li><li>la barra de <b>documentos cargados</b> contra el total,</li><li>y una alerta si faltan <b>documentos obligatorios</b>.</li></ul>', s:() => bandeja(), hl:'card-actas', tip:'<b>Actas y gobierno</b>: 4 de 8 cargados y 4 obligatorios sin cargar.' },
-    { t:'Reconoce los folders de módulo', d:'<p>Las tarjetas con una etiqueta de módulo (<b>PQRSD</b>, <b>Tareas</b>, <b>Contratos</b>, <b>Seguros</b>) son la <b>carpeta raíz de un módulo</b>.</p><p>Ahí nace sola una carpeta (expediente) por cada registro: un PQR, una tarea, un contrato o una póliza. No hay que crearlas a mano.</p>', s:() => bandeja(), hl:'card-pqrsd', tip:'Cada PQR nuevo crea aquí su expediente.' },
+    { t:'Lee una tarjeta de folder', d:'<p>Cada tarjeta es un folder raíz. Muestra:</p><ul><li>cuántos <b>subfolders</b> tiene (todos los niveles),</li><li>su <b>radicado</b> (RAD-AAAA-NNNN), que lo asigna el sistema,</li><li>la barra de <b>documentos cargados</b> contra el total de casillas,</li><li>y una alerta si faltan <b>documentos obligatorios</b>.</li></ul>', s:() => bandeja(), hl:'card-actas', tip:'<b>Actas y gobierno</b>: 4 de 8 cargados y 4 obligatorios sin cargar.' },
+    { t:'Reconoce los folders de módulo', d:'<p>Las tarjetas con una etiqueta de módulo (<b>PQRSD</b>, <b>Tareas</b>, <b>Contratos</b>, <b>Seguros</b>) son la <b>carpeta raíz de un módulo</b>.</p><p>Ahí nace automáticamente un expediente por cada registro: un PQR, una tarea, un contrato o una póliza. No hay que crearlos a mano.</p>', s:() => bandeja(), hl:'card-pqrsd', tip:'Cada PQR crea aquí su expediente.' },
     { t:'Cambia a vista tabla', d:'<p>Con el selector <b>Galería / Tabla</b> ves los mismos folders en filas, útil cuando son muchos.</p>', s:() => bandeja(), hl:'vista-tabla', tip:'Clic en <b>Tabla</b>.' },
     { t:'Busca y ordena', d:'<p>La tabla tiene las herramientas de siempre: <b>Filtros</b>, <b>Buscar</b> (por nombre o radicado), <b>Ordenar</b>, <b>Agrupar</b> y <b>Columnas</b>.</p>', s:() => bandeja({ view:'tabla' }), hl:'buscar-folder', tip:'Escribe parte del nombre o el radicado.' },
     { t:'Usa el clic derecho', d:'<p>Clic derecho sobre cualquier folder abre sus acciones:</p><ul><li><b>Abrir el folder</b> (explorador),</li><li><b>Copiar enlace</b> o <b>Eliminar</b>,</li><li><b>Configurar folder</b>, <b>Permisos…</b> y <b>Expedientes por módulo…</b></li></ul>', s:() => bandeja({ ctx:[300, 250] }), hl:'ctx-folder', tip:'Menú contextual del folder.' }
@@ -802,74 +900,76 @@ const SC = [
 },
 {
   id:'crear', t:'Crear un folder y definir su estructura', roles:['Administrador'],
-  obj:'Crear el folder de la asamblea 2026 dentro de Actas, definir qué documentos debe tener y qué datos capturar de cada uno.',
-  learn:['Crear un folder con Nuevo folder; el radicado lo pone el sistema.','Definir los documentos esperados (casillas) y cuáles son obligatorios.','Agregar metadatos que la IA usa para buscar dentro del documento.'],
+  obj:'Crear el folder de la asamblea ordinaria 2026 dentro de Actas, definir qué documentos debe tener y qué datos capturar de cada uno.',
+  learn:['Crear un folder con Nuevo folder; el radicado lo pone el sistema.','Un folder nuevo nace vacío: sus documentos esperados (casillas) se agregan con «Nuevo documento» en Configurar folders.','Los metadatos se agregan con «Agregar campo» y la estrella los vuelve obligatorios.','Los documentos obligatorios vienen del modelo de folders que mantiene A&D.'],
   steps:[
     { t:'Clic en “Nuevo folder”', d:'<p>Desde la bandeja, el botón morado <b>Nuevo folder</b> abre el formulario.</p>', s:() => bandeja(), hl:'btn-nuevo', tip:'Clic en <b>Nuevo folder</b>.' },
-    { t:'Escribe el nombre', d:'<p>Escribe el nombre, por ejemplo <b>Asamblea Ordinaria 2026</b>.</p><p>Debajo ves el <b>radicado</b> que recibirá (RAD-2026-0005). Lo genera el sistema con un consecutivo anual; no se escribe.</p>', s:() => bandeja({ over:nuevoFolder({ nombre:'Asamblea Ordinaria 2026' }) }), hl:'nf-rad', tip:'El radicado es automático.' },
-    { t:'Elige dónde va', d:'<p>En <b>Folder</b> elige la carpeta padre (<b>Actas y gobierno</b>) y, si quieres, un <b>Subfolder</b> (<b>Actas de asamblea</b>).</p><p>Se muestran los documentos que ya espera ese subfolder.</p>', s:() => bandeja({ over:nuevoFolder({ nombre:'Asamblea Ordinaria 2026', padre:'Actas y gobierno', subf:'Actas de asamblea' }) }), hl:'nf-sub', tip:'Folder padre y subfolder.' },
+    { t:'Escribe el nombre', d:`<p>Escribe el nombre, por ejemplo <b>Asamblea Ordinaria 2026</b>.</p><p>Debajo ves el <b>radicado</b> que recibirá (${RAD_NUEVO}). Lo genera el sistema con un consecutivo anual que comparten todos los folders y subfolders; no se escribe.</p>`, s:() => bandeja({ over:nuevoFolder({ nombre:'Asamblea Ordinaria 2026' }) }), hl:'nf-rad', tip:'El radicado es automático.' },
+    { t:'Elige dónde va', d:'<p>En <b>Folder</b> elige la carpeta padre (<b>Actas y gobierno</b>) y, si quieres, un <b>Subfolder</b> (<b>Actas de asamblea</b>).</p><p>Debajo aparecen, como referencia, los documentos que ya tiene ese subfolder. El folder nuevo <b>nace vacío</b>: sus documentos se definen después.</p>', s:() => bandeja({ over:nuevoFolder({ nombre:'Asamblea Ordinaria 2026', padre:'Actas y gobierno', subf:'Actas de asamblea' }) }), hl:'nf-sub', tip:'Folder padre y subfolder.' },
     { t:'Crea el folder', d:'<p>Clic en <b>Crear folder</b>. Queda dentro de Actas de asamblea con su radicado.</p>', s:() => bandeja({ over:nuevoFolder({ nombre:'Asamblea Ordinaria 2026', padre:'Actas y gobierno', subf:'Actas de asamblea' }) }), hl:'nf-crear', tip:'Clic en <b>Crear folder</b>.' },
-    { t:'Abre “Configurar folders”', d:'<p>La tarjeta de Actas ya cuenta un subfolder más. Para decir <b>qué documentos</b> debe tener el folder nuevo, abre <b>Configurar folders</b>.</p>', s:() => bandeja({ upd:{ actas:{ sub:4 } }, toast:'Folder “Asamblea Ordinaria 2026” creado · RAD-2026-0005' }), hl:'btn-config', tip:'Clic en <b>Configurar folders</b>.' },
-    { t:'Agrega los documentos esperados', d:'<p>En la pestaña <b>Estructura</b>, con el folder seleccionado, escribe cada documento que debe existir y pulsa Enter. Cada uno queda como una <b>casilla</b> que se llena al cargar el archivo.</p>', s:() => cfgModal({ nuevoDoc:'Lista de asistencia' }), hl:'cfg-nuevo-doc', tip:'Escribe el documento y pulsa <b>Enter</b>.' },
-    { t:'Márcalo como obligatorio', d:'<p>Clic sobre la etiqueta <b>Opcional</b> para volverlo <b>Obligatorio</b>.</p><p>Los obligatorios sin archivo aparecen como alerta naranja en la tarjeta del folder.</p>', s:() => cfgModal({ docs:[{ n:'Convocatoria' }, { n:'Acta firmada', sel:true, obId:'ob-acta' }, { n:'Lista de asistencia' }] }), hl:'ob-acta', tip:'Clic en <b>Opcional</b> para volverlo obligatorio.' },
-    { t:'Agrega metadatos', d:'<p>Con el documento seleccionado, <b>Agregar campo</b> define qué datos se capturan al cargarlo, por ejemplo <b>Fecha de la asamblea</b> y <b>Quórum (%)</b>.</p><p>Una IA usa esos datos para indexar y buscar dentro del documento.</p>', s:() => cfgModal({ docs:[{ n:'Convocatoria' }, { n:'Acta firmada', sel:true, ob:true }, { n:'Lista de asistencia' }], metas:[{ n:'Fecha de la asamblea', tipo:'Fecha', desc:'cuándo se realizó', ob:true, added:true }, { n:'Quórum (%)', tipo:'Número', desc:'porcentaje de coeficientes presentes' }] }), hl:'cfg-agregar-campo', tip:'Los cambios se guardan al instante.' },
-    { t:'Listo', d:'<p>Clic en <b>Listo</b>. Los cambios ya quedaron guardados.</p>', s:() => cfgModal({ docs:[{ n:'Convocatoria' }, { n:'Acta firmada', sel:true, ob:true }, { n:'Lista de asistencia' }], metas:[{ n:'Fecha de la asamblea', tipo:'Fecha', desc:'cuándo se realizó', ob:true }, { n:'Quórum (%)', tipo:'Número', desc:'porcentaje de coeficientes presentes' }] }), hl:'cfg-listo', tip:'Clic en <b>Listo</b>.' }
+    { t:'Abre “Configurar folders”', d:'<p>La tarjeta de Actas ya cuenta un subfolder más. Para decir <b>qué documentos</b> debe tener el folder nuevo, abre <b>Configurar folders</b> (o clic derecho en la tarjeta → <b>Configurar folder</b>).</p>', s:() => bandeja({ upd:{ actas:{ sub:4 } }, toast:`Folder “Asamblea Ordinaria 2026” creado con radicado ${RAD_NUEVO}.` }), hl:'btn-config', tip:'Clic en <b>Configurar folders</b>.' },
+    { t:'Elige el folder y pulsa “Nuevo documento”', d:'<p>En la pestaña <b>Estructura</b>, en la columna <b>Folders</b>, selecciona <b>Asamblea Ordinaria 2026</b>. Como es nuevo, la columna Documentos dice <b>Sin documentos en este folder.</b></p><p>Clic en <b>Nuevo documento</b>.</p>', s:() => cfgModal({ sel:'ao26' }), hl:'cfg-btn-nuevo-doc', tip:'Clic en <b>Nuevo documento</b>.' },
+    { t:'Escribe los documentos esperados', d:'<p>Escribe el nombre y pulsa <b>Enter</b>. Cada documento queda como una <b>casilla</b> que se llena al cargar su archivo. Repite con <b>Convocatoria</b>, <b>Acta firmada</b> y <b>Lista de asistencia</b>.</p><div class="step-note">Las casillas que agregas aquí son opcionales. Las obligatorias (las que encienden la alerta naranja de la tarjeta) vienen del modelo de folders que A&amp;D mantiene en Super Admin.</div>', s:() => cfgModal({ sel:'ao26', docs:[{ n:'Convocatoria' }, { n:'Acta firmada' }], nuevoDoc:'Lista de asistencia' }), hl:'cfg-nuevo-doc', tip:'Escribe el documento y pulsa <b>Enter</b>.' },
+    { t:'Agrega metadatos al documento', d:'<p>Selecciona <b>Acta firmada</b>. En la columna <b>Metadatos</b>, <b>Agregar campo</b> abre el catálogo de tipos: crea <b>Fecha de la asamblea</b> (Fecha) y <b>Quórum (%)</b> (Número).</p><p>La descripción de cada campo le dice a la IA qué buscar dentro del documento.</p>', s:() => cfgModal({ sel:'ao26', docs:[{ n:'Convocatoria' }, { n:'Acta firmada', sel:true, m:2 }, { n:'Lista de asistencia' }], metas:[{ n:'Fecha de la asamblea', tipo:'Fecha', desc:'Día en que se realizó la asamblea.', added:true }, { n:'Quórum (%)', tipo:'Número', desc:'Porcentaje de coeficientes presentes.', added:true }] }), hl:'cfg-agregar-campo', tip:'Abre el catálogo de tipos.' },
+    { t:'Vuelve obligatorio un metadato', d:'<p>Pasa el mouse sobre <b>Fecha de la asamblea</b> y haz clic en la <b>estrella</b> (<i>Marcar como obligatorio</i>). El campo queda con <b>*</b>.</p><p>Quien cargue el acta no podrá subirla sin llenar ese dato.</p>', s:() => cfgModal({ sel:'ao26', docs:[{ n:'Convocatoria' }, { n:'Acta firmada', sel:true, m:2 }, { n:'Lista de asistencia' }], metas:[{ n:'Fecha de la asamblea', tipo:'Fecha', desc:'Día en que se realizó la asamblea.', starId:'meta-star-fecha' }, { n:'Quórum (%)', tipo:'Número', desc:'Porcentaje de coeficientes presentes.' }] }), hl:'meta-star-fecha', tip:'Clic en la <b>estrella</b>.' },
+    { t:'Listo', d:'<p>Clic en <b>Listo</b>. Los cambios ya quedaron guardados.</p>', s:() => cfgModal({ sel:'ao26', docs:[{ n:'Convocatoria' }, { n:'Acta firmada', sel:true, m:2 }, { n:'Lista de asistencia' }], metas:[{ n:'Fecha de la asamblea', tipo:'Fecha', desc:'Día en que se realizó la asamblea.', ob:true }, { n:'Quórum (%)', tipo:'Número', desc:'Porcentaje de coeficientes presentes.' }] }), hl:'cfg-listo', tip:'Clic en <b>Listo</b>.' }
   ]
 },
 {
   id:'cargar', t:'Cargar documentos, versiones y metadatos', roles:['Administrador','Equipo con permiso de subir'],
-  obj:'Llenar una casilla obligatoria con su archivo, capturar sus datos y subir una versión corregida sin perder la anterior.',
-  learn:['El explorador tiene 3 columnas: estructura, documentos y chat.','Cargar llena la casilla y pide los metadatos marcados con *.','“Subir nueva versión” guarda la anterior en el historial.'],
+  obj:'Llenar la casilla «Acta firmada» del folder nuevo con su archivo, capturar sus metadatos y subir una versión corregida sin perder la anterior.',
+  learn:['El explorador tiene 3 columnas: estructura, documentos y chat.','Una casilla se llena con su botón «Cargar archivo» (al abrirla o con clic derecho); «Cargar documento», abajo, crea un documento nuevo.','Los metadatos marcados con * son obligatorios para subir el archivo.','«Reemplazar» guarda una versión nueva y conserva las anteriores en «Versiones».'],
   steps:[
-    { t:'Abre el folder', d:'<p>Clic sobre la tarjeta <b>Actas y gobierno</b>. Se abre el <b>explorador de folders</b> encima de la bandeja.</p>', s:() => bandeja(), hl:'card-actas', tip:'Clic en la tarjeta.' },
-    { t:'Elige la carpeta', d:'<p>A la izquierda está la <b>estructura</b>. Abre <b>Actas de asamblea</b>.</p><p>En el centro ves sus documentos. Las casillas <b>Sin archivo</b> marcadas como <b>Obligatorio</b> son las que hacen falta.</p>', s:() => bandeja({ over:actasExplorer() }), hl:'doc-ao25', tip:'Esta casilla obligatoria aún no tiene archivo.' },
-    { t:'Clic en “Cargar documento”', d:'<p>El botón de abajo carga un archivo en la carpeta abierta.</p>', s:() => bandeja({ over:actasExplorer({ selDoc:'ao25' }) }), hl:'btn-cargar', tip:'Clic en <b>Cargar documento</b>.' },
-    { t:'Elige el archivo y llena los datos', d:'<p>Arrastra el PDF o haz clic para elegirlo. Escribe el nombre y completa los <b>metadatos</b> (los que tienen * son obligatorios).</p>', s:() => bandeja({ over:actasExplorer({ selDoc:'ao25' }) + cargarModal({ folder:'Actas de asamblea', file:'Acta asamblea ordinaria 2025.pdf', size:'2,1 MB', nombre:'Acta asamblea ordinaria 2025', meta:[['Fecha de la asamblea *','29/03/2025'],['Quórum (%)','68,4'],['Presidente de la asamblea','Rodrigo Salas'],['Secretario','Paula Ortiz']] }) }), hl:'metadatos', tip:'Los metadatos alimentan la búsqueda con IA.' },
-    { t:'Guarda', d:'<p>Clic en <b>Guardar</b>.</p>', s:() => bandeja({ over:actasExplorer({ selDoc:'ao25' }) + cargarModal({ folder:'Actas de asamblea', file:'Acta asamblea ordinaria 2025.pdf', size:'2,1 MB', nombre:'Acta asamblea ordinaria 2025', meta:[['Fecha de la asamblea *','29/03/2025'],['Quórum (%)','68,4'],['Presidente de la asamblea','Rodrigo Salas'],['Secretario','Paula Ortiz']] }) }), hl:'btn-guardar', tip:'Clic en <b>Guardar</b>.' },
-    { t:'Abre el documento', d:'<p>La casilla pasó a <b>Cargado</b> y el contador del folder sube. Clic sobre el documento para abrir el visor.</p>', s:() => bandeja({ over:actasExplorer({ docs:ACTAS_DOCS(true), tree:ACTAS_TREE(4), selDoc:'ao25' }) }), hl:'doc-ao25', tip:'Clic en el documento.' },
-    { t:'Sube una versión corregida', d:'<p>El visor muestra el archivo, sus metadatos y las <b>versiones</b>.</p><p>Si llega una versión corregida (por ejemplo, el acta firmada), usa <b>Subir nueva versión</b>. No se sobrescribe nada: la anterior queda en el historial.</p>', s:() => bandeja({ over:actasExplorer({ docs:ACTAS_DOCS(true) }) + visor({ name:'Acta asamblea ordinaria 2025', folder:'Actas de asamblea', meta:[['Fecha de la asamblea','29/03/2025'],['Quórum (%)','68,4'],['Presidente','Rodrigo Salas'],['Secretario','Paula Ortiz']] }) }), hl:'btn-version', tip:'Clic en <b>Subir nueva versión</b>.' },
-    { t:'Explica el cambio', d:'<p>Elige el archivo nuevo y escribe una <b>nota del cambio</b> (opcional). Guarda.</p>', s:() => bandeja({ over:actasExplorer({ docs:ACTAS_DOCS(true) }) + cargarModal({ version:true, folder:'Acta asamblea ordinaria 2025', file:'Acta asamblea 2025 - firmada.pdf', size:'2,3 MB', nota:'Versión firmada por presidente y secretario' }) }), hl:'btn-guardar', tip:'Clic en <b>Guardar</b>.' },
-    { t:'Consulta el historial', d:'<p>Ahora hay <b>Versiones (2)</b>. La nueva queda como <b>ACTUAL</b>. Clic en una versión anterior la muestra en el visor; “volver a la actual” regresa.</p>', s:() => bandeja({ over:actasExplorer({ docs:ACTAS_DOCS(true) }) + visor({ name:'Acta asamblea ordinaria 2025', folder:'Actas de asamblea', meta:[['Fecha de la asamblea','29/03/2025'],['Quórum (%)','68,4'],['Presidente','Rodrigo Salas'],['Secretario','Paula Ortiz']], vers:[{ n:1, by:'Admin', f:'1 dic 2026 · 9:12' }, { n:2, by:'Admin', f:'1 dic 2026 · 9:40', nota:'firmada', act:true, on:true }] }) }), hl:'lista-versiones', tip:'Cada versión guarda quién y cuándo.' }
+    { t:'Abre el folder', d:'<p>Clic sobre la tarjeta <b>Actas y gobierno</b>. Se abre el <b>explorador de folders</b> encima de la bandeja.</p>', s:() => bandeja({ upd:ACTAS_CON_AO26 }), hl:'card-actas', tip:'Clic en la tarjeta.' },
+    { t:'Elige la carpeta', d:'<p>A la izquierda está la <b>estructura</b>. Abre <b>Actas de asamblea</b> y luego <b>Asamblea Ordinaria 2026</b>.</p><p>El número al lado de cada carpeta cuenta sus documentos, incluidas las casillas que aún no tienen archivo.</p>', s:() => bandeja({ upd:ACTAS_CON_AO26, over:actasExplorer() }), hl:'node-ao26', tip:'Clic en <b>Asamblea Ordinaria 2026</b>.' },
+    { t:'Abre la casilla', d:'<p>En el centro están las casillas del folder; todas dicen <b>Sin archivo</b>. Clic en <b>Acta firmada</b> para abrirla (con clic derecho → <b>Cargar archivo</b> llegas al mismo lugar).</p><div class="step-note">El botón <b>Cargar documento</b> de abajo no llena una casilla: crea un documento nuevo en el folder.</div>', s:() => bandeja({ upd:ACTAS_CON_AO26, over:actasExplorer({ sel:'ao26' }) }), hl:'doc-af', tip:'Clic en <b>Acta firmada</b>.' },
+    { t:'Clic en “Cargar archivo”', d:'<p>Se abre el documento. Como la casilla aún no tiene archivo, el visor lo dice y ofrece <b>Cargar archivo</b>.</p><p>A la derecha ya aparecen sus metadatos, todavía vacíos.</p>', s:() => bandeja({ upd:ACTAS_CON_AO26, over:actasExplorer({ sel:'ao26', selDoc:'af' }) + afVisor(0) }), hl:'visor-cargar', tip:'Clic en <b>Cargar archivo</b>.' },
+    { t:'Elige el archivo y llena los metadatos', d:'<p>La ventana se llama <b>Nueva versión</b>: cargar el archivo de una casilla crea su versión 1. Arrastra el PDF, escribe una nota si quieres y llena los <b>metadatos</b>: <b>Fecha de la asamblea</b> es obligatoria (*).</p>', s:() => bandeja({ upd:ACTAS_CON_AO26, over:actasExplorer({ sel:'ao26', selDoc:'af' }) + afVisor(0) + cargarModal({ version:true, doc:'Acta firmada', file:'Acta asamblea ordinaria 2026.pdf', size:'2,1 MB', meta:AF_META() }) }), hl:'metadatos', tip:'Los metadatos alimentan la búsqueda con IA.' },
+    { t:'Sube el archivo', d:'<p>Clic en <b>Subir versión</b>. Si falta un metadato obligatorio, la carga se detiene y te dice cuál.</p>', s:() => bandeja({ upd:ACTAS_CON_AO26, over:actasExplorer({ sel:'ao26', selDoc:'af' }) + afVisor(0) + cargarModal({ version:true, doc:'Acta firmada', file:'Acta asamblea ordinaria 2026.pdf', size:'2,1 MB', meta:AF_META() }) }), hl:'btn-guardar', tip:'Clic en <b>Subir versión</b>.' },
+    { t:'Reemplaza con una versión corregida', d:'<p>La casilla pasó a <b>Cargado</b> y el visor muestra el acta con sus metadatos. Arriba están <b>Versiones (1)</b>, <b>Reemplazar</b> y <b>Descargar</b>.</p><p>Si llega una versión corregida (por ejemplo, con la firma del secretario), usa <b>Reemplazar</b>. No se sobrescribe nada: la anterior queda en el historial.</p>', s:() => bandeja({ upd:ACTAS_CON_AO26, over:actasExplorer({ sel:'ao26', af:1, selDoc:'af' }) + afVisor(1) }), hl:'btn-reemplazar', tip:'Clic en <b>Reemplazar</b>.' },
+    { t:'Sube la versión nueva', d:'<p>Elige el archivo nuevo, escribe una <b>nota del cambio</b> (opcional) y revisa los metadatos. Clic en <b>Subir versión</b>.</p>', s:() => bandeja({ upd:ACTAS_CON_AO26, over:actasExplorer({ sel:'ao26', af:1, selDoc:'af' }) + afVisor(1) + cargarModal({ version:true, doc:'Acta firmada', file:'Acta asamblea 2026 - firmas completas.pdf', size:'2,3 MB', nota:'Se agregó la firma del secretario', meta:AF_META() }) }), hl:'btn-guardar', tip:'Clic en <b>Subir versión</b>.' },
+    { t:'Abre las versiones', d:'<p>El visor ya muestra la <b>versión actual (v2)</b>. Para ver el historial, clic en <b>Versiones (2)</b>.</p>', s:() => bandeja({ upd:ACTAS_CON_AO26, over:actasExplorer({ sel:'ao26', af:2, selDoc:'af' }) + afVisor(2) }), hl:'btn-versiones', tip:'Clic en <b>Versiones (2)</b>.' },
+    { t:'Consulta el historial', d:'<p>Cada fila muestra la <b>fecha</b>, el <b>archivo</b>, el <b>tamaño</b> y la <b>nota del cambio</b>; la actual lleva <b>ACTUAL</b>.</p><p>Con el ojo ves una versión anterior en el visor (“volver a la actual” regresa) y con la flecha la descargas. <b>Subir nueva versión</b>, abajo, hace lo mismo que Reemplazar.</p>', s:() => bandeja({ upd:ACTAS_CON_AO26, over:actasExplorer({ sel:'ao26', af:2, selDoc:'af' }) + afVisor(2) + versionesModal({ name:'Acta firmada', vers:[{ n:1, f:'01 dic 2026 09:12', file:'Acta asamblea ordinaria 2026.pdf', sz:'2,1 MB' }, { n:2, f:'01 dic 2026 09:40', file:'Acta asamblea 2026 - firmas completas.pdf', sz:'2,3 MB', nota:'Se agregó la firma del secretario' }] }) }), hl:'lista-versiones', tip:'Fecha, archivo, tamaño y nota de cada versión.' }
   ]
 },
 {
   id:'pqr', t:'El expediente de un PQR se arma solo', roles:['Gestor de PQRSD','Administrador'],
-  obj:'Ver cómo un PQR radicado por un residente crea su expediente con subcarpetas, y cómo el gestor agrega la respuesta y los anexos internos.',
-  learn:['Cada PQR nace con su expediente y las subcarpetas de la plantilla.','Los adjuntos del residente llegan solos a “Soportes del solicitante”.','La pestaña Documentos del PQR muestra el expediente y lo abre encima de la ficha.','Cada subcarpeta tiene un permiso para el solicitante: ve y sube, solo lee o interna.'],
+  obj:'Ver cómo un PQR radicado por el solicitante crea su expediente con subcarpetas, y cómo llegan a él la respuesta y los anexos internos.',
+  learn:['Cada PQR crea su expediente, con las subcarpetas de la plantilla, al usarlo.','Los adjuntos del solicitante llegan solos a «Soportes del solicitante»; la respuesta oficial, a «Respuestas y oficios»; los adjuntos internos del equipo, a «Anexos internos».','La pestaña Documentos del PQR muestra el expediente y lo abre encima de la ficha, sin chat.','Cada subcarpeta tiene un permiso para el solicitante: ve y sube, solo lee o interna.'],
   steps:[
-    { t:'Llega un PQR nuevo', d:'<p>La residente del T2-504 radicó por el portal un reclamo por una filtración y adjuntó <b>dos fotos</b>.</p><p>Abre el PQR <b>PQRSD-2026-0142</b>.</p>', s:() => pqrList(0), hl:'row-0', tip:'Clic en el PQR.' },
-    { t:'Ve a la pestaña “Documentos”', d:'<p>La ficha muestra los datos del PQR y los adjuntos del solicitante. La pestaña <b>Documentos</b> tiene el contador de archivos del expediente.</p>', s:() => pqrList(0) + pqrFicha('detalle', pqrDetalle), hl:'ftab-documentos', tip:'Clic en <b>Documentos</b>.' },
-    { t:'Mira el expediente', d:'<p>El PQR ya tiene su <b>expediente</b>, con las 3 subcarpetas de la plantilla:</p><ul><li><b>Soportes del solicitante</b>: el residente ve y sube. Las 2 fotos llegaron solas aquí.</li><li><b>Respuestas y oficios</b>: el residente solo lee.</li><li><b>Anexos internos</b>: oculta al residente.</li></ul>', s:() => pqrList(0) + pqrFicha('documentos', expCard({ title:'Expediente PQRSD-2026-0142', subs:PQR_SUBS(0), hot:0 })), hl:'xf-0', tip:'Los adjuntos del PQR se reflejan aquí sin duplicarse.' },
-    { t:'Abre el expediente', d:'<p>Clic en <b>Abrir expediente</b> (o en una carpeta). El explorador se abre <b>encima de la ficha</b> y muestra solo este expediente.</p>', s:() => pqrList(0) + pqrFicha('documentos', expCard({ title:'Expediente PQRSD-2026-0142', subs:PQR_SUBS(0) })), hl:'btn-abrir-exp', tip:'Clic en <b>Abrir expediente</b>.' },
-    { t:'Revisa los soportes', d:'<p>En <b>Soportes del solicitante</b> están las fotos que subió la residente, con su nombre y fecha.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'sop' }), hl:'doc-f1', tip:'Subido por la solicitante.' },
-    { t:'Carga la respuesta oficial', d:'<p>Abre <b>Respuestas y oficios</b> y usa <b>Cargar documento</b> para subir la respuesta en PDF. La residente podrá verla y descargarla, pero no modificarla.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'resp' }), hl:'btn-cargar', tip:'Clic en <b>Cargar documento</b>.' },
-    { t:'Guarda notas internas', d:'<p>En <b>Anexos internos</b> va lo que solo ve el equipo: cotizaciones, informes técnicos, conceptos. El ícono del ojo tachado indica que es <b>interna</b>.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'int', resp:1 }), hl:'node-int', tip:'Interna · oculta al solicitante.' },
-    { t:'Cierra y sigue en el PQR', d:'<p>Al cerrar el explorador vuelves a la ficha del PQR, que sigue abierta. La tarjeta ya cuenta la respuesta cargada.</p>', s:() => pqrList(0) + pqrFicha('documentos', expCard({ title:'Expediente PQRSD-2026-0142', subs:PQR_SUBS(1), hot:1 }), { badge:4 }), hl:'xf-1', tip:'Respuestas y oficios: 1/1.' }
+    { t:'Llega un PQR nuevo', d:'<p>Andrea Rojas, del T2-504, radicó por el portal un reclamo por una filtración y adjuntó <b>dos fotos</b>. Ella es la <b>solicitante</b>.</p><p>Abre el PQR <b>PQRSD-2026-0142</b>.</p>', s:() => pqrList(0), hl:'row-0', tip:'Clic en el PQR.' },
+    { t:'Ve a la pestaña “Documentos”', d:'<p>La ficha tiene las pestañas <b>Detalle</b>, <b>Responder</b>, <b>Tareas</b>, <b>Historial</b> y <b>Documentos</b>. Documentos cuenta los archivos cargados del expediente.</p>', s:() => pqrList(0) + pqrFicha('detalle', pqrDetalle), hl:'ftab-documentos', tip:'Clic en <b>Documentos</b>.' },
+    { t:'Mira el expediente', d:'<p>El PQR ya tiene su <b>expediente</b>, con las 3 subcarpetas de la plantilla:</p><ul><li><b>Soportes del solicitante</b>: el solicitante ve y sube. Las 2 fotos llegaron solas aquí.</li><li><b>Respuestas y oficios</b>: el solicitante solo lee.</li><li><b>Anexos internos</b>: oculta al solicitante.</li></ul>', s:() => pqrList(0) + pqrFicha('documentos', expCard({ title:'Expediente PQRSD-2026-0142', desc:PQR_DESC, perms:true, subs:PQR_SUBS(0, 0), hot:0 })), hl:'xf-0', tip:'Los adjuntos del PQR se reflejan aquí sin duplicarse.' },
+    { t:'Abre el expediente', d:'<p>Clic en <b>Abrir expediente</b> (o en una carpeta). El explorador se abre <b>encima de la ficha</b> y muestra solo este expediente.</p><p>No tiene chat: el chat con IA está en el explorador general de Documentos.</p>', s:() => pqrList(0) + pqrFicha('documentos', expCard({ title:'Expediente PQRSD-2026-0142', desc:PQR_DESC, perms:true, subs:PQR_SUBS(0, 0) })), hl:'btn-abrir-exp', tip:'Clic en <b>Abrir expediente</b>.' },
+    { t:'Revisa los soportes', d:'<p>En <b>Soportes del solicitante</b> están las fotos que subió la solicitante, con su nombre y fecha.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'sop' }), hl:'doc-f1', tip:'Subido por la solicitante.' },
+    { t:'La respuesta llega sola', d:'<p>Cuando el gestor responde desde la pestaña <b>Responder</b>, el PDF de la respuesta se copia solo en <b>Respuestas y oficios</b>: no hay que subirlo.</p><p>La solicitante podrá verla y descargarla, pero no modificarla. Si necesitas agregar otro oficio, usa <b>Cargar documento</b>.</p>', s:() => pqrList(0) + pqrFicha('documentos', '', { badge:3 }) + pqrExplorer({ sel:'resp', resp:1 }), hl:'doc-r1', tip:'Llegó sola al responder el PQR.' },
+    { t:'Guarda los anexos internos', d:'<p><b>Anexos internos</b> es para lo que solo ve el equipo: cotizaciones, informes técnicos, conceptos. El ojo tachado indica que es <b>interna</b>.</p><p>Los adjuntos que el equipo agrega en el PQR sin compartirlos con la solicitante llegan aquí solos. Para una cotización que llegó por otro medio, usa <b>Cargar documento</b>.</p>', s:() => pqrList(0) + pqrFicha('documentos', '', { badge:3 }) + pqrExplorer({ sel:'int', resp:1 }), hl:'btn-cargar', tip:'Clic en <b>Cargar documento</b>.' },
+    { t:'Cierra y sigue en el PQR', d:'<p>Con la cotización cargada, cierra el explorador: vuelves a la ficha del PQR, que sigue abierta.</p><p>La tarjeta cuenta <b>1/1</b> en Respuestas y oficios y <b>1/1</b> en Anexos internos, y la pestaña Documentos dice 4.</p>', s:() => pqrList(0) + pqrFicha('documentos', expCard({ title:'Expediente PQRSD-2026-0142', desc:PQR_DESC, perms:true, subs:PQR_SUBS(1, 1), hot:2 }), { badge:4 }), hl:'xf-2', tip:'Anexos internos: 1/1.' }
   ]
 },
 {
-  id:'solicitante', t:'Ver el expediente como lo ve el residente', roles:['Gestor de PQRSD'],
+  id:'solicitante', t:'Ver el expediente como lo ve el solicitante', roles:['Gestor de PQRSD'],
   obj:'Comprobar qué ve y qué puede hacer quien radicó el PQR antes de compartirle información.',
-  learn:['El selector Gestor / Solicitante muestra el expediente con los ojos del residente.','Las carpetas internas desaparecen de su vista.','En las de solo lectura no aparece el botón de cargar.'],
+  learn:['El selector «Ver como» Gestor / Solicitante muestra el expediente con los ojos del solicitante.','Las carpetas internas desaparecen de su vista.','En las de solo lectura no aparece el botón de cargar.','Es una vista previa: tú conservas tus permisos reales.'],
   steps:[
-    { t:'Cambia a “Solicitante”', d:'<p>Dentro de un expediente, arriba a la derecha está el selector <b>Gestor | Solicitante</b>.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'sop', resp:1 }), hl:'rol-solicitante', tip:'Clic en <b>Solicitante</b>.' },
-    { t:'Lo interno desaparece', d:'<p>Como solicitante, <b>Anexos internos</b> ya no aparece en la estructura: el residente no sabe que existe.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'sop', resp:1, rol:'solicitante' }), hl:'node-raiz', tip:'Solo 2 subcarpetas visibles.' },
-    { t:'Puede subir en sus soportes', d:'<p>En <b>Soportes del solicitante</b> (ve y sube) el botón <b>Cargar documento</b> sigue disponible: el residente puede agregar más evidencias.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'sop', resp:1, rol:'solicitante' }), hl:'btn-cargar', tip:'Permitido: ve y sube.' },
-    { t:'Solo lee la respuesta', d:'<p>En <b>Respuestas y oficios</b> ve la respuesta y la puede descargar, pero en lugar del botón aparece el aviso de <b>solo lectura</b>.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'resp', resp:1, rol:'solicitante', readonly:true }), hl:'aviso-ro', tip:'No puede subir aquí.' },
-    { t:'Vuelve a “Gestor”', d:'<p>Regresa a la vista de <b>Gestor</b> para seguir trabajando con todo el expediente.</p><div class="step-note">Próximamente: el enlace público de seguimiento del PQR mostrará al residente exactamente esta vista.</div>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'resp', resp:1, rol:'solicitante', readonly:true }), hl:'rol-gestor', tip:'Clic en <b>Gestor</b>.' }
+    { t:'Cambia a “Solicitante”', d:'<p>Dentro de un expediente, arriba a la derecha está el selector <b>Ver como: Gestor | Solicitante</b>.</p>', s:() => pqrList(0) + pqrFicha('documentos', '', { badge:4 }) + pqrExplorer({ sel:'sop', resp:1, int:1 }), hl:'rol-solicitante', tip:'Clic en <b>Solicitante</b>.' },
+    { t:'Lo interno desaparece', d:'<p>Como solicitante, <b>Anexos internos</b> ya no aparece en la estructura: el solicitante no sabe que existe.</p>', s:() => pqrList(0) + pqrFicha('documentos', '', { badge:4 }) + pqrExplorer({ sel:'sop', resp:1, int:1, rol:'solicitante' }), hl:'node-raiz', tip:'Solo 2 subcarpetas visibles.' },
+    { t:'Puede subir en sus soportes', d:'<p>En <b>Soportes del solicitante</b> (ve y sube) el botón <b>Cargar documento</b> sigue disponible: el solicitante puede agregar más evidencias.</p>', s:() => pqrList(0) + pqrFicha('documentos', '', { badge:4 }) + pqrExplorer({ sel:'sop', resp:1, int:1, rol:'solicitante' }), hl:'btn-cargar', tip:'Permitido: ve y sube.' },
+    { t:'Solo lee la respuesta', d:'<p>En <b>Respuestas y oficios</b> ve la respuesta y la puede descargar, pero en lugar del botón aparece el aviso de <b>solo lectura</b>.</p>', s:() => pqrList(0) + pqrFicha('documentos', '', { badge:4 }) + pqrExplorer({ sel:'resp', resp:1, int:1, rol:'solicitante', readonly:true }), hl:'aviso-ro', tip:'No puede subir aquí.' },
+    { t:'Vuelve a “Gestor”', d:'<p>Regresa a la vista de <b>Gestor</b> para seguir trabajando con todo el expediente. La vista de solicitante es solo una vista previa: tus permisos no cambian.</p><div class="step-note">Próximamente: el enlace público de seguimiento del PQR mostrará al solicitante exactamente esta vista.</div>', s:() => pqrList(0) + pqrFicha('documentos', '', { badge:4 }) + pqrExplorer({ sel:'resp', resp:1, int:1, rol:'solicitante', readonly:true }), hl:'rol-gestor', tip:'Clic en <b>Gestor</b>.' }
   ]
 },
 {
   id:'modulos', t:'Expedientes en Tareas, Contratos y Pólizas', roles:['Administrador','Equipo administrativo'],
   obj:'Encontrar los documentos de una tarea, un contrato o una póliza en su pestaña Documentos, que es su expediente.',
-  learn:['Tareas, Contratos y Pólizas tienen la misma pestaña Documentos que el PQR.','Lo que se adjunta en el módulo llega a la primera subcarpeta del expediente.','Una subtarea guarda en el expediente de su tarea principal; una tarea creada desde un PQR usa el expediente del PQR.'],
+  learn:['Tareas, Contratos y Pólizas tienen una pestaña Documentos que es su expediente, como el PQR.','Lo que se adjunta en el registro llega solo a su expediente: en Tareas, a Evidencias; en Contratos y Pólizas, a la primera subcarpeta.','Una subtarea guarda en el expediente de su tarea padre; una tarea creada desde un PQR usa el expediente del PQR (sus adjuntos van a la carpeta interna).','El explorador que se abre desde el registro muestra solo ese expediente y no tiene chat.'],
   steps:[
-    { t:'Abre una tarea', d:'<p>En <b>Tareas</b>, abre la tarea <b>T-2026-0031 · Cambio de luminarias torre 2</b>.</p>', s:() => listPage('tareas', 'Tareas', 'Tablero de tareas de la administración.', ['Código', 'Tarea', 'Responsable', 'Estado', 'Vence'], [['T-2026-0031', 'Cambio de luminarias torre 2', 'Jorge Pérez', '<span class="m-pill warn">En curso</span>', '5 dic 2026'], ['T-2026-0030', 'Revisión bombas de agua', 'Mantenimiento SAS', '<span class="m-pill info">Por hacer</span>', '10 dic 2026'], ['T-2026-0027', 'Pintura de fachada bloque A', 'Jorge Pérez', '<span class="m-pill ok">Hecha</span>', '20 nov 2026']], 0), hl:'row-0', tip:'Clic en la tarea.' },
-    { t:'Pestaña “Documentos”', d:'<p>La tarea tiene su expediente con las subcarpetas de su plantilla: <b>Evidencias</b> y <b>Soportes</b> (interna).</p><p>Las fotos que adjuntó el responsable, también las de sus <b>subtareas</b>, llegaron solas a <b>Evidencias</b>.</p>', s:() => listPage('tareas', 'Tareas', 'Tablero de tareas de la administración.', ['Código', 'Tarea'], [['T-2026-0031', 'Cambio de luminarias torre 2']], 0) + ficha({ icon:'task', title:'T-2026-0031 · Cambio de luminarias torre 2', sub:'Responsable: Jorge Pérez · vence 5 dic 2026', state:'En curso', stateCls:'warn', tabs:[{ k:'detalle', l:'Detalle' }, { k:'subtareas', l:'Subtareas', b:2 }, { k:'comentarios', l:'Comentarios' }, { k:'documentos', l:'Documentos', b:4, on:true }], body:expCard({ title:'Expediente T-2026-0031', subs:[{ n:'Evidencias', rv:'rw', c:3, d:3 }, { n:'Soportes', rv:'int', c:1, d:1 }], hot:0 }) }), hl:'xf-0', tip:'Incluye los adjuntos de las subtareas.' },
-    { t:'Abre un contrato', d:'<p>En <b>Contratos</b>, abre el contrato <b>CT-2026-018 · Aseo Total SAS</b> y ve a <b>Documentos</b>.</p>', s:() => listPage('contratos', 'Contratos', 'Contratos de servicios de la copropiedad.', ['Número', 'Proveedor', 'Tipo', 'Inicio', 'Estado'], [['CT-2026-018', 'Aseo Total SAS', 'Aseo', '1 ene 2026', '<span class="m-pill ok">Vigente</span>'], ['CT-2025-044', 'Vigilancia Andina Ltda.', 'Vigilancia', '1 mar 2025', '<span class="m-pill ok">Vigente</span>'], ['CT-2025-012', 'Ascensores del Norte', 'Mantenimiento', '1 feb 2025', '<span class="m-pill gray">Terminado</span>']], 0), hl:'row-0', tip:'Clic en el contrato.' },
-    { t:'El contrato firmado está en su carpeta', d:'<p>El expediente del contrato tiene 4 subcarpetas. El PDF que se adjuntó en el contrato quedó en <b>Contrato firmado</b> (1/1). Desde aquí se agregan pólizas, actas y facturas.</p>', s:() => listPage('contratos', 'Contratos', 'Contratos de servicios de la copropiedad.', ['Número', 'Proveedor'], [['CT-2026-018', 'Aseo Total SAS']], 0) + ficha({ icon:'file', title:'Contrato CT-2026-018 · Aseo Total SAS', sub:'Aseo · 1 ene 2026 – 31 dic 2026', state:'Vigente', stateCls:'ok', tabs:[{ k:'general', l:'General' }, { k:'pagos', l:'Pagos' }, { k:'chat', l:'Conversación' }, { k:'documentos', l:'Documentos', b:1, on:true }], body:expCard({ title:'Expediente CT-2026-018', desc:'Los adjuntos del contrato se guardan en su expediente de Documentos.', perms:false, subs:[{ n:'Contrato firmado', rv:'ro', c:1, d:1 }, { n:'Pólizas y garantías', rv:'rw', c:0, d:0 }, { n:'Actas de inicio, entrega y liquidación', rv:'ro', c:0, d:0 }, { n:'Facturas y pagos', rv:'rw', c:0, d:0 }], hot:0 }) + `<div style="margin-top:14px"><span class="m-lbl">Programación de vencimiento</span><div class="m-desc">Avisar 30 días antes del vencimiento (31 dic 2026).</div></div>` }), hl:'xf-0', tip:'Contrato firmado: 1/1.' },
-    { t:'Ábrelo en el visor', d:'<p>Clic en la carpeta abre el explorador sobre la ficha, con el contrato listo para verlo.</p>', s:() => listPage('contratos', 'Contratos', '', ['Número'], [['CT-2026-018']], 0) + explorer({ title:'Expediente CT-2026-018', sub:'Aseo Total SAS', rad:'CT-2026-018', tree:[{ id:'r', n:'CT-2026-018 · Aseo Total SAS', kids:[{ id:'cf', n:'Contrato firmado', rv:'ro', ct:1 }, { id:'pg', n:'Pólizas y garantías', rv:'rw', ct:0 }, { id:'ac', n:'Actas de inicio, entrega y liquidación', rv:'ro', ct:0 }, { id:'fp', n:'Facturas y pagos', rv:'rw', ct:0 }] }], sel:'cf', selName:'Contrato firmado', docs:[{ id:'cf1', n:'Contrato firmado CT-2026-018.pdf', t:'pdf', sz:'3,4 MB', by:'Admin', f:'13 nov 2026' }] }), hl:'doc-cf1', tip:'PDF de 3,4 MB, cargado.' },
-    { t:'Haz lo mismo con una póliza', d:'<p>En <b>Seguros</b>, la póliza <b>PZ-2026-044</b> tiene su expediente con <b>Póliza y anexos</b>, <b>Pagos de prima</b> y <b>Reclamaciones y siniestros</b>. La carátula que se subió en la póliza está en la primera.</p>', s:() => listPage('seguros', 'Seguros', 'Pólizas de la copropiedad.', ['Número', 'Aseguradora', 'Ramo', 'Vence'], [['PZ-2026-044', 'Seguros del Valle', 'Áreas comunes', '31 dic 2026']], 0) + ficha({ icon:'shield', title:'Póliza PZ-2026-044 · Seguros del Valle', sub:'Áreas comunes · vigencia 2026', state:'Vigente', stateCls:'ok', tabs:[{ k:'general', l:'General' }, { k:'coberturas', l:'Coberturas' }, { k:'reclamaciones', l:'Reclamaciones' }, { k:'documentos', l:'Documentos', b:2, on:true }], body:expCard({ title:'Expediente PZ-2026-044', perms:false, subs:[{ n:'Póliza y anexos', rv:'ro', c:2, d:2 }, { n:'Pagos de prima', rv:'int', c:0, d:0 }, { n:'Reclamaciones y siniestros', rv:'int', c:0, d:0 }], hot:0 }) }), hl:'exp-card', tip:'Mismo modelo que Contratos.' }
+    { t:'Abre una tarea', d:'<p>En <b>Tareas</b>, abre la tarea <b>T-2026-0031 · Cambio de luminarias torre 2</b>.</p>', s:() => tareaList(), hl:'row-0', tip:'Clic en la tarea.' },
+    { t:'Pestaña “Documentos”', d:'<p>La tarea tiene las pestañas <b>Detalle</b>, <b>Sub-tareas</b>, <b>Documentos</b> e <b>Historial</b>. En Documentos está su expediente, con las subcarpetas de su plantilla: <b>Evidencias</b> y <b>Soportes</b>.</p><p>Las fotos que se adjuntaron en la tarea y en sus <b>subtareas</b> llegaron solas a <b>Evidencias</b>. A diferencia del PQR, la tarjeta no muestra permisos del solicitante.</p>', s:() => tareaList() + ficha({ icon:'task', title:'T-2026-0031 · Cambio de luminarias torre 2', sub:'Responsable: Jorge Pérez · vence 5 dic 2026', state:'En curso', stateCls:'warn', tabs:[{ k:'detalle', l:'Detalle' }, { k:'subtareas', l:'Sub-tareas', b:2 }, { k:'documentos', l:'Documentos', b:4, on:true }, { k:'historial', l:'Historial' }], body:expCard({ title:'Expediente T-2026-0031', desc:'Los documentos de esta tarea viven en el módulo de Documentos, organizados en carpetas. Los archivos que se adjuntan en la tarea y en sus subtareas se guardan aquí.', subs:[{ n:'Evidencias', rv:'rw', c:3, d:3 }, { n:'Soportes', rv:'int', c:1, d:1 }], hot:0 }) }), hl:'xf-0', tip:'Incluye los adjuntos de las subtareas.' },
+    { t:'Abre un contrato', d:'<p>En <b>Contratos</b>, abre el contrato <b>CT-2026-018 · Aseo Total SAS</b> y ve a la pestaña <b>Documentos</b>.</p>', s:() => ctList(), hl:'row-0', tip:'Clic en el contrato.' },
+    { t:'El contrato firmado está en su carpeta', d:'<p>El contrato tiene las pestañas <b>Contrato</b>, <b>Documentos</b> e <b>Historial</b>. Su expediente tiene 4 subcarpetas.</p><p>El PDF que se adjuntó en el contrato quedó en <b>Contrato firmado</b> (1/1). Desde aquí se agregan pólizas, actas y facturas.</p>', s:() => ctList() + ctFicha(), hl:'xf-0', tip:'Contrato firmado: 1/1.' },
+    { t:'Ábrelo en el explorador', d:'<p>Clic en la carpeta <b>Contrato firmado</b> abre el explorador <b>encima de la ficha</b>, solo con este expediente y sin chat.</p><p>Clic en el documento lo abre en el visor.</p>', s:() => ctList() + ctFicha() + explorer({ lvl:2, title:'Expediente CT-2026-018', sub:'CT-2026-018 · Aseo Total SAS', exp:true, sinChat:true, tree:CT_TREE, sel:'cf', selName:'Contrato firmado', docs:[{ id:'cf1', n:'Contrato firmado CT-2026-018', t:'pdf', file:'Contrato firmado CT-2026-018.pdf', sz:'3,4 MB', by:'Admin', f:'13 nov 2026' }], selDoc:'cf1' }), hl:'doc-cf1', tip:'Clic para verlo en el visor.' },
+    { t:'Haz lo mismo con una póliza', d:'<p>En <b>Seguros</b>, la póliza <b>PZ-2026-044</b> tiene las pestañas <b>Póliza</b>, <b>Documentos</b> y <b>Reclamaciones</b>.</p><p>Su expediente tiene <b>Póliza y anexos</b>, <b>Pagos de prima</b> y <b>Reclamaciones y siniestros</b>. La carátula que se subió en la póliza está en la primera.</p>', s:() => listPage('seguros', 'Seguros', 'Pólizas de la copropiedad.', ['Número', 'Aseguradora', 'Ramo', 'Vence'], [['PZ-2026-044', 'Seguros del Valle', 'Áreas comunes', '31 dic 2026']], 0) + ficha({ icon:'shield', title:'Póliza PZ-2026-044 · Seguros del Valle', sub:'Áreas comunes · vigencia 2026', state:'Vigente', stateCls:'ok', tabs:[{ k:'poliza', l:'Póliza' }, { k:'documentos', l:'Documentos', on:true }, { k:'reclamaciones', l:'Reclamaciones' }], body:expCard({ title:'Expediente PZ-2026-044', desc:'Los documentos de esta póliza viven en el módulo de Documentos, organizados en carpetas: póliza y anexos, pagos de prima, reclamaciones y siniestros.', subs:[{ n:'Póliza y anexos', rv:'ro', c:2, d:2 }, { n:'Pagos de prima', rv:'int', c:0, d:0 }, { n:'Reclamaciones y siniestros', rv:'int', c:0, d:0 }], hot:0 }) }), hl:'exp-card', tip:'Mismo modelo que Contratos.' }
   ]
 },
 {
@@ -888,46 +988,46 @@ const SC = [
 },
 {
   id:'permisos', t:'Permisos del equipo por carpeta', roles:['Administrador'],
-  obj:'Restringir la carpeta Financieros: el personal operativo no la ve y la contadora puede editarla.',
-  learn:['Sin reglas, cada quien usa su permiso de Documentos de Roles y permisos.','Las reglas se ponen por rol y, como excepción, por usuario; la del usuario gana.','Las subcarpetas heredan las reglas del folder superior.','El Administrador siempre puede todo.'],
+  obj:'Restringir el folder Financieros: el personal operativo no lo ve y la contadora puede editarlo.',
+  learn:['Sin reglas, cada quien usa su permiso de Documentos de Roles y permisos.','Las reglas se ponen por rol y, como excepción, por usuario; la del usuario gana.','Las subcarpetas heredan las reglas del folder superior.','El permiso del solicitante tiene 4 opciones: igual que el folder superior, ve y sube, solo lee o interna.','El Administrador siempre puede todo.'],
   steps:[
     { t:'Clic derecho → “Permisos…”', d:'<p>Sobre la tarjeta <b>Financieros</b>, clic derecho y elige <b>Permisos…</b></p>', s:() => bandeja({ ctx:[640, 250] }), hl:'ctx-permisos', tip:'Clic en <b>Permisos…</b>' },
     { t:'Cómo funciona', d:'<p>La pestaña <b>Equipo interno</b> define qué puede hacer el personal de la copropiedad en este folder.</p><p>Si no hay reglas, cada quien usa su permiso de <b>Documentos</b> de la matriz de roles.</p>', s:() => bandeja({ over:permModal({ folder:'Financieros' }) }), hl:'perm-nota', tip:'Sin reglas = permiso del rol.' },
     { t:'Bloquea a un rol', d:'<p>En <b>Agregar rol o usuario</b> elige el rol <b>Personal operativo</b>, nivel <b>Sin acceso</b>, y pulsa <b>Agregar</b>. Ese rol dejará de ver el folder y todo su contenido.</p>', s:() => bandeja({ over:permModal({ folder:'Financieros', addWho:'Personal operativo (rol)', addLv:'Sin acceso' }) }), hl:'perm-agregar', tip:'Clic en <b>Agregar</b>.' },
     { t:'Da una excepción a un usuario', d:'<p>Ahora agrega a la usuaria <b>Laura Méndez</b> con nivel <b>Editar</b>: podrá subir, renombrar, archivar y editar metadatos aunque su rol tenga menos.</p><p>La regla de un <b>usuario</b> gana sobre la de su <b>rol</b>.</p>', s:() => bandeja({ over:permModal({ folder:'Financieros', reglas:[{ k:'rol', w:'Personal operativo', lv:'Sin acceso' }], addWho:'Laura Méndez (usuario)', addLv:'Editar' }) }), hl:'perm-agregar', tip:'Clic en <b>Agregar</b>.' },
     { t:'Guarda', d:'<p>Revisa las dos reglas y pulsa <b>Guardar</b>.</p>', s:() => bandeja({ over:permModal({ folder:'Financieros', reglas:[{ k:'rol', w:'Personal operativo', lv:'Sin acceso' }, { k:'usuario', w:'Laura Méndez', lv:'Editar', id:'regla-laura' }] }) }), hl:'perm-guardar', tip:'Clic en <b>Guardar</b>.' },
-    { t:'El folder muestra su escudo', d:'<p>La tarjeta de Financieros muestra el <b>escudo</b>: tiene permisos propios.</p>', s:() => bandeja({ shield:['fin'], toast:'Permisos guardados' }), hl:'card-fin', tip:'Escudo = permisos propios.' },
-    { t:'Las subcarpetas heredan', d:'<p>Al abrir Permisos de una subcarpeta (por ejemplo <b>Estados financieros</b>) las reglas aparecen como <b>Heredadas · de Financieros</b>. Solo se agrega una regla propia si esa subcarpeta debe ser distinta.</p>', s:() => bandeja({ shield:['fin'], over:permModal({ folder:'Estados financieros', heredadas:[{ k:'rol', w:'Personal operativo', lv:'Sin acceso', de:'Financieros' }, { k:'usuario', w:'Laura Méndez', lv:'Editar', de:'Financieros' }] }) }), hl:'perm-heredadas', tip:'Reglas heredadas del folder superior.' },
-    { t:'El permiso del solicitante', d:'<p>En las carpetas de un expediente, la pestaña <b>Solicitante</b> define qué puede hacer quien radicó el registro: <b>Ve y sube</b>, <b>Solo lee</b> o <b>Interna</b>. Es el mismo permiso de la plantilla del módulo.</p>', s:() => bandeja({ over:permModal({ folder:'Respuestas y oficios · PQRSD-2026-0142', tab:'sol', solRv:'ro' }) }), hl:'perm-tab-sol', tip:'Permiso de quien radicó el registro.' }
+    { t:'El folder muestra su marca', d:'<p>La tarjeta de Financieros muestra el ícono de <b>personas</b> junto al nombre: <i>Tiene permisos propios del equipo interno</i>. El mismo ícono aparece en el árbol del explorador.</p>', s:() => bandeja({ intRules:['fin'], toast:'Permisos guardados' }), hl:'card-fin', tip:'Ícono de personas = permisos propios del equipo.' },
+    { t:'Las subcarpetas heredan', d:'<p>Al abrir Permisos de una subcarpeta (por ejemplo <b>Estados financieros</b>) las reglas aparecen en <b>Heredadas</b>, cada una con su origen: <b>Rol · desde «Financieros»</b>. Solo se agrega una regla propia si esa subcarpeta debe ser distinta.</p>', s:() => bandeja({ intRules:['fin'], over:permModal({ folder:'Estados financieros', heredadas:[{ k:'rol', w:'Personal operativo', lv:'Sin acceso', de:'Financieros' }, { k:'usuario', w:'Laura Méndez', lv:'Editar', de:'Financieros' }] }) }), hl:'perm-heredadas', tip:'Reglas heredadas del folder superior.' },
+    { t:'El permiso del solicitante', d:'<p>En una carpeta de expediente (clic derecho sobre ella en el árbol del explorador → <b>Permisos…</b>), la pestaña <b>Solicitante</b> define qué puede hacer quien radicó el registro:</p><ul><li><b>Igual que el folder superior</b>: hereda el de la carpeta de arriba,</li><li><b>Ve y sube</b>, <b>Solo lee</b> o <b>Interna</b>.</li></ul><p>Viene de la plantilla del módulo y aquí se puede cambiar solo para esta carpeta.</p>', s:() => bandeja({ over:permModal({ folder:'Respuestas y oficios', tab:'sol', solRv:'ro' }) }), hl:'perm-sol-ops', tip:'Cuatro opciones para quien radicó el registro.' }
   ]
 },
 {
   id:'ia', t:'Preguntarle a la IA por los documentos', roles:['Administrador','Equipo administrativo'],
   obj:'Usar el chat del explorador para saber qué falta en un folder y encontrar datos dentro de los archivos.',
-  learn:['El chat responde con lo que hay en el folder abierto y sus subcarpetas.','Las respuestas rápidas resumen, listan faltantes o extraen fechas.','Los metadatos bien llenos mejoran las respuestas.'],
+  learn:['El chat lee el folder raíz donde estás con todas sus subcarpetas, sin los documentos archivados y solo lo que puedes ver.','Las respuestas rápidas resumen, listan faltantes o extraen fechas.','Los metadatos bien llenos mejoran las respuestas.','Sin proveedor de IA, el chat muestra «Sin IA» y responde con un resumen local.'],
   steps:[
-    { t:'Muestra el chat', d:'<p>Dentro del explorador, clic en <b>Mostrar chat</b>. Se abre una tercera columna a la derecha.</p>', s:() => bandeja({ over:actasExplorer({ sel:'actas', selName:'Actas y gobierno', docs:[] , vacio:'Elige una subcarpeta para ver sus documentos.' }) }), hl:'btn-chat', tip:'Clic en <b>Mostrar chat</b>.' },
-    { t:'Pregunta qué falta', d:'<p>Usa la respuesta rápida <b>Qué documentos faltan</b>.</p>', s:() => bandeja({ over:actasExplorer({ sel:'actas', selName:'Actas y gobierno', docs:[], vacio:'Elige una subcarpeta para ver sus documentos.', chat:true }) }), hl:'chip-faltan', tip:'Clic en <b>Qué documentos faltan</b>.' },
-    { t:'Lee la respuesta', d:'<p>El asistente revisa las casillas obligatorias del folder y sus subfolders y te dice cuáles no tienen archivo.</p>', s:() => bandeja({ over:actasExplorer({ sel:'actas', selName:'Actas y gobierno', docs:[], vacio:'Elige una subcarpeta para ver sus documentos.', chat:true, msgs:[{ a:1, t:'Hola. Puedo responder sobre los documentos de este folder: resumir, decir qué falta o buscar datos dentro de los archivos.' }, { t:'Qué documentos faltan' }, { a:1, id:'resp-ia', t:'En <b>Actas y gobierno</b> faltan 4 documentos obligatorios:<ul><li>Poderes de representación (Actas de asamblea)</li><li>Acta firmada (Asamblea Ordinaria 2026)</li><li>Acta de consejo de noviembre (Actas de consejo)</li><li>Convocatoria 2026 (Convocatorias)</li></ul>' }] }) }), hl:'resp-ia', tip:'Lista de obligatorios sin archivo.' },
-    { t:'Haz una pregunta libre', d:'<p>Escribe la pregunta con tus palabras, por ejemplo: <b>¿Cuál fue el quórum de la asamblea ordinaria 2025?</b></p>', s:() => bandeja({ over:actasExplorer({ sel:'actas', selName:'Actas y gobierno', docs:[], vacio:'Elige una subcarpeta para ver sus documentos.', chat:true, typing:'¿Cuál fue el quórum de la asamblea ordinaria 2025?' }) }), hl:'chat-input', tip:'Pregunta y pulsa enviar.' },
-    { t:'Respuesta con la fuente', d:'<p>El asistente responde con el dato y el documento de donde lo sacó.</p><div class="step-note">El chat solo lee los folders que el usuario puede ver. Necesita un proveedor de IA configurado en Super Admin; si no lo hay, el chat aparece deshabilitado.</div>', s:() => bandeja({ over:actasExplorer({ sel:'actas', selName:'Actas y gobierno', docs:[], vacio:'Elige una subcarpeta para ver sus documentos.', chat:true, msgs:[{ t:'¿Cuál fue el quórum de la asamblea ordinaria 2025?' }, { a:1, id:'resp-ia2', t:'El quórum fue de <b>68,4 %</b> de los coeficientes. La asamblea se realizó el <b>29/03/2025</b>.<br><span style="color:var(--muted);font-size:11px">Fuente: Acta asamblea ordinaria 2025 (v2) · Actas de asamblea</span>' }] }) }), hl:'resp-ia2', tip:'Responde citando el documento.' }
+    { t:'Muestra el chat', d:'<p>En el explorador general de Documentos, clic en <b>Mostrar chat</b>. Se abre una tercera columna a la derecha.</p><div class="step-note">Los expedientes que abres desde un PQR, una tarea, un contrato o una póliza no tienen chat.</div>', s:() => bandeja({ over:actasExplorer() }), hl:'btn-chat', tip:'Clic en <b>Mostrar chat</b>.' },
+    { t:'Pregunta qué falta', d:'<p>Usa la respuesta rápida <b>Qué documentos faltan</b>.</p>', s:() => bandeja({ over:actasExplorer({ chat:true }) }), hl:'chip-faltan', tip:'Clic en <b>Qué documentos faltan</b>.' },
+    { t:'Lee la respuesta', d:'<p>El asistente revisa <b>Actas y gobierno</b> completo (el folder raíz donde estás y todas sus subcarpetas) y te dice qué casillas no tienen archivo.</p>', s:() => bandeja({ over:actasExplorer({ chat:true, msgs:[{ a:1, t:'Hola. Puedo responder sobre los documentos de este folder: resumir, decir qué falta o buscar datos dentro de los archivos.' }, { t:'Qué documentos faltan' }, { a:1, id:'resp-ia', t:ACTAS_RESP_FALTAN }] }) }), hl:'resp-ia', tip:'Obligatorios y opcionales sin archivo.' },
+    { t:'Haz una pregunta libre', d:'<p>Escribe la pregunta con tus palabras, por ejemplo: <b>¿Cuál fue el quórum de la asamblea ordinaria 2026?</b></p>', s:() => bandeja({ over:actasExplorer({ chat:true, typing:'¿Cuál fue el quórum de la asamblea ordinaria 2026?' }) }), hl:'chat-input', tip:'Pregunta y pulsa enviar.' },
+    { t:'Respuesta con la fuente', d:'<p>El asistente responde con el dato y el documento de donde lo sacó.</p><div class="step-note">El chat lee el folder raíz donde estás (aquí, Actas y gobierno) con todas sus subcarpetas, sin los documentos archivados y solo lo que tú puedes ver. La conversación se guarda por folder raíz y por usuario. Si no hay un proveedor de IA configurado en Super Admin, el chat no se apaga: muestra la etiqueta <b>Sin IA</b> y responde con un resumen local de lo que hay en el folder.</div>', s:() => bandeja({ over:actasExplorer({ chat:true, msgs:[{ t:'¿Cuál fue el quórum de la asamblea ordinaria 2026?' }, { a:1, id:'resp-ia2', t:'El quórum fue de <b>68,4 %</b> de los coeficientes. La asamblea se realizó el <b>28/03/2026</b>.<br><span style="color:var(--muted);font-size:11px">Fuente: Acta firmada (v2) · Asamblea Ordinaria 2026</span>' }] }) }), hl:'resp-ia2', tip:'Responde citando el documento.' }
   ]
 },
 {
   id:'archivo', t:'Archivar, descargar y buscar en el Archivo central', roles:['Administrador','Equipo administrativo'],
   obj:'Sacar de la vista un documento sin borrarlo, descargar un folder completo y encontrar cualquier archivo de la copropiedad.',
-  learn:['Archivar no elimina: el documento pasa a la pestaña Archivados y se puede restaurar.','El ícono ZIP descarga el folder con todos sus subfolders.','El Archivo central lista todos los archivos de todos los folders y expedientes, con filtros y descarga a Excel.','Clic en una fila abre el documento en su carpeta.'],
+  learn:['Archivar no elimina: el documento pasa a la pestaña Archivados y se puede restaurar (pide permiso Editar en la carpeta).','El ícono ZIP descarga el folder con todos sus subfolders.','El Archivo central lista todos los archivos de folders y expedientes, y los del archivo central anterior, con búsqueda, agrupación y descarga a Excel o CSV.','Clic en una fila abre el explorador de Documentos en la carpeta del documento, con el visor abierto.'],
   steps:[
-    { t:'Archiva un documento', d:'<p>En el explorador, clic derecho sobre un documento que ya no está vigente y elige <b>Archivar (no se elimina)</b>.</p>', s:() => bandeja({ over:actasExplorer({ sel:'cons', selName:'Actas de consejo', docs:[{ id:'c1', n:'Acta consejo octubre.pdf', t:'pdf', sz:'640 KB', by:'Admin', f:'3 nov 2026' }, { id:'c2', n:'Acta consejo septiembre.pdf', t:'pdf', sz:'580 KB', by:'Admin', f:'2 oct 2026' }, { id:'c3', n:'Acta consejo agosto.pdf', t:'pdf', sz:'602 KB', by:'Admin', f:'4 sept 2026' }], selDoc:'c1', docCtx:docCtx(120, 82, false) }) }), hl:'ctx-archivar', tip:'Clic en <b>Archivar</b>.' },
-    { t:'Encuéntralo en “Archivados”', d:'<p>El documento sale de <b>Activos</b> y pasa a la pestaña <b>Archivados</b> del mismo folder, con su historial completo. Desde ahí, clic derecho → <b>Restaurar documento</b> lo devuelve.</p>', s:() => bandeja({ over:actasExplorer({ sel:'cons', selName:'Actas de consejo', tab:'archivados', docs:[{ id:'c1', n:'Acta consejo octubre.pdf', t:'pdf', sz:'640 KB', by:'Admin', f:'1 dic 2026' }], selDoc:'c1', docCtx:docCtx(120, 82, true) }) }), hl:'ctx-restaurar', tip:'Se puede restaurar cuando quieras.' },
-    { t:'Descarga el folder completo', d:'<p>El ícono <b>ZIP</b>, arriba del listado, descarga el folder abierto con todos sus subfolders y documentos, respetando la estructura.</p>', s:() => bandeja({ over:actasExplorer({ sel:'actas', selName:'Actas y gobierno', docs:[], vacio:'Elige una subcarpeta para ver sus documentos.' }) }), hl:'btn-zip', tip:'Descargar el folder en un ZIP.' },
+    { t:'Archiva un documento', d:'<p>En el explorador, clic derecho sobre un documento que ya no está vigente y elige <b>Archivar (no se elimina)</b>.</p><div class="step-note">Archivar y restaurar piden permiso <b>Editar</b> en la carpeta. En una casilla vacía la opción es <b>Quitar casilla vacía</b>, que pide permiso para eliminar.</div>', s:() => bandeja({ over:actasExplorer({ sel:'cons', selDoc:'c1', docCtx:docCtx(250, 64, { cargado:true, nv:1 }) }) }), hl:'ctx-archivar', tip:'Clic en <b>Archivar</b>.' },
+    { t:'Encuéntralo en “Archivados”', d:'<p>El documento sale de <b>Activos</b> y aparecen las pestañas <b>Activos</b> y <b>Archivados</b> del mismo folder. Ahí está, con su historial completo. Clic derecho → <b>Restaurar documento</b> lo devuelve.</p>', s:() => bandeja({ over:actasExplorer({ sel:'cons', tree:ACTAS_TREE(2), tab:'archivados', nAct:2, nArch:1, docs:[Object.assign({}, CONS_DOCS[0], { arch:true })], selDoc:'c1', docCtx:docCtx(250, 104, { arch:true }) }) }), hl:'ctx-restaurar', tip:'Se puede restaurar cuando quieras.' },
+    { t:'Descarga el folder completo', d:'<p>El ícono <b>ZIP</b>, arriba del listado, descarga el folder abierto con todos sus subfolders y documentos, respetando la estructura.</p>', s:() => bandeja({ over:actasExplorer({ tree:ACTAS_TREE(2) }) }), hl:'btn-zip', tip:'Descargar el folder en un ZIP.' },
     { t:'Ve al Archivo central', d:'<p>Cierra el explorador y, en la bandeja, abre la pestaña <b>Archivo central</b>.</p>', s:() => bandeja(), hl:'tab-archivo', tip:'Clic en <b>Archivo central</b>.' },
-    { t:'Todo en una sola tabla', d:'<p>El Archivo central reúne <b>todos los archivos</b>: folders propios y expedientes de PQRSD, Tareas, Contratos y Seguros, activos y archivados. Cada fila dice su carpeta, expediente, módulo, versiones y quién lo subió.</p><p>Solo aparecen los archivos de las carpetas que tú puedes ver.</p>', s:() => bandeja({ tab:'archivo' }), hl:'ac-buscar', tip:'Busca por documento, carpeta o radicado.' },
-    { t:'Busca', d:'<p>Escribe <b>acta</b>: la tabla se filtra mientras escribes.</p>', s:() => bandeja({ tab:'archivo', q:'acta' }), hl:'ac-agrupar', tip:'Ahora agrupa los resultados.' },
-    { t:'Agrupa por módulo', d:'<p>Con <b>Agrupar</b> eliges el campo, por ejemplo <b>Módulo</b>, y ves los archivos por grupo con su contador.</p>', s:() => bandeja({ tab:'archivo', agrMenu:true }), hl:'agr-modulo', tip:'Agrupar por <b>Módulo</b>.' },
-    { t:'Descarga el listado', d:'<p><b>Descargar</b> exporta lo que ves (con filtros y agrupación) a <b>Excel o CSV</b>, útil para inventarios y auditorías.</p>', s:() => bandeja({ tab:'archivo', agr:'Módulo' }), hl:'ac-descargar', tip:'Excel o CSV.' },
-    { t:'Abre un documento desde la tabla', d:'<p>Clic en una fila abre el explorador <b>en la carpeta del documento</b> con el archivo ya en el visor. Si estaba archivado, entra por la pestaña Archivados.</p>', s:() => bandeja({ tab:'archivo', selRow:4 }), hl:'ac-row-4', tip:'Clic en la fila.' },
-    { t:'El documento, en su lugar', d:'<p>Llegas directo al contrato firmado dentro de su expediente, listo para verlo o descargarlo.</p>', s:() => bandeja({ tab:'archivo', over:explorer({ title:'Expediente CT-2026-018', sub:'Aseo Total SAS', rad:'CT-2026-018', tree:[{ id:'r', n:'CT-2026-018 · Aseo Total SAS', kids:[{ id:'cf', n:'Contrato firmado', rv:'ro', ct:1 }, { id:'pg', n:'Pólizas y garantías', rv:'rw', ct:0 }, { id:'ac', n:'Actas de inicio, entrega y liquidación', rv:'ro', ct:0 }, { id:'fp', n:'Facturas y pagos', rv:'rw', ct:0 }] }], sel:'cf', selName:'Contrato firmado', docs:[{ id:'cf1', n:'Contrato firmado CT-2026-018.pdf', t:'pdf', sz:'3,4 MB', by:'Admin', f:'13 nov 2026' }], selDoc:'cf1' }) + visor({ name:'Contrato firmado CT-2026-018', folder:'Contrato firmado', paperT:'CONTRATO DE PRESTACIÓN DE SERVICIOS DE ASEO', paperS:'Conjunto Altos del Bosque – Aseo Total SAS', meta:[['Número','CT-2026-018'],['Proveedor','Aseo Total SAS'],['Inicio','1 ene 2026'],['Fin','31 dic 2026']] }) }), hl:'lista-versiones', tip:'Abierto desde el Archivo central.' }
+    { t:'Todo en una sola tabla', d:'<p>El Archivo central reúne <b>todos los archivos</b>, activos y archivados: los de los folders propios (módulo <b>Documentos</b>), los de los expedientes de PQRSD, Tareas, Contratos y Seguros, y los del <b>archivo central anterior</b>.</p><p><b>Carpeta</b> muestra la ruta completa, <b>Vers.</b> la versión actual y <b>Última modificación</b> cuándo se subió. Solo aparecen los archivos de las carpetas que tú puedes ver.</p>', s:() => bandeja({ tab:'archivo' }), hl:'ac-tabla', tip:'Todos los archivos, con su carpeta y módulo.' },
+    { t:'Busca', d:'<p>Escribe <b>acta</b>: la tabla se filtra mientras escribes. Busca en el nombre, el archivo, la carpeta, el expediente y el radicado.</p>', s:() => bandeja({ tab:'archivo', q:'acta' }), hl:'ac-buscar', tip:'Quedan solo las actas.' },
+    { t:'Agrupa por módulo', d:'<p>Con los resultados filtrados, abre <b>Agrupar</b> y elige <b>Módulo</b>.</p>', s:() => bandeja({ tab:'archivo', q:'acta', agrMenu:true }), hl:'agr-modulo', tip:'Agrupar por <b>Módulo</b>.' },
+    { t:'Descarga el listado', d:'<p>Los resultados quedan en dos grupos, <b>Documentos</b> y <b>Archivo central anterior</b>, cada uno con su contador.</p><p><b>Descargar</b> exporta lo que ves (búsqueda y agrupación incluidas) a <b>Excel o CSV</b>, útil para inventarios y auditorías.</p>', s:() => bandeja({ tab:'archivo', q:'acta', agr:'Módulo' }), hl:'ac-descargar', tip:'Excel o CSV.' },
+    { t:'Abre un documento desde la tabla', d:'<p>Clic en la fila de <b>Acta firmada</b>. Las filas del archivo central anterior abren su ficha de siempre.</p>', s:() => bandeja({ tab:'archivo', q:'acta', agr:'Módulo', selRow:0 }), hl:'ac-row-0', tip:'Clic en la fila.' },
+    { t:'El documento, en su lugar', d:'<p>Se abre el explorador general de Documentos (<b>Folders de la copropiedad</b>, con todo el árbol y el chat), parado en <b>Asamblea Ordinaria 2026</b> y con el acta ya en el visor, lista para verla o descargarla.</p><p>Si el documento estaba archivado, el visor lo marca como <b>Archivado</b>.</p>', s:() => bandeja({ tab:'archivo', q:'acta', agr:'Módulo', selRow:0, over:actasExplorer({ sel:'ao26', af:2, selDoc:'af', tree:ACTAS_TREE(2) }) + afVisor(2) }), hl:'visor-descargar', tip:'Abierto desde el Archivo central.' }
   ]
 }
 ];
@@ -942,7 +1042,14 @@ let scale = 1;
 const done = new Set(JSON.parse(safeGet('propia_manual_exp_done') || '[]'));
 
 function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+// Vista: zoom = null (automatico: ampliado en pantallas angostas), true/false (elegido); guia = columna de pasos visible.
+const vista = { zoom: null, guia: true };
+try { const v = JSON.parse(safeGet('propia_manual_vista') || '{}'); if (typeof v.zoom === 'boolean') vista.zoom = v.zoom; if (v.guia === false) vista.guia = false; } catch (e) {}
+const angosto = () => window.innerWidth <= 980;
+const zoomActivo = () => (vista.zoom === null ? angosto() : vista.zoom);
+let vistaZona = { x: 0, y: 0, w: 1200, h: 740 };
 function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function guardarVista() { safeSet('propia_manual_vista', JSON.stringify({ zoom: vista.zoom, guia: vista.guia })); }
 function setHash(h) { try { history.replaceState(null, '', h || location.href.split('#')[0]); } catch (e) {} }
 
 const $g = document.getElementById('gbody');
@@ -951,6 +1058,7 @@ const $v = document.getElementById('viewer');
 
 function home() {
   cur = null; idx = 0;
+  document.querySelector('.app').classList.remove('sin-guia');
   setHash('');
   $g.innerHTML = `<div class="g-sc-num">Escenarios</div><p class="g-sc-obj" style="margin-top:4px">Elige un caso de uso. Cada uno se recorre paso a paso.</p>
     <ul class="sc-list">${SC.map((s, i) => `<li><button class="sc-item ${done.has(s.id) ? 'done' : ''}" data-sc="${i}"><span class="step-n">${done.has(s.id) ? '✓' : i + 1}</span><span><b>${s.t}</b><small>${s.steps.length} pasos · ${s.roles.join(', ')}</small></span></button></li>`).join('')}</ul>`;
@@ -958,17 +1066,19 @@ function home() {
   $v.innerHTML = `<div class="home">
     <div class="g-sc-num">PROPIA · Documentos</div>
     <h1>Manual interactivo del módulo de Expedientes</h1>
-    <p class="lead">Expedientes es el archivo digital de la copropiedad. Ordena los documentos en folders con radicado, controla qué falta, guarda versiones y crea solo un expediente por cada PQR, tarea, contrato o póliza. Este simulador muestra los casos de uso más comunes con pantallas que imitan la aplicación.</p>
+    <p class="lead">Expedientes es el archivo digital de la copropiedad. Ordena los documentos en folders con radicado, controla qué falta, guarda versiones y crea automáticamente un expediente por cada PQR, tarea, contrato o póliza. Este simulador muestra los casos de uso más comunes con pantallas que imitan la aplicación.</p>
     <div class="h-how"><div><b>1. Elige un escenario</b>Cada uno es un caso real de trabajo.</div><div><b>2. Sigue los pasos</b>La columna izquierda explica qué hacer y por qué.</div><div><b>3. Avanza</b>Con <span class="kbd">Siguiente</span>, la tecla <span class="kbd">→</span> o haciendo clic en el elemento resaltado.</div></div>
     <div class="h-grid">${SC.map((s, i) => `<button class="h-card" data-sc="${i}"><span class="g-sc-num">Escenario ${i + 1}</span><b>${s.t}</b><p>${s.obj}</p><span class="meta">${s.steps.length} pasos · ${s.roles[0]}${done.has(s.id) ? ' · <span class="ok">✓ Completado</span>' : ''}</span></button>`).join('')}</div>
     <div class="rules"><h2>Reglas clave del módulo</h2><div class="rules-grid">
       <div><h3>Permiso del solicitante (por subcarpeta del expediente)</h3><table>
+        <tr><td>Igual que el folder superior</td><td>Hereda el permiso de la carpeta de arriba.</td></tr>
         <tr><td>Ve y sube</td><td>Ve los documentos y puede cargar los suyos.</td></tr>
         <tr><td>Solo lee</td><td>Ve y descarga; no sube.</td></tr>
         <tr><td>Interna</td><td>No ve la carpeta ni su contenido.</td></tr></table>
         <h3 style="margin-top:14px">Qué pasa automáticamente</h3><ul>
         <li>Cada PQR, tarea, contrato o póliza crea su expediente al usarlo.</li>
         <li>Los adjuntos del módulo se reflejan en su expediente sin duplicarse.</li>
+        <li>La respuesta oficial de un PQR llega sola a «Respuestas y oficios».</li>
         <li>Cambiar la plantilla o la raíz solo afecta a los registros nuevos.</li></ul></div>
       <div><h3>Permisos del equipo interno (por carpeta)</h3><table>
         <tr><td>Sin acceso</td><td>No ve el folder ni lo que contiene.</td></tr>
@@ -994,7 +1104,12 @@ function render() {
     <ol class="steps">${sc.steps.map((s, i) => `<li class="step ${i === idx ? 'cur' : ''} ${i < idx ? 'done' : ''}"><button class="step-h" data-step="${i}"><span class="step-n">${i < idx ? '✓' : i + 1}</span><span class="step-t">${s.t}</span></button>
       <div class="step-d">${s.d}${i === idx && s.hl ? `<div class="step-do">${ic('chevr',14)}<span>${s.tip.replace(/<[^>]+>/g, '')}</span></div>` : ''}</div></li>`).join('')}</ol>`;
   $n.innerHTML = `<button class="btn" data-prev ${idx === 0 ? 'disabled' : ''}>Anterior</button><div class="g-prog">Paso ${idx + 1} de ${sc.steps.length}<div class="g-bar"><i style="width:${(idx + 1) * 100 / sc.steps.length}%"></i></div></div><button class="btn pri" data-next>${last ? 'Terminar' : 'Siguiente'}</button>`;
-  $v.innerHTML = `<div class="v-top"><div class="v-title">${idx + 1}. ${st.t}</div><div class="v-hint"><span class="kbd">←</span> <span class="kbd">→</span> para moverte · clic en lo resaltado para avanzar</div></div>
+  document.querySelector('.app').classList.toggle('sin-guia', !vista.guia && !angosto());
+  const z = zoomActivo();
+  $v.innerHTML = `<div class="v-top"><div class="v-title">${idx + 1}. ${st.t}</div>
+    <div class="v-tools"><button class="vbtn v-guia" data-guia title="Mostrar u ocultar la columna de pasos">${vista.guia ? 'Ocultar pasos' : 'Mostrar pasos'}</button>
+    <button class="vbtn ${z ? 'on' : ''}" data-zoom title="Ampliar la zona resaltada o ver toda la pantalla">${ic('search',14)} ${z ? 'Ver pantalla completa' : 'Ampliar zona'}</button>
+    <button class="vbtn" data-prev title="Paso anterior (←)" ${idx === 0 ? 'disabled' : ''}>‹</button><button class="vbtn pri" data-next title="Paso siguiente (→)">›</button></div></div>
     <div class="frame-wrap" id="fw"><div class="frame" id="frame"><div class="frame-bar"><i></i><i></i><i></i><span class="frame-url" id="furl">app.propia-ad.com</span></div><div class="stage-box" id="sbox"><div id="stage"></div></div></div></div>`;
   const stage = document.getElementById('stage');
   stage.innerHTML = st.s();
@@ -1011,14 +1126,41 @@ function fit() {
   const sbox = document.getElementById('sbox');
   const stage = document.getElementById('stage');
   if (!fw || !stage) return;
-  const narrow = window.innerWidth <= 980;
+  const narrow = angosto();
   const availW = fw.clientWidth;
-  const availH = narrow ? Infinity : Math.max(260, fw.clientHeight - 30);
-  scale = Math.min(availW / STAGE_W, availH / STAGE_H, 1.15);
-  stage.style.transform = `scale(${scale})`;
-  sbox.style.width = STAGE_W * scale + 'px';
-  sbox.style.height = STAGE_H * scale + 'px';
-  document.getElementById('frame').style.width = STAGE_W * scale + 'px';
+  const availH = narrow ? Math.max(300, Math.round(window.innerHeight * 0.62)) : Math.max(260, fw.clientHeight - 30);
+  if (!zoomActivo()) {
+    scale = Math.min(availW / STAGE_W, (narrow ? Infinity : availH) / STAGE_H, 1.15);
+    vistaZona = { x: 0, y: 0, w: STAGE_W, h: STAGE_H };
+    stage.style.transform = `scale(${scale})`;
+    sbox.style.width = STAGE_W * scale + 'px';
+    sbox.style.height = STAGE_H * scale + 'px';
+    document.getElementById('frame').style.width = STAGE_W * scale + 'px';
+    return;
+  }
+  // Zona ampliada: se encuadra el elemento resaltado (con aire para la burbuja) y se agranda hasta llenar el ancho.
+  stage.style.transform = 'none';
+  const st = SC[cur].steps[idx];
+  const el = st.hl ? stage.querySelector(`[data-id="${st.hl}"]`) : null;
+  let fx = STAGE_W / 2, fy = STAGE_H / 2, ew = 600, eh = 300;
+  if (el) {
+    const s0 = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+    fx = r.left - s0.left + r.width / 2; fy = r.top - s0.top + r.height / 2; ew = r.width; eh = r.height;
+  }
+  // En celular se encuadra casi solo el elemento (letra legible); en escritorio se deja contexto alrededor.
+  let vw = Math.min(STAGE_W, Math.max(ew + (narrow ? 40 : 260), narrow ? 340 : 680));
+  let sc = Math.min(availW / vw, 2.2);
+  vw = Math.min(STAGE_W, availW / sc);
+  let vh = Math.min(STAGE_H, availH / sc);
+  if (eh + 220 > vh && vh < STAGE_H) { vh = Math.min(STAGE_H, eh + 220); sc = Math.min(sc, availH / vh); vw = Math.min(STAGE_W, availW / sc); }
+  const x0 = Math.max(0, Math.min(STAGE_W - vw, fx - vw / 2));
+  const y0 = Math.max(0, Math.min(STAGE_H - vh, fy - vh / 2));
+  scale = sc;
+  vistaZona = { x: x0, y: y0, w: vw, h: vh };
+  stage.style.transform = `scale(${sc}) translate(${-x0}px, ${-y0}px)`;
+  sbox.style.width = vw * sc + 'px';
+  sbox.style.height = vh * sc + 'px';
+  document.getElementById('frame').style.width = vw * sc + 'px';
 }
 
 function placeHighlight() {
@@ -1041,10 +1183,11 @@ function placeHighlight() {
   tip.innerHTML = st.tip;
   stage.appendChild(tip);
   const tw = tip.offsetWidth, th = tip.offsetHeight;
+  const X0 = vistaZona.x, Y0 = vistaZona.y, X1 = vistaZona.x + vistaZona.w, Y1 = vistaZona.y + vistaZona.h;
   let tx = x + w / 2 - tw / 2, ty = y + h + pad + 12;
-  if (ty + th > STAGE_H - 8) ty = y - pad - 12 - th;
-  if (ty < 8) { ty = Math.min(STAGE_H - th - 8, y + 8); tx = x + w + 16; if (tx + tw > STAGE_W - 8) tx = x - tw - 16; }
-  tx = Math.max(8, Math.min(STAGE_W - tw - 8, tx));
+  if (ty + th > Y1 - 8) ty = y - pad - 12 - th;
+  if (ty < Y0 + 8) { ty = Math.min(Y1 - th - 8, y + 8); tx = x + w + 16; if (tx + tw > X1 - 8) tx = x - tw - 16; }
+  tx = Math.max(X0 + 8, Math.min(X1 - tw - 8, tx));
   tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
 }
 
@@ -1059,7 +1202,7 @@ function next() {
   ov.innerHTML = `<div class="done-card"><div class="done-ic">${ic('check',26)}</div><h3>Escenario completado</h3><div style="color:var(--sec)">${sc.t}</div>
     <b style="display:block;margin-top:14px;color:var(--ink)">Lo que aprendiste</b><ul>${sc.learn.map(l => `<li>${l}</li>`).join('')}</ul>
     <div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end"><button class="btn" data-home>Ver todos</button>${nxt ? `<button class="btn pri" data-sc="${cur + 1}">Siguiente escenario: ${nxt.t}</button>` : '<button class="btn pri" data-home>Terminar</button>'}</div></div>`;
-  stage.appendChild(ov);
+  document.getElementById('sbox').appendChild(ov);
   $n.querySelector('[data-next]').textContent = nxt ? 'Siguiente escenario' : 'Terminar';
   $n.querySelector('[data-next]').setAttribute('data-sc', nxt ? cur + 1 : '');
   if (!nxt) $n.querySelector('[data-next]').setAttribute('data-home', '');
@@ -1068,8 +1211,10 @@ function next() {
 function prev() { if (idx > 0) { idx--; render(); } }
 
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-sc],[data-home],[data-next],[data-prev],[data-step]');
+  const t = e.target.closest('[data-sc],[data-home],[data-next],[data-prev],[data-step],[data-guia],[data-zoom]');
   if (t) {
+    if (t.hasAttribute('data-guia')) { vista.guia = !vista.guia; guardarVista(); return render(); }
+    if (t.hasAttribute('data-zoom')) { vista.zoom = !zoomActivo(); guardarVista(); return render(); }
     if (t.hasAttribute('data-home')) return home();
     if (t.hasAttribute('data-sc') && t.dataset.sc !== '') return start(+t.dataset.sc);
     if (t.hasAttribute('data-next')) return next();

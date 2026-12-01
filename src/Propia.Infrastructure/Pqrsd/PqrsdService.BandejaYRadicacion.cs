@@ -67,12 +67,14 @@ public partial class PqrsdService
         var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
         var plazos = await _db.PqrsdConfiguracionPlazos.AsNoTracking().ToDictionaryAsync(p => p.Tipo, ct);
         var tiposNombres = await _db.PqrsdTipos.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Nombre, ct);
+        var festivos = await _calendario.FestivosAsync(ct);
 
         var items = rows.Select(r =>
         {
             var fechaCreacion = DateOnly.FromDateTime(r.x.CreatedAt.UtcDateTime);
-            var semaforo = CalcularSemaforo(r.x.Estado, r.x.TutelaActiva, fechaCreacion, r.x.FechaVencimiento, hoy);
-            var diasHasta = r.x.FechaVencimiento.DayNumber - hoy.DayNumber;
+            var semaforo = CalcularSemaforo(r.x.Estado, r.x.TutelaActiva, fechaCreacion, r.x.FechaVencimiento, hoy, festivos);
+            // Dias HABILES que faltan (negativo = habiles transcurridos desde el vencimiento).
+            var diasHasta = ContarDiasHabilesEntre(hoy, r.x.FechaVencimiento, festivos);
             var urgencia = plazos.TryGetValue(r.x.Tipo, out var pl) ? pl.NivelUrgencia : NivelUrgenciaPqrsd.Media;
             var nombre = r.x.IdentidadReservada ? null : r.RadicadorNombre;
             var resumen = r.x.Descripcion.Length > 100 ? r.x.Descripcion[..100] + "..." : r.x.Descripcion;
@@ -124,8 +126,9 @@ public partial class PqrsdService
 
         var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
         var fechaCreacion = DateOnly.FromDateTime(x.CreatedAt.UtcDateTime);
-        var semaforo = CalcularSemaforo(x.Estado, x.TutelaActiva, fechaCreacion, x.FechaVencimiento, hoy);
-        var diasHasta = x.FechaVencimiento.DayNumber - hoy.DayNumber;
+        var festivos = await _calendario.FestivosAsync(ct);
+        var semaforo = CalcularSemaforo(x.Estado, x.TutelaActiva, fechaCreacion, x.FechaVencimiento, hoy, festivos);
+        var diasHasta = ContarDiasHabilesEntre(hoy, x.FechaVencimiento, festivos);
 
         var plazo = await _db.PqrsdConfiguracionPlazos.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Tipo == x.Tipo, ct);
@@ -268,7 +271,7 @@ public partial class PqrsdService
         var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
         // El plazo legal cuenta desde la FECHA DE RECIBIDO real si se informa (bitacora legal); si no, desde hoy.
         var fechaBasePlazo = req.FechaRecibido ?? hoy;
-        var fechaVencimiento = SumarDiasHabiles(fechaBasePlazo, diasHabiles);
+        var fechaVencimiento = await _calendario.SumarDiasHabilesAsync(fechaBasePlazo, diasHabiles, ct);
         // G-13: la radicacion va en UNA transaccion que abarca generar-el-numero e insertar el expediente,
         // para que el advisory lock del consecutivo (dentro de GenerarNumeroRadicadoAsync) serialice por
         // (tenant, anio) y dos radicaciones concurrentes no choquen con el UNIQUE (tenant_id, numero_radicado).

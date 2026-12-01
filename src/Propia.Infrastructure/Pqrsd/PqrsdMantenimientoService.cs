@@ -43,6 +43,90 @@ public class PqrsdMantenimientoService
 
 
     /// <summary>
+    /// Festivos en el plazo legal (2026-12-01). Antes el vencimiento se calculaba solo sin sabados ni domingos.
+    /// Para cada expediente abierto (de todos los tenants) se recalcula con la misma regla del recalculo por fecha
+    /// de recibido: base (fecha de recibido o radicacion) + dias del tipo + prorroga. Solo se corrige si el
+    /// vencimiento actual coincide EXACTO con el calculo viejo (sin festivos) y el nuevo es distinto: asi es
+    /// idempotente, no toca los ya calculados con festivos y deja quieto lo que se cambio a mano o con otros dias.
+    /// Deja traza en el historial y reinicia la marca de alerta para que el job reevalue el umbral.
+    /// </summary>
+    public async Task<int> RecalcularPlazosConFestivosAsync(CancellationToken ct)
+    {
+        var tenantIds = await _db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(ct);
+        int cambiados = 0;
+        try
+        {
+            foreach (var tid in tenantIds)
+            {
+                try
+                {
+                    _tenant.SetTenant(tid);
+                    await _db.Database.CloseConnectionAsync();
+
+                    var abiertos = await _db.PqrsdExpedientes
+                        .Where(e => !e.Archivado && e.Estado != EstadoPqrsd.Cerrada && e.Estado != EstadoPqrsd.ViaInternaAgotada)
+                        .ToListAsync(ct);
+                    if (abiertos.Count == 0) continue;
+                    var diasTipo = await _db.PqrsdTipos.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.DiasHabiles, ct);
+                    var diasLegal = await _db.PqrsdConfiguracionPlazos.AsNoTracking().ToDictionaryAsync(p => p.Tipo, p => p.DiasHabiles, ct);
+                    var cambiosTenant = 0;
+                    foreach (var e in abiertos)
+                    {
+                        var dias = e.TipoId is Guid t && diasTipo.TryGetValue(t, out var dt) && dt > 0 ? dt
+                            : diasLegal.TryGetValue(e.Tipo, out var dl) ? dl : 0;
+                        if (dias <= 0) continue;
+                        var baseFecha = e.FechaRecibido ?? DateOnly.FromDateTime(e.CreatedAt.UtcDateTime);
+                        var total = dias + e.ProrrogaDias;
+                        var viejo = SumarSinFestivos(baseFecha, total);
+                        if (e.FechaVencimiento != viejo) continue;
+                        var nuevo = await _calendario.SumarDiasHabilesAsync(baseFecha, total, ct);
+                        if (nuevo == viejo) continue;
+                        e.FechaVencimiento = nuevo;
+                        e.AlertaPlazoNotificada = null;
+                        e.UpdatedAt = DateTimeOffset.UtcNow;
+                        _db.PqrsdHistorialEstados.Add(new PqrsdHistorialEstado
+                        {
+                            ExpedienteId = e.Id,
+                            EstadoAnterior = e.Estado,
+                            EstadoNuevo = e.Estado,
+                            Origen = OrigenCambioEstado.Sistema,
+                            Nota = $"Plazo recalculado con festivos: vence {nuevo:dd/MM/yyyy} (antes {viejo:dd/MM/yyyy})."
+                        });
+                        cambiosTenant++;
+                    }
+                    if (cambiosTenant > 0) await _db.SaveChangesAsync(ct);
+                    cambiados += cambiosTenant;
+                }
+                catch (Exception ex)
+                {
+                    _log.LogError(ex, "Recalculo de plazos con festivos fallo para el tenant {Tenant}", tid);
+                    _db.ChangeTracker.Clear();
+                }
+            }
+        }
+        finally
+        {
+            _tenant.Clear();
+            await _db.Database.CloseConnectionAsync();
+        }
+        if (cambiados > 0) _log.LogInformation("PQRSD: {N} vencimientos recalculados con festivos", cambiados);
+        return cambiados;
+    }
+
+    /// <summary>Calculo viejo del plazo (solo sin sabados ni domingos), para reconocer los vencimientos a corregir.</summary>
+    private static DateOnly SumarSinFestivos(DateOnly desde, int dias)
+    {
+        var d = desde;
+        var anadidos = 0;
+        while (anadidos < dias)
+        {
+            d = d.AddDays(1);
+            if (d.DayOfWeek != DayOfWeek.Saturday && d.DayOfWeek != DayOfWeek.Sunday) anadidos++;
+        }
+        return d;
+    }
+
+    /// <summary>
     /// G-01 (spec 2.9, secciones 11 y 15): alertas automaticas de plazo. Recorre los expedientes activos
     /// (no terminales, no archivados, sin tutela) de todos los tenants; al cruzar el 80% del plazo legal en
     /// dias habiles avisa (Advertencia) y al vencer avisa (Critica). Idempotente por expediente+umbral via
@@ -52,6 +136,8 @@ public class PqrsdMantenimientoService
     /// </summary>
     public async Task<int> AlertarPlazosAsync(CancellationToken ct)
     {
+        // Antes de alertar, corrige los vencimientos calculados sin festivos (una sola vez por expediente).
+        await RecalcularPlazosConFestivosAsync(ct);
         var hoy = DateOnly.FromDateTime(DateTime.UtcNow.Date);
         // Sin contexto de request: se itera tenant por tenant (tabla global) y se hace SetTenant para que
         // RLS + el query filter dejen ver los expedientes de cada copropiedad (mismo patron que ContratosVencimientoJob).

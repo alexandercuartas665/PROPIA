@@ -39,6 +39,8 @@ public class CalendarioHabilService : ICalendarioHabilService
         }
     }
 
+    public async Task<IReadOnlySet<DateOnly>> FestivosAsync(CancellationToken ct) => await GetFestivosAsync(ct);
+
     public async Task<bool> EsHabilAsync(DateOnly fecha, CancellationToken ct)
     {
         if (fecha.DayOfWeek == DayOfWeek.Saturday || fecha.DayOfWeek == DayOfWeek.Sunday) return false;

@@ -383,11 +383,16 @@ public partial class PqrsdService
         if (string.IsNullOrWhiteSpace(texto)) return;
         var tenantId = _tenantContext.CurrentTenantId;
         if (tenantId is null) return;
-        var matches = System.Text.RegularExpressions.Regex.Matches(texto, @"@([A-Za-z0-9._-]{2,40})");
+        // Letras con tilde y enie incluidas (\p{L}): "@jorge.pérez" debe resolver igual que "@jorge.perez".
+        var matches = System.Text.RegularExpressions.Regex.Matches(texto, @"@([\p{L}\p{N}._-]{2,60})");
         if (matches.Count == 0) return;
-        var tokens = matches.Select(m => m.Groups[1].Value.ToLowerInvariant()).Distinct().ToHashSet();
+        var tokens = matches.Select(m => m.Groups[1].Value.TrimEnd('.').ToLowerInvariant()).Distinct().ToHashSet();
 
+        // Solo usuarios de ESTA copropiedad (personas es global: sin este filtro una mencion podia avisar a una
+        // persona homonima de otro conjunto). UsuariosTenant es TenantEntity (filtro + RLS del tenant actual).
+        var idsTenant = await _db.UsuariosTenant.AsNoTracking().Select(u => u.PersonaId).Distinct().ToListAsync(ct);
         var personas = await _db.Personas.AsNoTracking()
+            .Where(p => idsTenant.Contains(p.Id))
             .Select(p => new { p.Id, Nombre = (p.Nombres + " " + p.Apellidos).Trim() })
             .ToListAsync(ct);
         var destinatarios = personas
@@ -485,7 +490,7 @@ public partial class PqrsdService
                 if (diasHabiles == 0)
                     diasHabiles = (await _db.PqrsdConfiguracionPlazos.AsNoTracking().FirstOrDefaultAsync(p => p.Tipo == x.Tipo, ct))?.DiasHabiles ?? 15;
                 var baseDate = req.FechaRecibido ?? DateOnly.FromDateTime(x.CreatedAt.UtcDateTime);
-                x.FechaVencimiento = SumarDiasHabiles(baseDate, diasHabiles + x.ProrrogaDias);
+                x.FechaVencimiento = await _calendario.SumarDiasHabilesAsync(baseDate, diasHabiles + x.ProrrogaDias, ct);
             }
         }
 
