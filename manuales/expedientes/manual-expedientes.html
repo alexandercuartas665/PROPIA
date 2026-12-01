@@ -1,0 +1,1105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Expedientes</title>
+<meta name="description" content="Simulador paso a paso del módulo de Expedientes (Documentos) de PROPIA.">
+<style>
+:root{
+  --brand:#6D4FE3; --brand-2:#5A3DD0; --brand-soft:#F1ECFD; --brand-soft-2:#F7F4FE; --brand-line:#DCD2F8;
+  --ink:#1F2D3D; --body:#33475B; --sec:#516F90; --muted:#7C98B6; --faint:#99AFC4;
+  --line:#E1E8EE; --line-2:#EEF2F6; --bg:#F5F8FA; --card:#FFFFFF; --head:#FAFBFC;
+  --ok:#1E9E5A; --ok-soft:#E7F7EE; --warn:#B7791F; --warn-soft:#FDF3E1; --err:#D64545; --err-soft:#FDECEC;
+  --info:#2F6FDB; --info-soft:#EAF1FD;
+  --page:#EEF1F6; --panel:#FFFFFF; --panel-ink:#1F2D3D; --panel-sec:#516F90; --panel-line:#E1E8EE;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --page:#12141B; --panel:#1B1E27; --panel-ink:#E8EAF2; --panel-sec:#A3ABC2; --panel-line:#2C3140; }
+}
+:root[data-theme="dark"]{ --page:#12141B; --panel:#1B1E27; --panel-ink:#E8EAF2; --panel-sec:#A3ABC2; --panel-line:#2C3140; }
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--page);color:var(--panel-ink);font:14px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif}
+button{font:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:360px 1fr;height:100vh}
+/* ---------- columna guia ---------- */
+.guide{background:var(--panel);border-right:1px solid var(--panel-line);display:flex;flex-direction:column;min-height:0}
+.g-brand{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--panel-line)}
+.g-logo{width:34px;height:34px;border-radius:10px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+.g-brand b{display:block;font-size:15px}
+.g-brand span{font-size:12px;color:var(--panel-sec)}
+.g-body{flex:1;overflow:auto;padding:16px 18px}
+.g-back{background:none;border:0;color:var(--brand);font-weight:600;font-size:12.5px;padding:0;margin-bottom:10px;display:inline-flex;gap:6px;align-items:center}
+.g-sc-num{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--brand)}
+.g-sc-t{font-size:18px;font-weight:700;margin:2px 0 6px;line-height:1.25}
+.g-sc-obj{font-size:13px;color:var(--panel-sec);margin:0 0 10px}
+.g-roles{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.g-role{font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--brand-soft);color:var(--brand)}
+.steps{list-style:none;margin:0;padding:0;counter-reset:st}
+.step{border:1px solid var(--panel-line);border-radius:12px;margin-bottom:8px;overflow:hidden}
+.step-h{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;text-align:left;padding:10px 12px;color:var(--panel-ink)}
+.step-n{flex:0 0 24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--panel-line);color:var(--panel-sec)}
+.step.done .step-n{background:var(--ok);color:#fff}
+.step.cur{border-color:var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.14)}
+.step.cur .step-n{background:var(--brand);color:#fff}
+.step-t{font-size:13.5px;font-weight:600;line-height:1.3}
+.step-d{display:none;padding:0 12px 12px 46px;font-size:13px;color:var(--panel-sec)}
+.step.cur .step-d{display:block}
+.step-d p{margin:0 0 8px}
+.step-d ul{margin:0 0 8px;padding-left:18px}
+.step-d b{color:var(--panel-ink)}
+.step-do{display:flex;gap:8px;align-items:flex-start;background:var(--brand-soft);color:var(--brand-2);border-radius:8px;padding:8px 10px;font-size:12.5px;font-weight:600;margin-top:6px}
+.step-note{background:var(--warn-soft);color:#7A5214;border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:6px}
+.g-nav{border-top:1px solid var(--panel-line);padding:12px 18px;display:flex;align-items:center;gap:10px}
+.g-prog{flex:1;font-size:12px;color:var(--panel-sec)}
+.g-bar{height:5px;border-radius:9px;background:var(--panel-line);margin-top:5px;overflow:hidden}
+.g-bar i{display:block;height:100%;background:var(--brand);transition:width .25s}
+.btn{border-radius:9px;padding:9px 14px;font-weight:600;font-size:13px;border:1px solid var(--panel-line);background:var(--panel);color:var(--panel-ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.pri:hover{background:var(--brand-2)}
+.sc-list{list-style:none;margin:0;padding:0}
+.sc-item{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:1px solid var(--panel-line);border-radius:12px;padding:10px 12px;margin-bottom:8px;color:var(--panel-ink)}
+.sc-item:hover{border-color:var(--brand)}
+.sc-item .step-n{background:var(--brand-soft);color:var(--brand)}
+.sc-item small{display:block;color:var(--panel-sec);font-size:12px;margin-top:2px}
+.sc-item.done .step-n{background:var(--ok);color:#fff}
+/* ---------- visor ---------- */
+.viewer{display:flex;flex-direction:column;min-width:0;min-height:0;padding:18px 22px 14px}
+.v-top{display:flex;align-items:center;gap:10px;margin-bottom:10px;min-height:34px}
+.v-title{font-weight:700;font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-hint{font-size:12.5px;color:var(--panel-sec)}
+.kbd{display:inline-block;border:1px solid var(--panel-line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font-size:11px;background:var(--panel)}
+.frame-wrap{flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center}
+.frame{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(20,30,60,.18),0 0 0 1px rgba(20,30,60,.08);background:#fff}
+.frame-bar{height:30px;background:#E9EDF3;display:flex;align-items:center;gap:6px;padding:0 12px}
+.frame-bar i{width:10px;height:10px;border-radius:50%;background:#CBD3DE}
+.frame-url{margin-left:14px;font-size:11.5px;color:#5E6E82;background:#fff;border-radius:6px;padding:2px 12px;flex:0 1 360px}
+.stage-box{position:relative;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1200px;height:740px;transform-origin:0 0;color:var(--body);font-size:13px;line-height:1.4;background:var(--bg)}
+/* home (bienvenida) */
+.home{max-width:980px;margin:0 auto;width:100%;overflow:auto}
+.home h1{font-size:26px;margin:4px 0 6px}
+.home .lead{color:var(--panel-sec);margin:0 0 18px;max-width:760px}
+.h-how{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:22px}
+.h-how div{background:var(--panel);border:1px solid var(--panel-line);border-radius:12px;padding:12px 14px;font-size:13px;color:var(--panel-sec)}
+.h-how b{display:block;color:var(--panel-ink);margin-bottom:2px}
+.h-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-bottom:26px}
+.h-card{background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;padding:14px 16px;text-align:left;color:var(--panel-ink);display:flex;flex-direction:column;gap:6px}
+.h-card:hover{border-color:var(--brand);box-shadow:0 6px 18px rgba(109,79,227,.12)}
+.h-card .g-sc-num{font-size:10.5px}
+.h-card b{font-size:15px;line-height:1.3}
+.h-card p{margin:0;color:var(--panel-sec);font-size:12.5px}
+.h-card .meta{font-size:11.5px;color:var(--panel-sec);margin-top:auto;display:flex;gap:8px;align-items:center}
+.h-card .meta .ok{color:var(--ok);font-weight:700}
+.rules{background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;padding:16px 18px;margin-bottom:30px}
+.rules h2{font-size:16px;margin:0 0 10px}
+.rules-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.rules h3{font-size:13px;margin:0 0 6px;color:var(--brand)}
+.rules table{border-collapse:collapse;width:100%;font-size:12.5px}
+.rules td{border-top:1px solid var(--panel-line);padding:6px 4px;vertical-align:top}
+.rules td:first-child{font-weight:700;white-space:nowrap;padding-right:10px}
+.rules ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--panel-sec)}
+/* resaltado */
+.hl-ring{position:absolute;border:2.5px solid var(--brand);border-radius:10px;box-shadow:0 0 0 4000px rgba(20,24,40,.28),0 0 0 6px rgba(109,79,227,.28);pointer-events:none;z-index:900;transition:all .25s ease}
+.hl-ring::after{content:"";position:absolute;inset:-8px;border-radius:14px;border:2px solid rgba(109,79,227,.55);animation:pulse 1.4s ease-out infinite}
+@keyframes pulse{0%{opacity:1;transform:scale(.96)}100%{opacity:0;transform:scale(1.08)}}
+.hl-tip{position:absolute;z-index:901;max-width:300px;background:#1F1B3A;color:#fff;border-radius:10px;padding:9px 12px;font-size:12.5px;line-height:1.4;box-shadow:0 10px 28px rgba(0,0,0,.25);pointer-events:none}
+.hl-tip b{color:#CFC2FF}
+.hl-tip.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.done-ov{position:absolute;inset:0;background:rgba(20,24,40,.35);display:grid;place-items:center;z-index:950}
+.done-card{background:#fff;border-radius:18px;padding:26px 30px;width:520px;box-shadow:0 20px 60px rgba(0,0,0,.25);color:var(--body)}
+.done-ic{width:52px;height:52px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center;margin-bottom:10px}
+.done-card h3{margin:0 0 6px;font-size:21px;color:var(--ink)}
+.done-card ul{margin:8px 0 0;padding-left:20px;font-size:14px}
+.done-card li{margin-bottom:5px}
+
+/* =================== MAQUETA DE LA APP (prefijo m-) =================== */
+.m-app{display:grid;grid-template-columns:200px 1fr;height:100%}
+.m-side{background:#fff;border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+.m-logo{display:flex;flex-direction:column;align-items:center;gap:2px;margin:2px 0 12px;font-weight:800;color:var(--ink);font-size:15px}
+.m-logo i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#8C74F0,#5A3DD0);display:block}
+.m-logo span b{color:var(--brand)}
+.m-srch{border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.m-nav{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:8px;color:var(--body);font-size:12.5px}
+.m-nav svg{color:var(--sec);flex:0 0 auto}
+.m-nav .cv{margin-left:auto;color:var(--muted)}
+.m-nav.kid{padding-left:28px;font-size:12px;color:var(--sec)}
+.m-nav.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.m-nav.on svg{color:var(--brand)}
+.m-main{display:flex;flex-direction:column;min-width:0;position:relative}
+.m-topbar{height:52px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 18px;font-size:12px;color:var(--sec)}
+.m-cop{margin:0 auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:5px 10px;font-weight:700;color:var(--ink);font-size:12.5px}
+.m-cop em{font-style:normal;font-size:10px;font-weight:700;color:var(--brand);background:var(--brand-soft);border-radius:5px;padding:1px 6px}
+.m-av{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink)}
+.m-av i{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-style:normal;font-size:11px}
+.m-page{flex:1;padding:18px 22px;overflow:hidden;position:relative}
+.m-h1{font-size:22px;font-weight:800;color:var(--ink);margin:0}
+.m-sub{font-size:12.5px;color:var(--sec);margin:2px 0 0}
+.m-row{display:flex;align-items:center;gap:8px}
+.m-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.m-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--sec);border-radius:9px;padding:7px 11px;font-size:12px;font-weight:600;white-space:nowrap}
+.m-btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.m-btn.soft{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand)}
+.m-btn.on{background:var(--brand-soft);color:var(--brand);border-color:var(--brand-line)}
+.m-btn.danger{color:var(--err)}
+.m-tabs{display:inline-flex;gap:4px;border:1px solid var(--line);background:#fff;border-radius:11px;padding:4px;margin-bottom:12px}
+.m-tab{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:600;color:var(--sec)}
+.m-tab.on{background:var(--brand-soft);color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand-line)}
+.m-tool{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.m-search{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 10px;font-size:12px;color:var(--muted);width:240px}
+.m-search.typed{color:var(--body);border-color:var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.12)}
+.m-sp{flex:1}
+.m-seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.m-seg span{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;font-size:12px;font-weight:600;color:var(--sec)}
+.m-seg span.on{background:var(--brand-soft);color:var(--brand)}
+.m-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.m-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:relative}
+.m-card.sel{border-color:var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.1)}
+.m-card-top{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:10.5px}
+.m-chip-sub{display:inline-flex;gap:4px;align-items:center;background:var(--brand-soft);color:var(--brand);border-radius:6px;padding:2px 7px;font-weight:600}
+.m-sis{color:var(--muted);font-weight:700;letter-spacing:.4px}
+.m-rad{margin-left:auto;border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--sec);font-family:Consolas,monospace;font-size:10px}
+.m-shield{margin-left:auto;color:var(--brand);display:inline-flex;align-items:center;gap:3px;font-weight:700}
+.m-rad+.m-shield{margin-left:0}
+.m-card-t{font-size:15px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:7px}
+.m-modchip{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:var(--brand);background:var(--brand-soft);border-radius:99px;padding:1px 8px}
+.m-card-s{font-size:11.5px;color:var(--sec);margin:2px 0 10px}
+.m-prog{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--ink)}
+.m-prog b{flex:1;height:5px;border-radius:9px;background:var(--line-2);overflow:hidden}
+.m-prog b i{display:block;height:100%;background:var(--brand)}
+.m-badge{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;border-radius:7px;padding:3px 8px;margin-top:10px}
+.m-badge.ok{background:var(--ok-soft);color:var(--ok)}
+.m-badge.pend{background:var(--warn-soft);color:var(--warn)}
+.m-tbl{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:12px}
+.m-tbl th{background:var(--head);color:var(--sec);font-size:10.5px;letter-spacing:.4px;text-transform:uppercase;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);font-weight:700;white-space:nowrap}
+.m-tbl td{padding:9px 10px;border-bottom:1px solid var(--line-2);white-space:nowrap;color:var(--body)}
+.m-tbl tr:last-child td{border-bottom:0}
+.m-tbl.ac{font-size:11px;table-layout:fixed}
+.m-tbl.ac th,.m-tbl.ac td{padding:7px 7px;white-space:normal;overflow:hidden}
+.m-tbl.ac th{font-size:9.5px}
+.m-tbl tr.sel td{background:var(--brand-soft-2)}
+.m-tbl .nm{font-weight:600;color:var(--ink)}
+.m-tbl .dim{color:var(--muted)}
+.m-pill{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 8px;font-size:10.5px;font-weight:700}
+.m-pill.ok{background:var(--ok-soft);color:var(--ok)}
+.m-pill.gray{background:var(--line-2);color:var(--sec)}
+.m-pill.warn{background:var(--warn-soft);color:var(--warn)}
+.m-pill.vio{background:var(--brand-soft);color:var(--brand)}
+.m-pill.info{background:var(--info-soft);color:var(--info)}
+.m-mini{display:inline-block;width:70px;height:5px;border-radius:9px;background:var(--line-2);overflow:hidden;vertical-align:middle;margin-right:6px}
+.m-mini i{display:block;height:100%;background:var(--brand)}
+.m-ctx{position:absolute;z-index:60;background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:0 12px 30px rgba(20,30,60,.16);padding:5px;width:210px}
+.m-ctx div{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:7px;font-size:12px;color:var(--body)}
+.m-ctx div svg{color:var(--sec)}
+.m-ctx div.danger{color:var(--err)}
+.m-ctx div.danger svg{color:var(--err)}
+.m-ctx hr{border:0;border-top:1px solid var(--line-2);margin:4px 2px}
+.m-toast{position:absolute;right:22px;bottom:18px;background:var(--ink);color:#fff;border-radius:10px;padding:9px 14px;font-size:12px;display:flex;gap:8px;align-items:center;z-index:70}
+.m-toast svg{color:#7EE2A8}
+/* overlay / modales */
+.m-ov{position:absolute;inset:0;background:rgba(31,45,61,.38);z-index:100}
+.m-ov.ov2{z-index:200}
+.m-ov.ov3{z-index:300}
+.m-modal{position:absolute;z-index:101;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(20,30,60,.28);display:flex;flex-direction:column;overflow:hidden}
+.m-modal.z2{z-index:201}
+.m-modal.z3{z-index:301}
+.m-mh{display:flex;align-items:flex-start;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.m-mh-ic{width:38px;height:38px;border-radius:10px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:0 0 auto}
+.m-mh h4{margin:0;font-size:16px;color:var(--ink)}
+.m-mh p{margin:2px 0 0;font-size:12px;color:var(--sec)}
+.m-x{width:30px;height:30px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;color:var(--sec);background:#fff;flex:0 0 auto}
+.m-mb{padding:14px 18px;flex:1;min-height:0;overflow:hidden}
+.m-mf{padding:12px 18px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;justify-content:flex-end;font-size:12px;color:var(--sec)}
+.m-lbl{font-size:11.5px;font-weight:700;color:var(--sec);margin:0 0 5px;display:block}
+.m-inp{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:12.5px;color:var(--body);background:#fff;min-height:35px;display:flex;align-items:center;gap:6px}
+.m-inp.ph{color:var(--muted)}
+.m-inp.foc{border-color:var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.14)}
+.m-inp .cv{margin-left:auto;color:var(--muted)}
+.m-g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.m-note{font-size:11.5px;color:var(--sec)}
+/* explorador */
+.m-exp{width:1140px;height:700px}
+.m-exp .m-mb{padding:0;display:grid;grid-template-columns:250px 1fr;overflow:hidden}
+.m-exp.chat .m-mb{grid-template-columns:250px 1fr 300px}
+.m-tree{border-right:1px solid var(--line);padding:12px 10px;overflow:hidden;background:#fff}
+.m-tree-h{font-size:10.5px;font-weight:700;letter-spacing:.5px;color:var(--muted);text-transform:uppercase;margin:0 0 8px 4px}
+.m-node{display:flex;align-items:center;gap:7px;padding:6px 6px;border-radius:8px;font-size:12.5px;color:var(--ink);font-weight:600}
+.m-node .fi{width:26px;height:26px;border-radius:7px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:0 0 auto}
+.m-node .ct{margin-left:auto;font-size:10.5px;color:var(--muted);font-weight:600}
+.m-node .rv{color:var(--muted);display:inline-flex}
+.m-node.on{background:var(--brand-soft)}
+.m-node .tw{color:var(--muted);width:12px;display:inline-flex}
+.m-node.k1{padding-left:22px;font-weight:500}
+.m-node.k2{padding-left:40px;font-weight:500}
+.m-docs{display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.m-docs-h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);background:#fff}
+.m-bc{font-size:10.5px;font-weight:700;letter-spacing:.5px;color:var(--muted);text-transform:uppercase}
+.m-bc b{color:var(--brand)}
+.m-subtabs{display:inline-flex;gap:2px;margin-left:10px}
+.m-subtabs span{font-size:11.5px;font-weight:600;color:var(--sec);padding:4px 9px;border-radius:7px}
+.m-subtabs span.on{background:var(--brand-soft);color:var(--brand)}
+.m-icob{width:30px;height:30px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;color:var(--sec);background:#fff}
+.m-docs-b{flex:1;padding:12px 14px;overflow:hidden}
+.m-docs-f{padding:10px 14px;border-top:1px solid var(--line);background:#fff}
+.m-cargar{display:flex;align-items:center;justify-content:center;gap:7px;background:var(--brand);color:#fff;border-radius:9px;padding:9px;font-weight:700;font-size:12.5px}
+.m-ro{display:flex;align-items:center;gap:8px;background:var(--warn-soft);color:#7A5214;border-radius:9px;padding:9px 11px;font-size:12px;font-weight:600}
+.m-fic{width:26px;height:26px;border-radius:6px;display:inline-grid;place-items:center;font-size:8.5px;font-weight:800;color:#fff;vertical-align:middle;margin-right:8px}
+.m-fic.pdf{background:#E5484D}.m-fic.img{background:#2F9E6E}.m-fic.xls{background:#1F8A4C}.m-fic.doc{background:#2F6FDB}.m-fic.none{background:#fff;border:1.5px dashed var(--faint);color:var(--muted)}
+.m-exp-h-r{margin-left:auto;display:flex;align-items:center;gap:8px}
+.m-role{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.m-role span{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;font-size:11.5px;font-weight:600;color:var(--sec);background:#fff}
+.m-role span.on{background:var(--brand);color:#fff}
+.m-radchip{font-family:Consolas,monospace;font-size:11px;border:1px solid var(--brand-line);color:var(--brand);background:var(--brand-soft);border-radius:7px;padding:4px 8px;font-weight:700}
+.m-chat{border-left:1px solid var(--line);display:flex;flex-direction:column;background:#fff;min-width:0}
+.m-chat-h{display:flex;align-items:center;gap:7px;padding:11px 12px;border-bottom:1px solid var(--line);font-weight:700;font-size:12.5px;color:var(--ink)}
+.m-chat-h em{font-style:normal;font-size:10px;background:var(--brand-soft);color:var(--brand);border-radius:5px;padding:1px 6px;margin-left:auto}
+.m-chat-b{flex:1;padding:12px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.m-msg{display:flex;gap:8px;font-size:12px}
+.m-msg .av{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:9px;font-weight:800;flex:0 0 auto}
+.m-msg .bb{border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--body);background:#fff;box-shadow:0 2px 6px rgba(20,30,60,.05)}
+.m-msg .bb ul{margin:4px 0 0;padding-left:16px}
+.m-msg .who{font-size:10.5px;color:var(--brand);font-weight:700;margin-bottom:2px}
+.m-msg.me{justify-content:flex-end}
+.m-msg.me .bb{background:var(--brand);color:#fff;border-color:var(--brand)}
+.m-quick{padding:8px 12px;border-top:1px solid var(--line-2)}
+.m-quick .t{font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
+.m-chip{display:inline-block;border:1px solid var(--brand-line);background:var(--brand-soft);color:var(--brand);border-radius:99px;padding:4px 10px;font-size:11px;font-weight:600;margin:0 4px 5px 0}
+.m-chat-in{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--line)}
+.m-chat-in .m-inp{flex:1}
+/* visor */
+.m-visor{width:1000px;height:640px}
+.m-visor .m-mb{padding:0;display:grid;grid-template-columns:1fr 330px}
+.m-pv{background:#525B66;display:flex;align-items:flex-start;justify-content:center;padding:22px;overflow:hidden}
+.m-paper{width:380px;height:540px;background:#fff;border-radius:3px;box-shadow:0 6px 18px rgba(0,0,0,.3);padding:34px 30px;font-size:9px;color:#555}
+.m-paper h5{margin:0 0 4px;font-size:12px;color:#222;text-align:center}
+.m-paper .c{text-align:center;color:#777;margin-bottom:14px}
+.m-paper i{display:block;height:6px;background:#E4E7EC;border-radius:3px;margin:7px 0}
+.m-paper .photo{height:190px;border-radius:6px;background:linear-gradient(160deg,#9DB4C8,#6E8296 60%,#56697C);margin-bottom:10px}
+.m-vside{padding:14px 16px;overflow:hidden;border-left:1px solid var(--line)}
+.m-vside h5{margin:0 0 8px;font-size:12px;color:var(--ink)}
+.m-kv{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;font-size:11.5px;margin-bottom:12px}
+.m-kv span{display:block;color:var(--muted);font-size:10.5px}
+.m-kv b{color:var(--ink);font-weight:600}
+.m-ver{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:7px 9px;font-size:11.5px;margin-bottom:6px}
+.m-ver.on{border-color:var(--brand);background:var(--brand-soft-2)}
+.m-ver .n{width:28px;height:22px;border-radius:6px;background:var(--line-2);display:grid;place-items:center;font-weight:700;font-size:10.5px;color:var(--sec)}
+.m-ver.on .n{background:var(--brand);color:#fff}
+.m-ver em{font-style:normal;font-size:9.5px;font-weight:800;color:var(--ok);background:var(--ok-soft);border-radius:5px;padding:1px 5px;margin-left:auto}
+/* ficha de modulo */
+.m-ficha{width:880px;height:640px}
+.m-ftabs{display:flex;gap:2px;padding:0 18px;border-bottom:1px solid var(--line)}
+.m-ftabs span{padding:10px 12px;font-size:12.5px;font-weight:600;color:var(--sec);border-bottom:2px solid transparent;display:inline-flex;gap:6px;align-items:center}
+.m-ftabs span.on{color:var(--brand);border-bottom-color:var(--brand)}
+.m-ftabs .bd{font-size:10px;background:var(--brand);color:#fff;border-radius:99px;padding:0 6px;font-weight:700}
+.m-fld{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.m-desc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--body);background:var(--head)}
+/* tarjeta expediente */
+.m-xc{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.m-xc-h{display:flex;align-items:center;gap:12px;padding:14px 16px;background:linear-gradient(180deg,var(--brand-soft-2),#fff)}
+.m-xc-ic{width:40px;height:40px;border-radius:11px;background:var(--brand);color:#fff;display:grid;place-items:center}
+.m-xc-t{font-weight:700;font-size:14.5px;color:var(--ink)}
+.m-xc-s{font-size:11.5px;color:var(--sec)}
+.m-xc-h .m-btn{margin-left:auto}
+.m-xc-fs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:12px 16px 16px}
+.m-xf{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.m-xf .fi{width:30px;height:30px;border-radius:8px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:0 0 auto}
+.m-xf .nm{font-weight:600;font-size:12.5px;color:var(--ink)}
+.m-xf .pm{font-size:10.5px;display:inline-flex;gap:4px;align-items:center;margin-top:1px}
+.m-xf .pm.rw{color:var(--ok)} .m-xf .pm.ro{color:var(--info)} .m-xf .pm.int{color:var(--muted)}
+.m-xf .ct{margin-left:auto;font-size:11px;font-weight:700;color:var(--sec)}
+.m-xf.hot{border-color:var(--brand);background:var(--brand-soft-2)}
+/* configurar folders */
+.m-cfg{width:1020px;height:620px}
+.m-cfg .m-mb{padding:0;display:flex;flex-direction:column}
+.m-cfg-tabs{display:flex;gap:4px;padding:8px 18px 0;border-bottom:1px solid var(--line)}
+.m-cfg-tabs span{padding:8px 10px;font-size:12px;font-weight:600;color:var(--sec);border-bottom:2px solid transparent;display:inline-flex;gap:6px;align-items:center}
+.m-cfg-tabs span.on{color:var(--brand);border-bottom-color:var(--brand)}
+.m-cfg-b{flex:1;display:grid;grid-template-columns:260px 1fr;min-height:0}
+.m-cfg-b.three{grid-template-columns:250px 1fr 300px}
+.m-col{padding:12px 14px;border-right:1px solid var(--line);overflow:hidden}
+.m-col:last-child{border-right:0}
+.m-col-h{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:8px}
+.m-mod{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:7px;display:flex;gap:9px;align-items:center}
+.m-mod .fi{width:28px;height:28px;border-radius:8px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center}
+.m-mod b{display:block;font-size:12.5px;color:var(--ink)}
+.m-mod small{font-size:10.5px;color:var(--muted)}
+.m-mod.on{border-color:var(--brand);background:var(--brand-soft-2)}
+.m-pl{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.m-pl .ar{display:flex;gap:2px;color:var(--faint)}
+.m-pl .ar span{width:20px;height:20px;border:1px solid var(--line);border-radius:5px;display:grid;place-items:center;font-size:9px}
+.m-pl .pic{width:22px;display:grid;place-items:center}
+.m-pl .pic.rw{color:var(--ok)}.m-pl .pic.ro{color:var(--warn)}.m-pl .pic.int{color:var(--muted)}
+.m-pl .m-inp{flex:1}
+.m-pl .sel{width:130px}
+.m-pl .tr{color:var(--muted)}
+.m-pl.new .m-inp{border-style:dashed}
+.m-pl.added .m-inp{border-color:var(--brand);background:var(--brand-soft-2)}
+.m-docrow{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:7px 9px;margin-bottom:6px;font-size:12px}
+.m-docrow .ob{margin-left:auto;font-size:10px;font-weight:700;border-radius:5px;padding:1px 6px;background:var(--line-2);color:var(--sec)}
+.m-docrow .ob.on{background:var(--err-soft);color:var(--err)}
+.m-docrow.on{border-color:var(--brand);background:var(--brand-soft-2)}
+.m-meta{border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-bottom:6px;font-size:12px}
+.m-meta b{color:var(--ink)}
+.m-meta small{display:block;color:var(--muted);font-size:10.5px}
+.m-meta.added{border-color:var(--brand);background:var(--brand-soft-2)}
+/* permisos */
+.m-perm{width:560px}
+.m-ptabs{display:flex;gap:4px;padding:0 18px;border-bottom:1px solid var(--line)}
+.m-ptabs span{padding:9px 10px;font-size:12px;font-weight:600;color:var(--sec);border-bottom:2px solid transparent;display:inline-flex;gap:6px;align-items:center}
+.m-ptabs span.on{color:var(--brand);border-bottom-color:var(--brand)}
+.m-rule{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:7px 9px;margin-bottom:6px;font-size:12px}
+.m-rule .who{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--ink)}
+.m-rule .kind{font-size:10px;color:var(--muted);font-weight:600}
+.m-rule .lv{margin-left:auto}
+.m-rule.her{background:var(--head);color:var(--sec)}
+.m-sec-t{font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--brand);margin:12px 0 6px}
+.m-addrow{display:flex;gap:8px;align-items:center}
+.m-addrow .m-inp:first-child{flex:1}
+.m-legend{font-size:11px;color:var(--sec);margin-top:10px;line-height:1.55}
+/* listas de modulos */
+.m-list-row{display:flex;align-items:center;gap:6px}
+.m-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.m-up{display:flex;align-items:center;gap:12px;border:2px dashed var(--brand-line);background:var(--brand-soft-2);border-radius:12px;padding:16px;color:var(--sec);font-size:12px}
+.m-up .fi{width:40px;height:40px;border-radius:10px;background:#fff;color:var(--brand);display:grid;place-items:center}
+.m-up.has{border-style:solid;border-color:var(--brand)}
+
+@media (max-width:980px){
+  .app{grid-template-columns:1fr;height:auto}
+  .guide{border-right:0;border-bottom:1px solid var(--panel-line);max-height:none}
+  .g-body{max-height:none}
+  .step:not(.cur){display:none}
+  .viewer{padding:12px 16px 20px}
+  .v-hint{display:none}
+  .h-how{grid-template-columns:1fr}
+  .rules-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="guide">
+    <div class="g-brand"><div class="g-logo">P</div><div><b>Manual interactivo · Expedientes</b><span>PROPIA · Documentos y expedientes</span></div></div>
+    <div class="g-body" id="gbody"></div>
+    <div class="g-nav" id="gnav"></div>
+  </aside>
+  <section class="viewer" id="viewer"></section>
+</div>
+
+<script>
+/* ================================================================
+   Manual interactivo del modulo de Expedientes (Documentos) de PROPIA.
+   Cada escenario es una lista de pasos; cada paso dibuja una pantalla
+   (maqueta de la app) y resalta el elemento sobre el que se actua.
+   ================================================================ */
+const IC = {
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  download:'<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  eyeoff:'<path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.7M6.6 6.6C4.4 8 3 12 3 12s4 6 9 6a9 9 0 0 0 4.3-1.1"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  filter:'<path d="M3 5h18M6 12h12M10 19h4"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  cols:'<path d="M3 3h7v18H3zM14 3h7v18h-7z"/>',
+  sort:'<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>',
+  chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/>',
+  check:'<path d="M5 12l5 5L20 7"/>',
+  warn:'<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
+  chev:'<path d="M6 9l6 6 6-6"/>',
+  chevr:'<path d="M9 6l6 6-6 6"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  tree:'<path d="M4 4h6v6H4zM14 14h6v6h-6zM7 10v4a3 3 0 0 0 3 3h4"/>',
+  send:'<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  users:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  restore:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
+  home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  zip:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M10 6h2M10 10h2M10 14h2v3h-2z"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/>',
+  build:'<path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M9 17h1M14 17h1"/>',
+  task:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  cpu:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  door:'<path d="M4 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M2 21h20M12 12h.01"/>',
+  hash:'<path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/>',
+  copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  spark:'<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>'
+};
+const ic = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+
+/* ---------------- shell de la app ---------------- */
+function shell(page, act = 'expedientes', url = '/documentos') {
+  const ops = ['tareas','pqrsd','contratos','seguros'].includes(act);
+  const docs = act === 'expedientes';
+  const it = (k, label, icon, extra = '') => `<div class="m-nav ${act === k ? 'on' : ''}" data-id="nav-${k}">${ic(icon,15)}<span>${label}</span>${extra}</div>`;
+  const kid = (k, label) => `<div class="m-nav kid ${act === k ? 'on' : ''}" data-id="nav-${k}"><span>${label}</span></div>`;
+  return `<div class="m-app" data-url="${url}">
+  <nav class="m-side">
+    <div class="m-logo"><i></i><span>Prop<b>IA</b></span></div>
+    <div class="m-srch">${ic('search',13)} Buscar...</div>
+    ${it('inicio','Inicio','home')}
+    ${it('micop','Mi Copropiedad','build')}
+    ${it('asambleas','Asambleas','users')}
+    ${it('ops','Gestión Operativa','task',`<span class="cv">${ic(ops ? 'chev' : 'chevr',13)}</span>`)}
+    ${ops ? kid('tareas','Tareas') + kid('pqrsd','PQRSD') + kid('contratos','Contratos') + kid('seguros','Seguros') : ''}
+    ${it('tableros','Tableros','grid')}
+    ${it('porteria','Portería y Accesos','door')}
+    ${it('docs','Documentos','folder',`<span class="cv">${ic(docs || act === 'docs' ? 'chev' : 'chevr',13)}</span>`)}
+    ${docs || act === 'docs' ? kid('expedientes','Expedientes') + kid('informes','Informes de gestión') : ''}
+    ${it('reportes','Reportes e indicadores','chart')}
+    ${it('infra','Infraestructura & IA','cpu')}
+    ${it('config','Configuración','gear')}
+  </nav>
+  <div class="m-main">
+    <div class="m-topbar">martes, 01 de diciembre de 2026
+      <div class="m-cop">${ic('build',14)} Conjunto Altos del Bosque <em>PKFVUR</em></div>
+      ${ic('bell',17)}<div class="m-av"><i>AD</i> Admin</div>
+    </div>
+    <div class="m-page">${page}</div>
+  </div>
+</div>`;
+}
+
+/* ---------------- datos de ejemplo ---------------- */
+const FOLDERS = [
+  { id:'actas', n:'Actas y gobierno', rad:'RAD-2026-0001', sub:3, docs:8, carg:4, pend:4, ult:'12 nov 2026', cod:'-' },
+  { id:'fin', n:'Financieros', rad:'RAD-2026-0003', sub:2, docs:7, carg:7, pend:0, ult:'28 nov 2026', cod:'-' },
+  { id:'legal', n:'Legal y constitución', rad:'RAD-2026-0004', sub:3, docs:6, carg:2, pend:4, cod:'-' },
+  { id:'pqrsd', n:'PQRSD', mod:'PQRSD', sis:'PQRSD', sub:4, docs:7, carg:7, pend:0, ult:'30 nov 2026', cod:'PQRSD' },
+  { id:'tareas', n:'Tareas', mod:'Tareas', sis:'TAREA', sub:6, docs:5, carg:5, pend:0, ult:'13 nov 2026', cod:'TAREA' },
+  { id:'contratos', n:'Contratos', mod:'Contratos', sis:'CONTRATO', sub:5, docs:1, carg:1, pend:0, ult:'13 nov 2026', cod:'CONTRATO' },
+  { id:'seguros', n:'Seguros', mod:'Seguros', sis:'POLIZA', sub:4, docs:2, carg:2, pend:0, ult:'20 nov 2026', cod:'POLIZA' }
+];
+
+function card(f, o) {
+  const pct = f.docs ? Math.round(f.carg * 100 / f.docs) : 0;
+  const shield = (o.shield || []).includes(f.id) ? `<span class="m-shield" title="Tiene permisos propios">${ic('shield',12)}</span>` : '';
+  return `<div class="m-card ${o.selCard === f.id ? 'sel' : ''}" data-id="card-${f.id}">
+    <div class="m-card-top"><span class="m-chip-sub">${ic('folder',11)} ${f.sub} subfolders</span>${f.sis ? `<span class="m-sis">${f.sis}</span>` : ''}${f.rad ? `<span class="m-rad"># ${f.rad}</span>` : ''}${shield}</div>
+    <div class="m-card-t">${f.n}${f.mod ? `<span class="m-modchip">${ic('link',10)} ${f.mod}</span>` : ''}</div>
+    <div class="m-card-s">${f.docs} documentos${f.ult ? ' · última carga ' + f.ult : ''}</div>
+    <div class="m-prog"><b><i style="width:${pct}%"></i></b>${f.carg}/${f.docs}</div>
+    ${f.docs && f.pend === 0 ? `<span class="m-badge ok">${ic('check',11)} Folder completo</span>` : f.pend ? `<span class="m-badge pend">${ic('warn',11)} ${f.pend} ${f.pend === 1 ? 'obligatorio sin cargar' : 'obligatorios sin cargar'}</span>` : ''}
+  </div>`;
+}
+
+function folderCtx(x, y) {
+  return `<div class="m-ctx" style="left:${x}px;top:${y}px" data-id="ctx-folder">
+    <div data-id="ctx-abrir">${ic('folder',14)} Abrir el folder</div>
+    <div>${ic('link',14)} Copiar enlace del registro</div>
+    <div class="danger">${ic('trash',14)} Eliminar registro</div><hr>
+    <div>${ic('gear',14)} Configurar folder</div>
+    <div data-id="ctx-permisos">${ic('shield',14)} Permisos…</div>
+    <div data-id="ctx-modulos">${ic('grid',14)} Expedientes por módulo…</div>
+  </div>`;
+}
+
+/* Bandeja de Documentos (pestana Folders o Archivo central) */
+function bandeja(o = {}) {
+  const tab = o.tab || 'folders';
+  const view = o.view || 'galeria';
+  let list = FOLDERS.map(f => Object.assign({}, f, (o.upd || {})[f.id] || {}));
+  let body;
+  if (tab === 'archivo') body = archivoCentral(o);
+  else if (view === 'galeria') body = `<div class="m-cards">${list.map(f => card(f, o)).join('')}</div>`;
+  else body = `<table class="m-tbl" data-id="tabla-folders"><thead><tr><th style="width:28px"></th><th>Folder</th><th>Radicado</th><th>Código</th><th>Subfolders</th><th>Documentos</th><th>Cargados</th></tr></thead><tbody>
+    ${list.map(f => `<tr><td><input type="checkbox" disabled></td><td class="nm">${f.n} ${f.mod ? `<span class="m-modchip">${ic('link',10)} ${f.mod}</span>` : ''}</td><td>${f.rad ? `<span class="m-rad" style="margin:0"># ${f.rad}</span>` : '<span class="dim"># -</span>'}</td><td>${f.cod}</td><td>${f.sub}</td><td>${f.docs}</td><td><span class="m-mini"><i style="width:${f.docs ? f.carg * 100 / f.docs : 0}%"></i></span>${f.carg}/${f.docs}</td></tr>`).join('')}
+    </tbody></table>`;
+  const tool = tab === 'archivo' ? `
+    <div class="m-tool"><span class="m-btn">${ic('filter',13)} Filtros</span><span class="m-search ${o.q ? 'typed' : ''}" data-id="ac-buscar">${ic('search',13)} ${o.q ? esc(o.q) : 'Buscar documento, carpeta o radicado...'}</span><span class="m-sp"></span>
+      <span class="m-btn">${ic('sort',13)} Ordenar</span><span class="m-btn ${o.agr ? 'on' : ''}" data-id="ac-agrupar">${ic('grid',13)} ${o.agr ? 'Agrupado: ' + o.agr : 'Agrupar'}</span><span class="m-btn">${ic('cols',13)} Columnas</span><span class="m-btn" data-id="ac-descargar">${ic('download',13)} Descargar</span></div>`
+    : `
+    <div class="m-tool"><span class="m-btn">${ic('filter',13)} Filtros</span><span class="m-search" data-id="buscar-folder">${ic('search',13)} Buscar folder o radicado...</span><span class="m-sp"></span>
+      <span class="m-btn">${ic('sort',13)} Ordenar</span><span class="m-btn">${ic('grid',13)} Agrupar</span><span class="m-btn">${ic('cols',13)} Columnas</span>
+      <span class="m-seg"><span class="${view === 'galeria' ? 'on' : ''}" data-id="vista-galeria">${ic('grid',13)} Galería</span><span class="${view === 'tabla' ? 'on' : ''}" data-id="vista-tabla">${ic('list',13)} Tabla</span></span></div>`;
+  let ctx = '';
+  if (o.ctx) ctx = folderCtx(o.ctx[0], o.ctx[1]);
+  let menu = '';
+  if (o.agrMenu) menu = `<div class="m-ctx" style="left:770px;top:118px;width:180px" data-id="menu-agrupar"><div style="font-size:10.5px;color:var(--muted);font-weight:700">AGRUPAR POR</div><div>Sin agrupar</div><div data-id="agr-modulo" style="background:var(--brand-soft);color:var(--brand);font-weight:600">Módulo</div><div>Tipo</div><div>Estado</div><div>Subido por</div></div>`;
+  const page = `
+    <div class="m-head"><div><h1 class="m-h1">Documentos</h1><p class="m-sub">Archivo digital de la copropiedad — folders de documentos y archivo central.</p></div>
+      <div class="m-row"><span class="m-btn soft" data-id="btn-config">${ic('gear',13)} Configurar folders</span><span class="m-btn pri" data-id="btn-nuevo">${ic('folder',13)} Nuevo folder</span></div></div>
+    <div class="m-tabs"><span class="m-tab ${tab === 'folders' ? 'on' : ''}" data-id="tab-folders">${ic('folder',13)} Folders</span><span class="m-tab ${tab === 'archivo' ? 'on' : ''}" data-id="tab-archivo">${ic('archive',13)} Archivo central</span></div>
+    ${tool}${body}${ctx}${menu}${o.toast ? `<div class="m-toast">${ic('check',14)} ${o.toast}</div>` : ''}`;
+  return shell(page, 'expedientes', tab === 'archivo' ? '/documentos?tab=archivo' : '/documentos') + (o.over || '');
+}
+
+const AC_ROWS = [
+  { d:'Acta asamblea ordinaria 2025.pdf', t:'pdf', tipo:'PDF', c:'Actas de asamblea', e:'Actas y gobierno', r:'RAD-2026-0001', m:'-', est:'Activo', v:2, sz:'2,1 MB', by:'Admin', f:'1 dic 2026' },
+  { d:'Estados financieros oct 2026.xlsx', t:'xls', tipo:'Excel', c:'Estados financieros', e:'Financieros', r:'RAD-2026-0003', m:'-', est:'Activo', v:3, sz:'480 KB', by:'Laura Méndez', f:'28 nov 2026' },
+  { d:'Respuesta PQRSD-2026-0142.pdf', t:'pdf', tipo:'PDF', c:'Respuestas y oficios', e:'PQRSD-2026-0142', r:'-', m:'PQRSD', est:'Activo', v:1, sz:'220 KB', by:'Admin', f:'1 dic 2026' },
+  { d:'foto-filtracion-1.jpg', t:'img', tipo:'Imagen', c:'Soportes del solicitante', e:'PQRSD-2026-0142', r:'-', m:'PQRSD', est:'Activo', v:1, sz:'1,4 MB', by:'Andrea Rojas', f:'30 nov 2026' },
+  { d:'Contrato firmado CT-2026-018.pdf', t:'pdf', tipo:'PDF', c:'Contrato firmado', e:'CT-2026-018 · Aseo Total SAS', r:'-', m:'Contratos', est:'Activo', v:1, sz:'3,4 MB', by:'Admin', f:'13 nov 2026' },
+  { d:'Carátula PZ-2026-044.pdf', t:'pdf', tipo:'PDF', c:'Póliza y anexos', e:'PZ-2026-044 · Seguros del Valle', r:'-', m:'Seguros', est:'Activo', v:1, sz:'890 KB', by:'Admin', f:'20 nov 2026' },
+  { d:'foto-despues.jpg', t:'img', tipo:'Imagen', c:'Evidencias', e:'T-2026-0031', r:'-', m:'Tareas', est:'Activo', v:1, sz:'2,3 MB', by:'Jorge Pérez', f:'13 nov 2026' },
+  { d:'Acta consejo octubre.pdf', t:'pdf', tipo:'PDF', c:'Actas de consejo', e:'Actas y gobierno', r:'RAD-2026-0001', m:'-', est:'Archivado', v:1, sz:'640 KB', by:'Admin', f:'1 dic 2026' },
+  { d:'Reglamento de propiedad horizontal.pdf', t:'pdf', tipo:'PDF', c:'Constitución', e:'Legal y constitución', r:'RAD-2026-0004', m:'-', est:'Activo', v:2, sz:'5,8 MB', by:'Admin', f:'2 oct 2026' }
+];
+function archivoCentral(o) {
+  let rows = AC_ROWS;
+  if (o.q) rows = rows.filter(r => (r.d + r.c + r.e).toLowerCase().includes(o.q.toLowerCase()));
+  const tr = (r, i) => `<tr data-id="ac-row-${i}" class="${o.selRow === i ? 'sel' : ''}"><td class="nm"><span class="m-fic ${r.t}">${r.t === 'img' ? 'IMG' : r.t.toUpperCase()}</span>${r.d}</td><td>${r.tipo}</td><td>${r.c}</td><td>${r.e}</td><td class="dim">${r.r}</td><td>${r.m === '-' ? '<span class="dim">-</span>' : `<span class="m-pill vio">${r.m}</span>`}</td><td><span class="m-pill ${r.est === 'Activo' ? 'ok' : 'gray'}">${r.est}</span></td><td>${r.v}</td><td>${r.sz}</td><td>${r.by}</td></tr>`;
+  if (o.agr) {
+    const groups = {};
+    rows.forEach((r, i) => { const k = r.m === '-' ? 'Sin módulo' : r.m; (groups[k] = groups[k] || []).push([r, i]); });
+    return `<table class="m-tbl ac"><thead><tr><th style="width:21%">Documento</th><th style="width:6%">Tipo</th><th>Carpeta</th><th>Expediente</th><th>Radicado</th><th>Módulo</th><th>Estado</th><th>Vers.</th><th>Tamaño</th><th>Subido por</th></tr></thead><tbody>
+      ${Object.keys(groups).map(k => `<tr><td colspan="10" style="background:var(--head);font-weight:700;color:var(--ink)">${k} <span class="m-pill gray">${groups[k].length}</span></td></tr>` + groups[k].map(([r, i]) => tr(r, i)).join('')).join('')}</tbody></table>`;
+  }
+  return `<table class="m-tbl ac"><thead><tr><th style="width:21%">Documento</th><th style="width:6%">Tipo</th><th>Carpeta</th><th>Expediente</th><th>Radicado</th><th>Módulo</th><th>Estado</th><th>Vers.</th><th>Tamaño</th><th>Subido por</th></tr></thead><tbody>${rows.map((r) => tr(r, AC_ROWS.indexOf(r))).join('')}</tbody></table>`;
+}
+
+/* ---------------- explorador de folders ---------------- */
+const RVI = { rw:['upload','El solicitante ve y sube'], ro:['lock','El solicitante solo lee'], int:['eyeoff','Interna · oculta al solicitante'] };
+function treeHtml(nodes, sel, depth = 0, solicitante = false) {
+  return nodes.filter(n => !(solicitante && n.rv === 'int')).map(n => `
+    <div class="m-node k${Math.min(depth,2)} ${sel === n.id ? 'on' : ''}" data-id="node-${n.id}">
+      <span class="tw">${n.kids && n.kids.length ? ic('chev',12) : ''}</span><span class="fi">${ic('folder',13)}</span><span>${n.n}</span>
+      ${n.rv ? `<span class="rv" title="${RVI[n.rv][1]}">${ic(RVI[n.rv][0],12)}</span>` : ''}<span class="ct">${n.ct ?? ''}</span>
+    </div>${n.kids ? treeHtml(n.kids, sel, depth + 1, solicitante) : ''}`).join('');
+}
+function docTable(docs, o) {
+  if (!docs.length) return `<div class="m-note" style="padding:6px 2px">${o.vacio || 'Este folder no tiene documentos activos. Cárgalos abajo.'}</div>`;
+  return `<table class="m-tbl"><thead><tr><th>Documento</th><th>Tamaño</th><th>Subido por</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>
+  ${docs.map(d => `<tr data-id="doc-${d.id}" class="${o.selDoc === d.id ? 'sel' : ''}"><td class="nm"><span class="m-fic ${d.t || 'none'}">${d.t ? (d.t === 'img' ? 'IMG' : d.t.toUpperCase()) : ''}</span>${d.n}${d.ob ? ' <span class="m-pill warn" style="margin-left:4px">Obligatorio</span>' : ''}</td><td>${d.sz || '<span class="dim">-</span>'}</td><td>${d.by || '<span class="dim">-</span>'}</td><td>${d.f || '<span class="dim">-</span>'}</td><td>${d.t ? '<span class="m-pill ok">Cargado</span>' : '<span class="m-pill gray">Sin archivo</span>'}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+function explorer(o) {
+  const sol = o.rol === 'solicitante';
+  const chat = !!o.chat;
+  const head = `<div class="m-mh"><div class="m-mh-ic">${ic('tree',18)}</div><div><h4>${o.title}</h4><p>${o.sub}</p></div>
+    <div class="m-exp-h-r">${o.rad ? `<span class="m-radchip" title="Radicado del expediente">${o.rad}</span>` : ''}
+    ${o.rad ? `<span class="m-role"><span class="${sol ? '' : 'on'}" data-id="rol-gestor">${ic('users',12)} Gestor</span><span class="${sol ? 'on' : ''}" data-id="rol-solicitante">${ic('user',12)} Solicitante</span></span>` : ''}
+    <span class="m-seg"><span>${ic('grid',12)} Miniaturas</span><span class="on">${ic('list',12)} Tabla</span></span>
+    <span class="m-btn" data-id="btn-chat">${ic('chat',13)} ${chat ? 'Ocultar chat' : 'Mostrar chat'}</span>
+    <span class="m-x" data-id="btn-cerrar-exp">${ic('x',14)}</span></div></div>`;
+  const tabArch = o.tab === 'archivados';
+  const docsCol = `<div class="m-docs"><div class="m-docs-h"><span class="m-bc">Documentos · <b>${o.selName}</b></span>
+      <span class="m-subtabs"><span class="${tabArch ? '' : 'on'}" data-id="tab-activos">Activos</span><span class="${tabArch ? 'on' : ''}" data-id="tab-archivados">Archivados</span></span>
+      <span class="m-sp"></span><span class="m-icob" data-id="btn-zip" title="Descargar el folder y sus subfolders en un ZIP">${ic('zip',14)}</span></div>
+    <div class="m-docs-b">${o.banner || ''}${docTable(o.docs || [], o)}${o.docCtx || ''}</div>
+    <div class="m-docs-f">${o.readonly ? `<div class="m-ro" data-id="aviso-ro">${ic('lock',14)} Solo lectura: en esta carpeta el solicitante no puede subir documentos.</div>` : `<div class="m-cargar" data-id="btn-cargar">${ic('upload',14)} Cargar documento</div>`}</div></div>`;
+  const chatCol = chat ? `<div class="m-chat"><div class="m-chat-h">${ic('chat',14)} Conversar con los documentos <em>IA</em></div>
+      <div class="m-chat-b">${(o.msgs || [{ a:1, t:'Hola. Puedo responder sobre los documentos de este folder: resumir, decir qué falta o buscar datos dentro de los archivos. Pregúntame lo que necesites.' }]).map(m => m.a ? `<div class="m-msg" ${m.id ? `data-id="${m.id}"` : ''}><span class="av">IA</span><div><div class="who">Asistente</div><div class="bb">${m.t}</div></div></div>` : `<div class="m-msg me"><div class="bb">${m.t}</div></div>`).join('')}</div>
+      <div class="m-quick"><div class="t">Respuesta rápida</div><span class="m-chip" data-id="chip-resumen">Resume el folder</span><span class="m-chip" data-id="chip-faltan">Qué documentos faltan</span><span class="m-chip" data-id="chip-fechas">Extrae las fechas clave</span></div>
+      <div class="m-chat-in"><span class="m-inp ${o.typing ? 'foc' : 'ph'}" data-id="chat-input">${o.typing || 'Pregunta sobre los documentos...'}</span><span class="m-btn pri">${ic('send',13)}</span></div></div>` : '';
+  return `<div class="m-ov ${o.lvl === 2 ? 'ov2' : ''}"></div><div class="m-modal m-exp ${chat ? 'chat' : ''} ${o.lvl === 2 ? 'z2' : ''}">${head}<div class="m-mb"><div class="m-tree"><div class="m-tree-h">${o.rad ? 'Expediente' : 'Estructura de folders'}</div>${treeHtml(o.tree, o.sel, 0, sol)}</div>${docsCol}${chatCol}</div></div>`;
+}
+function docCtx(x, y, archivado) {
+  return `<div class="m-ctx" style="left:${x}px;top:${y}px" data-id="ctx-doc">
+    <div>${ic('eye',14)} Abrir documento</div>
+    ${archivado ? `<div data-id="ctx-restaurar">${ic('restore',14)} Restaurar documento</div>` : `<div>${ic('copy',14)} Duplicar documento</div><div>${ic('download',14)} Descargar</div><hr><div data-id="ctx-archivar">${ic('archive',14)} Archivar (no se elimina)</div>`}
+  </div>`;
+}
+
+/* visor de documento con versiones */
+function visor(o) {
+  const vers = o.vers || [{ n:1, f:'1 dic 2026', by:'Admin', act:true }];
+  return `<div class="m-ov ov3"></div><div class="m-modal m-visor z3">
+    <div class="m-mh"><div class="m-mh-ic">${ic('file',18)}</div><div><h4>${o.name}</h4><p>${o.folder} · ${o.verLabel || 'versión actual (v' + vers.length + ')'}</p></div>
+    <div class="m-exp-h-r"><span class="m-btn">${ic('download',13)} Descargar</span><span class="m-btn soft" data-id="btn-version">${ic('upload',13)} Subir nueva versión</span><span class="m-x" data-id="btn-cerrar-visor">${ic('x',14)}</span></div></div>
+    <div class="m-mb"><div class="m-pv"><div class="m-paper">${o.photo ? '<div class="photo"></div>' : ''}<h5>${o.paperT || 'ACTA DE ASAMBLEA GENERAL ORDINARIA'}</h5><div class="c">${o.paperS || 'Conjunto Altos del Bosque · Propiedad horizontal'}</div>${'<i></i>'.repeat(o.photo ? 8 : 22)}</div></div>
+    <div class="m-vside"><h5>Metadatos del documento</h5><div class="m-kv">${(o.meta || []).map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+      <div data-id="lista-versiones"><h5>Versiones (${vers.length})</h5>${vers.slice().reverse().map(v => `<div class="m-ver ${v.on ? 'on' : ''}" ${v.id ? `data-id="${v.id}"` : ''}><span class="n">v${v.n}</span><div><b style="font-size:11.5px">${v.by}</b><div style="font-size:10.5px;color:var(--muted)">${v.f}${v.nota ? ' · ' + v.nota : ''}</div></div>${v.act ? '<em>ACTUAL</em>' : ''}</div>`).join('')}</div>
+      ${o.prev ? `<div class="m-note" style="margin-top:8px">Estás viendo la versión anterior · <b style="color:var(--brand)" data-id="volver-actual">volver a la actual</b></div>` : ''}
+    </div></div></div>`;
+}
+
+/* modal Cargar documento */
+function cargarModal(o) {
+  return `<div class="m-ov ov3"></div><div class="m-modal z3" style="width:560px">
+    <div class="m-mh"><div class="m-mh-ic">${ic('upload',18)}</div><div><h4>${o.version ? 'Subir nueva versión' : 'Cargar documento'}</h4><p>${o.folder}</p></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
+    <div class="m-mb">
+      <span class="m-lbl">Archivo *</span>
+      <div class="m-up ${o.file ? 'has' : ''}" data-id="drop"><span class="fi">${ic(o.file ? 'file' : 'upload',18)}</span><div>${o.file ? `<b style="color:var(--ink)">${o.file}</b><br>${o.size}` : '<b style="color:var(--ink)">Arrastra el archivo aquí</b> o haz clic para elegirlo<br>PDF, imágenes, Word o Excel'}</div></div>
+      ${o.version ? `<div style="margin-top:10px"><span class="m-lbl">Notas del cambio (opcional)</span><div class="m-inp ${o.nota ? '' : 'ph'}">${o.nota || 'Ej. Se corrigió la lista de asistentes'}</div></div>` : `
+      <div style="margin-top:10px"><span class="m-lbl">Nombre del documento</span><div class="m-inp">${o.nombre || ''}</div></div>
+      ${o.meta ? `<div style="margin-top:12px"><span class="m-lbl">Metadatos</span><div class="m-note" style="margin-bottom:8px">Una IA los usa para indexar y buscar dentro del documento. Los marcados con * son obligatorios.</div><div class="m-g2" data-id="metadatos">${o.meta.map(([k, v]) => `<div><span class="m-lbl">${k}</span><div class="m-inp ${v ? '' : 'ph'}">${v || 'Escribe...'}</div></div>`).join('')}</div></div>` : ''}`}
+    </div>
+    <div class="m-mf"><span class="m-btn">Cancelar</span><span class="m-btn pri" data-id="btn-guardar">${ic('check',13)} Guardar</span></div></div>`;
+}
+
+/* ficha de un registro de modulo (PQR, tarea, contrato, poliza) */
+function ficha(o) {
+  return `<div class="m-ov"></div><div class="m-modal m-ficha">
+    <div class="m-mh"><div class="m-mh-ic">${ic(o.icon || 'file',18)}</div><div><h4>${o.title}</h4><p>${o.sub}</p></div><span class="m-sp"></span>${o.state ? `<span class="m-pill ${o.stateCls || 'info'}" style="margin-right:8px">${o.state}</span>` : ''}<span class="m-x" data-id="btn-cerrar-ficha">${ic('x',14)}</span></div>
+    <div class="m-ftabs">${o.tabs.map(t => `<span class="${t.on ? 'on' : ''}" data-id="ftab-${t.k}">${t.l}${t.b !== undefined ? ` <span class="bd">${t.b}</span>` : ''}</span>`).join('')}</div>
+    <div class="m-mb" style="overflow:hidden">${o.body}</div></div>`;
+}
+function expCard(o) {
+  const tc = o.subs.reduce((a, s) => a + s.c, 0), td = o.subs.reduce((a, s) => a + s.d, 0);
+  return `<div class="m-xc" data-id="exp-card"><div class="m-xc-h"><div class="m-xc-ic">${ic('tree',19)}</div><div><div class="m-xc-t">${o.title}</div><div class="m-xc-s">${o.desc || `${td} documentos · ${tc} cargados`}</div></div><span class="m-btn pri" data-id="btn-abrir-exp">${ic('file',13)} Abrir expediente</span></div>
+    <div class="m-xc-fs">${o.subs.map((s, i) => `<div class="m-xf ${o.hot === i ? 'hot' : ''}" data-id="xf-${i}"><span class="fi">${ic('folder',14)}</span><div><div class="nm">${s.n}</div>${o.perms !== false ? `<div class="pm ${s.rv}">${ic(RVI[s.rv][0],11)} ${RVI[s.rv][1]}</div>` : ''}</div><span class="ct">${s.c}/${s.d}</span></div>`).join('')}</div>
+    <div class="m-note" style="padding:0 16px 14px">Clic en una carpeta para abrirla, o en “Abrir expediente” para ver todo.</div></div>`;
+}
+
+/* paginas de lista de modulos (fondo de las fichas) */
+function listPage(act, title, sub, cols, rows, hlRow) {
+  return shell(`<div class="m-head"><div><h1 class="m-h1">${title}</h1><p class="m-sub">${sub}</p></div><span class="m-btn pri">${ic('plus',13)} Nuevo</span></div>
+    <div class="m-tool"><span class="m-btn">${ic('filter',13)} Filtros</span><span class="m-search">${ic('search',13)} Buscar...</span><span class="m-sp"></span><span class="m-btn">${ic('grid',13)} Agrupar</span><span class="m-btn">${ic('cols',13)} Campos</span></div>
+    <table class="m-tbl"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr data-id="row-${i}" class="${hlRow === i ? 'sel' : ''}">${r.map((c, j) => `<td class="${j === 0 ? 'nm' : ''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`, act, '/' + act);
+}
+const PQR_ROWS = [
+  ['PQRSD-2026-0142', 'Filtración en el techo del parqueadero sótano 2', 'Reclamo', '<span class="m-pill info">Radicado</span>', 'T2-504', 'Andrea Rojas'],
+  ['PQRSD-2026-0139', 'Ruido en horas de la noche apartamento 803', 'Queja', '<span class="m-pill warn">En trámite</span>', 'T1-703', 'Carlos Gómez'],
+  ['PQRSD-2026-0131', 'Solicitud de paz y salvo', 'Petición', '<span class="m-pill ok">Respondido</span>', 'T3-201', 'Marta Ruiz'],
+  ['PQRSD-2026-0127', 'Sugerencia horario del gimnasio', 'Sugerencia', '<span class="m-pill ok">Cerrado</span>', 'T1-1102', 'Luis Herrera']
+];
+const pqrList = hl => listPage('pqrsd', 'PQRSD', 'Peticiones, quejas, reclamos, sugerencias y denuncias de los residentes.', ['Radicado', 'Asunto', 'Tipo', 'Estado', 'Unidad', 'Solicitante'], PQR_ROWS, hl);
+const PQR_SUBS = (resp = 0) => [
+  { n:'Soportes del solicitante', rv:'rw', c:2, d:2 },
+  { n:'Respuestas y oficios', rv:'ro', c:resp, d:resp },
+  { n:'Anexos internos', rv:'int', c:1, d:1 }
+];
+const PQR_TREE = (sel, resp = 0) => [{ id:'raiz', n:'PQRSD-2026-0142', ct:'', kids:[
+  { id:'sop', n:'Soportes del solicitante', rv:'rw', ct:2 },
+  { id:'resp', n:'Respuestas y oficios', rv:'ro', ct:resp },
+  { id:'int', n:'Anexos internos', rv:'int', ct:1 }] }];
+const PQR_DOCS = {
+  sop:[{ id:'f1', n:'foto-filtracion-1.jpg', t:'img', sz:'1,4 MB', by:'Andrea Rojas', f:'30 nov 2026' }, { id:'f2', n:'foto-filtracion-2.jpg', t:'img', sz:'1,1 MB', by:'Andrea Rojas', f:'30 nov 2026' }],
+  resp:[{ id:'r1', n:'Respuesta PQRSD-2026-0142.pdf', t:'pdf', sz:'220 KB', by:'Admin', f:'1 dic 2026' }],
+  int:[{ id:'i1', n:'Cotización impermeabilización.pdf', t:'pdf', sz:'310 KB', by:'Admin', f:'1 dic 2026' }]
+};
+function pqrFicha(tab, body, extra = {}) {
+  return ficha(Object.assign({ icon:'chat', title:'PQRSD-2026-0142 · Filtración en el techo del parqueadero sótano 2', sub:'Reclamo · T2-504 · Andrea Rojas · radicado el 30 nov 2026', state:'Radicado',
+    tabs:[{ k:'detalle', l:'Detalle', on:tab === 'detalle' }, { k:'seguimiento', l:'Seguimiento' }, { k:'respuesta', l:'Respuesta' }, { k:'documentos', l:'Documentos', b:extra.badge ?? 3, on:tab === 'documentos' }], body }, extra));
+}
+const pqrDetalle = `<div class="m-fld"><div><span class="m-lbl">Tipo</span><div class="m-inp">Reclamo</div></div><div><span class="m-lbl">Unidad</span><div class="m-inp">T2-504</div></div>
+  <div><span class="m-lbl">Solicitante</span><div class="m-inp">Andrea Rojas</div></div><div><span class="m-lbl">Canal</span><div class="m-inp">Portal del residente</div></div></div>
+  <div style="margin-top:12px"><span class="m-lbl">Descripción</span><div class="m-desc">Desde hace una semana cae agua del techo sobre el parqueadero 214 del sótano 2 cuando llueve. Adjunto dos fotos de la mancha y del charco.</div></div>
+  <div style="margin-top:12px"><span class="m-lbl">Adjuntos del solicitante</span><div class="m-row"><span class="m-pill gray">${ic('file',11)} foto-filtracion-1.jpg</span><span class="m-pill gray">${ic('file',11)} foto-filtracion-2.jpg</span></div></div>`;
+function pqrExplorer(o) {
+  const sel = o.sel || 'raiz';
+  const names = { raiz:'PQRSD-2026-0142', sop:'Soportes del solicitante', resp:'Respuestas y oficios', int:'Anexos internos' };
+  const resp = o.resp ?? 0;
+  const docs = sel === 'raiz' ? [] : sel === 'resp' ? (resp ? PQR_DOCS.resp : []) : PQR_DOCS[sel];
+  return explorer(Object.assign({ lvl:2, title:'Expediente PQRSD-2026-0142', sub:'Filtración en el techo del parqueadero sótano 2', rad:'PQRSD-2026-0142', tree:PQR_TREE(sel, resp), sel, selName:names[sel], docs,
+    vacio: sel === 'raiz' ? 'Elige una carpeta del expediente en la estructura.' : undefined }, o));
+}
+
+/* configurar folders */
+const MODS = [['pqrsd','PQRSD','En PQRSD · 1 expediente'],['contratos','Contratos','En Contratos · 1 expediente'],['seguros','Seguros','En Seguros · 1 expediente'],['tareas','Tareas','En Tareas · 2 expedientes'],['equipos','Equipos','Sin carpeta raíz · 0 expedientes'],['zonas','Zonas comunes','Sin carpeta raíz · 0 expedientes'],['asambleas','Asambleas','Sin carpeta raíz · 0 expedientes']];
+const RVSEL = { rw:'Ve y sube', ro:'Solo lee', int:'Interna' };
+function cfgModal(o) {
+  const tab = o.tab || 'estructura';
+  let body;
+  if (tab === 'modulos') {
+    const pl = o.plantilla || [{ n:'Soportes del solicitante', rv:'rw' }, { n:'Respuestas y oficios', rv:'ro' }, { n:'Anexos internos', rv:'int' }];
+    body = `<div class="m-cfg-b"><div class="m-col"><div class="m-col-h">Módulos</div>${MODS.map(m => `<div class="m-mod ${m[0] === (o.mod || 'pqrsd') ? 'on' : ''}" data-id="mod-${m[0]}"><span class="fi">${ic('folder',13)}</span><div><b>${m[1]}</b><small>${m[2]}</small></div></div>`).join('')}</div>
+      <div class="m-col"><div class="m-col-h">Expedientes de PQRSD</div>
+        <span class="m-lbl">Carpeta raíz</span><div class="m-inp" data-id="sel-raiz">PQRSD <span class="cv">${ic('chev',13)}</span></div>
+        <div class="m-note" style="margin:5px 0 14px">Aquí nace un folder por cada registro. Si la cambias, los expedientes que ya existen se quedan donde están y los nuevos nacen en la carpeta nueva.</div>
+        <span class="m-lbl">Subcarpetas de cada expediente</span><div class="m-note" style="margin-bottom:8px">Cada registro nuevo nace con estas subcarpetas y su permiso para el solicitante. Los expedientes ya creados no cambian.</div>
+        <div data-id="plantilla">${pl.map((p, i) => `<div class="m-pl ${p.added ? 'added' : ''}" ${p.id ? `data-id="${p.id}"` : ''}><span class="ar"><span>▲</span><span>▼</span></span><span class="pic ${p.rv}">${ic(RVI[p.rv][0],15)}</span><div class="m-inp">${p.n}</div><div class="m-inp sel" ${p.selId ? `data-id="${p.selId}"` : ''}>${RVSEL[p.rv]} <span class="cv">${ic('chev',12)}</span></div><span class="tr">${ic('trash',14)}</span></div>`).join('')}</div>
+        <div class="m-pl new" data-id="nueva-sub"><span class="ar" style="visibility:hidden"><span>▲</span><span>▼</span></span><span class="pic" style="color:var(--muted)">${ic('folder',15)}</span><div class="m-inp ${o.nueva ? 'foc' : 'ph'}">${o.nueva || 'Nueva subcarpeta... (Enter)'}</div><div class="m-inp sel">${o.nueva ? 'Ve y sube' : 'Ve y sube'} <span class="cv">${ic('chev',12)}</span></div><span class="m-btn ${o.nueva ? 'pri' : ''}" data-id="btn-agregar-sub">Agregar</span></div>
+      </div></div>`;
+  } else {
+    const docs = o.docs || [{ n:'Convocatoria', ob:false }, { n:'Acta firmada', ob:false }];
+    body = `<div class="m-cfg-b three"><div class="m-col"><div class="m-col-h">Folders</div>
+        <div class="m-node"><span class="tw">${ic('chev',12)}</span><span class="fi">${ic('folder',13)}</span>Actas y gobierno</div>
+        <div class="m-node k1"><span class="tw">${ic('chev',12)}</span><span class="fi">${ic('folder',13)}</span>Actas de asamblea</div>
+        <div class="m-node k2 on" data-id="cfg-node-nuevo"><span class="tw"></span><span class="fi">${ic('folder',13)}</span>Asamblea Ordinaria 2026</div>
+        <div class="m-node k1"><span class="tw"></span><span class="fi">${ic('folder',13)}</span>Actas de consejo</div>
+        <div class="m-node"><span class="tw">${ic('chevr',12)}</span><span class="fi">${ic('folder',13)}</span>Financieros</div>
+        <div class="m-node"><span class="tw">${ic('chevr',12)}</span><span class="fi">${ic('folder',13)}</span>Legal y constitución</div>
+        <div class="m-inp ph" style="margin-top:10px">Nombre del folder raíz... (Enter)</div></div>
+      <div class="m-col"><div class="m-col-h">Documentos · Asamblea Ordinaria 2026</div>
+        ${docs.map((d, i) => `<div class="m-docrow ${d.sel ? 'on' : ''}" ${d.id ? `data-id="${d.id}"` : ''}>${ic('file',14)} ${d.n}<span class="ob ${d.ob ? 'on' : ''}" ${d.obId ? `data-id="${d.obId}"` : ''}>${d.ob ? 'Obligatorio' : 'Opcional'}</span></div>`).join('')}
+        <div class="m-inp ${o.nuevoDoc ? 'foc' : 'ph'}" data-id="cfg-nuevo-doc">${o.nuevoDoc || 'Nombre del documento... (Enter)'}</div></div>
+      <div class="m-col"><div class="m-col-h">Metadatos · ${o.metaDe || 'Acta firmada'}</div>
+        ${(o.metas || []).map(m => `<div class="m-meta ${m.added ? 'added' : ''}"><b>${m.n}</b>${m.ob ? ' <span class="m-pill warn">*</span>' : ''}<small>${m.tipo} · ${m.desc}</small></div>`).join('') || '<div class="m-note">Sin metadatos. Agrégalos con el catálogo de tipos.</div>'}
+        <span class="m-btn soft" data-id="cfg-agregar-campo" style="margin-top:6px">${ic('plus',13)} Agregar campo</span></div></div>`;
+  }
+  return `<div class="m-ov"></div><div class="m-modal m-cfg"><div class="m-mh"><div><h4>Configurar folders</h4><p>Folders y subfolders (árbol a cualquier profundidad) · documentos del folder · metadatos de cada entidad.</p></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
+    <div class="m-mb"><div class="m-cfg-tabs"><span class="${tab === 'estructura' ? 'on' : ''}" data-id="cfg-tab-estructura">${ic('tree',13)} Estructura</span><span class="${tab === 'modulos' ? 'on' : ''}" data-id="cfg-tab-modulos">${ic('grid',13)} Expedientes por módulo</span></div>${body}</div>
+    <div class="m-mf"><span style="margin-right:auto">Los cambios se guardan al instante.</span><span class="m-btn pri" data-id="cfg-listo">Listo</span></div></div>`;
+}
+
+/* permisos de un folder */
+const NIVEL = ['Sin acceso','Ver','Ver y subir','Editar','Administrar'];
+function permModal(o) {
+  const tab = o.tab || 'equipo';
+  let body;
+  if (tab === 'equipo') {
+    body = `<div class="m-col-h">¿Qué puede hacer el equipo en este folder?</div>
+      <div class="m-note" data-id="perm-nota">Sin reglas, cada quien usa su permiso de Documentos (Roles y permisos). Las reglas pasan a las subcarpetas y la de un usuario gana sobre la de su rol. El Administrador siempre puede todo.</div>
+      ${o.heredadas ? `<div data-id="perm-heredadas"><div class="m-sec-t">Heredadas</div>${o.heredadas.map(r => `<div class="m-rule her"><span class="who">${ic(r.k === 'rol' ? 'users' : 'user',13)} ${r.w}</span><span class="kind">· de ${r.de}</span><span class="lv m-pill gray">${r.lv}</span></div>`).join('')}</div>` : ''}
+      <div class="m-sec-t">De este folder</div>
+      ${(o.reglas || []).length ? o.reglas.map(r => `<div class="m-rule" ${r.id ? `data-id="${r.id}"` : ''}><span class="who">${ic(r.k === 'rol' ? 'users' : 'user',13)} ${r.w}</span><span class="kind">${r.k === 'rol' ? 'Rol' : 'Usuario'}</span><span class="lv m-pill ${r.lv === 'Sin acceso' ? 'gray' : 'vio'}">${r.lv}</span><span style="color:var(--muted)">${ic('trash',13)}</span></div>`).join('') : '<div class="m-note">Ninguna: aplica lo heredado o el permiso de Documentos de cada rol.</div>'}
+      <div class="m-addrow" style="margin-top:10px"><div class="m-inp ${o.addWho ? 'foc' : 'ph'}" data-id="perm-quien">${o.addWho || 'Agregar rol o usuario...'} <span class="cv">${ic('chev',12)}</span></div><div class="m-inp" style="width:130px" data-id="perm-nivel">${o.addLv || 'Ver'} <span class="cv">${ic('chev',12)}</span></div><span class="m-btn ${o.addWho ? 'pri' : ''}" data-id="perm-agregar">Agregar</span></div>
+      <div class="m-legend"><b>Ver:</b> navega y descarga. <b>Ver y subir:</b> además sube documentos y crea subcarpetas. <b>Editar:</b> además renombra, archiva y edita metadatos. <b>Administrar:</b> además elimina y cambia permisos. <b>Sin acceso:</b> no ve el folder ni lo que contiene.</div>`;
+  } else {
+    body = `<div class="m-col-h">¿Qué puede hacer el solicitante en este folder?</div>
+      <div class="m-note" style="margin-bottom:10px">Aplica a quien radica el registro (por ejemplo, quien abrió el PQR) cuando ve su expediente.</div>
+      ${[['rw','Ve y sube','Ve los documentos y puede cargar los suyos.'],['ro','Solo lee','Ve y descarga, pero no sube.'],['int','Interna','No ve esta carpeta ni su contenido.']].map(([k, t, d]) => `<div class="m-rule" style="${o.solRv === k ? 'border-color:var(--brand);background:var(--brand-soft-2)' : ''}"><span class="pic" style="color:${k === 'rw' ? 'var(--ok)' : k === 'ro' ? 'var(--warn)' : 'var(--muted)'}">${ic(RVI[k][0],15)}</span><div><b style="color:var(--ink)">${t}</b><div class="m-note">${d}</div></div>${o.solRv === k ? `<span class="lv m-pill vio">${ic('check',11)} Actual</span>` : ''}</div>`).join('')}`;
+  }
+  return `<div class="m-ov ov2"></div><div class="m-modal m-perm z2"><div class="m-mh"><div><h4>Permisos</h4><p>${ic('folder',12)} ${o.folder}</p></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
+    <div class="m-ptabs"><span class="${tab === 'equipo' ? 'on' : ''}" data-id="perm-tab-equipo">${ic('users',13)} Equipo interno</span><span class="${tab === 'sol' ? 'on' : ''}" data-id="perm-tab-sol">${ic('user',13)} Solicitante</span></div>
+    <div class="m-mb">${body}</div><div class="m-mf"><span class="m-btn">Cancelar</span><span class="m-btn pri" data-id="perm-guardar">Guardar</span></div></div>`;
+}
+
+/* nuevo folder */
+function nuevoFolder(o) {
+  return `<div class="m-ov"></div><div class="m-modal" style="width:560px"><div class="m-mh"><div><h4>Nuevo folder</h4></div><span class="m-sp"></span><span class="m-x">${ic('x',14)}</span></div>
+    <div class="m-mb"><span class="m-lbl">Nombre del folder *</span><div class="m-inp ${o.nombre ? 'foc' : 'ph'}" data-id="nf-nombre">${o.nombre || 'Ej. Asamblea Ordinaria 2026'}</div>
+      <div class="m-row" style="margin:10px 0 12px"><span class="m-rad" style="margin:0" data-id="nf-rad"># RAD-2026-0005</span><span class="m-note">Radicado que se asignará al expediente. Lo genera el sistema.</span></div>
+      <div class="m-g2"><div><span class="m-lbl">Folder *</span><div class="m-inp ${o.padre ? '' : 'ph'}" data-id="nf-padre">${o.padre || 'Seleccionar...'} <span class="cv">${ic('chev',12)}</span></div></div>
+      <div><span class="m-lbl">Subfolder</span><div class="m-inp ${o.subf ? '' : 'ph'}" data-id="nf-sub">${o.subf || 'Seleccionar...'} <span class="cv">${ic('chev',12)}</span></div></div></div>
+      ${o.subf ? `<div style="margin-top:12px"><span class="m-lbl">Documentos del subfolder</span><div class="m-row" style="flex-wrap:wrap">${['Convocatoria','Acta firmada','Lista de asistencia','Poderes'].map(d => `<span class="m-pill gray">${ic('file',11)} ${d}</span>`).join('')}</div><div class="m-note" style="margin-top:6px">Podrás agregar o quitar documentos y metadatos después.</div></div>` : ''}
+    </div><div class="m-mf"><span class="m-btn">Cancelar</span><span class="m-btn pri" data-id="nf-crear">${ic('folder',13)} Crear folder</span></div></div>`;
+}
+
+/* ---------------- explorador de Actas y gobierno ---------------- */
+const ACTAS_TREE = (asamblea = 4) => [{ id:'actas', n:'Actas y gobierno', ct:3, kids:[
+  { id:'asam', n:'Actas de asamblea', ct:asamblea, kids:[{ id:'ao26', n:'Asamblea Ordinaria 2026', ct:2 }] },
+  { id:'cons', n:'Actas de consejo', ct:3 },
+  { id:'conv', n:'Convocatorias', ct:1 }] },
+  { id:'fin', n:'Financieros', ct:2 }, { id:'legal', n:'Legal y constitución', ct:3 }, { id:'pq', n:'PQRSD', ct:1 }, { id:'ta', n:'Tareas', ct:2 }];
+const ACTAS_DOCS = (cargado = false) => [
+  cargado ? { id:'ao25', n:'Acta asamblea ordinaria 2025', t:'pdf', sz:'2,1 MB', by:'Admin', f:'1 dic 2026', ob:true } : { id:'ao25', n:'Acta asamblea ordinaria 2025', ob:true },
+  { id:'ae25', n:'Acta asamblea extraordinaria 2025', t:'pdf', sz:'1,6 MB', by:'Admin', f:'14 jul 2025' },
+  { id:'la25', n:'Lista de asistencia 2025', t:'xls', sz:'96 KB', by:'Admin', f:'30 mar 2025' },
+  { id:'pod', n:'Poderes de representación', ob:true }];
+function actasExplorer(o = {}) {
+  return explorer(Object.assign({ title:'Folders de la copropiedad', sub:'Navega la estructura, abre un documento para verlo y capturar sus metadatos, y conversa con la IA.',
+    tree:ACTAS_TREE(), sel:'asam', selName:'Actas de asamblea', docs:ACTAS_DOCS(false) }, o));
+}
+
+/* ================================================================
+   ESCENARIOS
+   Cada paso: t = titulo, d = explicacion (HTML), s = () => pantalla,
+   hl = data-id del elemento resaltado, tip = burbuja sobre la pantalla.
+   ================================================================ */
+const SC = [
+{
+  id:'bandeja', t:'Conocer la bandeja de Documentos', roles:['Administrador','Equipo administrativo'],
+  obj:'Ubicar el módulo, entender qué muestra cada tarjeta y cambiar entre galería y tabla.',
+  learn:['Dónde está el módulo: Documentos → Expedientes.','Qué indica cada tarjeta: radicado, avance y obligatorios pendientes.','Qué son los folders de módulo (PQRSD, Tareas, Contratos, Seguros).','Las acciones del clic derecho sobre un folder.'],
+  steps:[
+    { t:'Entra al módulo', d:'<p>En el menú lateral abre <b>Documentos</b> y luego <b>Expedientes</b>. Ahí vive todo el archivo digital de la copropiedad.</p>', s:() => shell(`<h1 class="m-h1">Buenos días, Admin</h1><p class="m-sub">Resumen de la copropiedad</p><div class="m-cards" style="margin-top:16px">${['PQRSD abiertos · 6','Tareas vencidas · 3','Pólizas por vencer · 1'].map(x => `<div class="m-card"><div class="m-card-t">${x.split(' · ')[1]}</div><div class="m-card-s">${x.split(' · ')[0]}</div></div>`).join('')}</div>`, 'docs', '/dashboard-ph'), hl:'nav-expedientes', tip:'Haz clic en <b>Expedientes</b>.' },
+    { t:'Lee una tarjeta de folder', d:'<p>Cada tarjeta es un folder raíz. Muestra:</p><ul><li>cuántos <b>subfolders</b> tiene,</li><li>su <b>radicado</b> (RAD-AAAA-NNNN), que lo asigna el sistema,</li><li>la barra de <b>documentos cargados</b> contra el total,</li><li>y una alerta si faltan <b>documentos obligatorios</b>.</li></ul>', s:() => bandeja(), hl:'card-actas', tip:'<b>Actas y gobierno</b>: 4 de 8 cargados y 4 obligatorios sin cargar.' },
+    { t:'Reconoce los folders de módulo', d:'<p>Las tarjetas con una etiqueta de módulo (<b>PQRSD</b>, <b>Tareas</b>, <b>Contratos</b>, <b>Seguros</b>) son la <b>carpeta raíz de un módulo</b>.</p><p>Ahí nace sola una carpeta (expediente) por cada registro: un PQR, una tarea, un contrato o una póliza. No hay que crearlas a mano.</p>', s:() => bandeja(), hl:'card-pqrsd', tip:'Cada PQR nuevo crea aquí su expediente.' },
+    { t:'Cambia a vista tabla', d:'<p>Con el selector <b>Galería / Tabla</b> ves los mismos folders en filas, útil cuando son muchos.</p>', s:() => bandeja(), hl:'vista-tabla', tip:'Clic en <b>Tabla</b>.' },
+    { t:'Busca y ordena', d:'<p>La tabla tiene las herramientas de siempre: <b>Filtros</b>, <b>Buscar</b> (por nombre o radicado), <b>Ordenar</b>, <b>Agrupar</b> y <b>Columnas</b>.</p>', s:() => bandeja({ view:'tabla' }), hl:'buscar-folder', tip:'Escribe parte del nombre o el radicado.' },
+    { t:'Usa el clic derecho', d:'<p>Clic derecho sobre cualquier folder abre sus acciones:</p><ul><li><b>Abrir el folder</b> (explorador),</li><li><b>Copiar enlace</b> o <b>Eliminar</b>,</li><li><b>Configurar folder</b>, <b>Permisos…</b> y <b>Expedientes por módulo…</b></li></ul>', s:() => bandeja({ ctx:[300, 250] }), hl:'ctx-folder', tip:'Menú contextual del folder.' }
+  ]
+},
+{
+  id:'crear', t:'Crear un folder y definir su estructura', roles:['Administrador'],
+  obj:'Crear el folder de la asamblea 2026 dentro de Actas, definir qué documentos debe tener y qué datos capturar de cada uno.',
+  learn:['Crear un folder con Nuevo folder; el radicado lo pone el sistema.','Definir los documentos esperados (casillas) y cuáles son obligatorios.','Agregar metadatos que la IA usa para buscar dentro del documento.'],
+  steps:[
+    { t:'Clic en “Nuevo folder”', d:'<p>Desde la bandeja, el botón morado <b>Nuevo folder</b> abre el formulario.</p>', s:() => bandeja(), hl:'btn-nuevo', tip:'Clic en <b>Nuevo folder</b>.' },
+    { t:'Escribe el nombre', d:'<p>Escribe el nombre, por ejemplo <b>Asamblea Ordinaria 2026</b>.</p><p>Debajo ves el <b>radicado</b> que recibirá (RAD-2026-0005). Lo genera el sistema con un consecutivo anual; no se escribe.</p>', s:() => bandeja({ over:nuevoFolder({ nombre:'Asamblea Ordinaria 2026' }) }), hl:'nf-rad', tip:'El radicado es automático.' },
+    { t:'Elige dónde va', d:'<p>En <b>Folder</b> elige la carpeta padre (<b>Actas y gobierno</b>) y, si quieres, un <b>Subfolder</b> (<b>Actas de asamblea</b>).</p><p>Se muestran los documentos que ya espera ese subfolder.</p>', s:() => bandeja({ over:nuevoFolder({ nombre:'Asamblea Ordinaria 2026', padre:'Actas y gobierno', subf:'Actas de asamblea' }) }), hl:'nf-sub', tip:'Folder padre y subfolder.' },
+    { t:'Crea el folder', d:'<p>Clic en <b>Crear folder</b>. Queda dentro de Actas de asamblea con su radicado.</p>', s:() => bandeja({ over:nuevoFolder({ nombre:'Asamblea Ordinaria 2026', padre:'Actas y gobierno', subf:'Actas de asamblea' }) }), hl:'nf-crear', tip:'Clic en <b>Crear folder</b>.' },
+    { t:'Abre “Configurar folders”', d:'<p>La tarjeta de Actas ya cuenta un subfolder más. Para decir <b>qué documentos</b> debe tener el folder nuevo, abre <b>Configurar folders</b>.</p>', s:() => bandeja({ upd:{ actas:{ sub:4 } }, toast:'Folder “Asamblea Ordinaria 2026” creado · RAD-2026-0005' }), hl:'btn-config', tip:'Clic en <b>Configurar folders</b>.' },
+    { t:'Agrega los documentos esperados', d:'<p>En la pestaña <b>Estructura</b>, con el folder seleccionado, escribe cada documento que debe existir y pulsa Enter. Cada uno queda como una <b>casilla</b> que se llena al cargar el archivo.</p>', s:() => cfgModal({ nuevoDoc:'Lista de asistencia' }), hl:'cfg-nuevo-doc', tip:'Escribe el documento y pulsa <b>Enter</b>.' },
+    { t:'Márcalo como obligatorio', d:'<p>Clic sobre la etiqueta <b>Opcional</b> para volverlo <b>Obligatorio</b>.</p><p>Los obligatorios sin archivo aparecen como alerta naranja en la tarjeta del folder.</p>', s:() => cfgModal({ docs:[{ n:'Convocatoria' }, { n:'Acta firmada', sel:true, obId:'ob-acta' }, { n:'Lista de asistencia' }] }), hl:'ob-acta', tip:'Clic en <b>Opcional</b> para volverlo obligatorio.' },
+    { t:'Agrega metadatos', d:'<p>Con el documento seleccionado, <b>Agregar campo</b> define qué datos se capturan al cargarlo, por ejemplo <b>Fecha de la asamblea</b> y <b>Quórum (%)</b>.</p><p>Una IA usa esos datos para indexar y buscar dentro del documento.</p>', s:() => cfgModal({ docs:[{ n:'Convocatoria' }, { n:'Acta firmada', sel:true, ob:true }, { n:'Lista de asistencia' }], metas:[{ n:'Fecha de la asamblea', tipo:'Fecha', desc:'cuándo se realizó', ob:true, added:true }, { n:'Quórum (%)', tipo:'Número', desc:'porcentaje de coeficientes presentes' }] }), hl:'cfg-agregar-campo', tip:'Los cambios se guardan al instante.' },
+    { t:'Listo', d:'<p>Clic en <b>Listo</b>. Los cambios ya quedaron guardados.</p>', s:() => cfgModal({ docs:[{ n:'Convocatoria' }, { n:'Acta firmada', sel:true, ob:true }, { n:'Lista de asistencia' }], metas:[{ n:'Fecha de la asamblea', tipo:'Fecha', desc:'cuándo se realizó', ob:true }, { n:'Quórum (%)', tipo:'Número', desc:'porcentaje de coeficientes presentes' }] }), hl:'cfg-listo', tip:'Clic en <b>Listo</b>.' }
+  ]
+},
+{
+  id:'cargar', t:'Cargar documentos, versiones y metadatos', roles:['Administrador','Equipo con permiso de subir'],
+  obj:'Llenar una casilla obligatoria con su archivo, capturar sus datos y subir una versión corregida sin perder la anterior.',
+  learn:['El explorador tiene 3 columnas: estructura, documentos y chat.','Cargar llena la casilla y pide los metadatos marcados con *.','“Subir nueva versión” guarda la anterior en el historial.'],
+  steps:[
+    { t:'Abre el folder', d:'<p>Clic sobre la tarjeta <b>Actas y gobierno</b>. Se abre el <b>explorador de folders</b> encima de la bandeja.</p>', s:() => bandeja(), hl:'card-actas', tip:'Clic en la tarjeta.' },
+    { t:'Elige la carpeta', d:'<p>A la izquierda está la <b>estructura</b>. Abre <b>Actas de asamblea</b>.</p><p>En el centro ves sus documentos. Las casillas <b>Sin archivo</b> marcadas como <b>Obligatorio</b> son las que hacen falta.</p>', s:() => bandeja({ over:actasExplorer() }), hl:'doc-ao25', tip:'Esta casilla obligatoria aún no tiene archivo.' },
+    { t:'Clic en “Cargar documento”', d:'<p>El botón de abajo carga un archivo en la carpeta abierta.</p>', s:() => bandeja({ over:actasExplorer({ selDoc:'ao25' }) }), hl:'btn-cargar', tip:'Clic en <b>Cargar documento</b>.' },
+    { t:'Elige el archivo y llena los datos', d:'<p>Arrastra el PDF o haz clic para elegirlo. Escribe el nombre y completa los <b>metadatos</b> (los que tienen * son obligatorios).</p>', s:() => bandeja({ over:actasExplorer({ selDoc:'ao25' }) + cargarModal({ folder:'Actas de asamblea', file:'Acta asamblea ordinaria 2025.pdf', size:'2,1 MB', nombre:'Acta asamblea ordinaria 2025', meta:[['Fecha de la asamblea *','29/03/2025'],['Quórum (%)','68,4'],['Presidente de la asamblea','Rodrigo Salas'],['Secretario','Paula Ortiz']] }) }), hl:'metadatos', tip:'Los metadatos alimentan la búsqueda con IA.' },
+    { t:'Guarda', d:'<p>Clic en <b>Guardar</b>.</p>', s:() => bandeja({ over:actasExplorer({ selDoc:'ao25' }) + cargarModal({ folder:'Actas de asamblea', file:'Acta asamblea ordinaria 2025.pdf', size:'2,1 MB', nombre:'Acta asamblea ordinaria 2025', meta:[['Fecha de la asamblea *','29/03/2025'],['Quórum (%)','68,4'],['Presidente de la asamblea','Rodrigo Salas'],['Secretario','Paula Ortiz']] }) }), hl:'btn-guardar', tip:'Clic en <b>Guardar</b>.' },
+    { t:'Abre el documento', d:'<p>La casilla pasó a <b>Cargado</b> y el contador del folder sube. Clic sobre el documento para abrir el visor.</p>', s:() => bandeja({ over:actasExplorer({ docs:ACTAS_DOCS(true), tree:ACTAS_TREE(4), selDoc:'ao25' }) }), hl:'doc-ao25', tip:'Clic en el documento.' },
+    { t:'Sube una versión corregida', d:'<p>El visor muestra el archivo, sus metadatos y las <b>versiones</b>.</p><p>Si llega una versión corregida (por ejemplo, el acta firmada), usa <b>Subir nueva versión</b>. No se sobrescribe nada: la anterior queda en el historial.</p>', s:() => bandeja({ over:actasExplorer({ docs:ACTAS_DOCS(true) }) + visor({ name:'Acta asamblea ordinaria 2025', folder:'Actas de asamblea', meta:[['Fecha de la asamblea','29/03/2025'],['Quórum (%)','68,4'],['Presidente','Rodrigo Salas'],['Secretario','Paula Ortiz']] }) }), hl:'btn-version', tip:'Clic en <b>Subir nueva versión</b>.' },
+    { t:'Explica el cambio', d:'<p>Elige el archivo nuevo y escribe una <b>nota del cambio</b> (opcional). Guarda.</p>', s:() => bandeja({ over:actasExplorer({ docs:ACTAS_DOCS(true) }) + cargarModal({ version:true, folder:'Acta asamblea ordinaria 2025', file:'Acta asamblea 2025 - firmada.pdf', size:'2,3 MB', nota:'Versión firmada por presidente y secretario' }) }), hl:'btn-guardar', tip:'Clic en <b>Guardar</b>.' },
+    { t:'Consulta el historial', d:'<p>Ahora hay <b>Versiones (2)</b>. La nueva queda como <b>ACTUAL</b>. Clic en una versión anterior la muestra en el visor; “volver a la actual” regresa.</p>', s:() => bandeja({ over:actasExplorer({ docs:ACTAS_DOCS(true) }) + visor({ name:'Acta asamblea ordinaria 2025', folder:'Actas de asamblea', meta:[['Fecha de la asamblea','29/03/2025'],['Quórum (%)','68,4'],['Presidente','Rodrigo Salas'],['Secretario','Paula Ortiz']], vers:[{ n:1, by:'Admin', f:'1 dic 2026 · 9:12' }, { n:2, by:'Admin', f:'1 dic 2026 · 9:40', nota:'firmada', act:true, on:true }] }) }), hl:'lista-versiones', tip:'Cada versión guarda quién y cuándo.' }
+  ]
+},
+{
+  id:'pqr', t:'El expediente de un PQR se arma solo', roles:['Gestor de PQRSD','Administrador'],
+  obj:'Ver cómo un PQR radicado por un residente crea su expediente con subcarpetas, y cómo el gestor agrega la respuesta y los anexos internos.',
+  learn:['Cada PQR nace con su expediente y las subcarpetas de la plantilla.','Los adjuntos del residente llegan solos a “Soportes del solicitante”.','La pestaña Documentos del PQR muestra el expediente y lo abre encima de la ficha.','Cada subcarpeta tiene un permiso para el solicitante: ve y sube, solo lee o interna.'],
+  steps:[
+    { t:'Llega un PQR nuevo', d:'<p>La residente del T2-504 radicó por el portal un reclamo por una filtración y adjuntó <b>dos fotos</b>.</p><p>Abre el PQR <b>PQRSD-2026-0142</b>.</p>', s:() => pqrList(0), hl:'row-0', tip:'Clic en el PQR.' },
+    { t:'Ve a la pestaña “Documentos”', d:'<p>La ficha muestra los datos del PQR y los adjuntos del solicitante. La pestaña <b>Documentos</b> tiene el contador de archivos del expediente.</p>', s:() => pqrList(0) + pqrFicha('detalle', pqrDetalle), hl:'ftab-documentos', tip:'Clic en <b>Documentos</b>.' },
+    { t:'Mira el expediente', d:'<p>El PQR ya tiene su <b>expediente</b>, con las 3 subcarpetas de la plantilla:</p><ul><li><b>Soportes del solicitante</b>: el residente ve y sube. Las 2 fotos llegaron solas aquí.</li><li><b>Respuestas y oficios</b>: el residente solo lee.</li><li><b>Anexos internos</b>: oculta al residente.</li></ul>', s:() => pqrList(0) + pqrFicha('documentos', expCard({ title:'Expediente PQRSD-2026-0142', subs:PQR_SUBS(0), hot:0 })), hl:'xf-0', tip:'Los adjuntos del PQR se reflejan aquí sin duplicarse.' },
+    { t:'Abre el expediente', d:'<p>Clic en <b>Abrir expediente</b> (o en una carpeta). El explorador se abre <b>encima de la ficha</b> y muestra solo este expediente.</p>', s:() => pqrList(0) + pqrFicha('documentos', expCard({ title:'Expediente PQRSD-2026-0142', subs:PQR_SUBS(0) })), hl:'btn-abrir-exp', tip:'Clic en <b>Abrir expediente</b>.' },
+    { t:'Revisa los soportes', d:'<p>En <b>Soportes del solicitante</b> están las fotos que subió la residente, con su nombre y fecha.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'sop' }), hl:'doc-f1', tip:'Subido por la solicitante.' },
+    { t:'Carga la respuesta oficial', d:'<p>Abre <b>Respuestas y oficios</b> y usa <b>Cargar documento</b> para subir la respuesta en PDF. La residente podrá verla y descargarla, pero no modificarla.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'resp' }), hl:'btn-cargar', tip:'Clic en <b>Cargar documento</b>.' },
+    { t:'Guarda notas internas', d:'<p>En <b>Anexos internos</b> va lo que solo ve el equipo: cotizaciones, informes técnicos, conceptos. El ícono del ojo tachado indica que es <b>interna</b>.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'int', resp:1 }), hl:'node-int', tip:'Interna · oculta al solicitante.' },
+    { t:'Cierra y sigue en el PQR', d:'<p>Al cerrar el explorador vuelves a la ficha del PQR, que sigue abierta. La tarjeta ya cuenta la respuesta cargada.</p>', s:() => pqrList(0) + pqrFicha('documentos', expCard({ title:'Expediente PQRSD-2026-0142', subs:PQR_SUBS(1), hot:1 }), { badge:4 }), hl:'xf-1', tip:'Respuestas y oficios: 1/1.' }
+  ]
+},
+{
+  id:'solicitante', t:'Ver el expediente como lo ve el residente', roles:['Gestor de PQRSD'],
+  obj:'Comprobar qué ve y qué puede hacer quien radicó el PQR antes de compartirle información.',
+  learn:['El selector Gestor / Solicitante muestra el expediente con los ojos del residente.','Las carpetas internas desaparecen de su vista.','En las de solo lectura no aparece el botón de cargar.'],
+  steps:[
+    { t:'Cambia a “Solicitante”', d:'<p>Dentro de un expediente, arriba a la derecha está el selector <b>Gestor | Solicitante</b>.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'sop', resp:1 }), hl:'rol-solicitante', tip:'Clic en <b>Solicitante</b>.' },
+    { t:'Lo interno desaparece', d:'<p>Como solicitante, <b>Anexos internos</b> ya no aparece en la estructura: el residente no sabe que existe.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'sop', resp:1, rol:'solicitante' }), hl:'node-raiz', tip:'Solo 2 subcarpetas visibles.' },
+    { t:'Puede subir en sus soportes', d:'<p>En <b>Soportes del solicitante</b> (ve y sube) el botón <b>Cargar documento</b> sigue disponible: el residente puede agregar más evidencias.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'sop', resp:1, rol:'solicitante' }), hl:'btn-cargar', tip:'Permitido: ve y sube.' },
+    { t:'Solo lee la respuesta', d:'<p>En <b>Respuestas y oficios</b> ve la respuesta y la puede descargar, pero en lugar del botón aparece el aviso de <b>solo lectura</b>.</p>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'resp', resp:1, rol:'solicitante', readonly:true }), hl:'aviso-ro', tip:'No puede subir aquí.' },
+    { t:'Vuelve a “Gestor”', d:'<p>Regresa a la vista de <b>Gestor</b> para seguir trabajando con todo el expediente.</p><div class="step-note">Próximamente: el enlace público de seguimiento del PQR mostrará al residente exactamente esta vista.</div>', s:() => pqrList(0) + pqrFicha('documentos', '') + pqrExplorer({ sel:'resp', resp:1, rol:'solicitante', readonly:true }), hl:'rol-gestor', tip:'Clic en <b>Gestor</b>.' }
+  ]
+},
+{
+  id:'modulos', t:'Expedientes en Tareas, Contratos y Pólizas', roles:['Administrador','Equipo administrativo'],
+  obj:'Encontrar los documentos de una tarea, un contrato o una póliza en su pestaña Documentos, que es su expediente.',
+  learn:['Tareas, Contratos y Pólizas tienen la misma pestaña Documentos que el PQR.','Lo que se adjunta en el módulo llega a la primera subcarpeta del expediente.','Una subtarea guarda en el expediente de su tarea principal; una tarea creada desde un PQR usa el expediente del PQR.'],
+  steps:[
+    { t:'Abre una tarea', d:'<p>En <b>Tareas</b>, abre la tarea <b>T-2026-0031 · Cambio de luminarias torre 2</b>.</p>', s:() => listPage('tareas', 'Tareas', 'Tablero de tareas de la administración.', ['Código', 'Tarea', 'Responsable', 'Estado', 'Vence'], [['T-2026-0031', 'Cambio de luminarias torre 2', 'Jorge Pérez', '<span class="m-pill warn">En curso</span>', '5 dic 2026'], ['T-2026-0030', 'Revisión bombas de agua', 'Mantenimiento SAS', '<span class="m-pill info">Por hacer</span>', '10 dic 2026'], ['T-2026-0027', 'Pintura de fachada bloque A', 'Jorge Pérez', '<span class="m-pill ok">Hecha</span>', '20 nov 2026']], 0), hl:'row-0', tip:'Clic en la tarea.' },
+    { t:'Pestaña “Documentos”', d:'<p>La tarea tiene su expediente con las subcarpetas de su plantilla: <b>Evidencias</b> y <b>Soportes</b> (interna).</p><p>Las fotos que adjuntó el responsable, también las de sus <b>subtareas</b>, llegaron solas a <b>Evidencias</b>.</p>', s:() => listPage('tareas', 'Tareas', 'Tablero de tareas de la administración.', ['Código', 'Tarea'], [['T-2026-0031', 'Cambio de luminarias torre 2']], 0) + ficha({ icon:'task', title:'T-2026-0031 · Cambio de luminarias torre 2', sub:'Responsable: Jorge Pérez · vence 5 dic 2026', state:'En curso', stateCls:'warn', tabs:[{ k:'detalle', l:'Detalle' }, { k:'subtareas', l:'Subtareas', b:2 }, { k:'comentarios', l:'Comentarios' }, { k:'documentos', l:'Documentos', b:4, on:true }], body:expCard({ title:'Expediente T-2026-0031', subs:[{ n:'Evidencias', rv:'rw', c:3, d:3 }, { n:'Soportes', rv:'int', c:1, d:1 }], hot:0 }) }), hl:'xf-0', tip:'Incluye los adjuntos de las subtareas.' },
+    { t:'Abre un contrato', d:'<p>En <b>Contratos</b>, abre el contrato <b>CT-2026-018 · Aseo Total SAS</b> y ve a <b>Documentos</b>.</p>', s:() => listPage('contratos', 'Contratos', 'Contratos de servicios de la copropiedad.', ['Número', 'Proveedor', 'Tipo', 'Inicio', 'Estado'], [['CT-2026-018', 'Aseo Total SAS', 'Aseo', '1 ene 2026', '<span class="m-pill ok">Vigente</span>'], ['CT-2025-044', 'Vigilancia Andina Ltda.', 'Vigilancia', '1 mar 2025', '<span class="m-pill ok">Vigente</span>'], ['CT-2025-012', 'Ascensores del Norte', 'Mantenimiento', '1 feb 2025', '<span class="m-pill gray">Terminado</span>']], 0), hl:'row-0', tip:'Clic en el contrato.' },
+    { t:'El contrato firmado está en su carpeta', d:'<p>El expediente del contrato tiene 4 subcarpetas. El PDF que se adjuntó en el contrato quedó en <b>Contrato firmado</b> (1/1). Desde aquí se agregan pólizas, actas y facturas.</p>', s:() => listPage('contratos', 'Contratos', 'Contratos de servicios de la copropiedad.', ['Número', 'Proveedor'], [['CT-2026-018', 'Aseo Total SAS']], 0) + ficha({ icon:'file', title:'Contrato CT-2026-018 · Aseo Total SAS', sub:'Aseo · 1 ene 2026 – 31 dic 2026', state:'Vigente', stateCls:'ok', tabs:[{ k:'general', l:'General' }, { k:'pagos', l:'Pagos' }, { k:'chat', l:'Conversación' }, { k:'documentos', l:'Documentos', b:1, on:true }], body:expCard({ title:'Expediente CT-2026-018', desc:'Los adjuntos del contrato se guardan en su expediente de Documentos.', perms:false, subs:[{ n:'Contrato firmado', rv:'ro', c:1, d:1 }, { n:'Pólizas y garantías', rv:'rw', c:0, d:0 }, { n:'Actas de inicio, entrega y liquidación', rv:'ro', c:0, d:0 }, { n:'Facturas y pagos', rv:'rw', c:0, d:0 }], hot:0 }) + `<div style="margin-top:14px"><span class="m-lbl">Programación de vencimiento</span><div class="m-desc">Avisar 30 días antes del vencimiento (31 dic 2026).</div></div>` }), hl:'xf-0', tip:'Contrato firmado: 1/1.' },
+    { t:'Ábrelo en el visor', d:'<p>Clic en la carpeta abre el explorador sobre la ficha, con el contrato listo para verlo.</p>', s:() => listPage('contratos', 'Contratos', '', ['Número'], [['CT-2026-018']], 0) + explorer({ title:'Expediente CT-2026-018', sub:'Aseo Total SAS', rad:'CT-2026-018', tree:[{ id:'r', n:'CT-2026-018 · Aseo Total SAS', kids:[{ id:'cf', n:'Contrato firmado', rv:'ro', ct:1 }, { id:'pg', n:'Pólizas y garantías', rv:'rw', ct:0 }, { id:'ac', n:'Actas de inicio, entrega y liquidación', rv:'ro', ct:0 }, { id:'fp', n:'Facturas y pagos', rv:'rw', ct:0 }] }], sel:'cf', selName:'Contrato firmado', docs:[{ id:'cf1', n:'Contrato firmado CT-2026-018.pdf', t:'pdf', sz:'3,4 MB', by:'Admin', f:'13 nov 2026' }] }), hl:'doc-cf1', tip:'PDF de 3,4 MB, cargado.' },
+    { t:'Haz lo mismo con una póliza', d:'<p>En <b>Seguros</b>, la póliza <b>PZ-2026-044</b> tiene su expediente con <b>Póliza y anexos</b>, <b>Pagos de prima</b> y <b>Reclamaciones y siniestros</b>. La carátula que se subió en la póliza está en la primera.</p>', s:() => listPage('seguros', 'Seguros', 'Pólizas de la copropiedad.', ['Número', 'Aseguradora', 'Ramo', 'Vence'], [['PZ-2026-044', 'Seguros del Valle', 'Áreas comunes', '31 dic 2026']], 0) + ficha({ icon:'shield', title:'Póliza PZ-2026-044 · Seguros del Valle', sub:'Áreas comunes · vigencia 2026', state:'Vigente', stateCls:'ok', tabs:[{ k:'general', l:'General' }, { k:'coberturas', l:'Coberturas' }, { k:'reclamaciones', l:'Reclamaciones' }, { k:'documentos', l:'Documentos', b:2, on:true }], body:expCard({ title:'Expediente PZ-2026-044', perms:false, subs:[{ n:'Póliza y anexos', rv:'ro', c:2, d:2 }, { n:'Pagos de prima', rv:'int', c:0, d:0 }, { n:'Reclamaciones y siniestros', rv:'int', c:0, d:0 }], hot:0 }) }), hl:'exp-card', tip:'Mismo modelo que Contratos.' }
+  ]
+},
+{
+  id:'config', t:'Configurar los expedientes por módulo', roles:['Administrador'],
+  obj:'Decidir dónde nacen los expedientes de cada módulo y con qué subcarpetas y permisos.',
+  learn:['Cada módulo tiene una carpeta raíz y una plantilla de subcarpetas.','Cada subcarpeta define el permiso del solicitante: Ve y sube, Solo lee o Interna.','Los cambios aplican a los registros nuevos; los expedientes existentes no se mueven ni cambian.'],
+  steps:[
+    { t:'Abre la configuración', d:'<p>En la bandeja, <b>Configurar folders</b>.</p>', s:() => bandeja(), hl:'btn-config', tip:'Clic en <b>Configurar folders</b>.' },
+    { t:'Pestaña “Expedientes por módulo”', d:'<p>Aquí se configura cada módulo que crea expedientes.</p>', s:() => bandeja({ over:cfgModal({}) }), hl:'cfg-tab-modulos', tip:'Clic en <b>Expedientes por módulo</b>.' },
+    { t:'Elige el módulo', d:'<p>A la izquierda, la lista de módulos con su carpeta raíz y cuántos expedientes lleva. Selecciona <b>PQRSD</b>.</p>', s:() => bandeja({ over:cfgModal({ tab:'modulos' }) }), hl:'mod-pqrsd', tip:'PQRSD · 1 expediente.' },
+    { t:'Carpeta raíz', d:'<p>La <b>carpeta raíz</b> es donde nace un folder por cada registro. Solo se pueden elegir folders de primer nivel libres.</p><p>Si la cambias, los expedientes que ya existen se quedan donde están; los nuevos nacen en la carpeta nueva.</p>', s:() => bandeja({ over:cfgModal({ tab:'modulos' }) }), hl:'sel-raiz', tip:'Dónde nacen los expedientes.' },
+    { t:'Revisa la plantilla', d:'<p>Cada fila es una subcarpeta que tendrá cada expediente nuevo:</p><ul><li>con las flechas se <b>reordena</b>,</li><li>el nombre se <b>edita</b> ahí mismo,</li><li>el selector define el <b>permiso del solicitante</b>,</li><li>la papelera la quita (debe quedar al menos una).</li></ul>', s:() => bandeja({ over:cfgModal({ tab:'modulos', plantilla:[{ n:'Soportes del solicitante', rv:'rw' }, { n:'Respuestas y oficios', rv:'ro', selId:'sel-perm-resp' }, { n:'Anexos internos', rv:'int' }] }) }), hl:'sel-perm-resp', tip:'<b>Ve y sube</b>, <b>Solo lee</b> o <b>Interna</b>.' },
+    { t:'Agrega una subcarpeta', d:'<p>Escribe <b>Fotos del sitio</b>, elige <b>Ve y sube</b> y pulsa <b>Agregar</b> (o Enter).</p>', s:() => bandeja({ over:cfgModal({ tab:'modulos', nueva:'Fotos del sitio' }) }), hl:'btn-agregar-sub', tip:'Clic en <b>Agregar</b>.' },
+    { t:'Queda en la plantilla', d:'<p>La subcarpeta nueva ya hace parte de la plantilla. Los cambios se guardan al instante.</p><p>Los <b>PQR nuevos</b> nacerán con 4 subcarpetas. Los expedientes ya creados <b>no cambian</b>.</p><div class="step-note">Los modelos de folders de fábrica los mantiene A&amp;D desde Super Admin. Al actualizarlos no se pisa lo que la copropiedad editó.</div>', s:() => bandeja({ over:cfgModal({ tab:'modulos', plantilla:[{ n:'Soportes del solicitante', rv:'rw' }, { n:'Respuestas y oficios', rv:'ro' }, { n:'Anexos internos', rv:'int' }, { n:'Fotos del sitio', rv:'rw', added:true, id:'pl-nueva' }] }) }), hl:'pl-nueva', tip:'Aplica a los PQR nuevos.' }
+  ]
+},
+{
+  id:'permisos', t:'Permisos del equipo por carpeta', roles:['Administrador'],
+  obj:'Restringir la carpeta Financieros: el personal operativo no la ve y la contadora puede editarla.',
+  learn:['Sin reglas, cada quien usa su permiso de Documentos de Roles y permisos.','Las reglas se ponen por rol y, como excepción, por usuario; la del usuario gana.','Las subcarpetas heredan las reglas del folder superior.','El Administrador siempre puede todo.'],
+  steps:[
+    { t:'Clic derecho → “Permisos…”', d:'<p>Sobre la tarjeta <b>Financieros</b>, clic derecho y elige <b>Permisos…</b></p>', s:() => bandeja({ ctx:[640, 250] }), hl:'ctx-permisos', tip:'Clic en <b>Permisos…</b>' },
+    { t:'Cómo funciona', d:'<p>La pestaña <b>Equipo interno</b> define qué puede hacer el personal de la copropiedad en este folder.</p><p>Si no hay reglas, cada quien usa su permiso de <b>Documentos</b> de la matriz de roles.</p>', s:() => bandeja({ over:permModal({ folder:'Financieros' }) }), hl:'perm-nota', tip:'Sin reglas = permiso del rol.' },
+    { t:'Bloquea a un rol', d:'<p>En <b>Agregar rol o usuario</b> elige el rol <b>Personal operativo</b>, nivel <b>Sin acceso</b>, y pulsa <b>Agregar</b>. Ese rol dejará de ver el folder y todo su contenido.</p>', s:() => bandeja({ over:permModal({ folder:'Financieros', addWho:'Personal operativo (rol)', addLv:'Sin acceso' }) }), hl:'perm-agregar', tip:'Clic en <b>Agregar</b>.' },
+    { t:'Da una excepción a un usuario', d:'<p>Ahora agrega a la usuaria <b>Laura Méndez</b> con nivel <b>Editar</b>: podrá subir, renombrar, archivar y editar metadatos aunque su rol tenga menos.</p><p>La regla de un <b>usuario</b> gana sobre la de su <b>rol</b>.</p>', s:() => bandeja({ over:permModal({ folder:'Financieros', reglas:[{ k:'rol', w:'Personal operativo', lv:'Sin acceso' }], addWho:'Laura Méndez (usuario)', addLv:'Editar' }) }), hl:'perm-agregar', tip:'Clic en <b>Agregar</b>.' },
+    { t:'Guarda', d:'<p>Revisa las dos reglas y pulsa <b>Guardar</b>.</p>', s:() => bandeja({ over:permModal({ folder:'Financieros', reglas:[{ k:'rol', w:'Personal operativo', lv:'Sin acceso' }, { k:'usuario', w:'Laura Méndez', lv:'Editar', id:'regla-laura' }] }) }), hl:'perm-guardar', tip:'Clic en <b>Guardar</b>.' },
+    { t:'El folder muestra su escudo', d:'<p>La tarjeta de Financieros muestra el <b>escudo</b>: tiene permisos propios.</p>', s:() => bandeja({ shield:['fin'], toast:'Permisos guardados' }), hl:'card-fin', tip:'Escudo = permisos propios.' },
+    { t:'Las subcarpetas heredan', d:'<p>Al abrir Permisos de una subcarpeta (por ejemplo <b>Estados financieros</b>) las reglas aparecen como <b>Heredadas · de Financieros</b>. Solo se agrega una regla propia si esa subcarpeta debe ser distinta.</p>', s:() => bandeja({ shield:['fin'], over:permModal({ folder:'Estados financieros', heredadas:[{ k:'rol', w:'Personal operativo', lv:'Sin acceso', de:'Financieros' }, { k:'usuario', w:'Laura Méndez', lv:'Editar', de:'Financieros' }] }) }), hl:'perm-heredadas', tip:'Reglas heredadas del folder superior.' },
+    { t:'El permiso del solicitante', d:'<p>En las carpetas de un expediente, la pestaña <b>Solicitante</b> define qué puede hacer quien radicó el registro: <b>Ve y sube</b>, <b>Solo lee</b> o <b>Interna</b>. Es el mismo permiso de la plantilla del módulo.</p>', s:() => bandeja({ over:permModal({ folder:'Respuestas y oficios · PQRSD-2026-0142', tab:'sol', solRv:'ro' }) }), hl:'perm-tab-sol', tip:'Permiso de quien radicó el registro.' }
+  ]
+},
+{
+  id:'ia', t:'Preguntarle a la IA por los documentos', roles:['Administrador','Equipo administrativo'],
+  obj:'Usar el chat del explorador para saber qué falta en un folder y encontrar datos dentro de los archivos.',
+  learn:['El chat responde con lo que hay en el folder abierto y sus subcarpetas.','Las respuestas rápidas resumen, listan faltantes o extraen fechas.','Los metadatos bien llenos mejoran las respuestas.'],
+  steps:[
+    { t:'Muestra el chat', d:'<p>Dentro del explorador, clic en <b>Mostrar chat</b>. Se abre una tercera columna a la derecha.</p>', s:() => bandeja({ over:actasExplorer({ sel:'actas', selName:'Actas y gobierno', docs:[] , vacio:'Elige una subcarpeta para ver sus documentos.' }) }), hl:'btn-chat', tip:'Clic en <b>Mostrar chat</b>.' },
+    { t:'Pregunta qué falta', d:'<p>Usa la respuesta rápida <b>Qué documentos faltan</b>.</p>', s:() => bandeja({ over:actasExplorer({ sel:'actas', selName:'Actas y gobierno', docs:[], vacio:'Elige una subcarpeta para ver sus documentos.', chat:true }) }), hl:'chip-faltan', tip:'Clic en <b>Qué documentos faltan</b>.' },
+    { t:'Lee la respuesta', d:'<p>El asistente revisa las casillas obligatorias del folder y sus subfolders y te dice cuáles no tienen archivo.</p>', s:() => bandeja({ over:actasExplorer({ sel:'actas', selName:'Actas y gobierno', docs:[], vacio:'Elige una subcarpeta para ver sus documentos.', chat:true, msgs:[{ a:1, t:'Hola. Puedo responder sobre los documentos de este folder: resumir, decir qué falta o buscar datos dentro de los archivos.' }, { t:'Qué documentos faltan' }, { a:1, id:'resp-ia', t:'En <b>Actas y gobierno</b> faltan 4 documentos obligatorios:<ul><li>Poderes de representación (Actas de asamblea)</li><li>Acta firmada (Asamblea Ordinaria 2026)</li><li>Acta de consejo de noviembre (Actas de consejo)</li><li>Convocatoria 2026 (Convocatorias)</li></ul>' }] }) }), hl:'resp-ia', tip:'Lista de obligatorios sin archivo.' },
+    { t:'Haz una pregunta libre', d:'<p>Escribe la pregunta con tus palabras, por ejemplo: <b>¿Cuál fue el quórum de la asamblea ordinaria 2025?</b></p>', s:() => bandeja({ over:actasExplorer({ sel:'actas', selName:'Actas y gobierno', docs:[], vacio:'Elige una subcarpeta para ver sus documentos.', chat:true, typing:'¿Cuál fue el quórum de la asamblea ordinaria 2025?' }) }), hl:'chat-input', tip:'Pregunta y pulsa enviar.' },
+    { t:'Respuesta con la fuente', d:'<p>El asistente responde con el dato y el documento de donde lo sacó.</p><div class="step-note">El chat solo lee los folders que el usuario puede ver. Necesita un proveedor de IA configurado en Super Admin; si no lo hay, el chat aparece deshabilitado.</div>', s:() => bandeja({ over:actasExplorer({ sel:'actas', selName:'Actas y gobierno', docs:[], vacio:'Elige una subcarpeta para ver sus documentos.', chat:true, msgs:[{ t:'¿Cuál fue el quórum de la asamblea ordinaria 2025?' }, { a:1, id:'resp-ia2', t:'El quórum fue de <b>68,4 %</b> de los coeficientes. La asamblea se realizó el <b>29/03/2025</b>.<br><span style="color:var(--muted);font-size:11px">Fuente: Acta asamblea ordinaria 2025 (v2) · Actas de asamblea</span>' }] }) }), hl:'resp-ia2', tip:'Responde citando el documento.' }
+  ]
+},
+{
+  id:'archivo', t:'Archivar, descargar y buscar en el Archivo central', roles:['Administrador','Equipo administrativo'],
+  obj:'Sacar de la vista un documento sin borrarlo, descargar un folder completo y encontrar cualquier archivo de la copropiedad.',
+  learn:['Archivar no elimina: el documento pasa a la pestaña Archivados y se puede restaurar.','El ícono ZIP descarga el folder con todos sus subfolders.','El Archivo central lista todos los archivos de todos los folders y expedientes, con filtros y descarga a Excel.','Clic en una fila abre el documento en su carpeta.'],
+  steps:[
+    { t:'Archiva un documento', d:'<p>En el explorador, clic derecho sobre un documento que ya no está vigente y elige <b>Archivar (no se elimina)</b>.</p>', s:() => bandeja({ over:actasExplorer({ sel:'cons', selName:'Actas de consejo', docs:[{ id:'c1', n:'Acta consejo octubre.pdf', t:'pdf', sz:'640 KB', by:'Admin', f:'3 nov 2026' }, { id:'c2', n:'Acta consejo septiembre.pdf', t:'pdf', sz:'580 KB', by:'Admin', f:'2 oct 2026' }, { id:'c3', n:'Acta consejo agosto.pdf', t:'pdf', sz:'602 KB', by:'Admin', f:'4 sept 2026' }], selDoc:'c1', docCtx:docCtx(120, 82, false) }) }), hl:'ctx-archivar', tip:'Clic en <b>Archivar</b>.' },
+    { t:'Encuéntralo en “Archivados”', d:'<p>El documento sale de <b>Activos</b> y pasa a la pestaña <b>Archivados</b> del mismo folder, con su historial completo. Desde ahí, clic derecho → <b>Restaurar documento</b> lo devuelve.</p>', s:() => bandeja({ over:actasExplorer({ sel:'cons', selName:'Actas de consejo', tab:'archivados', docs:[{ id:'c1', n:'Acta consejo octubre.pdf', t:'pdf', sz:'640 KB', by:'Admin', f:'1 dic 2026' }], selDoc:'c1', docCtx:docCtx(120, 82, true) }) }), hl:'ctx-restaurar', tip:'Se puede restaurar cuando quieras.' },
+    { t:'Descarga el folder completo', d:'<p>El ícono <b>ZIP</b>, arriba del listado, descarga el folder abierto con todos sus subfolders y documentos, respetando la estructura.</p>', s:() => bandeja({ over:actasExplorer({ sel:'actas', selName:'Actas y gobierno', docs:[], vacio:'Elige una subcarpeta para ver sus documentos.' }) }), hl:'btn-zip', tip:'Descargar el folder en un ZIP.' },
+    { t:'Ve al Archivo central', d:'<p>Cierra el explorador y, en la bandeja, abre la pestaña <b>Archivo central</b>.</p>', s:() => bandeja(), hl:'tab-archivo', tip:'Clic en <b>Archivo central</b>.' },
+    { t:'Todo en una sola tabla', d:'<p>El Archivo central reúne <b>todos los archivos</b>: folders propios y expedientes de PQRSD, Tareas, Contratos y Seguros, activos y archivados. Cada fila dice su carpeta, expediente, módulo, versiones y quién lo subió.</p><p>Solo aparecen los archivos de las carpetas que tú puedes ver.</p>', s:() => bandeja({ tab:'archivo' }), hl:'ac-buscar', tip:'Busca por documento, carpeta o radicado.' },
+    { t:'Busca', d:'<p>Escribe <b>acta</b>: la tabla se filtra mientras escribes.</p>', s:() => bandeja({ tab:'archivo', q:'acta' }), hl:'ac-agrupar', tip:'Ahora agrupa los resultados.' },
+    { t:'Agrupa por módulo', d:'<p>Con <b>Agrupar</b> eliges el campo, por ejemplo <b>Módulo</b>, y ves los archivos por grupo con su contador.</p>', s:() => bandeja({ tab:'archivo', agrMenu:true }), hl:'agr-modulo', tip:'Agrupar por <b>Módulo</b>.' },
+    { t:'Descarga el listado', d:'<p><b>Descargar</b> exporta lo que ves (con filtros y agrupación) a <b>Excel o CSV</b>, útil para inventarios y auditorías.</p>', s:() => bandeja({ tab:'archivo', agr:'Módulo' }), hl:'ac-descargar', tip:'Excel o CSV.' },
+    { t:'Abre un documento desde la tabla', d:'<p>Clic en una fila abre el explorador <b>en la carpeta del documento</b> con el archivo ya en el visor. Si estaba archivado, entra por la pestaña Archivados.</p>', s:() => bandeja({ tab:'archivo', selRow:4 }), hl:'ac-row-4', tip:'Clic en la fila.' },
+    { t:'El documento, en su lugar', d:'<p>Llegas directo al contrato firmado dentro de su expediente, listo para verlo o descargarlo.</p>', s:() => bandeja({ tab:'archivo', over:explorer({ title:'Expediente CT-2026-018', sub:'Aseo Total SAS', rad:'CT-2026-018', tree:[{ id:'r', n:'CT-2026-018 · Aseo Total SAS', kids:[{ id:'cf', n:'Contrato firmado', rv:'ro', ct:1 }, { id:'pg', n:'Pólizas y garantías', rv:'rw', ct:0 }, { id:'ac', n:'Actas de inicio, entrega y liquidación', rv:'ro', ct:0 }, { id:'fp', n:'Facturas y pagos', rv:'rw', ct:0 }] }], sel:'cf', selName:'Contrato firmado', docs:[{ id:'cf1', n:'Contrato firmado CT-2026-018.pdf', t:'pdf', sz:'3,4 MB', by:'Admin', f:'13 nov 2026' }], selDoc:'cf1' }) + visor({ name:'Contrato firmado CT-2026-018', folder:'Contrato firmado', paperT:'CONTRATO DE PRESTACIÓN DE SERVICIOS DE ASEO', paperS:'Conjunto Altos del Bosque – Aseo Total SAS', meta:[['Número','CT-2026-018'],['Proveedor','Aseo Total SAS'],['Inicio','1 ene 2026'],['Fin','31 dic 2026']] }) }), hl:'lista-versiones', tip:'Abierto desde el Archivo central.' }
+  ]
+}
+];
+
+/* ================================================================
+   MOTOR DEL SIMULADOR
+   ================================================================ */
+const STAGE_W = 1200, STAGE_H = 740;
+let cur = null;      // indice del escenario
+let idx = 0;         // indice del paso
+let scale = 1;
+const done = new Set(JSON.parse(safeGet('propia_manual_exp_done') || '[]'));
+
+function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function setHash(h) { try { history.replaceState(null, '', h || location.href.split('#')[0]); } catch (e) {} }
+
+const $g = document.getElementById('gbody');
+const $n = document.getElementById('gnav');
+const $v = document.getElementById('viewer');
+
+function home() {
+  cur = null; idx = 0;
+  setHash('');
+  $g.innerHTML = `<div class="g-sc-num">Escenarios</div><p class="g-sc-obj" style="margin-top:4px">Elige un caso de uso. Cada uno se recorre paso a paso.</p>
+    <ul class="sc-list">${SC.map((s, i) => `<li><button class="sc-item ${done.has(s.id) ? 'done' : ''}" data-sc="${i}"><span class="step-n">${done.has(s.id) ? '✓' : i + 1}</span><span><b>${s.t}</b><small>${s.steps.length} pasos · ${s.roles.join(', ')}</small></span></button></li>`).join('')}</ul>`;
+  $n.innerHTML = `<div class="g-prog">${done.size} de ${SC.length} escenarios completados<div class="g-bar"><i style="width:${done.size * 100 / SC.length}%"></i></div></div><button class="btn pri" data-sc="0">Empezar</button>`;
+  $v.innerHTML = `<div class="home">
+    <div class="g-sc-num">PROPIA · Documentos</div>
+    <h1>Manual interactivo del módulo de Expedientes</h1>
+    <p class="lead">Expedientes es el archivo digital de la copropiedad. Ordena los documentos en folders con radicado, controla qué falta, guarda versiones y crea solo un expediente por cada PQR, tarea, contrato o póliza. Este simulador muestra los casos de uso más comunes con pantallas que imitan la aplicación.</p>
+    <div class="h-how"><div><b>1. Elige un escenario</b>Cada uno es un caso real de trabajo.</div><div><b>2. Sigue los pasos</b>La columna izquierda explica qué hacer y por qué.</div><div><b>3. Avanza</b>Con <span class="kbd">Siguiente</span>, la tecla <span class="kbd">→</span> o haciendo clic en el elemento resaltado.</div></div>
+    <div class="h-grid">${SC.map((s, i) => `<button class="h-card" data-sc="${i}"><span class="g-sc-num">Escenario ${i + 1}</span><b>${s.t}</b><p>${s.obj}</p><span class="meta">${s.steps.length} pasos · ${s.roles[0]}${done.has(s.id) ? ' · <span class="ok">✓ Completado</span>' : ''}</span></button>`).join('')}</div>
+    <div class="rules"><h2>Reglas clave del módulo</h2><div class="rules-grid">
+      <div><h3>Permiso del solicitante (por subcarpeta del expediente)</h3><table>
+        <tr><td>Ve y sube</td><td>Ve los documentos y puede cargar los suyos.</td></tr>
+        <tr><td>Solo lee</td><td>Ve y descarga; no sube.</td></tr>
+        <tr><td>Interna</td><td>No ve la carpeta ni su contenido.</td></tr></table>
+        <h3 style="margin-top:14px">Qué pasa automáticamente</h3><ul>
+        <li>Cada PQR, tarea, contrato o póliza crea su expediente al usarlo.</li>
+        <li>Los adjuntos del módulo se reflejan en su expediente sin duplicarse.</li>
+        <li>Cambiar la plantilla o la raíz solo afecta a los registros nuevos.</li></ul></div>
+      <div><h3>Permisos del equipo interno (por carpeta)</h3><table>
+        <tr><td>Sin acceso</td><td>No ve el folder ni lo que contiene.</td></tr>
+        <tr><td>Ver</td><td>Navega y descarga.</td></tr>
+        <tr><td>Ver y subir</td><td>Además sube documentos y crea subcarpetas.</td></tr>
+        <tr><td>Editar</td><td>Además renombra, archiva y edita metadatos.</td></tr>
+        <tr><td>Administrar</td><td>Además elimina y cambia permisos.</td></tr></table>
+        <ul style="margin-top:8px"><li>Sin reglas: aplica el permiso de Documentos del rol.</li><li>Las reglas pasan a las subcarpetas; la de un usuario gana sobre la de su rol.</li><li>El Administrador siempre puede todo.</li></ul></div>
+    </div></div></div>`;
+}
+
+function start(i, step = 0) {
+  cur = i; idx = step;
+  render();
+}
+
+function render() {
+  const sc = SC[cur], st = sc.steps[idx], last = idx === sc.steps.length - 1;
+  setHash('#' + sc.id + '-' + (idx + 1));
+  $g.innerHTML = `<button class="g-back" data-home>${ic('chevr',13).replace('M9 6l6 6-6 6', 'M15 6l-6 6 6 6')} Todos los escenarios</button>
+    <div class="g-sc-num">Escenario ${cur + 1} de ${SC.length}</div><div class="g-sc-t">${sc.t}</div><p class="g-sc-obj">${sc.obj}</p>
+    <div class="g-roles">${sc.roles.map(r => `<span class="g-role">${r}</span>`).join('')}</div>
+    <ol class="steps">${sc.steps.map((s, i) => `<li class="step ${i === idx ? 'cur' : ''} ${i < idx ? 'done' : ''}"><button class="step-h" data-step="${i}"><span class="step-n">${i < idx ? '✓' : i + 1}</span><span class="step-t">${s.t}</span></button>
+      <div class="step-d">${s.d}${i === idx && s.hl ? `<div class="step-do">${ic('chevr',14)}<span>${s.tip.replace(/<[^>]+>/g, '')}</span></div>` : ''}</div></li>`).join('')}</ol>`;
+  $n.innerHTML = `<button class="btn" data-prev ${idx === 0 ? 'disabled' : ''}>Anterior</button><div class="g-prog">Paso ${idx + 1} de ${sc.steps.length}<div class="g-bar"><i style="width:${(idx + 1) * 100 / sc.steps.length}%"></i></div></div><button class="btn pri" data-next>${last ? 'Terminar' : 'Siguiente'}</button>`;
+  $v.innerHTML = `<div class="v-top"><div class="v-title">${idx + 1}. ${st.t}</div><div class="v-hint"><span class="kbd">←</span> <span class="kbd">→</span> para moverte · clic en lo resaltado para avanzar</div></div>
+    <div class="frame-wrap" id="fw"><div class="frame" id="frame"><div class="frame-bar"><i></i><i></i><i></i><span class="frame-url" id="furl">app.propia-ad.com</span></div><div class="stage-box" id="sbox"><div id="stage"></div></div></div></div>`;
+  const stage = document.getElementById('stage');
+  stage.innerHTML = st.s();
+  const app = stage.querySelector('[data-url]');
+  document.getElementById('furl').textContent = 'app.propia-ad.com' + (app ? app.dataset.url : '');
+  fit();
+  placeHighlight();
+  const curStep = $g.querySelector('.step.cur');
+  if (curStep) curStep.scrollIntoView({ block:'nearest' });
+}
+
+function fit() {
+  const fw = document.getElementById('fw');
+  const sbox = document.getElementById('sbox');
+  const stage = document.getElementById('stage');
+  if (!fw || !stage) return;
+  const narrow = window.innerWidth <= 980;
+  const availW = fw.clientWidth;
+  const availH = narrow ? Infinity : Math.max(260, fw.clientHeight - 30);
+  scale = Math.min(availW / STAGE_W, availH / STAGE_H, 1.15);
+  stage.style.transform = `scale(${scale})`;
+  sbox.style.width = STAGE_W * scale + 'px';
+  sbox.style.height = STAGE_H * scale + 'px';
+  document.getElementById('frame').style.width = STAGE_W * scale + 'px';
+}
+
+function placeHighlight() {
+  const stage = document.getElementById('stage');
+  if (!stage) return;
+  stage.querySelectorAll('.hl-ring,.hl-tip').forEach(e => e.remove());
+  const st = SC[cur].steps[idx];
+  if (!st.hl) return;
+  const el = stage.querySelector(`[data-id="${st.hl}"]`);
+  if (!el) return;
+  const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const x = (r.left - s.left) / scale, y = (r.top - s.top) / scale, w = r.width / scale, h = r.height / scale;
+  const pad = 5;
+  const ring = document.createElement('div');
+  ring.className = 'hl-ring';
+  Object.assign(ring.style, { left:(x - pad) + 'px', top:(y - pad) + 'px', width:(w + pad * 2) + 'px', height:(h + pad * 2) + 'px' });
+  stage.appendChild(ring);
+  const tip = document.createElement('div');
+  tip.className = 'hl-tip';
+  tip.innerHTML = st.tip;
+  stage.appendChild(tip);
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  let tx = x + w / 2 - tw / 2, ty = y + h + pad + 12;
+  if (ty + th > STAGE_H - 8) ty = y - pad - 12 - th;
+  if (ty < 8) { ty = Math.min(STAGE_H - th - 8, y + 8); tx = x + w + 16; if (tx + tw > STAGE_W - 8) tx = x - tw - 16; }
+  tx = Math.max(8, Math.min(STAGE_W - tw - 8, tx));
+  tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
+}
+
+function next() {
+  const sc = SC[cur];
+  if (idx < sc.steps.length - 1) { idx++; render(); return; }
+  done.add(sc.id); safeSet('propia_manual_exp_done', JSON.stringify([...done]));
+  const stage = document.getElementById('stage');
+  const nxt = cur < SC.length - 1 ? SC[cur + 1] : null;
+  const ov = document.createElement('div');
+  ov.className = 'done-ov';
+  ov.innerHTML = `<div class="done-card"><div class="done-ic">${ic('check',26)}</div><h3>Escenario completado</h3><div style="color:var(--sec)">${sc.t}</div>
+    <b style="display:block;margin-top:14px;color:var(--ink)">Lo que aprendiste</b><ul>${sc.learn.map(l => `<li>${l}</li>`).join('')}</ul>
+    <div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end"><button class="btn" data-home>Ver todos</button>${nxt ? `<button class="btn pri" data-sc="${cur + 1}">Siguiente escenario: ${nxt.t}</button>` : '<button class="btn pri" data-home>Terminar</button>'}</div></div>`;
+  stage.appendChild(ov);
+  $n.querySelector('[data-next]').textContent = nxt ? 'Siguiente escenario' : 'Terminar';
+  $n.querySelector('[data-next]').setAttribute('data-sc', nxt ? cur + 1 : '');
+  if (!nxt) $n.querySelector('[data-next]').setAttribute('data-home', '');
+  $n.querySelector('[data-next]').removeAttribute('data-next');
+}
+function prev() { if (idx > 0) { idx--; render(); } }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-sc],[data-home],[data-next],[data-prev],[data-step]');
+  if (t) {
+    if (t.hasAttribute('data-home')) return home();
+    if (t.hasAttribute('data-sc') && t.dataset.sc !== '') return start(+t.dataset.sc);
+    if (t.hasAttribute('data-next')) return next();
+    if (t.hasAttribute('data-prev')) return prev();
+    if (t.hasAttribute('data-step')) { idx = +t.dataset.step; return render(); }
+  }
+  if (cur === null) return;
+  const stage = document.getElementById('stage');
+  if (!stage || !stage.contains(e.target) || e.target.closest('.done-ov')) return;
+  const st = SC[cur].steps[idx];
+  if (st.hl && e.target.closest(`[data-id="${st.hl}"]`)) return next();
+  const tip = stage.querySelector('.hl-tip');
+  if (tip) { tip.classList.remove('shake'); void tip.offsetWidth; tip.classList.add('shake'); }
+});
+document.addEventListener('keydown', e => {
+  if (cur === null) return;
+  if (e.key === 'ArrowRight') { const b = $n.querySelector('.btn.pri'); if (b) b.click(); }
+  else if (e.key === 'ArrowLeft') prev();
+  else if (e.key === 'Escape') home();
+});
+let rz;
+window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (cur !== null) { fit(); placeHighlight(); } }, 80); });
+
+/* enlace directo: #pqr-3 */
+(function boot() {
+  const m = location.hash.match(/^#([a-z]+)-(\d+)$/);
+  const i = m ? SC.findIndex(s => s.id === m[1]) : -1;
+  if (i >= 0) start(i, Math.min(SC[i].steps.length - 1, Math.max(0, +m[2] - 1)));
+  else home();
+})();
+</script>
+</body>
+</html>
