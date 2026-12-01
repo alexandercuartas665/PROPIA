@@ -227,6 +227,100 @@
                 <div class="gpq-desc">@_detalle.Descripcion</div>
             </div>
 
+            @* Comite de Convivencia (Ley 675 Art. 58): solo denuncias. Escalar + registrar la sesion. Antes solo
+               existia en la ficha vieja /pqrsd/{id}. Usa los mismos endpoints (POST {id}/comite, PUT comite/{sesion}/registrar). *@
+            @if (_detalle.Tipo == TipoPqrsd.Denuncia && (_detalle.Comite is not null || !_detalle.Archivado))
+            {
+                var cm = _detalle.Comite;
+                <div class="gpq-card" data-comite>
+                    <div class="gpq-card-eyebrow">COMITÉ DE CONVIVENCIA</div>
+                    @if (cm is null)
+                    {
+                        <div class="gpq-prorroga-hint" style="margin-top:0">El Comité es mediador: no impone sanciones (Ley 675, Art. 58). Si no hay acuerdo, la denuncia queda en Vía interna agotada.</div>
+                        @if (!_comiteAbierto)
+                        {
+                            <button class="gpq-btn-brand gpq-btn-sm" type="button" style="margin-top:8px" @onclick="() => _comiteAbierto = true">Escalar a Comité</button>
+                        }
+                        else
+                        {
+                            <div class="gpq-comite-grid">
+                                <div>
+                                    <label class="gpq-mini-lbl">Modalidad</label>
+                                    <select class="gpq-input" @bind="_comiteModalidad">
+                                        <option value="@ModalidadComite.Presencial">Presencial</option>
+                                        <option value="@ModalidadComite.Virtual">Virtual</option>
+                                        <option value="@ModalidadComite.Mixta">Mixta</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="gpq-mini-lbl">Fecha de la sesión (opcional)</label>
+                                    <input class="gpq-input" type="datetime-local" @bind="_comiteFecha" />
+                                </div>
+                            </div>
+                            <label class="gpq-mini-lbl" style="margin-top:8px">Enlace de la reunión (opcional)</label>
+                            <input class="gpq-input" @bind="_comiteEnlace" @bind:event="oninput" placeholder="https://meet.google.com/..." />
+                            <label class="gpq-mini-lbl" style="margin-top:8px">Miembros del comité *</label>
+                            <SelectorPersona Jwt="@Jwt" @bind-Seleccionada="_comiteBusca" @bind-Seleccionada:after="AgregarMiembroComite" Placeholder="Buscar persona del directorio..." />
+                            @if (_comiteMiembros.Count > 0)
+                            {
+                                <div class="gpq-comite-chips">
+                                    @foreach (var mb in _comiteMiembros.ToList())
+                                    {
+                                        <span class="gpq-comite-chip">@mb.NombreCompleto <button type="button" title="Quitar" @onclick="() => _comiteMiembros.Remove(mb)">×</button></span>
+                                    }
+                                </div>
+                            }
+                            <div class="gpq-prorroga-foot">
+                                <button class="gpq-btn-ghost gpq-btn-sm" type="button" @onclick="CancelarComite">Cancelar</button>
+                                <button class="gpq-btn-brand gpq-btn-sm" type="button" @onclick="EscalarComiteAsync" disabled="@(_busy || _comiteMiembros.Count == 0)">Escalar</button>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="gpq-plazo-row"><span>Modalidad</span><strong>@cm.Modalidad</strong></div>
+                        <div class="gpq-plazo-row"><span>Sesión</span><strong>@(cm.FechaSesion is { } fs ? fs.ToOffset(TimeSpan.FromHours(-5)).ToString("dd MMM yyyy HH:mm") : "Por programar")</strong></div>
+                        @if (!string.IsNullOrWhiteSpace(cm.EnlaceReunion))
+                        {
+                            <div class="gpq-plazo-row"><span>Enlace</span><a href="@cm.EnlaceReunion" target="_blank" rel="noopener">Abrir reunión</a></div>
+                        }
+                        <div class="gpq-plazo-row"><span>Miembros</span><strong>@string.Join(", ", cm.Miembros.Select(m => m.Nombre))</strong></div>
+                        @if (cm.Resultado is { } res)
+                        {
+                            <div class="gpq-plazo-row"><span>Resultado</span><strong>@(res == ResultadoComite.Acuerdo ? "Acuerdo" : "Sin acuerdo")</strong></div>
+                            @if (!string.IsNullOrWhiteSpace(cm.ActaFinal)) { <div class="gpq-desc" style="margin-top:6px">@cm.ActaFinal</div> }
+                        }
+                        else if (!_sesionAbierta)
+                        {
+                            <button class="gpq-btn-brand gpq-btn-sm" type="button" style="margin-top:8px" @onclick="AbrirRegistroSesion">Registrar sesión</button>
+                        }
+                        else
+                        {
+                            <div class="gpq-comite-grid">
+                                <div>
+                                    <label class="gpq-mini-lbl">Fecha de la sesión *</label>
+                                    <input class="gpq-input" type="datetime-local" @bind="_sesionFecha" />
+                                </div>
+                                <div>
+                                    <label class="gpq-mini-lbl">Resultado *</label>
+                                    <select class="gpq-input" @bind="_sesionResultado">
+                                        <option value="@ResultadoComite.Acuerdo">Acuerdo</option>
+                                        <option value="@ResultadoComite.SinAcuerdo">Sin acuerdo</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <label class="gpq-mini-lbl" style="margin-top:8px">Acta de la sesión</label>
+                            <textarea data-dictado data-dictado-contexto="Acta de la sesion del Comite de Convivencia sobre una denuncia" class="gpq-input" rows="3" @bind="_sesionActa" @bind:event="oninput" placeholder="Asistentes, hechos expuestos y compromisos."></textarea>
+                            <div class="gpq-prorroga-hint">@(_sesionResultado == ResultadoComite.SinAcuerdo ? "Sin acuerdo: la denuncia pasa a Vía interna agotada." : "Con acuerdo: luego cierra la denuncia con su respuesta definitiva.")</div>
+                            <div class="gpq-prorroga-foot">
+                                <button class="gpq-btn-ghost gpq-btn-sm" type="button" @onclick="() => _sesionAbierta = false">Cancelar</button>
+                                <button class="gpq-btn-brand gpq-btn-sm" type="button" @onclick="RegistrarSesionAsync" disabled="@(_busy || _sesionFecha is null)">Registrar</button>
+                            </div>
+                        }
+                    }
+                </div>
+            }
+
             @* Datos de recepcion (bitacora legal): editables. Se guardan con "Guardar cambios" (abajo). *@
             <div class="gpq-card">
                 <div class="gpq-card-eyebrow">DATOS DE RECEPCIÓN</div>
@@ -687,7 +781,7 @@
                         <button class="gpq-btn-brand" type="button" @onclick="NuevaRespuesta">+ Nueva respuesta</button>
                     </div>
                 </div>
-                <div class="gpq-mini-hint">Redacta con un editor enriquecido; al guardar queda como tarjeta con su trazabilidad (autor y fecha) y puedes adjuntarle archivos. El envio al solicitante se trabajara despues.</div>
+                <div class="gpq-mini-hint">Redacta con un editor enriquecido; al guardar queda como tarjeta con su trazabilidad (autor y fecha) y puedes adjuntarle archivos. Desde la respuesta guardada se genera el PDF y se envía al solicitante por correo o WhatsApp.</div>
 
                 @if (!_verArchivados)
                 {
@@ -1786,6 +1880,68 @@
             ShowMsg("Error: " + await resp.Content.ReadAsStringAsync(), true);
         }
         _busy = false;
+    }
+
+    // ===== Comite de Convivencia (solo Denuncia; Ley 675 Art. 58) =====
+    // Las fechas se capturan en hora de Colombia (UTC-5), igual que el resto de la ficha.
+    private static readonly TimeSpan HoraColombia = TimeSpan.FromHours(-5);
+    // La fecha del input (datetime-local) se lee como hora de Colombia; Kind debe ser Unspecified para el offset.
+    private static DateTimeOffset EnHoraColombia(DateTime d) => new(DateTime.SpecifyKind(d, DateTimeKind.Unspecified), HoraColombia);
+    private bool _comiteAbierto;
+    private ModalidadComite _comiteModalidad = ModalidadComite.Virtual;
+    private DateTime? _comiteFecha;
+    private string? _comiteEnlace;
+    private readonly List<PersonaCandidatoDto> _comiteMiembros = new();
+    private PersonaCandidatoDto? _comiteBusca;
+    private bool _sesionAbierta;
+    private DateTime? _sesionFecha;
+    private ResultadoComite _sesionResultado = ResultadoComite.Acuerdo;
+    private string? _sesionActa;
+
+    private void AgregarMiembroComite()
+    {
+        if (_comiteBusca is { } p && _comiteMiembros.All(x => x.PersonaId != p.PersonaId)) _comiteMiembros.Add(p);
+        _comiteBusca = null;
+    }
+
+    private void CancelarComite()
+    {
+        _comiteAbierto = false; _comiteMiembros.Clear(); _comiteFecha = null; _comiteEnlace = null;
+    }
+
+    private async Task EscalarComiteAsync()
+    {
+        if (_comiteMiembros.Count == 0) return;
+        _busy = true;
+        DateTimeOffset? fecha = _comiteFecha is DateTime f ? EnHoraColombia(f) : null;
+        var req = new EscalarAComiteRequest(fecha, _comiteModalidad,
+            string.IsNullOrWhiteSpace(_comiteEnlace) ? null : _comiteEnlace.Trim(),
+            _comiteMiembros.Select(m => m.PersonaId).ToList());
+        var resp = await Auth().PostAsJsonAsync($"/api/pqrsd/{ExpedienteId}/comite", req);
+        if (resp.IsSuccessStatusCode) CancelarComite();
+        await TrasAccion(resp, "Denuncia escalada al Comit\u00e9 de Convivencia.");
+    }
+
+    private void AbrirRegistroSesion()
+    {
+        _sesionAbierta = true;
+        _sesionFecha = DateTime.SpecifyKind(
+            _detalle?.Comite?.FechaSesion?.ToOffset(HoraColombia).DateTime ?? DateTime.UtcNow.Add(HoraColombia), DateTimeKind.Unspecified);
+        _sesionResultado = ResultadoComite.Acuerdo;
+        _sesionActa = null;
+    }
+
+    private async Task RegistrarSesionAsync()
+    {
+        if (_detalle?.Comite is not { } cm || _sesionFecha is not DateTime f) return;
+        _busy = true;
+        var req = new RegistrarSesionComiteRequest(EnHoraColombia(f),
+            string.IsNullOrWhiteSpace(_sesionActa) ? null : _sesionActa.Trim(), _sesionResultado);
+        var resp = await Auth().PutAsJsonAsync($"/api/pqrsd/comite/{cm.Id}/registrar", req);
+        if (resp.IsSuccessStatusCode) _sesionAbierta = false;
+        await TrasAccion(resp, _sesionResultado == ResultadoComite.SinAcuerdo
+            ? "Sesi\u00f3n registrada: sin acuerdo, la denuncia qued\u00f3 en V\u00eda interna agotada."
+            : "Sesi\u00f3n registrada: acuerdo alcanzado. Cierra la denuncia con su respuesta definitiva.");
     }
 
     private async Task TrasAccion(HttpResponseMessage resp, string okMsg)

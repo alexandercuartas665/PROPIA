@@ -96,7 +96,8 @@ public sealed class PqrsdAgenteTools
         var req = new RadicarPqrsdRequest(
             Tipo: tipoDto.Legal, CategoriaId: catDto.Id, Descripcion: desc,
             IdentidadReservada: false, Adjuntos: null, UnidadPrivadaId: unidadId,
-            RadicadorPersonaId: persona.EntidadId, Campos: null, TipoId: tipoDto.Id);
+            RadicadorPersonaId: persona.EntidadId, Campos: null, TipoId: tipoDto.Id,
+            MedioRecepcion: MedioRecepcionPqrsd.WhatsApp);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try

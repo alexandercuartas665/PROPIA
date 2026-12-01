@@ -188,8 +188,9 @@ public class PqrsdFlowTests : IAsyncLifetime
     {
         var tenantId = await SeedTenantAsync("PQRSD Comite");
         var pid = await SeedPersonaAsync(tenantId);
-        var miembro1 = await SeedExtraPersonaAsync("Miembro Comite 1");
-        var miembro2 = await SeedExtraPersonaAsync("Miembro Comite 2");
+        // Los miembros del Comite deben ser de la copropiedad (personas es global): vinculo de directorio.
+        var miembro1 = await SeedExtraPersonaAsync("Miembro Comite 1", tenantId);
+        var miembro2 = await SeedExtraPersonaAsync("Miembro Comite 2", tenantId);
         var (svc, _, _) = Build(tenantId);
         var cats = await svc.ListarCategoriasAsync(CancellationToken.None);
 
@@ -325,7 +326,7 @@ public class PqrsdFlowTests : IAsyncLifetime
         return p.Id;
     }
 
-    private async Task<Guid> SeedExtraPersonaAsync(string nombres)
+    private async Task<Guid> SeedExtraPersonaAsync(string nombres, Guid? vincularATenant = null)
     {
         var opts = new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options;
         await using var ctx = new PropiaDbContext(opts, new TenantContext());
@@ -339,6 +340,14 @@ public class PqrsdFlowTests : IAsyncLifetime
             PerfilIncompleto = false
         };
         ctx.Personas.Add(p);
+        if (vincularATenant is Guid tid)
+            ctx.DirectorioVinculos.Add(new DirectorioVinculo
+            {
+                TenantId = tid,
+                EntidadTipo = EntidadDirectorio.Persona,
+                EntidadId = p.Id,
+                FechaDesde = DateOnly.FromDateTime(DateTime.UtcNow)
+            });
         await ctx.SaveChangesAsync();
         return p.Id;
     }
@@ -356,6 +365,7 @@ public class PqrsdFlowTests : IAsyncLifetime
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM pqrsd_expedientes WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM pqrsd_configuracion_plazos WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM pqrsd_categorias WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM directorio_vinculos WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM personas WHERE id = {_personaTestId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM tenants WHERE id = {tenantId}");
     }

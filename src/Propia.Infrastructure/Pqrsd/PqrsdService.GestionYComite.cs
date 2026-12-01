@@ -378,17 +378,26 @@ public partial class PqrsdService
         if (req.PersonaIds is null || req.PersonaIds.Count == 0)
             throw new InvalidOperationException("Debes seleccionar al menos un miembro del Comite.");
 
-        // Validar que las personas existan
-        var personasValidas = await _db.Personas.AsNoTracking()
-            .Where(p => req.PersonaIds.Contains(p.Id))
+        // Validar que las personas existan Y pertenezcan a esta copropiedad (personas es global): vinculo de
+        // directorio, unidad o usuario del tenant. Las tres tablas son TenantEntity (filtro + RLS del tenant actual).
+        var pedidas = req.PersonaIds.Distinct().ToList();
+        var existentes = await _db.Personas.AsNoTracking()
+            .Where(p => pedidas.Contains(p.Id))
             .Select(p => p.Id).ToListAsync(ct);
-        if (personasValidas.Count != req.PersonaIds.Count)
-            throw new InvalidOperationException("Una o mas personas seleccionadas no existen.");
+        var delTenant = (await _db.DirectorioVinculos.AsNoTracking()
+                .Where(v => v.EntidadTipo == EntidadDirectorio.Persona && pedidas.Contains(v.EntidadId)).Select(v => v.EntidadId).ToListAsync(ct))
+            .Concat(await _db.UnidadPersonas.AsNoTracking().Where(u => u.PersonaId != null && pedidas.Contains(u.PersonaId.Value)).Select(u => u.PersonaId!.Value).ToListAsync(ct))
+            .Concat(await _db.UsuariosTenant.AsNoTracking().Where(u => pedidas.Contains(u.PersonaId)).Select(u => u.PersonaId).ToListAsync(ct))
+            .ToHashSet();
+        var personasValidas = existentes.Where(delTenant.Contains).ToList();
+        if (personasValidas.Count != pedidas.Count)
+            throw new InvalidOperationException("Una o mas personas seleccionadas no existen o no pertenecen a esta copropiedad.");
 
         var sesion = new PqrsdComiteSesion
         {
             ExpedienteId = expedienteId,
-            FechaSesion = req.FechaPropuestaSesion,
+            // Npgsql solo escribe timestamptz en UTC: normalizar (el cliente puede mandar hora de Colombia, -05:00).
+            FechaSesion = req.FechaPropuestaSesion?.ToUniversalTime(),
             Modalidad = req.Modalidad,
             EnlaceReunion = req.EnlaceReunion,
             ActivadaPorUsuarioId = GetUsuarioActualId()
@@ -434,7 +443,7 @@ public partial class PqrsdService
         if (s.Resultado != null)
             throw new InvalidOperationException("La sesion ya fue cerrada con resultado registrado.");
 
-        s.FechaSesion = req.FechaSesion;
+        s.FechaSesion = req.FechaSesion.ToUniversalTime();
         s.ActaFinal = req.Acta;
         s.Resultado = req.Resultado;
         s.UpdatedAt = DateTimeOffset.UtcNow;

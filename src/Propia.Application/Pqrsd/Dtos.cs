@@ -160,9 +160,10 @@ public record PqrsdTipoDto(
     Guid Id, string Nombre, int DiasHabiles, int DiasInconformidad,
     NivelUrgenciaPqrsd NivelUrgencia, TipoPqrsd Legal, bool EsBase, bool Activo, int Orden, string? Color = null);
 
+/// <summary>Activo: null = no cambia (PUT es MERGE); true reactiva un tipo desactivado.</summary>
 public record GuardarTipoPqrsdRequest(
     string Nombre, int DiasHabiles, int DiasInconformidad, NivelUrgenciaPqrsd NivelUrgencia, TipoPqrsd Legal,
-    string? Color = null);
+    string? Color = null, bool? Activo = null);
 
 // ===================== Formulario publico (radicacion externa, sin login) =====================
 
@@ -192,7 +193,8 @@ public record PqrsdFormularioPublicoConfigDto(
     /// <summary>Campos fijos ocultos guardados en el JSON (apellidos, tipoDoc).</summary>
     IReadOnlyList<string>? CamposOcultos = null);
 
-public record PqrsdTipoPublicoDto(Guid Id, string Nombre, int DiasHabiles);
+/// <summary>PermiteReserva: el tipo tiene conducta legal de Denuncia (RN-02: reserva de identidad).</summary>
+public record PqrsdTipoPublicoDto(Guid Id, string Nombre, int DiasHabiles, bool PermiteReserva = false);
 public record PqrsdCategoriaPublicaDto(Guid Id, string Nombre);
 
 /// <summary>
@@ -215,7 +217,9 @@ public record RadicarPublicoRequest(
     /// <summary>Honeypot anti-bot: los humanos nunca lo llenan (va oculto). Si trae valor, se descarta.</summary>
     string? Website = null,
     /// <summary>Valores de los campos dinamicos que se muestran en el formulario publico (campoId -> valor).</summary>
-    IReadOnlyDictionary<Guid, string?>? CamposDinamicos = null);
+    IReadOnlyDictionary<Guid, string?>? CamposDinamicos = null,
+    /// <summary>Reserva de identidad del denunciante (solo tipos con conducta Denuncia; en otros se ignora).</summary>
+    bool IdentidadReservada = false);
 
 public record RadicarPublicoResultDto(string NumeroRadicado);
 
