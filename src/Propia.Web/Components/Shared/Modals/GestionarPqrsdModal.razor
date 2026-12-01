@@ -827,51 +827,10 @@
                     }
                 </div>
 
-                @if (_expDocs is null)
-                {
-                    <div class="gpq-exp-note">@(_expError ?? "Cargando el expediente...")</div>
-                }
-                else
-                {
-                    var totD = _expDocs.Subcarpetas.Sum(x => x.Documentos);
-                    var totC = _expDocs.Subcarpetas.Sum(x => x.Cargados);
-                    <div class="gpq-exp">
-                        <div class="gpq-exp-head">
-                            <div class="gpq-exp-ic"><i class="fi fi-rr-folder-tree"></i></div>
-                            <div class="gpq-exp-tt">
-                                <div class="gpq-exp-tit">Expediente @_detalle.NumeroRadicado</div>
-                                <div class="gpq-exp-sub">Los documentos de este PQR viven en el módulo de Documentos, organizados en carpetas. Este PQR ve <strong>solo su expediente</strong>; el solicitante accede nada más a lo que cada carpeta le permite.</div>
-                            </div>
-                            <button class="gpq-btn-brand gpq-exp-open" type="button" @onclick="() => AbrirExpediente(null)">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/></svg> Abrir expediente
-                            </button>
-                        </div>
-                        <div class="gpq-exp-folders">
-                            @foreach (var sc in _expDocs.Subcarpetas)
-                            {
-                                var sid = sc.Id;
-                                var (permTxt, permCls, permIc) = sc.RolVista switch
-                                {
-                                    RolVistaFolder.Escritura => ("El solicitante ve y sube", "rw", "fi-rr-cloud-upload"),
-                                    RolVistaFolder.Lectura => ("El solicitante solo lee", "ro", "fi-rr-lock"),
-                                    _ => ("Interna \u00b7 oculta al solicitante", "int", "fi-rr-eye-crossed")
-                                };
-                                <button type="button" class="gpq-exp-folder" title="Abrir @sc.Nombre en el explorador" @onclick="() => AbrirExpediente(sid)">
-                                    <span class="gpq-exp-folder-ic"><i class="fi fi-rr-folder"></i></span>
-                                    <span class="gpq-exp-folder-tt">
-                                        <span class="gpq-exp-folder-nm">@sc.Nombre</span>
-                                        <span class="gpq-exp-folder-perm gpq-exp-perm--@permCls"><i class="fi @permIc"></i> @permTxt</span>
-                                    </span>
-                                    <span class="gpq-exp-folder-ct">@sc.Cargados<small>/@sc.Documentos</small></span>
-                                </button>
-                            }
-                        </div>
-                        <div class="gpq-exp-foot">
-                            <span class="gpq-exp-foot-n"><i class="fi fi-rr-check-circle"></i> @totC de @totD documento(s) cargado(s)</span>
-                            <span class="gpq-exp-foot-h">Clic en una carpeta para abrirla, o en &ldquo;Abrir expediente&rdquo; para ver todo.</span>
-                        </div>
-                    </div>
-                }
+                <Propia.Web.Components.Shared.Folders.ExpedienteResumen Expediente="_expDocs" Error="@_expError"
+                    Titulo="@($"Expediente {_detalle.NumeroRadicado}")" OnAbrir="AbrirExpediente">
+                    <Descripcion>Los documentos de este PQR viven en el módulo de Documentos, organizados en carpetas. Este PQR ve <strong>solo su expediente</strong>; el solicitante accede nada más a lo que cada carpeta le permite.</Descripcion>
+                </Propia.Web.Components.Shared.Folders.ExpedienteResumen>
             </div>
         }
     </div>
