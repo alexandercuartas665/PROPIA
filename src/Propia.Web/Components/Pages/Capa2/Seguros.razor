@@ -400,7 +400,7 @@
         {
             <div class="seg-tabs">
                 <button class="@(_tab == "poliza" ? "on" : "")" @onclick='() => _tab = "poliza"'>Póliza</button>
-                <button class="@(_tab == "docs" ? "on" : "")" @onclick='() => _tab = "docs"'>Documentos</button>
+                <button class="@(_tab == "docs" ? "on" : "")" @onclick="AbrirTabDocumentos">Documentos</button>
                 <button class="@(_tab == "recl" ? "on" : "")" @onclick='AbrirReclamacionesTab'>Reclamaciones <span class="seg-tab-n">@_reclamaciones.Count</span></button>
             </div>
         }
@@ -589,11 +589,13 @@
             }
             else if (_tab == "docs")
             {
-                @* Panel de documentos comun (canon PQRSD): caratula, certificados y anexos de la poliza. *@
-                <div class="seg-docpane">
-                    <DocumentosPanel Documentos="DocsItems()" Subiendo="_docsSubiendo" Fill="true" Padding="0"
-                                     EmptyHint="Sube la carátula, los certificados y los anexos de la póliza."
-                                     OnSubir="OnSubirDocumento" OnEliminar="OnEliminarDocumento" />
+                @* Expediente PROPIO de la poliza en el modulo de Documentos (Ola 4, como PQRSD, Tareas y Contratos): resumen
+                   de las subcarpetas; "Abrir expediente" monta el explorador real encima (al final de la pagina). *@
+                <div class="seg-docpane seg-docpane--exp">
+                    <Propia.Web.Components.Shared.Folders.ExpedienteResumen Expediente="ExpDeLaPoliza" Error="@_expError"
+                        Titulo="@ExpTituloPoliza(ExpDeLaPoliza)" MostrarPermisos="false" OnAbrir="AbrirExpediente">
+                        <Descripcion>Los documentos de esta póliza viven en el módulo de Documentos, organizados en carpetas: póliza y anexos, pagos de prima, reclamaciones y siniestros.</Descripcion>
+                    </Propia.Web.Components.Shared.Folders.ExpedienteResumen>
                 </div>
             }
             else if (_tab == "recl")
@@ -692,6 +694,16 @@
 <ModalHost />
 
 <SegurosEstilos />
+
+@* Explorador de Documentos acotado al expediente de la poliza, por ENCIMA de todo (.exp-detached aisla el apilamiento;
+   .xpd le da los estilos de la pagina de Documentos). *@
+@if (_expAbierto && ExpDeLaPoliza is { } expx)
+{
+    <div class="xpd exp-detached">
+        <Propia.Web.Components.Shared.Folders.ExploradorFoldersModal Jwt="@_jwt" RaizFolderId="expx.FolderId" FolderInicial="@(_expSel ?? Guid.Empty)"
+            MostrarChat="false" Titulo="@ExpTituloPoliza(expx)" Subtitulo="@expx.Nombre" Cerrado="CerrarExpediente" />
+    </div>
+}
 
 @code {
     // ===== Menu contextual de la fila (clic derecho): abrir ficha / copiar enlace (canon vista-tabla) =====
@@ -2139,7 +2151,7 @@
 
     private async Task AbrirModal(Guid? id)
     {
-        _modalError = null; _ocrMsg = null; _tab = "poliza"; _reclamaciones = new(); _comentarios = new(); _docs = new(); _nuevoComentario = ""; _cerrarId = null; _campoValores = new(); _f = new(); LimpiarDrafts();
+        _modalError = null; _ocrMsg = null; _tab = "poliza"; _reclamaciones = new(); _comentarios = new(); _expAbierto = false; _nuevoComentario = ""; _cerrarId = null; _campoValores = new(); _f = new(); LimpiarDrafts();
         if (_expedientes.Count == 0)
         {
             try { _expedientes = await Auth().GetFromJsonAsync<List<ExpedienteLite>>("/api/folders/lista") ?? new(); } catch { }
@@ -2158,7 +2170,6 @@
             // El panel de Actividad y la pestana Documentos viven ahora en la vista por defecto (Poliza),
             // asi que se cargan al abrir la ficha, no solo al entrar a su pestana.
             try { _comentarios = await Auth().GetFromJsonAsync<List<Propia.Application.Seguros.PolizaComentarioDto>>($"/api/seguros/polizas/{id}/comentarios") ?? new(); } catch { }
-            try { _docs = await Auth().GetFromJsonAsync<List<Propia.Application.Seguros.PolizaDocumentoDto>>($"/api/seguros/polizas/{id}/documentos") ?? new(); } catch { }
         }
         _modal = true;
     }
@@ -2455,39 +2466,54 @@
         return (parts[0].Substring(0, 1) + parts[^1].Substring(0, 1)).ToUpperInvariant();
     }
 
-    // ---- Documentos/adjuntos (pestana Documentos): panel comun DocumentosPanel contra los endpoints de polizas. ----
-    private List<Propia.Application.Seguros.PolizaDocumentoDto> _docs = new();
-    private bool _docsSubiendo;
+    // ---- Pestana Documentos: expediente propio de la poliza en Documentos (Ola 4). _expPolizaId = poliza a la que
+    // pertenece lo cargado (al abrir otra poliza no se muestra el expediente de la anterior). ----
+    private Propia.Application.Documentos.ExpedienteDto? _expDocs;
+    private Guid? _expPolizaId;
+    private string? _expError;
+    private bool _expAbierto;
+    private Guid? _expSel;
+    private Propia.Application.Documentos.ExpedienteDto? ExpDeLaPoliza
+        => _editId is Guid pid && _expPolizaId == pid ? _expDocs : null;
 
-    private List<DocumentosPanel.Item> DocsItems() =>
-        _docs.Select(d => new DocumentosPanel.Item(d.Id, d.Nombre, d.Url)).ToList();
+    private static string ExpTituloPoliza(Propia.Application.Documentos.ExpedienteDto? e)
+        => e is null || string.IsNullOrWhiteSpace(e.Codigo) ? "Expediente de la póliza" : $"Expediente {e.Codigo}";
 
-    private async Task OnSubirDocumento(InputFileChangeEventArgs e)
+    private async Task AbrirTabDocumentos()
     {
-        if (_editId is not { } id) return;
-        _docsSubiendo = true; _modalError = null;
-        try
-        {
-            foreach (var file in e.GetMultipleFiles(20))
-            {
-                using var content = new MultipartFormDataContent();
-                var sc = new StreamContent(file.OpenReadStream(10_000_000));
-                sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(string.IsNullOrEmpty(file.ContentType) ? "application/octet-stream" : file.ContentType);
-                content.Add(sc, "file", file.Name);
-                var resp = await Auth().PostAsync($"/api/seguros/polizas/{id}/documentos", content);
-                if (!resp.IsSuccessStatusCode) { _modalError = await MensajeErrorAsync(resp); break; }
-            }
-            _docs = await Auth().GetFromJsonAsync<List<Propia.Application.Seguros.PolizaDocumentoDto>>($"/api/seguros/polizas/{id}/documentos") ?? _docs;
-        }
-        catch (Exception ex) { _modalError = ex.Message; }
-        finally { _docsSubiendo = false; }
+        _tab = "docs";
+        await CargarExpedienteDocsAsync();
     }
 
-    private async Task OnEliminarDocumento(Guid docId)
+    private async Task CargarExpedienteDocsAsync()
     {
-        var resp = await Auth().DeleteAsync($"/api/seguros/polizas/documentos/{docId}");
-        if (resp.IsSuccessStatusCode) { _docs.RemoveAll(d => d.Id == docId); }
-        else { _modalError = await MensajeErrorAsync(resp); }
+        if (_editId is not Guid id) return;
+        _expError = null;
+        try
+        {
+            var r = await Auth().GetAsync($"/api/seguros/polizas/{id}/expediente-documentos");
+            if (_editId != id) return;   // el usuario cambio de poliza mientras cargaba
+            if (r.IsSuccessStatusCode)
+            {
+                _expDocs = await r.Content.ReadFromJsonAsync<Propia.Application.Documentos.ExpedienteDto>();
+                _expPolizaId = id;
+            }
+            else { _expError = "No se pudo cargar el expediente de documentos."; }
+        }
+        catch (Exception ex) { _expError = ex.Message; }
+    }
+
+    private void AbrirExpediente(Guid? carpeta)
+    {
+        if (ExpDeLaPoliza is null) return;
+        _expSel = carpeta;
+        _expAbierto = true;
+    }
+
+    private async Task CerrarExpediente()
+    {
+        _expAbierto = false;
+        await CargarExpedienteDocsAsync();   // contadores al dia (cargas hechas en el explorador)
     }
 
     private async Task EnviarComentario(string? textoRapido)

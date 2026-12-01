@@ -159,7 +159,8 @@ public class SegurosController : ControllerBase
     [HttpPost("polizas/{id:guid}/documentos")]
     [RequiereRol("Administrador")]  // S-06: escritura sensible (consistente con el resto del modulo)
     [RequestSizeLimit(11_000_000)]
-    public async Task<IActionResult> SubirDocumento(Guid id, IFormFile file, CancellationToken ct)
+    public async Task<IActionResult> SubirDocumento(Guid id, IFormFile file,
+        [FromServices] Propia.Application.Documentos.IPolizaExpedienteDocumentos expedientes, CancellationToken ct)
     {
         var tenantId = GetTenantId();
         if (tenantId is null) return BadRequest(new { error = "no_active_tenant" });
@@ -170,8 +171,16 @@ public class SegurosController : ControllerBase
         await using var stream = file.OpenReadStream();
         var url = Absolutizar(await _storage.UploadAsync(key, stream, file.ContentType, ct));
         var dto = await _svc.AgregarDocumentoAsync(id, file.FileName, url, ct);
-        return dto is null ? BadRequest(new { error = "No se pudo registrar el documento." }) : Ok(dto);
+        if (dto is null) return BadRequest(new { error = "No se pudo registrar el documento." });
+        // El documento tambien queda en el expediente de la poliza (best-effort: ya quedo guardado).
+        try { await expedientes.SincronizarAsync(id, ct); } catch { }
+        return Ok(dto);
     }
+
+    /// <summary>Expediente PROPIO de la poliza en Documentos (lo crea si falta y refleja sus documentos). Ola 4.</summary>
+    [HttpGet("polizas/{id:guid}/expediente-documentos")]
+    public async Task<IActionResult> ExpedienteDocumentos(Guid id, [FromServices] Propia.Application.Documentos.IPolizaExpedienteDocumentos expedientes, CancellationToken ct)
+        => await expedientes.AsegurarAsync(id, ct) is { } e ? Ok(e) : NotFound();
 
     [HttpDelete("polizas/documentos/{docId:guid}")]
     [RequiereRol("Administrador")]  // S-06: escritura sensible

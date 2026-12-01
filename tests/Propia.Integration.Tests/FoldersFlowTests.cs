@@ -523,7 +523,8 @@ public class FoldersFlowTests : IAsyncLifetime
         Assert.Equal(ExpedienteReglas.Sistemas.Select(s => s.Clave), mods.Select(m => m.Sistema));
         var mPq = mods.Single(m => m.Sistema == pq);
         Assert.True(mPq.CreaExpedientes);
-        Assert.False(mods.Single(m => m.Sistema == ExpedienteReglas.SistemaContrato).CreaExpedientes);
+        Assert.True(mods.Single(m => m.Sistema == ExpedienteReglas.SistemaContrato).CreaExpedientes);
+        Assert.False(mods.Single(m => m.Sistema == ExpedienteReglas.SistemaEquipo).CreaExpedientes);
         Assert.NotNull(mPq.RaizId);
         Assert.Equal(new[] { "Soportes del solicitante", "Respuestas y oficios", "Anexos internos" }, mPq.Plantilla.Select(p => p.Nombre));
 

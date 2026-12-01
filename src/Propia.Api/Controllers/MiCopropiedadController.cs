@@ -947,6 +947,11 @@ public class MiCopropiedadController : ControllerBase
     public async Task<IActionResult> EliminarContrato(Guid id, CancellationToken ct)
         => await _svc.EliminarContratoAsync(id, ct) ? NoContent() : NotFound();
 
+    /// <summary>Expediente PROPIO del contrato en Documentos (lo crea si falta y refleja sus adjuntos). Ola 4.</summary>
+    [HttpGet("contratos/{id:guid}/expediente-documentos")]
+    public async Task<IActionResult> ExpedienteDocumentosContrato(Guid id, [FromServices] Propia.Application.Documentos.IContratoExpedienteDocumentos expedientes, CancellationToken ct)
+        => await expedientes.AsegurarAsync(id, ct) is { } e ? Ok(e) : NotFound();
+
     // Expedientes vinculados a un contrato (Ola 2: pestana Documentos)
     [HttpGet("contratos/{id:guid}/expedientes")]
     public async Task<IActionResult> ListExpedientesContrato(Guid id, CancellationToken ct)

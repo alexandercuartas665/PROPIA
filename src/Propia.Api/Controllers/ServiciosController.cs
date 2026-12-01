@@ -85,9 +85,16 @@ public class ServiciosController : ControllerBase
         => Ok(await _svc.ListarAdjuntosContratoAsync(contratoId, ct));
 
     [HttpPost("contratos/{contratoId:guid}/adjuntos")]
-    public async Task<IActionResult> SubirAdjuntoContrato(Guid contratoId, [FromBody] SubirAdjuntoRequest req, CancellationToken ct)
+    public async Task<IActionResult> SubirAdjuntoContrato(Guid contratoId, [FromBody] SubirAdjuntoRequest req,
+        [FromServices] Propia.Application.Documentos.IContratoExpedienteDocumentos expedientes, CancellationToken ct)
     {
-        try { return Created("", await _svc.SubirAdjuntoContratoAsync(contratoId, req, UsuarioId(), ct)); }
+        try
+        {
+            var dto = await _svc.SubirAdjuntoContratoAsync(contratoId, req, UsuarioId(), ct);
+            // El adjunto tambien queda en el expediente del contrato (best-effort: el adjunto ya quedo guardado).
+            try { await expedientes.SincronizarAsync(contratoId, ct); } catch { }
+            return Created("", dto);
+        }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
