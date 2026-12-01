@@ -1,0 +1,21 @@
+namespace Propia.Application.Documentos;
+
+/// <summary>
+/// Puente modulo -> Documentos para registros con expediente PROPIO (Contrato, Poliza; Ola 4): la pestana Documentos
+/// del registro muestra su expediente en el modulo de Documentos. Los archivos que el modulo ya tenia en su tabla de
+/// adjuntos se REFLEJAN apuntando al mismo archivo (no se copia el blob) en la primera subcarpeta del expediente.
+/// </summary>
+public interface IRegistroExpedienteDocumentos
+{
+    /// <summary>Expediente del registro (lo crea si falta) con sus adjuntos ya reflejados. Null si el registro no existe.</summary>
+    Task<ExpedienteDto?> AsegurarAsync(Guid id, CancellationToken ct);
+
+    /// <summary>Refleja en el expediente los adjuntos que aun no esten (idempotente por llave del archivo).</summary>
+    Task<int> SincronizarAsync(Guid id, CancellationToken ct);
+}
+
+/// <summary>Expediente de un contrato (raiz "Contratos").</summary>
+public interface IContratoExpedienteDocumentos : IRegistroExpedienteDocumentos { }
+
+/// <summary>Expediente de una poliza (raiz "Seguros").</summary>
+public interface IPolizaExpedienteDocumentos : IRegistroExpedienteDocumentos { }

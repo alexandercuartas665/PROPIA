@@ -833,7 +833,7 @@ else
             {
                 <div class="srv-modal-tabs">
                     <button class="@(_modalTab == "detalle" ? "on" : "")" @onclick='() => _modalTab = "detalle"'><i class="fi fi-rr-document"></i> Contrato</button>
-                    <button class="@(_modalTab == "archivos" ? "on" : "")" @onclick='() => _modalTab = "archivos"'><i class="fi fi-rr-folder"></i> Documentos <span class="srv-tab-n">@(_contratoExpedientes.Count + _contratoAdjuntos.Count)</span></button>
+                    <button class="@(_modalTab == "archivos" ? "on" : "")" @onclick="AbrirTabDocumentos"><i class="fi fi-rr-folder"></i> Documentos <span class="srv-tab-n">@(ExpDelContrato is { } exn ? exn.Subcarpetas.Sum(x => x.Cargados) : _contratoAdjuntos.Count)</span></button>
                     <button class="@(_modalTab == "historial" ? "on" : "")" @onclick='AbrirHistorialTab'><i class="fi fi-rr-time-past"></i> Historial</button>
                 </div>
             }
@@ -1108,39 +1108,13 @@ else
 
             @if (_editId is not null && _modalTab == "archivos")
             {
-                @* Expedientes conectados (modulo 2.15). Se conectan uno o varios expedientes ya existentes. *@
+                @* Expediente PROPIO del contrato en el modulo de Documentos (Ola 4, como PQRSD y Tareas): resumen de las
+                   subcarpetas; "Abrir expediente" monta el explorador real encima (al final de la pagina, fuera del modal). *@
                 <div class="srv-attach">
-                    <div class="srv-attach-h"><i class="fi fi-rr-folder"></i> Expedientes conectados (@_contratoExpedientes.Count)</div>
-                    <div class="srv-attach-list">
-                        @foreach (var ex in _contratoExpedientes)
-                        {
-                            var exx = ex;
-                            <div class="srv-attach-item">
-                                <i class="fi fi-rr-folder"></i>
-                                <a href="/documentos" class="srv-attach-name" title="Abrir en Documentos">@ex.Codigo - @ex.Nombre</a>
-                                <span class="srv-del" @onclick="() => DesconectarExpedienteAsync(exx.ExpedienteId)" title="Desconectar"><i class="fi fi-rr-cross-small"></i></span>
-                            </div>
-                        }
-                        @if (_contratoExpedientes.Count == 0) { <div class="srv-prog-tx" style="padding:4px 2px;">Sin expedientes conectados.</div> }
-                        <div class="srv-prog-row" style="margin-top:8px;">
-                            <select class="srv-input" style="flex:1;min-width:0;" @bind="_expedienteAConectar">
-                                <option value="">- Selecciona un expediente para conectar -</option>
-                                @foreach (var e in _expedientes.Where(e => !_contratoExpedientes.Any(x => x.ExpedienteId == e.Id)))
-                                {
-                                    <option value="@e.Id">@e.Etiqueta</option>
-                                }
-                            </select>
-                            <button class="srv-btn-ghost" @onclick="ConectarExpedienteAsync" disabled="@(string.IsNullOrEmpty(_expedienteAConectar) || _busy)"><i class="fi fi-rr-link"></i> Conectar</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="srv-attach">
-                    <div class="srv-attach-h"><i class="fi fi-rr-clip"></i> Documentos del contrato (@_contratoAdjuntos.Count)</div>
-                    @* Panel de documentos comun (canon PQRSD): miniaturas + visor inline + lightbox. *@
-                    <DocumentosPanel Documentos="DocsItemsContrato()" Subiendo="_attachBusy" Padding="0"
-                                     EmptyHint="Sube el contrato firmado, la póliza de cumplimiento y los anexos."
-                                     OnSubir="OnSubirDocumentoContrato" OnEliminar="EliminarAdjuntoContratoAsync" />
+                    <Propia.Web.Components.Shared.Folders.ExpedienteResumen Expediente="ExpDelContrato" Error="@_expError"
+                        Titulo="@ExpTituloContrato(ExpDelContrato)" MostrarPermisos="false" OnAbrir="AbrirExpediente">
+                        <Descripcion>Los documentos de este contrato viven en el módulo de Documentos, organizados en carpetas: contrato firmado, pólizas y garantías, actas, facturas y pagos.</Descripcion>
+                    </Propia.Web.Components.Shared.Folders.ExpedienteResumen>
                 </div>
 
                 <div class="srv-attach">
@@ -1191,6 +1165,16 @@ else
 @* Host de modales globales (programador de tareas). Vive aqui por boundary de render mode. *@
 <ModalHost />
 
+
+@* Explorador de Documentos acotado al expediente del contrato, por ENCIMA de todo (.exp-detached aisla el apilamiento;
+   .xpd le da los estilos de la pagina de Documentos). *@
+@if (_expAbierto && ExpDelContrato is { } expx)
+{
+    <div class="xpd exp-detached">
+        <Propia.Web.Components.Shared.Folders.ExploradorFoldersModal Jwt="@_jwt" RaizFolderId="expx.FolderId" FolderInicial="@(_expSel ?? Guid.Empty)"
+            MostrarChat="false" Titulo="@ExpTituloContrato(expx)" Subtitulo="@expx.Nombre" Cerrado="CerrarExpediente" />
+    </div>
+}
 
 @code {
     // ===== Menu contextual de la fila (clic derecho): abrir ficha / copiar enlace / eliminar =====
@@ -1784,13 +1768,18 @@ else
     private bool _dropdownsLoaded;
 
 
-    // Adjuntos (servicio + contrato comparten el flag de subida)
-    private bool _attachBusy;
+    // Adjuntos del contrato (tabla vieja): solo para el contador de la pestana hasta que carga el expediente.
     private List<AdjuntoDto> _contratoAdjuntos = new();
     private string _modalTab = "detalle";   // "detalle"(Contrato) | "archivos"(Documentos) | "historial"
-    // Ola 2: expedientes conectados al contrato + bitacora del contrato.
-    private List<ContratoExpedienteDto> _contratoExpedientes = new();
-    private string _expedienteAConectar = "";
+    // Ola 4: expediente propio del contrato en Documentos (pestana Documentos) + bitacora del contrato. _expContratoId =
+    // contrato al que pertenece lo cargado (al abrir otro contrato no se muestra el expediente del anterior).
+    private Propia.Application.Documentos.ExpedienteDto? _expDocs;
+    private Guid? _expContratoId;
+    private string? _expError;
+    private bool _expAbierto;
+    private Guid? _expSel;
+    private Propia.Application.Documentos.ExpedienteDto? ExpDelContrato
+        => _editId is Guid cid && _expContratoId == cid ? _expDocs : null;
     private List<BitacoraEntradaDto> _contratoBitacora = new();
 
     private sealed record ExpedienteLite(Guid Id, string? Codigo, string Nombre, string? Ruta = null)
@@ -3209,14 +3198,12 @@ else
             };
             try { _contratoAdjuntos = await Auth().GetFromJsonAsync<List<AdjuntoDto>>($"/api/servicios/contratos/{c.Id}/adjuntos") ?? new(); }
             catch { _contratoAdjuntos = new(); }
-            try { _contratoExpedientes = await Auth().GetFromJsonAsync<List<ContratoExpedienteDto>>($"/api/mi-copropiedad/contratos/{c.Id}/expedientes") ?? new(); }
-            catch { _contratoExpedientes = new(); }
             // Hilo de actividad por-contrato: se carga al abrir la ficha (vive en la pestana Contrato).
             try { _comentarios = await Auth().GetFromJsonAsync<List<ContratoComentarioDto>>($"/api/servicios/contratos/{c.Id}/comentarios") ?? new(); }
             catch { _comentarios = new(); }
             _contratoBitacora = new();   // se carga perezoso al abrir la pestana Historial
         }
-        _expedienteAConectar = "";
+        _expAbierto = false;
         _showModal = true;
     }
 
@@ -3229,33 +3216,44 @@ else
         catch { _contratoBitacora = new(); }
     }
 
-    private async Task ConectarExpedienteAsync()
+    private static string ExpTituloContrato(Propia.Application.Documentos.ExpedienteDto? e)
+        => e is null || string.IsNullOrWhiteSpace(e.Codigo) ? "Expediente del contrato" : $"Expediente {e.Codigo}";
+
+    private async Task AbrirTabDocumentos()
     {
-        if (_editId is not { } id || string.IsNullOrEmpty(_expedienteAConectar)) return;
-        _busy = true;
-        try
-        {
-            var r = await Auth().PostAsync($"/api/mi-copropiedad/contratos/{id}/expedientes/{_expedienteAConectar}", null);
-            if (r.IsSuccessStatusCode)
-            {
-                _contratoExpedientes = await Auth().GetFromJsonAsync<List<ContratoExpedienteDto>>($"/api/mi-copropiedad/contratos/{id}/expedientes") ?? _contratoExpedientes;
-                _expedienteAConectar = "";
-            }
-        }
-        finally { _busy = false; }
+        _modalTab = "archivos";
+        await CargarExpedienteDocsAsync();
     }
 
-    private async Task DesconectarExpedienteAsync(Guid expedienteId)
+    private async Task CargarExpedienteDocsAsync()
     {
-        if (_editId is not { } id) return;
-        _busy = true;
+        if (_editId is not Guid id) return;
+        _expError = null;
         try
         {
-            var r = await Auth().DeleteAsync($"/api/mi-copropiedad/contratos/{id}/expedientes/{expedienteId}");
+            var r = await Auth().GetAsync($"/api/mi-copropiedad/contratos/{id}/expediente-documentos");
+            if (_editId != id) return;   // el usuario cambio de contrato mientras cargaba
             if (r.IsSuccessStatusCode)
-                _contratoExpedientes = _contratoExpedientes.Where(x => x.ExpedienteId != expedienteId).ToList();
+            {
+                _expDocs = await r.Content.ReadFromJsonAsync<Propia.Application.Documentos.ExpedienteDto>();
+                _expContratoId = id;
+            }
+            else { _expError = "No se pudo cargar el expediente de documentos."; }
         }
-        finally { _busy = false; }
+        catch (Exception ex) { _expError = ex.Message; }
+    }
+
+    private void AbrirExpediente(Guid? carpeta)
+    {
+        if (ExpDelContrato is null) return;
+        _expSel = carpeta;
+        _expAbierto = true;
+    }
+
+    private async Task CerrarExpediente()
+    {
+        _expAbierto = false;
+        await CargarExpedienteDocsAsync();   // contadores al dia (cargas hechas en el explorador)
     }
 
     // Contratista del Directorio (persona o empresa): rellena el snapshot + los FK del contrato.
@@ -3572,61 +3570,6 @@ else
             _ => "<path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/>"
         };
         return new MarkupString($"<svg width='17' height='17' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'>{path}</svg>");
-    }
-
-    private async Task SubirAdjuntoContratoAsync(InputFileChangeEventArgs e)
-    {
-        if (_editId is not { } cid) return;
-        var file = e.File; if (file is null) return;
-        _attachBusy = true; _modalError = null;
-        try
-        {
-            var b64 = await ToBase64(file);
-            var resp = await Auth().PostAsJsonAsync($"/api/servicios/contratos/{cid}/adjuntos",
-                new SubirAdjuntoRequest(file.Name, file.ContentType ?? "", b64));
-            if (!resp.IsSuccessStatusCode) { _modalError = await ReadErr(resp); return; }
-            _contratoAdjuntos = await Auth().GetFromJsonAsync<List<AdjuntoDto>>($"/api/servicios/contratos/{cid}/adjuntos") ?? _contratoAdjuntos;
-            await CargarAsync();
-        }
-        catch (Exception ex) { _modalError = ex.Message; }
-        finally { _attachBusy = false; }
-    }
-
-    private async Task EliminarAdjuntoContratoAsync(Guid id)
-    {
-        if (_editId is not { } cid) return;
-        _attachBusy = true;
-        try
-        {
-            await Auth().DeleteAsync($"/api/servicios/contratos/adjuntos/{id}");
-            _contratoAdjuntos = await Auth().GetFromJsonAsync<List<AdjuntoDto>>($"/api/servicios/contratos/{cid}/adjuntos") ?? new();
-            await CargarAsync();
-        }
-        finally { _attachBusy = false; }
-    }
-
-    // ----- Documentos del contrato: panel comun DocumentosPanel sobre los adjuntos de contrato. -----
-    private List<DocumentosPanel.Item> DocsItemsContrato() =>
-        _contratoAdjuntos.Select(a => new DocumentosPanel.Item(a.Id, a.NombreArchivo, a.Url, a.TamanoBytes)).ToList();
-
-    private async Task OnSubirDocumentoContrato(InputFileChangeEventArgs e)
-    {
-        if (_editId is not { } cid) return;
-        _attachBusy = true; _modalError = null;
-        try
-        {
-            foreach (var file in e.GetMultipleFiles(20))
-            {
-                var b64 = await ToBase64(file);
-                var resp = await Auth().PostAsJsonAsync($"/api/servicios/contratos/{cid}/adjuntos",
-                    new SubirAdjuntoRequest(file.Name, file.ContentType ?? "", b64));
-                if (!resp.IsSuccessStatusCode) { _modalError = await ReadErr(resp); break; }
-            }
-            _contratoAdjuntos = await Auth().GetFromJsonAsync<List<AdjuntoDto>>($"/api/servicios/contratos/{cid}/adjuntos") ?? _contratoAdjuntos;
-            await CargarAsync();
-        }
-        catch (Exception ex) { _modalError = ex.Message; }
-        finally { _attachBusy = false; }
     }
 
     // ----------------------------- Hilo de actividad (chat) por-contrato -----------------------------
