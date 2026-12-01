@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.340 (2026-12-01): pestana Documentos de la tarea = expediente en Documentos (commit 4a751811, Ola 4 Tareas). Sin migracion ni config.**
+
 > **v0.0.339 (2026-11-30): Archivo central = indice de todos los archivos en vista tabla canon (commit 15083845). Solo Web, sin migracion ni config.**
 
 > **v0.0.338 (2026-11-30): visor de PDF del explorador de folders + Archivados como pestana (commit 825a1707). Solo Web, sin migracion. Cambia CSP: `frame-src 'self' blob:` en Program.cs.**
