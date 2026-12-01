@@ -345,6 +345,8 @@
     [Parameter] public string? Jwt { get; set; }
     /// <summary>Folder con el que abre (tarjeta pulsada).</summary>
     [Parameter] public Guid FolderInicial { get; set; }
+    /// <summary>Documento a abrir en el visor al iniciar (Archivo central): debe estar en FolderInicial.</summary>
+    [Parameter] public Guid? DocumentoInicial { get; set; }
     [Parameter] public bool ChatOculto { get; set; }
     [Parameter] public EventCallback<bool> ChatOcultoChanged { get; set; }
     [Parameter] public EventCallback Cerrado { get; set; }
@@ -430,6 +432,12 @@
                 : visible[0].Id;
             AbrirCadena(inicial);
             await Seleccionar(inicial);
+            if (DocumentoInicial is { } did && _detalle is not null
+                && (_detalle.Documentos.FirstOrDefault(x => x.Id == did) ?? _detalle.Archivados.FirstOrDefault(x => x.Id == did)) is { } doc)
+            {
+                if (doc.Archivado) _verArchivados = true;
+                await SelDoc(doc, true);
+            }
         }
         _chatScroll = true;
     }

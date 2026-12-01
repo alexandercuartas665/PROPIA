@@ -44,10 +44,6 @@ else
                 <button type="button" class="doc-btn-primary" @onclick="AbrirNuevoFolder"><i class="fi fi-rr-folder-open"></i> Nuevo folder</button>
             </div>
         }
-        else
-        {
-            <button type="button" class="doc-btn-primary" @onclick="AbrirSubir"><i class="fi fi-rr-cloud-upload"></i> Subir documento</button>
-        }
     </div>
 
     @* Toggle de vistas *@
@@ -276,98 +272,121 @@ else
     }
     else
     {
-        @* ====================== VISTA ARCHIVO CENTRAL ====================== *@
-        @* Sin KPIs (canon regla 7): del titulo se pasa directo a la barra de busqueda/filtros. *@
-
-        <div class="doc-toolbar">
-            <div class="doc-search">
-                <i class="fi fi-rr-search"></i>
-                <input placeholder="Buscar por título o nombre de archivo..." @bind="_query" @bind:event="oninput" @onkeyup="CargarDocumentosAsync" />
-                @if (_documentos is not null) { <span class="doc-search-count">@_documentos.Total resultado(s)</span> }
-            </div>
-            <select class="doc-select" @bind="_filtroEstado" @bind:after="CargarDocumentosAsync">
-                <option value="">Todos los estados</option>
-                @foreach (var e in Enum.GetValues<EstadoDocumento>()) { <option value="@e">@EstadoTexto(e)</option> }
-            </select>
-            <select class="doc-select" @bind="_filtroOrigen" @bind:after="CargarDocumentosAsync">
-                <option value="">Cualquier origen</option>
-                @foreach (var o in Enum.GetValues<OrigenDocumento>()) { <option value="@o">@o</option> }
-            </select>
-            <label class="doc-star-toggle @(_soloDestacados ? "on" : "")" title="Solo destacados">
-                <input type="checkbox" @bind="_soloDestacados" @bind:after="CargarDocumentosAsync" />
-                <i class="fi fi-rr-star"></i> Destacados
-            </label>
-        </div>
-
-        @if (_categorias is not null)
-        {
-            <div class="doc-cats">
-                <button class="doc-chip @(_filtroCategoriaId is null ? "on" : "")" @onclick="() => SeleccionarCategoria(null)">Todas</button>
-                @foreach (var c in _categorias)
-                {
-                    var cid = c.Id;
-                    <button class="doc-chip @(_filtroCategoriaId == cid ? "on" : "")" @onclick="() => SeleccionarCategoria(cid)">
-                        @if (!string.IsNullOrEmpty(c.Color)) { <span class="doc-chip-dot" style="background:@c.Color"></span> }
-                        @c.Nombre <span class="doc-chip-n">@c.NumeroDocumentos</span>
+        @* ====================== VISTA ARCHIVO CENTRAL ======================
+           Indice de TODOS los archivos de la copropiedad (folders/expedientes + archivo central anterior) en la vista
+           tabla CANONICA, de solo lectura: render completo con scroll y encabezado fijo. Logica en Documentos.ArchivoCentral.cs. *@
+        <div class="exp-bandeja">
+            <div class="dst-filtros">
+                <FiltroDinamico @ref="_acFd" Campos="AcCamposFiltro()" OnChanged="StateHasChanged" />
+                <div class="dst-search">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                    <input class="dst-search-inp" placeholder="Buscar documento, carpeta o radicado..." @bind="_acQ" @bind:event="oninput" />
+                </div>
+                <div class="dst-filtros-spacer"></div>
+                <TablaOrdenarMenu Columnas="AcColsOrdenables()" Sorts="_acSorts" SortsChanged="StateHasChanged" />
+                <TablaAgruparMenu Columnas="AcColsAgrupables()" Grupos="_acGrupos" GruposChanged="OnAcGruposChanged" />
+                <div class="dst-menu-wrap">
+                    <button type="button" class="dst-fbtn @(_acShowColMenu ? "on" : "")" @onclick="() => _acShowColMenu = !_acShowColMenu" title="Columnas: orden y visibilidad">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+                        <span>Columnas</span>
                     </button>
-                }
-            </div>
-        }
-
-        @if (_documentos is null)
-        {
-            <div class="doc-loading"><div class="spinner-border" style="color: var(--propia-primary);"></div></div>
-        }
-        else if (_documentos.Items.Count == 0)
-        {
-            <div class="doc-empty"><i class="fi fi-rr-folder-open"></i><div>Sin documentos con los filtros actuales.</div></div>
-        }
-        else
-        {
-            <div class="doc-listcard">
-                @foreach (var d in _documentos.Items)
-                {
-                    var did = d.Id;
-                    var (eBg, eFg) = EstadoColor(d.Estado);
-                    <div class="doc-row">
-                        <button class="doc-row-main" @onclick="() => AbrirFicha(did)">
-                            <div class="doc-ficon"><i class="fi fi-rr-document"></i></div>
-                            <div class="doc-row-body">
-                                <div class="doc-row-name">
-                                    @if (d.Destacado) { <i class="fi fi-rr-star doc-star copro" title="Destacado por la copropiedad"></i> }
-                                    else if (d.DestacadoPersonal) { <i class="fi fi-rr-star doc-star pers" title="Destacado personal"></i> }
-                                    @d.Titulo
-                                </div>
-                                <div class="doc-row-meta">@d.CategoriaNombre &middot; @FormatBytes(d.TamanoBytes) &middot; v@(d.NumeroVersiones) &middot; @((d.UpdatedAt ?? d.CreadoAt).LocalDateTime.ToString("dd MMM yyyy")) &middot; origen: @d.Origen</div>
-                                @if (d.Etiquetas.Count > 0)
+                    @if (_acShowColMenu)
+                    {
+                        <div class="dst-menu-bd" @onclick="() => _acShowColMenu = false"></div>
+                        <div class="dst-menu dst-colmenu">
+                            <div class="dst-col-search">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                                <input placeholder="Buscar campo..." @bind="_acColQ" @bind:event="oninput" />
+                            </div>
+                            <div class="dst-col-list">
+                                @for (int ci = 0; ci < _acCols.Count; ci++)
                                 {
-                                    <div class="doc-row-tags">
-                                        @foreach (var et in d.Etiquetas.Take(4))
+                                    var c = _acCols[ci];
+                                    var idx = ci;
+                                    var label = AcLabel(c.Key);
+                                    if (!string.IsNullOrWhiteSpace(_acColQ) && !label.Contains(_acColQ, StringComparison.OrdinalIgnoreCase)) { continue; }
+                                    <div class="dst-col-it">
+                                        <button class="dst-col-mv" disabled="@(idx <= 1)" @onclick="() => AcMoverCol(c.Key, -1)">▲</button>
+                                        <button class="dst-col-mv" disabled="@(idx == 0 || idx == _acCols.Count - 1)" @onclick="() => AcMoverCol(c.Key, 1)">▼</button>
+                                        <span class="dst-col-name">@label</span>
+                                        @if (idx == 0) { <span class="dst-col-fija">fija</span> }
+                                        else
                                         {
-                                            var col = string.IsNullOrEmpty(et.Color) ? "#6D4FE3" : et.Color;
-                                            <span class="doc-tag" style="color:@col;border-color:@(col)55">@et.Nombre</span>
+                                            <button class="dst-col-eye @(c.Visible ? "on" : "")" title="@(c.Visible ? "Ocultar" : "Mostrar")" @onclick="() => AcToggleVisible(c.Key)"><i class="fi @(c.Visible ? "fi-rr-eye" : "fi-rr-eye-crossed")"></i></button>
                                         }
                                     </div>
                                 }
                             </div>
-                        </button>
-                        <span class="doc-estado" style="background:@eBg;color:@eFg">@EstadoTexto(d.Estado)</span>
-                        <button class="doc-row-act" title="Descargar" @onclick="() => Descargar(did)"><i class="fi fi-rr-download"></i></button>
-                    </div>
-                }
-                @if (_documentos.Total > _documentos.PageSize)
-                {
-                    <div class="doc-pager">
-                        <span>@_documentos.Items.Count de @_documentos.Total</span>
-                        <div class="doc-pager-btns">
-                            <button class="doc-btn-ghost sm" disabled="@(_page <= 1)" @onclick="() => CambiarPagina(_page - 1)">Anterior</button>
-                            <span class="doc-pager-page">Página @_page</span>
-                            <button class="doc-btn-ghost sm" disabled="@(_page * _documentos.PageSize >= _documentos.Total)" @onclick="() => CambiarPagina(_page + 1)">Siguiente</button>
+                            <div class="dst-col-massacts">
+                                <button type="button" class="dst-col-mass" @onclick="AcOcultarTodas"><i class="fi fi-rr-eye-crossed"></i> Ocultar todos</button>
+                                <button type="button" class="dst-col-mass" @onclick="AcMostrarTodas"><i class="fi fi-rr-eye"></i> Mostrar todo</button>
+                                <button type="button" class="dst-col-reset" @onclick="AcRestablecer">Restablecer</button>
+                            </div>
                         </div>
-                    </div>
-                }
+                    }
+                </div>
+                <TablaExportar Modulo="@Propia.Domain.Enums.ModuloCodigo.Documentos" Vista="AcVistaExport" />
             </div>
-        }
+
+            @if (_ac is null)
+            {
+                <div class="doc-loading"><div class="spinner-border" style="color: var(--propia-primary);"></div></div>
+            }
+            else if (_ac.Count > 0 && AcFiltradas().Count == 0)
+            {
+                <div class="dst-empty"><strong>Ningún documento coincide con el filtro.</strong><span>Ajusta la búsqueda o limpia los filtros.</span></div>
+            }
+            else
+            {
+                var acCols = AcColsVis;
+                var acNiveles = AcNiveles;
+                <div class="dst-table">
+                    <div class="tblwrap">
+                    <div class="dst-scroll tblscroll">
+                    <table class="tbl">
+                        <colgroup>
+                            <col style="width:34px" />
+                            @foreach (var c in acCols) { <col style="width:@AcAncho(c.Key)" /> }
+                            <col style="width:40px" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th class="tbl-exp"></th>
+                                @foreach (var c in acCols)
+                                {
+                                    var clave = c.Key;
+                                    var lbl = c.Label;
+                                    <th class="tbl-th--menu" data-clave="@clave" title="Clic: ordenar | arrastra: mover columna"
+                                        @onmousedown="e => IniciarReorder(e, clave)" @onclick="() => AcOrdenarPorClic(clave)">
+                                        <span class="tbl-th-lbl">@lbl</span>
+                                        @AcSortInd(clave)
+                                        @AcChevCol(clave, lbl)
+                                        <span class="tbl-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown="e => IniciarResize(e, clave)" @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick="() => AcResize(clave, 0)" @ondblclick:stopPropagation="true"></span>
+                                    </th>
+                                }
+                                <th class="tbl-addcol"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (acNiveles.Count > 0)
+                            {
+                                <TablaGruposRenderTr T="FilaAc" Nodos="@AcArbolGrupos(acNiveles)" FilaTemplate="FilaAcTpl" Colspan="@AcColSpan" />
+                            }
+                            else
+                            {
+                                @foreach (var f in AcOrdenadas()) { @FilaAcTpl(f) }
+                            }
+                        </tbody>
+                    </table>
+                    </div>
+                    </div>
+                    @if (acNiveles.Count == 0)
+                    {
+                        <div class="tbl-foot">@_ac.Count registros &middot; mostrando @AcFiltradas().Count</div>
+                    }
+                </div>
+            }
+        </div>
     }
 </div>
 
@@ -393,66 +412,10 @@ else
 @* ===================== Modal: explorador de folders (Estructura | Documentos | Chat) ===================== *@
 @if (_explorarId is { } xid)
 {
-    <ExploradorFoldersModal Jwt="@_jwt" FolderInicial="xid" @bind-ChatOculto="_chatOculto" Cambio="CargarFoldersAsync" Cerrado="() => _explorarId = null" />
+    <ExploradorFoldersModal Jwt="@_jwt" FolderInicial="xid" DocumentoInicial="_explorarDocId" @bind-ChatOculto="_chatOculto" Cambio="OnExploradorCambio" Cerrado="() => { _explorarId = null; _explorarDocId = null; }" />
 }
 
-@* ===================== Modal: subir documento (Archivo central) ===================== *@
-@if (_showSubir)
-{
-    <div class="doc-ov" @onclick="() => _showSubir = false"></div>
-    <div class="doc-modal" style="width:min(620px,96vw); max-height:90vh;">
-        <div class="doc-modal-head"><h5 class="mb-0">Subir documento</h5><button class="doc-x" @onclick="() => _showSubir = false"><i class="fi fi-rr-cross-small"></i></button></div>
-        <div class="doc-modal-body">
-            <label class="doc-lbl">Título *</label>
-            <input class="doc-input mb-2" @bind="_subirTitulo" @bind:event="oninput" maxlength="200" />
-            <label class="doc-lbl">Descripción</label>
-            <textarea class="doc-input mb-2" rows="2" @bind="_subirDescripcion" @bind:event="oninput"></textarea>
-            <div class="doc-grid2">
-                <div>
-                    <label class="doc-lbl">Categoría *</label>
-                    <select class="doc-input" @bind="_subirCategoriaId">
-                        <option value="">Seleccionar...</option>
-                        @if (_categorias is not null) { @foreach (var c in _categorias) { <option value="@c.Id">@c.Nombre</option> } }
-                    </select>
-                </div>
-                <div>
-                    <label class="doc-lbl">Visibilidad</label>
-                    <select class="doc-input" @bind="_subirVisibilidad">
-                        <option value="EQUIPO">Equipo (administración)</option>
-                        <option value="PUBLICO">Público (residentes)</option>
-                        <option value="PRIVADO">Privado (solo yo)</option>
-                    </select>
-                </div>
-            </div>
-            <label class="doc-lbl mt-2">Archivo *</label>
-            <label class="doc-dropzone">
-                <i class="fi fi-rr-cloud-upload"></i>
-                <span>@(string.IsNullOrEmpty(_subirNombreArchivo) ? "Arrastra o selecciona el archivo" : _subirNombreArchivo)</span>
-                <small>@(string.IsNullOrEmpty(_subirNombreArchivo) ? "PDF, imagen o documento (max 20MB)" : FormatBytes(_subirTamano))</small>
-                <InputFile OnChange="OnArchivoSeleccionado" style="display:none" />
-            </label>
-            @if (_etiquetas is not null && _etiquetas.Count > 0)
-            {
-                <label class="doc-lbl mt-2">Etiquetas</label>
-                <div class="d-flex flex-wrap gap-1">
-                    @foreach (var e in _etiquetas)
-                    {
-                        var eid = e.Id;
-                        var sel = _subirEtiquetaIds.Contains(eid);
-                        var col = string.IsNullOrEmpty(e.Color) ? "#6D4FE3" : e.Color;
-                        <button type="button" class="doc-tagbtn @(sel ? "on" : "")" style="@(sel ? $"background:{col};border-color:{col};color:#fff" : $"color:{col};border-color:{col}55")" @onclick="() => ToggleEtiqueta(eid)">@e.Nombre</button>
-                    }
-                </div>
-            }
-            <div class="d-flex gap-2 justify-content-end mt-3">
-                <button class="doc-btn-ghost" @onclick="() => _showSubir = false">Cancelar</button>
-                <button class="doc-btn-primary" @onclick="ConfirmarSubir" disabled="@(_busy || string.IsNullOrWhiteSpace(_subirTitulo) || _subirCategoriaId == Guid.Empty || string.IsNullOrEmpty(_subirContenidoB64))">@(_busy ? "Subiendo..." : "Subir documento")</button>
-            </div>
-        </div>
-    </div>
-}
-
-@* ===================== Modal: ficha (Archivo central) ===================== *@
+@* ===================== Modal: ficha de un documento del archivo central ANTERIOR (tabla documentos) ===================== *@
 @if (_ficha is not null)
 {
     var d = _ficha;
@@ -531,6 +494,7 @@ else
 
 <TablaCtxMenu Abierto="_ctxOpen" X="_ctxX" Y="_ctxY" Items="_ctxItems" Cerrado="() => _ctxOpen = false" />
 <TablaColMenu @ref="_colMenu" OnAccion="OnColAccion" />
+<TablaColMenu @ref="_acColMenu" OnAccion="OnAcColAccion" />
 <ModalHost />
 
 @code {
@@ -550,25 +514,9 @@ else
     // El chat del explorador persiste en el API (por copropiedad + folder raiz + usuario); aqui solo la preferencia de ocultarlo.
     private bool _chatOculto;
 
-    // ---- Archivo central ----
-    private List<CategoriaDto>? _categorias;
-    private List<EtiquetaDto>? _etiquetas;
-    private DocumentosPageDto? _documentos;
+    // ---- Ficha de un documento del archivo central anterior (tabla documentos) ----
     private DocumentoDetalleDto? _ficha;
     private List<AuditoriaEventoDto>? _auditoria;
-    private ResumenDocumentosDto? _resumen;
-    private Guid? _filtroCategoriaId;
-    private string _filtroEstado = "";
-    private string _filtroOrigen = "";
-    private string _query = "";
-    private bool _soloDestacados;
-    private int _page = 1;
-    private bool _showSubir;
-    private string? _subirTitulo, _subirDescripcion, _subirNombreArchivo, _subirMime, _subirContenidoB64;
-    private Guid _subirCategoriaId = Guid.Empty;
-    private string _subirVisibilidad = "EQUIPO";
-    private long _subirTamano;
-    private List<Guid> _subirEtiquetaIds = new();
     private bool _subirNuevaVersionVisible;
     private string? _nuevaVersionNombre, _nuevaVersionMime, _nuevaVersionContenidoB64, _nuevaVersionNotas;
     private long _nuevaVersionTamano;
@@ -585,6 +533,7 @@ else
                 {
                     _jwt = stored;
                     await CargarPreferenciasExpAsync();
+                    await CargarPreferenciasAcAsync();
                     await CargarFoldersAsync();
                     AbrirDesdeEnlace();
                 }
@@ -600,7 +549,7 @@ else
     {
         _view = v; _msg = null;
         if (v == "folders" && _tarjetas is null) await CargarFoldersAsync();
-        if (v == "archivo" && _documentos is null) await CargarArchivoAsync();
+        if (v == "archivo" && _ac is null && !_acCargando) await CargarArchivoCentralAsync();
     }
 
     // ===================== Folders =====================
@@ -632,76 +581,7 @@ else
 
     private void AbrirFolder(FolderTarjetaDto t) { _msg = null; _explorarId = t.Id; }
 
-    // ===================== Archivo central =====================
-    private async Task CargarArchivoAsync()
-    {
-        try
-        {
-            var http = Auth();
-            _resumen = await http.GetFromJsonAsync<ResumenDocumentosDto>("/api/documentos/resumen");
-            _categorias = await http.GetFromJsonAsync<List<CategoriaDto>>("/api/documentos/categorias");
-            _etiquetas = await http.GetFromJsonAsync<List<EtiquetaDto>>("/api/documentos/etiquetas");
-            await CargarDocumentosAsync();
-        }
-        catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
-    }
-
-    private async Task CargarDocumentosAsync()
-    {
-        try
-        {
-            var qp = new List<string>();
-            if (_filtroCategoriaId is { } c) qp.Add($"categoriaId={c}");
-            if (!string.IsNullOrEmpty(_filtroEstado)) qp.Add($"estado={_filtroEstado}");
-            if (!string.IsNullOrEmpty(_filtroOrigen)) qp.Add($"origen={_filtroOrigen}");
-            if (!string.IsNullOrEmpty(_query)) qp.Add($"q={Uri.EscapeDataString(_query)}");
-            if (_soloDestacados) qp.Add("destacados=true");
-            qp.Add($"page={_page}");
-            _documentos = await Auth().GetFromJsonAsync<DocumentosPageDto>("/api/documentos?" + string.Join("&", qp));
-        }
-        catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
-    }
-
-    private async Task SeleccionarCategoria(Guid? id) { _filtroCategoriaId = id; _page = 1; await CargarDocumentosAsync(); }
-    private async Task CambiarPagina(int p) { _page = p; await CargarDocumentosAsync(); }
-
-    private void AbrirSubir()
-    {
-        _showSubir = true;
-        _subirTitulo = _subirDescripcion = null; _subirCategoriaId = Guid.Empty; _subirVisibilidad = "EQUIPO";
-        _subirNombreArchivo = _subirMime = _subirContenidoB64 = null; _subirTamano = 0; _subirEtiquetaIds.Clear();
-    }
-
-    private async Task OnArchivoSeleccionado(InputFileChangeEventArgs e)
-    {
-        var f = e.File;
-        if (f.Size > 20_000_000) { _msg = "El archivo excede 20MB"; _msgClass = "alert-danger"; return; }
-        _subirNombreArchivo = f.Name;
-        _subirMime = string.IsNullOrEmpty(f.ContentType) ? "application/octet-stream" : f.ContentType;
-        _subirTamano = f.Size;
-        using var ms = new MemoryStream();
-        await f.OpenReadStream(20_000_000).CopyToAsync(ms);
-        _subirContenidoB64 = Convert.ToBase64String(ms.ToArray());
-    }
-
-    private void ToggleEtiqueta(Guid id) { if (!_subirEtiquetaIds.Remove(id)) _subirEtiquetaIds.Add(id); }
-
-    private async Task ConfirmarSubir()
-    {
-        _busy = true; _msg = null;
-        try
-        {
-            var req = new SubirDocumentoRequest(_subirCategoriaId, null, _subirTitulo!, _subirDescripcion,
-                _subirNombreArchivo!, _subirMime!, _subirTamano, _subirContenidoB64!, _subirVisibilidad,
-                _subirEtiquetaIds.Count > 0 ? _subirEtiquetaIds : null, OrigenDocumento.Manual, null);
-            var resp = await Auth().PostAsJsonAsync("/api/documentos", req);
-            if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; return; }
-            _msg = "Documento subido."; _msgClass = "alert-success"; _showSubir = false;
-            await CargarArchivoAsync();
-        }
-        finally { _busy = false; }
-    }
-
+    // ===================== Ficha del archivo central anterior =====================
     private async Task AbrirFicha(Guid id)
     {
         try
@@ -754,7 +634,7 @@ else
             if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; return; }
             _subirNuevaVersionVisible = false;
             await AbrirFicha(_ficha.Id);
-            await CargarDocumentosAsync();
+            await CargarArchivoCentralAsync();
         }
         finally { _busy = false; }
     }
@@ -764,14 +644,14 @@ else
         if (_ficha is null) return;
         var url = $"/api/documentos/{_ficha.Id}/destacado-personal";
         var resp = _ficha.DestacadoPersonal ? await Auth().DeleteAsync(url) : await Auth().PostAsync(url, null);
-        if (resp.IsSuccessStatusCode) { await AbrirFicha(_ficha.Id); await CargarDocumentosAsync(); }
+        if (resp.IsSuccessStatusCode) { await AbrirFicha(_ficha.Id); await CargarArchivoCentralAsync(); }
     }
 
     private async Task CambiarEstado(EstadoDocumento nuevo)
     {
         if (_ficha is null) return;
         var resp = await Auth().PutAsJsonAsync($"/api/documentos/{_ficha.Id}/estado", new CambiarEstadoRequest(nuevo));
-        if (resp.IsSuccessStatusCode) { await AbrirFicha(_ficha.Id); await CargarDocumentosAsync(); }
+        if (resp.IsSuccessStatusCode) { await AbrirFicha(_ficha.Id); await CargarArchivoCentralAsync(); }
         else { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; }
     }
 
@@ -779,7 +659,7 @@ else
     {
         if (!await Modals.ConfirmAsync("¿Eliminar este documento? Quedará archivado (no se borra físicamente).", "Eliminar documento")) return;
         var resp = await Auth().DeleteAsync($"/api/documentos/{id}");
-        if (resp.IsSuccessStatusCode) { _ficha = null; await CargarArchivoAsync(); }
+        if (resp.IsSuccessStatusCode) { _ficha = null; await CargarArchivoCentralAsync(); }
     }
 
     // ===================== Helpers =====================
@@ -899,6 +779,42 @@ else
             <i class="fi fi-rr-users fint" title="Tiene permisos propios del equipo interno"></i>
         }
     };
+
+    // ===== Archivo central: fila de solo lectura (clic en el documento = abrirlo en su carpeta con el visor) =====
+    private RenderFragment<FilaAc> FilaAcTpl => f => @<tr class="dst-row--tr" @key="f.Id" @oncontextmenu="e => AbrirCtxAc(e, f)" @oncontextmenu:preventDefault="true">
+        <td class="tbl-exp">
+            <button type="button" class="tbl-exp-btn" title="Abrir el documento" @onclick="() => AbrirAc(f)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            </button>
+        </td>
+        @foreach (var col in AcColsVis) { @CeldaAc(f, col.Key) }
+        <td class="tbl-addcol"></td>
+    </tr>;
+
+    private RenderFragment CeldaAc(FilaAc f, string k)
+    {
+        switch (k)
+        {
+            case "nombre":
+                var (ext, extClase) = Propia.Web.Components.Shared.Folders.FolderUi.ExtBadge(f.Archivo);
+                return @<td class="tbl-ro"><button type="button" class="ac-doc" title="Abrir @f.Nombre" @onclick="() => AbrirAc(f)"><span class="exp-thumb-ext @extClase ac-ext">@ext</span><span class="ac-doc-n">@f.Nombre</span></button></td>;
+            case "radicado":
+                return string.IsNullOrEmpty(f.Radicado) ? @<td class="tbl-ro">-</td> : @<td class="tbl-ro"><span class="exp-rad exp-rad--tbl"><i class="fi fi-rr-hastag"></i>@f.Radicado</span></td>;
+            case "estado":
+                return @<td class="tbl-ro"><span class="ac-estado @(f.Archivado ? "arch" : "act")">@AcEstado(f)</span></td>;
+            case "ruta":
+                return @<td class="tbl-ro ac-ruta" title="@f.Ruta">@f.Ruta</td>;
+            default:
+                return @<td class="tbl-ro @(AcNumericas.Contains(k) ? "ac-num" : "")">@AcTexto(f, k)</td>;
+        }
+    }
+
+    private RenderFragment AcSortInd(string k)
+    {
+        var s = _acSorts.FirstOrDefault(x => x.Key == k);
+        return s is null ? (__b => { }) : (@<span class="tbl-th-arrow">@((MarkupString)(s.Dir >= 0 ? "&#9650;" : "&#9660;"))</span>);
+    }
+    private RenderFragment AcChevCol(string clave, string label) =>@<button type="button" class="tbl-th-edit" title="Opciones de columna" @onmousedown:stopPropagation="true" @onclick:stopPropagation="true" @onclick="(e) => _acColMenu?.Abrir(new TablaColMenu.Ctx(clave, label, false), e.ClientX, e.ClientY)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6" /></svg></button>;
 
     private RenderFragment SortInd(string k)
     {

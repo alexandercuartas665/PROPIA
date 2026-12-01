@@ -65,6 +65,16 @@ public record FolderDetalleDto(
     /// <summary>Ola 3: lo que el usuario ACTUAL puede hacer en este folder (reglas del equipo interno o matriz).</summary>
     AccesoFolderDto? MiAcceso = null);
 
+/// <summary>
+/// Fila del "Archivo central": un documento CON archivo de cualquier folder/expediente que el usuario puede ver.
+/// Ruta = "Raiz / Sub / Folder"; Expediente = carpeta del registro (EsExpedienteRaiz) o el folder raiz;
+/// Radicado = el mas cercano de la cadena; Modulo = sistema del ancestro que lo fija (null = folder libre).
+/// </summary>
+public record ArchivoCentralFilaDto(
+    Guid Id, Guid FolderId, string Nombre, string? ArchivoNombre, string? ArchivoMime, long ArchivoTamano,
+    int NumeroVersiones, bool Archivado, string Ruta, string Carpeta, string? Expediente, string? Radicado,
+    string? Modulo, string? SubidoPorNombre, DateTimeOffset Fecha);
+
 /// <summary>Radicado que se asignara al proximo folder (vista previa del modal "Nuevo folder").</summary>
 public record RadicadoSiguienteDto(string Radicado);
 

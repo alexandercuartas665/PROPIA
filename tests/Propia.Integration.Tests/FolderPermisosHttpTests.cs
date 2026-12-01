@@ -136,6 +136,15 @@ public class FolderPermisosHttpTests : IAsyncLifetime
             var zipAdm = await admin.GetAsync($"/api/folders/{a}/zip");
             Assert.Equal(int.Parse(zipAdm.Headers.GetValues("X-Archivos").Single()) - 1, int.Parse(zipAna.Headers.GetValues("X-Archivos").Single()));
             Assert.True(Contiene(await Arbol(admin), c)); // el Administrador siempre ve todo
+            // Archivo central: el indice de todos los archivos se poda igual (Ana no ve el archivo de C; el admin si).
+            var acAna = await ArchivoCentral(ana);
+            Assert.DoesNotContain(acAna, f => f.Id == docC.Id);
+            Assert.Contains(acAna, f => f.Id == docAna.Id);
+            var filaC = Assert.Single(await ArchivoCentral(admin), f => f.Id == docC.Id);
+            Assert.Equal("Ola3 A / Ola3 C", filaC.Ruta);
+            Assert.Equal(c, filaC.FolderId);
+            Assert.False(string.IsNullOrEmpty(filaC.Radicado));
+            Assert.False(filaC.Archivado);
 
             // 4) Excepcion por usuario: Ana ve C (gana sobre el rol); Beto (mismo rol) no.
             Assert.Equal(HttpStatusCode.NoContent, (await GuardarAsync(admin, c,
@@ -164,6 +173,7 @@ public class FolderPermisosHttpTests : IAsyncLifetime
             // 6) Otra copropiedad: el folder (y sus reglas) no existen para ella.
             var ajeno = await LoginAsync(otroEmail, otro.Id);
             Assert.Equal(HttpStatusCode.NotFound, (await ajeno.GetAsync($"/api/folders/{c}/permisos")).StatusCode);
+            Assert.DoesNotContain(await ArchivoCentral(ajeno), f => f.FolderId == c || f.FolderId == b);
             Assert.Equal(HttpStatusCode.NotFound, (await GuardarAsync(ajeno, c, new FolderPermisoReglaRequest(consejero, null, NivelAccesoFolder.Administrar))).StatusCode);
 
             // 7) Quitar todas las reglas: vuelve la matriz (Ana no sube; ve C).
@@ -196,6 +206,9 @@ public class FolderPermisosHttpTests : IAsyncLifetime
         return c.PostAsJsonAsync($"/api/folders/{folderId}/documentos/cargar",
             new CargarDocumentoRequest(nombre, "text/plain", 20, contenido));
     }
+
+    private static async Task<List<ArchivoCentralFilaDto>> ArchivoCentral(HttpClient c)
+        => (await c.GetFromJsonAsync<List<ArchivoCentralFilaDto>>("/api/folders/archivo-central"))!;
 
     private static async Task<List<FolderNodoDto>> Arbol(HttpClient c)
         => (await c.GetFromJsonAsync<List<FolderNodoDto>>("/api/folders/arbol"))!;
