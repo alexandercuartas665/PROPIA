@@ -938,8 +938,8 @@ else
                 <button type="button" class="tbc-tab @(_cardTab == "subtareas" ? "on" : "")" @onclick='() => _cardTab = "subtareas"'>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Sub-tareas @if (d.Id is not null) { var nk = Hijos(d.Id.Value).Count; if (nk > 0) { <span class="tbc-tab-badge">@nk</span> } }
                 </button>
-                <button type="button" class="tbc-tab @(_cardTab == "archivos" ? "on" : "")" @onclick='() => _cardTab = "archivos"'>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15l-5-5L5 21M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>Documentos @if (d.Adjuntos.Count > 0) { <span class="tbc-tab-badge">@d.Adjuntos.Count</span> }
+                <button type="button" class="tbc-tab @(_cardTab == "archivos" ? "on" : "")" @onclick="AbrirTabDocumentos">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15l-5-5L5 21M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>Documentos @{ var nDocs = ExpDeLaCard is { } edc ? edc.Subcarpetas.Sum(x => x.Cargados) : d.Adjuntos.Count; } @if (nDocs > 0) { <span class="tbc-tab-badge">@nDocs</span> }
                 </button>
                 <button type="button" class="tbc-tab @(_cardTab == "historial" ? "on" : "")" @onclick='() => _cardTab = "historial"'>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Historial @if (d.Historial.Count > 0) { <span class="tbc-tab-badge">@d.Historial.Count</span> }
@@ -1352,95 +1352,37 @@ else
             </div>
             }
 
-            @* ===== TAB ARCHIVOS: miniaturas a la izquierda + visor grande a la derecha ===== *@
+            @* ===== TAB DOCUMENTOS: expediente de la tarea en el modulo de Documentos (como PQRSD). Subtarea -> expediente
+                 de su tarea raiz; tarea nacida en un PQR -> expediente del PQR. "Abrir expediente" monta el explorador
+                 real de Documentos encima (al final del componente, fuera del modal: el modal apilado lleva transform). ===== *@
             @if (_cardTab == "archivos")
             {
-            <div class="tbc-files">
-                @{ var sel = d.Adjuntos.FirstOrDefault(a => a.Id == _adjSel) ?? d.Adjuntos.FirstOrDefault(); }
+            <div class="tbc-expwrap">
                 @if (d.Id is null)
                 {
-                    <div class="tbc-files-hint">Guarda la tarjeta para adjuntar archivos.</div>
+                    <div class="tbc-files-hint">Guarda la tarjeta para ver su expediente de documentos.</div>
                 }
                 else
                 {
-                    @* Columna izquierda: lista vertical de miniaturas *@
-                    <div class="tbc-thumbs">
-                        @foreach (var a in d.Adjuntos)
-                        {
-                            var aid = a.Id;
-                            var tituloAdj = string.IsNullOrWhiteSpace(a.SubidoPor) ? a.Nombre : $"{a.Nombre} - subido por {a.SubidoPor}";
-                            <div class="tbc-thumb @(sel is not null && sel.Id == a.Id ? "on" : "")" @onclick="() => _adjSel = aid" title="@tituloAdj">
-                                <div class="tbc-thumb-ic">
-                                    @if (EsImg(a.Url)) { <img src="@a.Url" alt="@a.Nombre" /> }
-                                    else { <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4"/></svg> }
-                                </div>
-                                <div class="tbc-thumb-meta">
-                                    <span class="tbc-thumb-nm">@a.Nombre</span>
-                                    @if (!string.IsNullOrWhiteSpace(a.SubidoPor))
-                                    {
-                                        <span class="tbc-thumb-by"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 12 0v1"/></svg>@a.SubidoPor</span>
-                                    }
-                                </div>
-                                <button class="tbc-thumb-x" @onclick:stopPropagation="true" @onclick="() => EliminarAdjunto(aid)" title="Quitar"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
-                            </div>
-                        }
-                        <label class="tbc-thumb-up">
-                            @if (_subiendo) { <span class="tbc-thumb-up-t">Subiendo...</span> }
+                    var expC = ExpDeLaCard;
+                    var esPqr = expC?.Sistema == Propia.Application.Documentos.ExpedienteReglas.SistemaPqrsd;
+                    <Propia.Web.Components.Shared.Folders.ExpedienteResumen Expediente="expC" Error="@_expError"
+                        Titulo="@ExpTitulo(expC)" MostrarPermisos="@esPqr" OnAbrir="AbrirExpediente">
+                        <Descripcion>
+                            @if (esPqr)
+                            {
+                                <text>Esta tarea pertenece al PQR <strong>@expC!.Codigo</strong>: sus documentos viven en el expediente del PQR, en el módulo de Documentos. Los archivos que se adjuntan en la tarea van a la carpeta interna.</text>
+                            }
+                            else if (d.PadreId is not null)
+                            {
+                                <text>Esta subtarea comparte el expediente de su tarea padre. Los documentos viven en el módulo de Documentos, organizados en carpetas; los archivos que se adjuntan en la tarea y sus subtareas se guardan aquí.</text>
+                            }
                             else
                             {
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
-                                <span class="tbc-thumb-up-t">Subir archivo</span>
+                                <text>Los documentos de esta tarea viven en el módulo de Documentos, organizados en carpetas. Los archivos que se adjuntan en la tarea y en sus subtareas se guardan aquí.</text>
                             }
-                            <InputFile OnChange="SubirDesdeArchivos" accept=".jpg,.jpeg,.png,.pdf,.docx,.xlsx,.txt,.csv" style="display:none" />
-                        </label>
-                    </div>
-                    @* Columna derecha: visor grande de la imagen/archivo seleccionado *@
-                    <div class="tbc-viewer">
-                        @if (sel is null)
-                        {
-                            <div class="tbc-viewer-empty">
-                                <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M21 15l-5-5L5 21M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>
-                                <p>No hay archivos adjuntos.</p>
-                                <span>Sube imagenes o documentos con el boton "Subir archivo".</span>
-                            </div>
-                        }
-                        else if (EsImg(sel.Url))
-                        {
-                            <div class="tbc-viewer-imgwrap tbc-viewer-imgwrap--zoom" @onclick="() => _lightbox = sel.Url" title="Clic para ampliar">
-                                <img class="tbc-viewer-img" src="@sel.Url" alt="@sel.Nombre" />
-                                <span class="tbc-viewer-zoom"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg> Ampliar</span>
-                            </div>
-                            <div class="tbc-viewer-bar">
-                                <div class="tbc-viewer-meta">
-                                    <span class="tbc-viewer-nm">@sel.Nombre</span>
-                                    @if (!string.IsNullOrWhiteSpace(sel.SubidoPor)) { <span class="tbc-viewer-by">Subido por @sel.SubidoPor@(sel.SubidoAt is DateTimeOffset t ? " - " + FechaHora(t) : "")</span> }
-                                </div>
-                                <a class="tbc-viewer-open" href="@sel.Url" target="_blank">Abrir</a>
-                            </div>
-                        }
-                        else if (EsPdf(sel.Url))
-                        {
-                            <div class="tbc-viewer-pdfwrap">
-                                <iframe class="tbc-viewer-pdf" src="@sel.Url" title="@sel.Nombre"></iframe>
-                            </div>
-                            <div class="tbc-viewer-bar">
-                                <div class="tbc-viewer-meta">
-                                    <span class="tbc-viewer-nm">@sel.Nombre</span>
-                                    @if (!string.IsNullOrWhiteSpace(sel.SubidoPor)) { <span class="tbc-viewer-by">Subido por @sel.SubidoPor</span> }
-                                </div>
-                                <a class="tbc-viewer-open" href="@sel.Url" target="_blank">Abrir en pestana</a>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="tbc-viewer-file">
-                                <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4"/></svg>
-                                <p class="tbc-viewer-nm">@sel.Nombre</p>
-                                @if (!string.IsNullOrWhiteSpace(sel.SubidoPor)) { <p class="tbc-viewer-by">Subido por @sel.SubidoPor</p> }
-                                <a class="tbc-viewer-open" href="@sel.Url" target="_blank">Abrir / descargar</a>
-                            </div>
-                        }
-                    </div>
+                        </Descripcion>
+                    </Propia.Web.Components.Shared.Folders.ExpedienteResumen>
                 }
             </div>
             }
@@ -1839,6 +1781,17 @@ else
 
 @* CSS movido a wwwroot/css/modules/tareas.css (auditoria R-02: fuera del render tree). *@
 
+
+@* Explorador de Documentos acotado al expediente de la tarea, por ENCIMA de todo (.exp-detached aisla el apilamiento;
+   .xpd le da los estilos de la pagina de Documentos). Va fuera del modal de la tarjeta porque el modal apilado
+   (subtarea sobre su padre) lleva transform y fijaria el overlay a la tarjeta. *@
+@if (_expAbierto && ExpDeLaCard is { } expx)
+{
+    <div class="xpd exp-detached">
+        <Propia.Web.Components.Shared.Folders.ExploradorFoldersModal Jwt="@_jwt" RaizFolderId="expx.FolderId" FolderInicial="@(_expSel ?? Guid.Empty)"
+            MostrarChat="false" Titulo="@ExpTitulo(expx)" Subtitulo="@expx.Nombre" Cerrado="CerrarExpediente" />
+    </div>
+}
 @code {
     // ===== Parametros de hospedaje (los unicos puntos de variacion). En modo pagina van todos null/default
     //       y el componente se comporta como la pagina /tareas. Se cablean en el commit B. =====
@@ -3283,7 +3236,57 @@ else
     private CardDraft? _cardDraft;
     private string? _cardMsg;   // aviso en el pie del modal de tarjeta (ej. campos requeridos)
     private string _cardTab = "detalle";    // pestana activa del modal: detalle | archivos | actividad
-    private Guid? _adjSel;                    // adjunto seleccionado en el visor de la pestana Archivos
+    // Expediente de la tarea en Documentos (pestana Documentos): resumen + explorador encima. _expTareaId = tarjeta
+    // a la que pertenece lo cargado (al abrir otra tarjeta no se muestra el expediente de la anterior).
+    private Propia.Application.Documentos.ExpedienteDto? _expDocs;
+    private Guid? _expTareaId;
+    private string? _expError;
+    private bool _expAbierto;
+    private Guid? _expSel;
+    private Propia.Application.Documentos.ExpedienteDto? ExpDeLaCard
+        => _cardDraft?.Id is Guid cid && _expTareaId == cid ? _expDocs : null;
+
+    private static string ExpTitulo(Propia.Application.Documentos.ExpedienteDto? e)
+        => e is null ? "Expediente"
+         : e.Sistema == Propia.Application.Documentos.ExpedienteReglas.SistemaPqrsd ? $"Expediente del PQR {e.Codigo}"
+         : string.IsNullOrWhiteSpace(e.Codigo) ? "Expediente" : $"Expediente {e.Codigo}";
+
+    private async Task AbrirTabDocumentos()
+    {
+        _cardTab = "archivos";
+        await CargarExpedienteDocsAsync();
+    }
+
+    private async Task CargarExpedienteDocsAsync()
+    {
+        if (_cardDraft?.Id is not Guid id) return;
+        _expError = null;
+        try
+        {
+            var r = await Auth().GetAsync($"/api/tareas/{id}/expediente-documentos");
+            if (_cardDraft?.Id != id) return;   // el usuario cambio de tarjeta mientras cargaba
+            if (r.IsSuccessStatusCode)
+            {
+                _expDocs = await r.Content.ReadFromJsonAsync<Propia.Application.Documentos.ExpedienteDto>();
+                _expTareaId = id;
+            }
+            else { _expError = "No se pudo cargar el expediente de documentos."; }
+        }
+        catch (Exception ex) { _expError = ex.Message; }
+    }
+
+    private void AbrirExpediente(Guid? carpeta)
+    {
+        if (ExpDeLaCard is null) return;
+        _expSel = carpeta;
+        _expAbierto = true;
+    }
+
+    private async Task CerrarExpediente()
+    {
+        _expAbierto = false;
+        await CargarExpedienteDocsAsync();   // contadores al dia (cargas hechas en el explorador)
+    }
     private string? _lightbox;                // url de imagen abierta a pantalla completa (visor Archivos)
     private string _nuevoComentario = "";     // texto del reporte de actividad (comentario)
     private Microsoft.AspNetCore.Components.Forms.IBrowserFile? _pendingFile; // archivo seleccionado en el compositor; se sube al enviar (archivo + caption)
@@ -6375,7 +6378,7 @@ else
             return;
         }
         _subNew = ""; _respPick = ""; _cardMsg = null;
-        _cardTab = "detalle"; _adjSel = null; _nuevoComentario = ""; _solicitanteSel = null;
+        _cardTab = "detalle"; _expAbierto = false; _nuevoComentario = ""; _solicitanteSel = null;
         if (t is null)
         {
             _cardDraft = new CardDraft { EstadoId = estadoIdDefault ?? _board?.Estados.FirstOrDefault()?.Id ?? Guid.Empty };
@@ -6429,7 +6432,6 @@ else
                 CopiadaDeTitulo = det.CopiadaDeTitulo,
                 Copias = (det.Copias ?? new List<TareaListaDto>()).ToList()
             };
-            _adjSel = _cardDraft.Adjuntos.FirstOrDefault()?.Id;
             // Mostrar al solicitante ya guardado como tarjeta (chip) del SelectorPersona, no como linea aparte.
             // El detalle no trae el documento, asi que el chip muestra solo el nombre (el doc aparece si se reasigna).
             _solicitanteSel = det.SolicitantePersonaId is { } solId && !string.IsNullOrWhiteSpace(det.SolicitanteNombre)
@@ -6758,13 +6760,6 @@ else
     }
     private void QuitarArchivoPendiente() { _pendingFile = null; _pendingFileName = null; }
 
-    // Subida directa desde la pestana Archivos (sin caption).
-    private async Task SubirDesdeArchivos(InputFileChangeEventArgs e)
-    {
-        if (e.File is null) return;
-        await SubirArchivoConCaption(e.File, null);
-    }
-
     // Enviar: si hay archivo pendiente lo sube (con el texto como caption); si no, publica un comentario.
     private async Task EnviarMensaje()
     {
@@ -6794,7 +6789,6 @@ else
                 {
                     _cardDraft.Adjuntos.Add(new AdjuntoVM(dto.Id, dto.Nombre, dto.Url, dto.SubidoPorNombre, dto.SubidoAt ?? DateTimeOffset.Now, dto.SubidoPorUsuarioId ?? _miUsuarioId, dto.Texto));
                     _cardDraft.Historial.Add(new LogVM($"Adjunto agregado: {dto.Nombre}", dto.SubidoAt ?? DateTimeOffset.Now));
-                    _adjSel = dto.Id;
                 }
                 _pendingFile = null; _pendingFileName = null; _nuevoComentario = ""; _scrollChatPend = true;
             }
@@ -6828,17 +6822,6 @@ else
     }
     // Formato que resuelve el backend (NotificarMencionesAsync): nombre en minusculas con espacios -> puntos.
     private static string MencionToken(string nombre) => nombre.Trim().ToLowerInvariant().Replace(" ", ".");
-
-    private async Task EliminarAdjunto(Guid adjuntoId)
-    {
-        if (_cardDraft?.Id is null) return;
-        var resp = await Auth().DeleteAsync($"/api/tareas/{_cardDraft.Id}/adjuntos/{adjuntoId}");
-        if (resp.IsSuccessStatusCode)
-        {
-            _cardDraft.Adjuntos.RemoveAll(a => a.Id == adjuntoId);
-            if (_adjSel == adjuntoId) _adjSel = _cardDraft.Adjuntos.FirstOrDefault()?.Id;
-        }
-    }
 
     // Reporta la actividad realizada sobre la tarea (comentario). El backend registra autor y fecha.
     private async Task AgregarComentarioCard()

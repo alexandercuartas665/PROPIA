@@ -23,12 +23,15 @@ public class TareasController : ControllerBase
     private readonly IBlobStorage _storage;
     private readonly IUsuariosService _usuarios;
     private readonly IRolesService _roles;
-    public TareasController(ITareasService svc, IBlobStorage storage, IUsuariosService usuarios, IRolesService roles)
+    private readonly ITareaExpedienteDocumentos _expedienteDocs;
+    public TareasController(ITareasService svc, IBlobStorage storage, IUsuariosService usuarios, IRolesService roles,
+        ITareaExpedienteDocumentos expedienteDocs)
     {
         _svc = svc;
         _storage = storage;
         _usuarios = usuarios;
         _roles = roles;
+        _expedienteDocs = expedienteDocs;
     }
 
     /// <summary>
@@ -161,6 +164,18 @@ public class TareasController : ControllerBase
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
         var dto = await _svc.GetTareaAsync(id, ct);
+        return dto is null ? NotFound() : Ok(dto);
+    }
+
+    /// <summary>
+    /// Expediente de la tarea en el modulo de Documentos (pestana Documentos de la ficha). Lo crea la primera vez que
+    /// se pide y refleja los adjuntos de la tarea. Subtarea -> expediente de su tarea raiz; tarea nacida en un PQR ->
+    /// expediente del PQR. GET abierto al tenant como el detalle.
+    /// </summary>
+    [HttpGet("{id:guid}/expediente-documentos")]
+    public async Task<IActionResult> ExpedienteDocumentos(Guid id, CancellationToken ct)
+    {
+        var dto = await _expedienteDocs.AsegurarAsync(id, ct);
         return dto is null ? NotFound() : Ok(dto);
     }
 
@@ -513,7 +528,10 @@ public class TareasController : ControllerBase
         await using var stream = file.OpenReadStream();
         var url = Absolutizar(await _storage.UploadAsync(key, stream, file.ContentType ?? "application/octet-stream", ct));
         var dto = await _svc.AgregarAdjuntoAsync(id, file.FileName, url, texto, ct);
-        return dto is null ? NotFound() : Ok(dto);
+        if (dto is null) return NotFound();
+        // Best-effort: el expediente se pone al dia (y se crea si falta) tambien la proxima vez que se abra.
+        try { await _expedienteDocs.SincronizarAsync(id, ct); } catch { }
+        return Ok(dto);
     }
 
     [RequierePermiso(ModuloCodigo.Tareas, AccionPermiso.Eliminar)]

@@ -14,6 +14,7 @@ public static class ExpedienteReglas
     public const string SistemaContrato = "contrato";
     public const string SistemaPoliza = "poliza";
     public const string SistemaTarea = "tarea";
+    public const string OrigenTarea = "Tarea";
     public const string SistemaEquipo = "equipo";
     public const string SistemaZona = "zona";
     public const string SistemaAsamblea = "asamblea";
@@ -31,7 +32,7 @@ public static class ExpedienteReglas
     };
 
     /// <summary>Modulos que HOY crean un expediente por registro (los demas llegan en la Ola 4).</summary>
-    public static readonly IReadOnlySet<string> SistemasConExpediente = new HashSet<string> { SistemaPqrsd };
+    public static readonly IReadOnlySet<string> SistemasConExpediente = new HashSet<string> { SistemaPqrsd, SistemaTarea };
 
     public static bool EsSistema(string? clave) => Sistemas.Any(x => x.Clave == clave);
 

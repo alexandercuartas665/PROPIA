@@ -1,0 +1,65 @@
+@using Propia.Application.Documentos
+@using Propia.Domain.Enums
+@*
+    Tarjeta "Expediente" de un registro (pestana Documentos de PQRSD y de Tareas): resume las subcarpetas del
+    expediente con sus contadores y abre el explorador real de Documentos (el padre monta el explorador encima).
+    Estilos .gpq-exp* de pqrsd-modal.css (globales). MostrarPermisos = etiqueta del permiso del solicitante por carpeta.
+*@
+@if (Expediente is null)
+{
+    <div class="gpq-exp-note">@(Error ?? "Cargando el expediente...")</div>
+}
+else
+{
+    var totD = Expediente.Subcarpetas.Sum(x => x.Documentos);
+    var totC = Expediente.Subcarpetas.Sum(x => x.Cargados);
+    <div class="gpq-exp">
+        <div class="gpq-exp-head">
+            <div class="gpq-exp-ic"><i class="fi fi-rr-folder-tree"></i></div>
+            <div class="gpq-exp-tt">
+                <div class="gpq-exp-tit">@Titulo</div>
+                @if (Descripcion is not null) { <div class="gpq-exp-sub">@Descripcion</div> }
+            </div>
+            <button class="gpq-btn-brand gpq-exp-open" type="button" @onclick="() => OnAbrir.InvokeAsync(null)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/></svg> Abrir expediente
+            </button>
+        </div>
+        <div class="gpq-exp-folders">
+            @foreach (var sc in Expediente.Subcarpetas)
+            {
+                var sid = sc.Id;
+                var (permTxt, permCls, permIc) = sc.RolVista switch
+                {
+                    RolVistaFolder.Escritura => ("El solicitante ve y sube", "rw", "fi-rr-cloud-upload"),
+                    RolVistaFolder.Lectura => ("El solicitante solo lee", "ro", "fi-rr-lock"),
+                    _ => ("Interna · oculta al solicitante", "int", "fi-rr-eye-crossed")
+                };
+                <button type="button" class="gpq-exp-folder" title="Abrir @sc.Nombre en el explorador" @onclick="() => OnAbrir.InvokeAsync(sid)">
+                    <span class="gpq-exp-folder-ic"><i class="fi fi-rr-folder"></i></span>
+                    <span class="gpq-exp-folder-tt">
+                        <span class="gpq-exp-folder-nm">@sc.Nombre</span>
+                        @if (MostrarPermisos)
+                        {
+                            <span class="gpq-exp-folder-perm gpq-exp-perm--@permCls"><i class="fi @permIc"></i> @permTxt</span>
+                        }
+                    </span>
+                    <span class="gpq-exp-folder-ct">@sc.Cargados<small>/@sc.Documentos</small></span>
+                </button>
+            }
+        </div>
+        <div class="gpq-exp-foot">
+            <span class="gpq-exp-foot-n"><i class="fi fi-rr-check-circle"></i> @totC de @totD documento(s) cargado(s)</span>
+            <span class="gpq-exp-foot-h">Clic en una carpeta para abrirla, o en &ldquo;Abrir expediente&rdquo; para ver todo.</span>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public ExpedienteDto? Expediente { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string Titulo { get; set; } = "Expediente";
+    [Parameter] public RenderFragment? Descripcion { get; set; }
+    [Parameter] public bool MostrarPermisos { get; set; } = true;
+    /// <summary>Abrir el explorador: null = raiz del expediente; Guid = subcarpeta pulsada.</summary>
+    [Parameter] public EventCallback<Guid?> OnAbrir { get; set; }
+}
