@@ -313,7 +313,9 @@ public record GuardarCampoRequest(
 //   Mismos nombres de campo que ActualizarCampoDefinicionRequest del componente (bind por JSON).
 // - El editor retenido del tablero edita SOLO los flags avanzados via PUT tableros/{id}/campos/{campoId}/avanzado.
 // Ninguno pisa lo del otro (ActualizarCampoAsync no toca flags; ActualizarCampoAvanzadoAsync no toca presentacion).
-public record ActualizarCampoDefRequest(string Label, TipoCampoTablero Tipo, string? Opciones, int Orden);
+// Descripcion: la manda el modal compartido CrearCampoModal al editar. MERGE: null = no se toca (el editor
+// retenido no la envia por aqui; la guarda por /avanzado).
+public record ActualizarCampoDefRequest(string Label, TipoCampoTablero Tipo, string? Opciones, int Orden, string? Descripcion = null);
 public record ActualizarCampoAvanzadoRequest(
     bool MostrarEnFiltro, int Columna, string? Descripcion,
     bool Requerido, string? ValorPorDefecto, bool PermiteVarios, string? CamposSuma);

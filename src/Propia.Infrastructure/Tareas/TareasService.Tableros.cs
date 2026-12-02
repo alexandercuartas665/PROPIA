@@ -231,6 +231,7 @@ public partial class TareasService
         c.Tipo = req.Tipo;
         c.Opciones = await PrepararOpcionesTareaAsync(tableroId, req.Tipo, req.Opciones, campoId, ct);
         c.Orden = req.Orden;
+        if (req.Descripcion is not null) c.Descripcion = string.IsNullOrWhiteSpace(req.Descripcion) ? null : req.Descripcion.Trim();
         c.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
         return true;
