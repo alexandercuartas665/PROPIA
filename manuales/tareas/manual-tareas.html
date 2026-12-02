@@ -1,0 +1,1196 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Tareas</title>
+<meta name="description" content="Simulador paso a paso del módulo Tareas de PROPIA: tablero, alta en línea, campos propios, fórmulas, campos del Directorio y cierre.">
+<style>
+:root{
+  --brand:#6D4FE3; --brand-2:#5A3DD0; --brand-soft:#F1ECFD; --brand-soft-2:#F7F4FE; --brand-line:#DCD2F8;
+  --ink:#1F2D3D; --body:#33475B; --sec:#516F90; --muted:#7C98B6; --faint:#99AFC4;
+  --line:#E1E8EE; --line-2:#EEF2F6; --bg:#F5F8FA; --card:#FFFFFF; --head:#FAFBFC;
+  --ok:#1E9E5A; --ok-soft:#E7F7EE; --warn:#B7791F; --warn-soft:#FDF3E1; --err:#D64545; --err-soft:#FDECEC;
+  --info:#2F6FDB; --info-soft:#EAF1FD;
+  --page:#EEF1F6; --panel:#FFFFFF; --panel-ink:#1F2D3D; --panel-sec:#516F90; --panel-line:#E1E8EE;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --page:#12141B; --panel:#1B1E27; --panel-ink:#E8EAF2; --panel-sec:#A3ABC2; --panel-line:#2C3140; }
+}
+:root[data-theme="dark"]{ --page:#12141B; --panel:#1B1E27; --panel-ink:#E8EAF2; --panel-sec:#A3ABC2; --panel-line:#2C3140; }
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--page);color:var(--panel-ink);font:14px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif}
+button{font:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:360px 1fr;height:100vh}
+/* ---------- columna guia ---------- */
+.guide{background:var(--panel);border-right:1px solid var(--panel-line);display:flex;flex-direction:column;min-height:0}
+.g-brand{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--panel-line)}
+.g-logo{width:34px;height:34px;border-radius:10px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+.g-brand b{display:block;font-size:15px}
+.g-brand span{font-size:12px;color:var(--panel-sec)}
+.g-body{flex:1;overflow:auto;padding:16px 18px}
+.g-back{background:none;border:0;color:var(--brand);font-weight:600;font-size:12.5px;padding:0;margin-bottom:10px;display:inline-flex;gap:6px;align-items:center}
+.g-sc-num{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--brand)}
+.g-sc-t{font-size:18px;font-weight:700;margin:2px 0 6px;line-height:1.25}
+.g-sc-obj{font-size:13px;color:var(--panel-sec);margin:0 0 10px}
+.g-roles{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.g-role{font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--brand-soft);color:var(--brand)}
+.steps{list-style:none;margin:0;padding:0;counter-reset:st}
+.step{border:1px solid var(--panel-line);border-radius:12px;margin-bottom:8px;overflow:hidden}
+.step-h{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;text-align:left;padding:10px 12px;color:var(--panel-ink)}
+.step-n{flex:0 0 24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--panel-line);color:var(--panel-sec)}
+.step.done .step-n{background:var(--ok);color:#fff}
+.step.cur{border-color:var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.14)}
+.step.cur .step-n{background:var(--brand);color:#fff}
+.step-t{font-size:13.5px;font-weight:600;line-height:1.3}
+.step-d{display:none;padding:0 12px 12px 46px;font-size:13px;color:var(--panel-sec)}
+.step.cur .step-d{display:block}
+.step-d p{margin:0 0 8px}
+.step-d ul{margin:0 0 8px;padding-left:18px}
+.step-d b{color:var(--panel-ink)}
+.step-do{display:flex;gap:8px;align-items:flex-start;background:var(--brand-soft);color:var(--brand-2);border-radius:8px;padding:8px 10px;font-size:12.5px;font-weight:600;margin-top:6px}
+.step-note{background:var(--warn-soft);color:#7A5214;border-radius:8px;padding:8px 10px;font-size:12.5px;margin-top:6px}
+.g-nav{border-top:1px solid var(--panel-line);padding:12px 18px;display:flex;align-items:center;gap:10px}
+.g-prog{flex:1;font-size:12px;color:var(--panel-sec)}
+.g-bar{height:5px;border-radius:9px;background:var(--panel-line);margin-top:5px;overflow:hidden}
+.g-bar i{display:block;height:100%;background:var(--brand);transition:width .25s}
+.btn{border-radius:9px;padding:9px 14px;font-weight:600;font-size:13px;border:1px solid var(--panel-line);background:var(--panel);color:var(--panel-ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.pri:hover{background:var(--brand-2)}
+.sc-list{list-style:none;margin:0;padding:0}
+.sc-item{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:1px solid var(--panel-line);border-radius:12px;padding:10px 12px;margin-bottom:8px;color:var(--panel-ink)}
+.sc-item:hover{border-color:var(--brand)}
+.sc-item .step-n{background:var(--brand-soft);color:var(--brand)}
+.sc-item small{display:block;color:var(--panel-sec);font-size:12px;margin-top:2px}
+.sc-item.done .step-n{background:var(--ok);color:#fff}
+/* ---------- visor ---------- */
+.viewer{display:flex;flex-direction:column;min-width:0;min-height:0;padding:18px 22px 14px}
+.v-top{display:flex;align-items:center;gap:10px;margin-bottom:10px;min-height:34px;flex-wrap:wrap}
+.v-tools{display:flex;gap:6px;align-items:center}
+.vbtn{border:1px solid var(--panel-line);background:var(--panel);color:var(--panel-ink);border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.vbtn:hover{border-color:var(--brand);color:var(--brand)}
+.vbtn.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand)}
+.vbtn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.vbtn:disabled{opacity:.4;cursor:default}
+.app.sin-guia{grid-template-columns:0 1fr}
+.app.sin-guia .guide{display:none}
+.v-title{font-weight:700;font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-hint{font-size:12.5px;color:var(--panel-sec)}
+.kbd{display:inline-block;border:1px solid var(--panel-line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font-size:11px;background:var(--panel)}
+.frame-wrap{flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center}
+.frame{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(20,30,60,.18),0 0 0 1px rgba(20,30,60,.08);background:#fff}
+.frame-bar{height:30px;background:#E9EDF3;display:flex;align-items:center;gap:6px;padding:0 12px}
+.frame-bar i{width:10px;height:10px;border-radius:50%;background:#CBD3DE}
+.frame-url{margin-left:14px;font-size:11.5px;color:#5E6E82;background:#fff;border-radius:6px;padding:2px 12px;flex:0 1 360px}
+.stage-box{position:relative;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1200px;height:740px;transform-origin:0 0;color:var(--body);font-size:13px;line-height:1.4;background:var(--bg)}
+/* home (bienvenida) */
+.home{max-width:980px;margin:0 auto;width:100%;overflow:auto}
+.home h1{font-size:26px;margin:4px 0 6px}
+.home .lead{color:var(--panel-sec);margin:0 0 18px;max-width:760px}
+.h-how{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:22px}
+.h-how div{background:var(--panel);border:1px solid var(--panel-line);border-radius:12px;padding:12px 14px;font-size:13px;color:var(--panel-sec)}
+.h-how b{display:block;color:var(--panel-ink);margin-bottom:2px}
+.h-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-bottom:26px}
+.h-card{background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;padding:14px 16px;text-align:left;color:var(--panel-ink);display:flex;flex-direction:column;gap:6px}
+.h-card:hover{border-color:var(--brand);box-shadow:0 6px 18px rgba(109,79,227,.12)}
+.h-card .g-sc-num{font-size:10.5px}
+.h-card b{font-size:15px;line-height:1.3}
+.h-card p{margin:0;color:var(--panel-sec);font-size:12.5px}
+.h-card .meta{font-size:11.5px;color:var(--panel-sec);margin-top:auto;display:flex;gap:8px;align-items:center}
+.h-card .meta .ok{color:var(--ok);font-weight:700}
+.rules{background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;padding:16px 18px;margin-bottom:30px}
+.rules h2{font-size:16px;margin:0 0 10px}
+.rules-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.rules h3{font-size:13px;margin:0 0 6px;color:var(--brand)}
+.rules table{border-collapse:collapse;width:100%;font-size:12.5px}
+.rules td{border-top:1px solid var(--panel-line);padding:6px 4px;vertical-align:top}
+.rules td:first-child{font-weight:700;white-space:nowrap;padding-right:10px}
+.rules ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--panel-sec)}
+/* resaltado */
+.hl-ring{position:absolute;border:2.5px solid var(--brand);border-radius:10px;box-shadow:0 0 0 4000px rgba(20,24,40,.14),0 0 0 6px rgba(109,79,227,.28);pointer-events:none;z-index:900;transition:all .25s ease}
+.hl-ring::after{content:"";position:absolute;inset:-8px;border-radius:14px;border:2px solid rgba(109,79,227,.55);animation:pulse 1.4s ease-out infinite}
+@keyframes pulse{0%{opacity:1;transform:scale(.96)}100%{opacity:0;transform:scale(1.08)}}
+.hl-tip{position:absolute;z-index:901;max-width:300px;background:#1F1B3A;color:#fff;border-radius:10px;padding:9px 12px;font-size:12.5px;line-height:1.4;box-shadow:0 10px 28px rgba(0,0,0,.25);pointer-events:none}
+.hl-tip b{color:#CFC2FF}
+.hl-tip.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.done-ov{position:absolute;inset:0;background:rgba(20,24,40,.35);display:grid;place-items:center;z-index:950}
+.done-card{background:#fff;border-radius:18px;padding:26px 30px;width:min(520px,92%);max-height:92%;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25);color:var(--body)}
+.done-ic{width:52px;height:52px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center;margin-bottom:10px}
+.done-card h3{margin:0 0 6px;font-size:21px;color:var(--ink)}
+.done-card ul{margin:8px 0 0;padding-left:20px;font-size:14px}
+.done-card li{margin-bottom:5px}
+
+/* =================== MAQUETA DE LA APP (prefijo m-) =================== */
+.m-app{display:grid;grid-template-columns:200px 1fr;height:100%}
+.m-side{background:#fff;border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+.m-logo{display:flex;flex-direction:column;align-items:center;gap:2px;margin:2px 0 12px;font-weight:800;color:var(--ink);font-size:15px}
+.m-logo i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#8C74F0,#5A3DD0);display:block}
+.m-logo span b{color:var(--brand)}
+.m-srch{border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.m-nav{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:8px;color:var(--body);font-size:12.5px}
+.m-nav svg{color:var(--sec);flex:0 0 auto}
+.m-nav .cv{margin-left:auto;color:var(--muted)}
+.m-nav.kid{padding-left:28px;font-size:12px;color:var(--sec)}
+.m-nav.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.m-nav.on svg{color:var(--brand)}
+.m-main{display:flex;flex-direction:column;min-width:0;position:relative}
+.m-topbar{height:52px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 18px;font-size:12px;color:var(--sec)}
+.m-cop{margin:0 auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:5px 10px;font-weight:700;color:var(--ink);font-size:12.5px}
+.m-cop em{font-style:normal;font-size:10px;font-weight:700;color:var(--brand);background:var(--brand-soft);border-radius:5px;padding:1px 6px}
+.m-av{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink)}
+.m-av i{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-style:normal;font-size:11px}
+.m-page{flex:1;padding:18px 22px;overflow:hidden;position:relative}
+.m-h1{font-size:22px;font-weight:800;color:var(--ink);margin:0}
+.m-sub{font-size:12.5px;color:var(--sec);margin:2px 0 0}
+.m-row{display:flex;align-items:center;gap:8px}
+.m-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.m-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--sec);border-radius:9px;padding:7px 11px;font-size:12px;font-weight:600;white-space:nowrap}
+.m-btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.m-btn.soft{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand)}
+.m-btn.on{background:var(--brand-soft);color:var(--brand);border-color:var(--brand-line)}
+.m-btn.danger{color:var(--err)}
+.m-tabs{display:inline-flex;gap:4px;border:1px solid var(--line);background:#fff;border-radius:11px;padding:4px;margin-bottom:12px}
+.m-tab{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:8px;font-size:12px;font-weight:600;color:var(--sec)}
+.m-tab.on{background:var(--brand-soft);color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand-line)}
+.m-tool{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.m-search{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 10px;font-size:12px;color:var(--muted);width:240px}
+.m-search.typed{color:var(--body);border-color:var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.12)}
+.m-sp{flex:1}
+.m-seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.m-seg span{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;font-size:12px;font-weight:600;color:var(--sec)}
+.m-seg span.on{background:var(--brand-soft);color:var(--brand)}
+.m-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.m-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:relative}
+.m-card.sel{border-color:var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.1)}
+.m-card-top{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:10.5px}
+.m-chip-sub{display:inline-flex;gap:4px;align-items:center;background:var(--brand-soft);color:var(--brand);border-radius:6px;padding:2px 7px;font-weight:600}
+.m-sis{color:var(--muted);font-weight:700;letter-spacing:.4px}
+.m-rad{margin-left:auto;border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--sec);font-family:Consolas,monospace;font-size:10px}
+.m-shield{margin-left:auto;color:var(--brand);display:inline-flex;align-items:center;gap:3px;font-weight:700}
+.m-rad+.m-shield{margin-left:0}
+.m-card-t{font-size:15px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:7px}
+.m-modchip{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:600;color:var(--brand);background:var(--brand-soft);border-radius:99px;padding:1px 8px}
+.m-card-s{font-size:11.5px;color:var(--sec);margin:2px 0 10px}
+.m-prog{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--ink)}
+.m-prog b{flex:1;height:5px;border-radius:9px;background:var(--line-2);overflow:hidden}
+.m-prog b i{display:block;height:100%;background:var(--brand)}
+.m-badge{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;border-radius:7px;padding:3px 8px;margin-top:10px}
+.m-badge.ok{background:var(--ok-soft);color:var(--ok)}
+.m-badge.pend{background:var(--warn-soft);color:var(--warn)}
+.m-tbl{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:12px}
+.m-tbl th{background:var(--head);color:var(--sec);font-size:10.5px;letter-spacing:.4px;text-transform:uppercase;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);font-weight:700;white-space:nowrap}
+.m-tbl td{padding:9px 10px;border-bottom:1px solid var(--line-2);white-space:nowrap;color:var(--body)}
+.m-tbl tr:last-child td{border-bottom:0}
+.m-tbl.ac{font-size:11px;table-layout:fixed}
+.m-tbl.ac th,.m-tbl.ac td{padding:7px 7px;white-space:normal;overflow:hidden}
+.m-tbl.ac th{font-size:9.5px}
+.m-tbl tr.sel td{background:var(--brand-soft-2)}
+.m-tbl .nm{font-weight:600;color:var(--ink)}
+.m-tbl .dim{color:var(--muted)}
+.m-pill{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 8px;font-size:10.5px;font-weight:700}
+.m-pill.ok{background:var(--ok-soft);color:var(--ok)}
+.m-pill.gray{background:var(--line-2);color:var(--sec)}
+.m-pill.warn{background:var(--warn-soft);color:var(--warn)}
+.m-pill.vio{background:var(--brand-soft);color:var(--brand)}
+.m-pill.info{background:var(--info-soft);color:var(--info)}
+.m-mini{display:inline-block;width:70px;height:5px;border-radius:9px;background:var(--line-2);overflow:hidden;vertical-align:middle;margin-right:6px}
+.m-mini i{display:block;height:100%;background:var(--brand)}
+.m-ctx{position:absolute;z-index:60;background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:0 12px 30px rgba(20,30,60,.16);padding:5px;width:210px}
+.m-ctx div{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:7px;font-size:12px;color:var(--body)}
+.m-ctx div svg{color:var(--sec)}
+.m-ctx div.danger{color:var(--err)}
+.m-ctx div.danger svg{color:var(--err)}
+.m-ctx hr{border:0;border-top:1px solid var(--line-2);margin:4px 2px}
+.m-toast{position:absolute;right:22px;bottom:18px;background:var(--ink);color:#fff;border-radius:10px;padding:9px 14px;font-size:12px;display:flex;gap:8px;align-items:center;z-index:70}
+.m-toast svg{color:#7EE2A8}
+/* overlay / modales */
+.m-ov{position:absolute;inset:0;background:rgba(31,45,61,.38);z-index:100}
+.m-ov.ov2{z-index:200}
+.m-ov.ov3{z-index:300}
+.m-modal{position:absolute;z-index:101;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(20,30,60,.28);display:flex;flex-direction:column;overflow:hidden}
+.m-modal.z2{z-index:201}
+.m-modal.z3{z-index:301}
+.m-mh{display:flex;align-items:flex-start;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.m-mh-ic{width:38px;height:38px;border-radius:10px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex:0 0 auto}
+.m-mh h4{margin:0;font-size:16px;color:var(--ink)}
+.m-mh p{margin:2px 0 0;font-size:12px;color:var(--sec)}
+.m-x{width:30px;height:30px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;color:var(--sec);background:#fff;flex:0 0 auto}
+.m-mb{padding:14px 18px;flex:1;min-height:0;overflow:hidden}
+.m-mf{padding:12px 18px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;justify-content:flex-end;font-size:12px;color:var(--sec)}
+.m-lbl{font-size:11.5px;font-weight:700;color:var(--sec);margin:0 0 5px;display:block}
+.m-inp{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:12.5px;color:var(--body);background:#fff;min-height:35px;display:flex;align-items:center;gap:6px}
+.m-inp.ph{color:var(--muted)}
+.m-inp.foc{border-color:var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.14)}
+.m-inp .cv{margin-left:auto;color:var(--muted)}
+.m-g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.m-note{font-size:11.5px;color:var(--sec)}
+@media (max-width:980px){
+  .app{grid-template-columns:1fr;height:auto}
+  .guide{border-right:0;border-bottom:1px solid var(--panel-line);max-height:none}
+  .g-body{max-height:none}
+  .step:not(.cur){display:none}
+  .viewer{padding:12px 16px 20px}
+  .v-hint{display:none}
+  .v-guia{display:none}
+  .v-title{flex-basis:100%;white-space:normal}
+  .h-how{grid-template-columns:1fr}
+  .rules-grid{grid-template-columns:1fr}
+}
+/* =================== TAREAS (prefijo t-) =================== */
+.t-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:10px}
+.t-bar{width:5px;height:42px;border-radius:4px;background:var(--brand);margin-top:2px}
+.t-head .m-h1{font-size:21px}
+.t-avs{display:flex;margin-left:auto;margin-right:12px}
+.t-avs i{width:26px;height:26px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:700;border:2px solid #fff;margin-left:-6px}
+.t-cta{display:inline-flex;align-items:center;gap:7px;background:var(--brand);color:#fff;border-radius:11px;padding:10px 16px;font-weight:700;font-size:12.5px;box-shadow:0 6px 16px rgba(109,79,227,.3)}
+.t-btabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.t-btabs span{padding:7px 14px;font-size:12.5px;font-weight:600;color:var(--sec);border-bottom:2px solid transparent;margin-bottom:-1px}
+.t-btabs span.on{color:var(--brand);border-bottom-color:var(--brand)}
+.t-tool{display:flex;align-items:center;gap:7px;margin-bottom:10px}
+.t-tool .m-search{width:220px}
+.t-tool .m-btn{padding:7px 10px}
+.t-tool .m-btn.act{background:var(--brand-soft);color:var(--brand);border-color:var(--brand-line)}
+/* kanban */
+.t-board{display:flex;gap:12px;overflow:hidden;align-items:flex-start}
+.t-col{flex:0 0 226px;background:#F1F4F8;border:1px solid var(--line);border-radius:13px;padding:10px}
+.t-col.drop{border-color:var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.16);background:var(--brand-soft-2)}
+.t-col-h{display:flex;align-items:center;gap:7px;font-weight:700;color:var(--ink);font-size:12.5px;margin:2px 2px 9px}
+.t-col-h .dot{width:8px;height:8px;border-radius:50%}
+.t-col-h .n{margin-left:auto;font-size:10.5px;color:var(--sec);background:#fff;border:1px solid var(--line);border-radius:99px;padding:0 8px}
+.t-card{background:#fff;border:1px solid var(--line);border-left:3px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:8px;box-shadow:0 1px 2px rgba(20,30,60,.05)}
+.t-card.ghost{opacity:.45}
+.t-card.nuevo{box-shadow:0 0 0 2px var(--brand-line)}
+.t-card-tit{font-weight:700;color:var(--ink);font-size:12.5px;line-height:1.3;margin-bottom:6px}
+.t-card-foot{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line-2);margin-top:8px;padding-top:7px;font-size:10.5px;color:var(--muted)}
+.t-card-foot .rs{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-chip{border:1px solid var(--brand-line);background:var(--brand-soft-2);color:var(--brand);border-radius:99px;padding:0 7px;font-weight:700}
+.t-age{display:inline-flex;align-items:center;gap:3px;background:var(--line-2);border-radius:6px;padding:1px 6px;font-weight:600;color:var(--sec)}
+.t-col-add{border:1px dashed var(--line);border-radius:10px;padding:8px;text-align:center;color:var(--muted);font-size:11.5px;font-weight:600}
+.t-comp{background:#fff;border:1.5px solid var(--brand);border-radius:10px;padding:8px;margin-bottom:8px;box-shadow:0 0 0 3px rgba(109,79,227,.12)}
+.t-comp .ci{font-weight:700;color:var(--ink);font-size:12.5px;padding:4px 2px}
+.t-comp .cs{border:1px solid var(--line);border-radius:7px;padding:5px 7px;font-size:11px;color:var(--muted);margin-top:5px}
+.t-comp .cs.v{color:var(--body)}
+.t-comp-f{display:flex;align-items:center;gap:6px;margin-top:7px;font-size:10px;color:var(--muted)}
+.t-comp-f b{margin-left:auto;background:var(--brand);color:#fff;border-radius:7px;padding:4px 10px;font-size:11px}
+.t-prio{display:inline-flex;border-radius:6px;padding:2px 7px;font-size:10.5px;font-weight:700}
+.t-est{display:inline-flex;align-items:center;gap:5px;border-radius:7px;padding:3px 9px;font-size:11px;font-weight:600}
+.t-est .cv{opacity:.6}
+/* tabla */
+.t-tw{position:relative;background:#fff;border:1px solid var(--line);border-radius:12px;clip-path:inset(-600px 0 -600px 0)}
+.t-tbl{border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:12px}
+.t-tbl th{background:var(--head);color:var(--sec);font-size:10.5px;letter-spacing:.4px;text-transform:uppercase;text-align:left;padding:9px 9px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);font-weight:700;white-space:nowrap;overflow:hidden}
+.t-tbl th .ch{float:right;color:var(--muted);display:inline-flex;margin-top:-1px;border-radius:5px}
+.t-tbl th.on .ch{background:var(--brand-soft);color:var(--brand)}
+.t-tbl th.pl{border-right:0;padding:0;text-align:center}
+.t-tbl th.add{text-align:center;color:var(--brand);padding:6px}
+.t-tbl th.add span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:var(--brand-soft);border:1px solid var(--brand-line)}
+.t-tbl td{padding:8px 9px;border-bottom:1px solid var(--line-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--body);height:38px}
+.t-tbl td.pin,.t-tbl th.pin{position:relative;box-shadow:inset -1px 0 0 var(--line)}
+.t-tbl td.tit{font-weight:600;color:var(--ink)}
+.t-tbl td.dim{color:var(--muted)}
+.t-tbl td.num,.t-tbl th.num{text-align:right}
+.t-tbl td.calc{color:var(--sec);text-align:right}
+.t-tbl .ck{display:inline-block;width:13px;height:13px;border:1.5px solid #C5D0DB;border-radius:3px;vertical-align:middle}
+.t-tbl .ex{color:var(--muted);display:inline-flex}
+.t-tbl tr.nueva td{background:var(--brand-soft-2)}
+.t-tbl tr.nueva td:first-child{box-shadow:inset 3px 0 0 var(--brand)}
+.t-tbl tr.alta td{background:var(--brand-soft-2);padding:5px 6px;overflow:visible}
+.t-tbl tr.hint td{background:var(--brand-soft-2);height:26px;padding:3px 9px;font-size:10.5px;color:var(--muted);overflow:visible}
+.t-tbl tr.hint .kb{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;background:#fff;border-radius:4px;padding:0 4px;font-size:9.5px;font-weight:700;color:var(--sec);margin-right:3px}
+.t-tbl tr.cta td{height:40px;border-bottom:0}
+.t-addrow{display:inline-flex;align-items:center;gap:6px;background:var(--brand-soft);border:1px solid var(--brand-line);color:var(--brand);border-radius:8px;padding:5px 10px;font-weight:700;font-size:11.5px}
+.t-ni{display:flex;align-items:center;gap:5px;border:1px solid transparent;border-radius:8px;padding:6px 8px;font-size:12px;color:var(--muted);min-height:28px;white-space:nowrap;overflow:hidden;position:relative}
+.t-ni.v{color:var(--body)}
+.t-ni.foc{border:1.5px solid var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.14);color:var(--body);background:#fff}
+.t-ni .cv{margin-left:auto;color:var(--muted)}
+.t-cell{position:relative}
+.t-pop{position:absolute;left:0;top:calc(100% + 4px);z-index:40;background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:0 14px 34px rgba(20,30,60,.2);padding:6px;min-width:210px;white-space:normal}
+.t-pop.up{top:auto;bottom:calc(100% + 4px)}
+.t-pop .q{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:11.5px;color:var(--muted);margin-bottom:5px}
+.t-pop .o{display:flex;align-items:center;gap:7px;padding:6px 7px;border-radius:7px;font-size:12px;color:var(--body)}
+.t-pop .o.hi{background:var(--brand-soft)}
+.t-sbar{height:8px;margin:0 8px 6px;border-radius:9px;background:var(--line-2);position:relative}
+.t-sbar i{position:absolute;top:0;height:100%;border-radius:9px;background:#C5D0DB}
+.t-foot{display:flex;justify-content:space-between;padding:8px 12px;border-top:1px solid var(--line-2);font-size:11.5px;color:var(--sec);background:var(--head);border-radius:0 0 12px 12px}
+.t-grp td{background:var(--line-2);font-weight:700;color:var(--ink);height:32px}
+.t-grp .n{font-weight:600;color:var(--sec);margin-left:6px;font-size:11px}
+.t-dir{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.t-dir i{width:20px;height:20px;border-radius:50%;background:var(--brand-soft);color:var(--brand);font-style:normal;font-size:9px;font-weight:800;display:grid;place-items:center;flex:0 0 auto}
+.t-dir span{overflow:hidden;text-overflow:ellipsis}
+/* popovers de la barra */
+.t-flt{position:absolute;z-index:60;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px rgba(20,30,60,.18);padding:12px;width:520px}
+.t-flt h5{margin:0 0 8px;font-size:12.5px;color:var(--ink)}
+.t-flt .r{display:flex;gap:7px;align-items:center;font-size:12px;color:var(--sec)}
+.t-flt .r .m-inp{flex:1;min-height:31px;padding:6px 9px}
+.t-flt .f{display:flex;gap:10px;margin-top:10px;font-size:11.5px;font-weight:600;color:var(--brand)}
+.t-colm{position:absolute;z-index:60;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px rgba(20,30,60,.18);padding:8px;width:250px}
+.t-colm .r{display:flex;align-items:center;gap:7px;padding:4px 6px;font-size:12px;color:var(--body);border-radius:7px}
+.t-colm .r .ar{color:var(--muted);font-size:9px;letter-spacing:-1px}
+.t-colm .r .tg{margin-left:auto;font-size:9px;font-weight:800;color:var(--brand);background:var(--brand-soft);border-radius:5px;padding:0 5px}
+.t-colm .r .tg.g{color:var(--sec);background:var(--line-2)}
+.t-colm .bx{width:14px;height:14px;border-radius:4px;background:var(--brand);color:#fff;display:grid;place-items:center}
+.t-colm .bx.off{background:#fff;border:1.5px solid #C5D0DB}
+.t-colm .f{display:flex;gap:10px;border-top:1px solid var(--line-2);margin-top:6px;padding:8px 6px 2px;font-size:11.5px;font-weight:600;color:var(--brand)}
+/* modal crear campo */
+.ccm{width:720px;height:700px;top:18px;transform:translateX(-50%)}
+.ccm .m-mb{position:relative;padding:0}
+.ccm-in{position:absolute;left:0;right:0;top:0;padding:14px 20px}
+.ccm-sec{font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--sec);margin:14px 0 6px}
+.ccm-cat{font-size:10.5px;font-weight:700;color:var(--muted);margin:8px 0 5px}
+.ccm-ty{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ccm-t{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff}
+.ccm-t .i{width:26px;height:26px;border-radius:7px;background:var(--line-2);color:var(--sec);display:grid;place-items:center;flex:0 0 auto}
+.ccm-t b{display:block;font-size:11.5px;color:var(--ink)}
+.ccm-t small{display:block;font-size:10px;color:var(--muted);line-height:1.2}
+.ccm-t.on{border-color:var(--brand);background:var(--brand-soft-2);box-shadow:0 0 0 2px var(--brand-line)}
+.ccm-t.on .i{background:var(--brand);color:#fff}
+.ccm-cfg{border:1px solid var(--line);border-radius:11px;padding:10px 12px;background:var(--head)}
+.ccm-note{font-size:11px;color:var(--sec);margin:8px 0 0}
+.ol-r{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.ol-r .g{color:var(--muted);font-size:12px}
+.ol-r .sw{width:18px;height:18px;border-radius:5px;flex:0 0 auto}
+.ol-r .m-inp{flex:1;min-height:30px;padding:5px 9px}
+.ol-r .e{color:var(--brand);display:inline-flex}
+.ol-r .x{color:var(--muted);font-size:14px}
+.ol-add{font-size:11.5px;font-weight:700;color:var(--brand)}
+.fx-p{border:1px solid var(--line);border-radius:10px;background:#fff;padding:8px 10px;margin-bottom:8px}
+.fx-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.fx-h .pn{font-size:10.5px;font-weight:800;letter-spacing:.4px;color:var(--brand);text-transform:uppercase}
+.fx-h .m-inp{flex:1;min-height:30px;padding:5px 9px}
+.fx-o{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+.fx-o .ab{width:68px;font-size:10.5px;font-weight:700;color:var(--sec);text-align:right}
+.fx-o .m-inp{min-height:30px;padding:5px 9px}
+.fx-o .t{width:150px}
+.fx-o .v{flex:1}
+.fx-f{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--sec)}
+.fx-f b{font-size:11.5px;color:var(--brand);border:1px solid var(--brand-line);background:var(--brand-soft);border-radius:8px;padding:4px 9px}
+.fx-pv{margin-top:8px;border-radius:10px;background:#F4F1FE;border:1px solid var(--brand-line);padding:8px 10px;font-size:11.5px}
+.fx-pv .l{font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--brand);margin-bottom:3px}
+.fx-pv code{font-family:Consolas,monospace;font-size:12px;color:var(--ink);background:#fff;border-radius:5px;padding:1px 6px}
+/* mini modal Directorio + alta de contacto */
+.cdir{position:absolute;z-index:45;width:330px;background:#fff;border:1px solid var(--line);border-radius:13px;box-shadow:0 16px 38px rgba(20,30,60,.22);padding:10px;white-space:normal}
+.cdir-h{font-size:12px;font-weight:800;color:var(--ink);margin:0 2px 7px}
+.cdir .q{display:flex;align-items:center;gap:7px;border:1.5px solid var(--brand);box-shadow:0 0 0 3px rgba(109,79,227,.12);border-radius:9px;padding:7px 9px;font-size:12px;color:var(--body)}
+.cdir .q.ph{color:var(--muted)}
+.sp-it{display:flex;align-items:center;gap:8px;padding:7px;border-radius:9px}
+.sp-it.hi{background:var(--brand-soft)}
+.sp-it i{width:28px;height:28px;border-radius:50%;background:var(--brand-soft);color:var(--brand);font-style:normal;font-size:10px;font-weight:800;display:grid;place-items:center;flex:0 0 auto}
+.sp-it .b{flex:1;min-width:0}
+.sp-it .b b{display:block;font-size:12px;color:var(--ink)}
+.sp-it .b small{font-size:10.5px;color:var(--muted)}
+.sp-bd{font-size:9.5px;font-weight:800;border-radius:6px;padding:2px 7px}
+.sp-bd.aqui{background:var(--ok-soft);color:var(--ok)}
+.sp-bd.traer{background:var(--info-soft);color:var(--info)}
+.sp-new{display:flex;align-items:center;gap:7px;padding:8px 7px;border-top:1px solid var(--line-2);margin-top:4px;color:var(--brand);font-weight:700;font-size:12px}
+.cdir-f{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:10px;color:var(--muted)}
+.sp-hint{font-size:11px;color:var(--muted);padding:6px 4px}
+.spm{width:470px}
+.spm .mha{display:flex;gap:5px;margin-left:auto}
+.spm .mha span{width:30px;height:30px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;color:var(--sec)}
+.spm .mha span.ok{color:var(--brand);border-color:var(--brand-line);background:var(--brand-soft)}
+.sp-tipos{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-bottom:10px}
+.sp-tipos span{padding:6px 12px;font-size:12px;font-weight:600;color:var(--sec)}
+.sp-tipos span.on{background:var(--brand-soft);color:var(--brand)}
+/* ficha de la tarea */
+.tf{width:1080px;height:700px;top:20px;transform:translateX(-50%)}
+.tf-bc{font-size:10.5px;color:var(--muted);font-weight:600}
+.tf-bc b{color:var(--brand)}
+.tf-tabs{display:flex;gap:2px;padding:0 18px;border-bottom:1px solid var(--line)}
+.tf-tabs span{display:inline-flex;align-items:center;gap:6px;padding:9px 12px;font-size:12px;font-weight:600;color:var(--sec);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tf-tabs span.on{color:var(--brand);border-bottom-color:var(--brand)}
+.tf-tabs em{font-style:normal;font-size:10px;background:var(--brand-soft);color:var(--brand);border-radius:99px;padding:0 6px}
+.tf .m-mb{padding:0;display:grid;grid-template-columns:1fr 380px}
+.tf-l{position:relative;overflow:hidden;border-right:1px solid var(--line)}
+.tf-li{position:absolute;left:0;right:0;top:0;padding:14px 18px}
+.tf-r{display:flex;flex-direction:column;background:var(--bg);min-height:0}
+.tf-f{margin-bottom:10px}
+.tf-sec{font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--sec);margin:14px 0 6px}
+.tf-cp{display:grid;grid-template-columns:170px 1fr;gap:6px 10px;align-items:center}
+.tf-cp .k{font-size:11.5px;font-weight:700;color:var(--sec)}
+.tf-hint{font-size:11px;color:var(--muted);margin-top:8px}
+.tf-chat{flex:1;padding:10px 12px;overflow:hidden;display:flex;flex-direction:column;gap:8px;justify-content:flex-end}
+.tf-msg{max-width:85%;background:#fff;border:1px solid var(--line);border-radius:11px;padding:7px 10px;font-size:12px;color:var(--body);align-self:flex-start}
+.tf-msg.me{align-self:flex-end;background:var(--brand-soft);border-color:var(--brand-line)}
+.tf-msg small{display:block;font-size:10px;color:var(--muted);font-weight:700;margin-bottom:2px}
+.tf-msg .mn{color:var(--brand);font-weight:700}
+.tf-in{border-top:1px solid var(--line);padding:10px 12px;background:#fff;position:relative}
+.tf-in .m-inp{min-height:38px}
+.tf-men{position:absolute;left:12px;bottom:58px;background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:0 12px 28px rgba(20,30,60,.18);padding:5px;width:230px}
+.tf-men div{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;font-size:12px}
+.tf-men div.hi{background:var(--brand-soft)}
+.tf-men i{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;font-style:normal;font-size:9px;font-weight:800;display:grid;place-items:center}
+.tf-chk{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--body);padding:5px 0}
+.tf-chk .bx{width:15px;height:15px;border-radius:4px;border:1.5px solid #C5D0DB;display:grid;place-items:center}
+.tf-chk .bx.on{background:var(--ok);border-color:var(--ok);color:#fff}
+/* cerrar tarea + cerrados */
+.tcz{width:440px}
+.t-cerr td{white-space:nowrap}
+.t-reab{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:11px;font-weight:600;color:var(--sec)}
+.t-sel{position:absolute;z-index:120;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 30px rgba(20,30,60,.18);padding:5px;width:392px}
+.t-sel div{padding:7px 9px;border-radius:7px;font-size:12px;color:var(--body)}
+.t-sel div.hi{background:var(--brand-soft);color:var(--brand);font-weight:600}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="guide">
+    <div class="g-brand"><div class="g-logo">P</div><div><b>Manual interactivo · Tareas</b><span>PROPIA · Tableros de trabajo de la administración</span></div></div>
+    <div class="g-body" id="gbody"></div>
+    <div class="g-nav" id="gnav"></div>
+  </aside>
+  <section class="viewer" id="viewer"></section>
+</div>
+
+<script>
+/* ================================================================
+   Manual interactivo del modulo Tareas de PROPIA.
+   Cada escenario es una lista de pasos; cada paso dibuja una pantalla
+   (maqueta de la app) y resalta el elemento sobre el que se actua.
+   Textos tomados de la app real (TableroTareas, CrearCampoModal,
+   EditorFormulaPasos, CampoDirectorio, SelectorPersona).
+   ================================================================ */
+const IC = {
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  download:'<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  eyeoff:'<path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.7M6.6 6.6C4.4 8 3 12 3 12s4 6 9 6a9 9 0 0 0 4.3-1.1"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  filter:'<path d="M3 5h18M6 12h12M10 19h4"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  cols:'<path d="M3 3h7v18H3zM14 3h7v18h-7z"/>',
+  sort:'<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>',
+  chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/>',
+  check:'<path d="M5 12l5 5L20 7"/>',
+  warn:'<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
+  chev:'<path d="M6 9l6 6 6-6"/>',
+  chevr:'<path d="M9 6l6 6-6 6"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  tree:'<path d="M4 4h6v6H4zM14 14h6v6h-6zM7 10v4a3 3 0 0 0 3 3h4"/>',
+  send:'<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  users:'<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  restore:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',
+  home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  zip:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M10 6h2M10 10h2M10 14h2v3h-2z"/>',
+  bell:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/>',
+  build:'<path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M9 17h1M14 17h1"/>',
+  task:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  cpu:'<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  door:'<path d="M4 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M2 21h20M12 12h.01"/>',
+  hash:'<path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/>',
+  copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  spark:'<path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>'
+};
+const ic = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+
+IC.mic = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
+IC.clock = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
+IC.expand = '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>';
+IC.text = '<path d="M4 7V5h16v2M9 19h6M12 5v14"/>';
+IC.para = '<path d="M4 6h16M4 12h16M4 18h10"/>';
+IC.calc = '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h2M12 18h2"/>';
+IC.money = '<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.4-.9-1.4-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.2 0-2.2-.6-2.6-1.6M12 6v2M12 16v2"/>';
+IC.pct = '<path d="M19 5L5 19M7 7h.01M17 17h.01"/><circle cx="7" cy="7" r="2"/><circle cx="17" cy="17" r="2"/>';
+IC.lchk = '<path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>';
+IC.multi = '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l2 2 3-3M7 15l2 2 3-3M14 10h3M14 16h3"/>';
+IC.box = '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>';
+IC.book = '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><circle cx="12" cy="9" r="2"/>';
+IC.mail = '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>';
+IC.phone = '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>';
+IC.fx = '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 16l2.5-8M7 11h5M14 10l4 6M18 10l-4 6"/>';
+IC.dl = '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>';
+IC.undo = '<path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 5 5v2"/>';
+IC.clip = '<path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/>';
+
+/* ---------------- shell de la app ---------------- */
+function shell(page, act = 'tareas', url = '/tareas') {
+  const ops = ['tareas','pqrsd'].includes(act);
+  const it = (k, label, icon, extra = '') => `<div class="m-nav ${act === k ? 'on' : ''}" data-id="nav-${k}">${ic(icon,15)}<span>${label}</span>${extra}</div>`;
+  const kid = (k, label) => `<div class="m-nav kid ${act === k ? 'on' : ''}" data-id="nav-${k}"><span>${label}</span></div>`;
+  return `<div class="m-app" data-url="${url}">
+  <nav class="m-side">
+    <div class="m-logo"><i></i><span>Prop<b>IA</b></span></div>
+    <div class="m-srch">${ic('search',13)} Buscar...</div>
+    ${it('inicio','Inicio','home')}
+    ${it('micop','Mi Copropiedad','build')}
+    ${it('asambleas','Asambleas','users')}
+    ${it('ops','Gestión Operativa','task',`<span class="cv">${ic(ops || act === 'ops' ? 'chev' : 'chevr',13)}</span>`)}
+    ${ops || act === 'ops' ? kid('tareas','Tareas') + kid('reservas','Reservas Zonas Comunes') + kid('pqrsd','PQRSD') + kid('mant','Mantenimientos') + kid('contratos','Contratos') + kid('seguros','Seguros') + kid('siniestros','Siniestros') + kid('serv','Servicios Publicos') : ''}
+    ${it('tableros','Tableros','grid')}
+    ${it('porteria','Portería y Accesos','door')}
+    ${it('docs','Documentos','folder',`<span class="cv">${ic('chevr',13)}</span>`)}
+    ${it('reportes','Reportes e Indicadores','chart')}
+    ${it('infra','Infraestructura & IA','cpu',`<span class="cv">${ic('chevr',13)}</span>`)}
+    ${it('config','Configuración','gear')}
+  </nav>
+  <div class="m-main">
+    <div class="m-topbar">martes, 01 de diciembre de 2026
+      <div class="m-cop">${ic('build',14)} Conjunto Altos del Bosque <em>PKFVUR</em></div>
+      ${ic('bell',17)}<div class="m-av"><i>AD</i> Admin</div>
+    </div>
+    <div class="m-page">${page}</div>
+  </div>
+</div>`;
+}
+
+/* ---------------- datos de ejemplo ---------------- */
+/* Etapas, prioridades y motivos de cierre = los que trae la copropiedad demo (tablero General). */
+const EST = { pend:['Pendiente','#94A3B8'], prog:['En progreso','#3B82F6'], rev:['En revision','#F59E0B'], bloq:['Bloqueada','#EF4444'], comp:['Completada','#22C55E'], canc:['Cancelada','#6B7280'] };
+const PRIO = { Urgente:'#C0383C', Alta:'#B45309', Normal:'#2563EB', Baja:'#516F90' };
+const MOTIVOS = [['Resuelta satisfactoriamente','cierre correcto'],['Completada con observaciones','cierre correcto'],['Via interna agotada','via interna agotada'],['Descartada / no aplica','perdida']];
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+const prioPill = p => `<span class="t-prio" style="color:${PRIO[p]};background:${rgba(PRIO[p], .14)}">${p}</span>`;
+const estChip = (k, cv = true) => `<span class="t-est" style="color:${k === 'pend' ? '#475569' : EST[k][1]};background:${rgba(EST[k][1], k === 'pend' ? .2 : .14)}">${EST[k][0]}${cv ? `<span class="cv">${ic('chev',11)}</span>` : ''}</span>`;
+const pesos = v => v == null ? '-' : '$' + v.toLocaleString('es-CO');
+const iniciales = n => n.split(' ').filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+/* Valor con IVA = redondear(Valor x 1.19, 0): la app muestra el numero sin formato (como ValorX2 en la demo). */
+const iva = v => v == null ? '-' : String(Math.round(v * 1.19));
+
+const T0 = [
+  { id:'0041', n:'T-2026-0041', tit:'Cambio de luminarias pasillo torre 2', desc:'Tres luminarias fundidas en el piso 4', est:'pend', resp:'Jorge Pérez', etq:'Torre 2', prio:'Urgente', due:'Vie 4 dic.', valor:480000, orig:'Zona común', age:'3 dias', sub:2, color:'#6D4FE3' },
+  { id:'0040', n:'T-2026-0040', tit:'Revisar bomba de agua del tanque', desc:'Ruido fuerte al arrancar', est:'pend', resp:'', etq:'', prio:'Alta', due:'Jue 10 dic.', valor:1200000, orig:'Equipo / activo', age:'5 dias' },
+  { id:'0038', n:'T-2026-0038', tit:'Fumigación de zonas comunes', desc:'Programación trimestral', est:'pend', resp:'Laura Méndez', etq:'', prio:'Normal', due:'Mar 15 dic.', valor:650000, orig:'Zona común', age:'1 sem' },
+  { id:'0036', n:'T-2026-0036', tit:'Reparar portón vehicular', desc:'El motor no cierra completo', est:'prog', resp:'Jorge Pérez', etq:'', prio:'Urgente', due:'Jue 3 dic.', valor:180000, orig:'Equipo / activo', age:'2 dias', color:'#3B82F6' },
+  { id:'0035', n:'T-2026-0035', tit:'Mantenimiento de citófonos', desc:'-', est:'prog', resp:'', etq:'', prio:'Normal', due:'Vie 18 dic.', valor:300000, orig:'Sin relación', age:'4 dias' },
+  { id:'0033', n:'T-2026-0033', tit:'Revisión del tanque de agua', desc:'Inspección semestral', est:'rev', resp:'Laura Méndez', etq:'', prio:'Alta', due:'Mié 2 dic.', valor:250000, orig:'Equipo / activo', age:'1 dia' },
+  { id:'0031', n:'T-2026-0031', tit:'Pintura de fachada torre 1', desc:'Esperando aprobación del consejo', est:'bloq', resp:'', etq:'', prio:'Normal', due:'Mié 20 ene.', valor:12500000, orig:'Inmueble / unidad', age:'2 sem' }
+];
+const NUEVA_FICHA = { id:'0042', n:'T-2026-0042', tit:'Cambiar el filtro de la piscina', desc:'El filtro de arena cumplió su vida útil', est:'pend', resp:'Jorge Pérez', etq:'', prio:'Alta', due:'Mié 9 dic.', valor:920000, orig:'Zona común', age:'ahora', nuevo:true };
+const NUEVA_INLINE = { id:'0043', n:'T-2026-0043', tit:'Limpieza de canales de aguas lluvias', desc:'-', est:'pend', resp:'Jorge Pérez', etq:'', prio:'Alta', due:'Vie 11 dic.', valor:850000, orig:'Sin relación', age:'ahora', nueva:true };
+const NUEVA_RAPIDA = { id:'0044', n:'T-2026-0044', tit:'Revisar luces del parqueadero', desc:'', est:'prog', resp:'', etq:'', prio:'Normal', due:'', valor:null, orig:'Sin relación', age:'ahora', nuevo:true };
+const USERS = [['Jorge Pérez','Administrativo'],['Laura Méndez','Contadora'],['Admin','Administrador']];
+const TIPOS_TRABAJO = [['Eléctrico','#F59E0B'],['Plomería','#3B82F6'],['Pintura','#EC4899'],['Aseo','#10B981']];
+const TIPO_DE = { '0041':'Eléctrico', '0040':'Plomería', '0038':'Aseo', '0036':'Eléctrico', '0033':'Plomería', '0031':'Pintura' };
+const PROV_DE = { '0041':'Eléctricos Andinos S.A.S.', '0036':'Eléctricos Andinos S.A.S.' };
+
+function datos(o = {}) {
+  let l = T0.map(t => Object.assign({}, t, (o.upd || {})[t.id] || {}));
+  (o.quitar || []).forEach(id => { l = l.filter(t => t.id !== id); });
+  (o.extra || []).forEach(t => l.push(t));
+  return l;
+}
+
+/* ---------------- pagina del tablero ---------------- */
+function tarPage(o = {}) {
+  const view = o.view || 'kanban';
+  const vb = (k, label, icon) => `<span class="${view === k ? 'on' : ''}" data-id="vista-${k}">${ic(icon,13)} ${label}</span>`;
+  let body;
+  if (o.cerrados) body = cerrados(o);
+  else if (view === 'tabla') body = tabla(o);
+  else if (view === 'calendario') body = calendarioT();
+  else body = kanban(o);
+  return shell(`<div class="t-head"><span class="t-bar"></span><div><h1 class="m-h1">General</h1><p class="m-sub">Tablero principal de tareas.</p></div>
+      <div class="t-avs"><i>JP</i><i>LM</i></div>${o.cerrados ? '' : `<span class="t-cta" data-id="btn-nueva">${ic('plus',14)} Nueva tarea</span>`}</div>
+    <div class="t-btabs"><span class="${o.cerrados ? '' : 'on'}" data-id="tab-activos">Activos</span><span class="${o.cerrados ? 'on' : ''}" data-id="tab-cerrados">Cerrados</span></div>
+    <div class="t-tool" style="position:relative">
+      <span class="m-btn ${o.filtro ? 'act' : ''}" data-id="tb-filtros">${ic('filter',13)} Filtros${o.filtro ? ' · 1' : ''}</span>
+      <span class="m-search">Buscar por título o número...</span>
+      <span class="m-sp"></span>
+      ${o.cerrados ? '' : `<span class="m-btn" data-id="tb-ordenar">${ic('sort',13)} Ordenar</span>
+      <span class="m-btn ${o.agrupado ? 'act' : ''}" data-id="tb-agrupar">${ic('grid',13)} ${o.agrupado ? 'Tipo de trabajo' : 'Agrupar'}</span>
+      <span class="m-btn" data-id="tb-columnas">${ic('cols',13)} Columnas</span>
+      ${view === 'tabla' ? `<span class="m-btn" data-id="tb-descargar" title="Descargar">${ic('dl',13)}</span>` : ''}
+      <span class="m-seg">${vb('kanban','Tarjetas','grid')}${vb('tabla','Tabla','list')}${vb('calendario','Calendario','cal')}${vb('gantt','Gantt','chart')}</span>`}
+      ${o.filtroPop ? filtroPop() : ''}${o.colPop ? columnasPop(o) : ''}
+    </div>
+    ${body}${o.toast ? `<div class="m-toast">${ic('check',14)} ${o.toast}</div>` : ''}${o.over || ''}`);
+}
+
+function tCard(t, o = {}) {
+  return `<div class="t-card ${t.nuevo ? 'nuevo' : ''} ${o.ghost === t.id ? 'ghost' : ''}" data-id="card-${t.id}" style="border-left-color:${t.color || 'var(--line)'}">
+    <div class="t-card-tit">${t.tit}</div>${prioPill(t.prio)}
+    <div class="t-card-foot"><span class="rs">${t.resp || 'Sin asignar'}</span>${t.sub ? `<span class="t-chip">${t.sub} sub</span>` : ''}<span class="t-age" title="En “${EST[t.est][0]}” hace ${t.age}">${ic('clock',10)}${t.age}</span></div></div>`;
+}
+function kanban(o) {
+  const d = datos(o);
+  const keys = Object.keys(EST);
+  return `<div class="t-board">${keys.slice(o.desde ? keys.indexOf(o.desde) : 0).map(k => {
+    const cs = d.filter(t => t.est === k);
+    const comp = o.composer && k === (o.composerCol || 'prog') ? composer(o.composer) : '';
+    return `<div class="t-col ${o.drop === k ? 'drop' : ''}" data-id="col-${k}"><div class="t-col-h"><i class="dot" style="background:${EST[k][1]}"></i>${EST[k][0]}<span class="n">${cs.length}</span></div>
+      ${cs.map(t => tCard(t, o)).join('')}${comp}${comp ? '' : `<div class="t-col-add" data-id="add-${k}">+ Agregar</div>`}</div>`;
+  }).join('')}</div>`;
+}
+function composer(c) {
+  const f = (txt, v, id) => `<div class="cs ${v ? 'v' : ''}" ${id ? `data-id="${id}"` : ''}>${txt}</div>`;
+  return `<div class="t-comp" data-id="composer"><div class="ci">${c.tit || '<span style="color:var(--muted);font-weight:500">Título de la tarea...</span>'}</div>
+    ${c.mas ? f('Descripción (opcional)') + f('Sin asignar') + f('Normal ▾', true) + f('Valor ($)') + f('Relacionar con... (opcional)') : ''}
+    <div class="t-comp-f">Tab agrega campos · Enter crea · Esc cierra<b data-id="comp-agregar">Agregar</b></div></div>`;
+}
+function calendarioT() {
+  const ev = { 2:['Revisión del tanque…','rev'], 3:['Reparar portón…','prog'], 4:['Cambio de luminarias…','pend'], 10:['Revisar bomba…','pend'], 15:['Fumigación…','pend'], 18:['Mantenimiento cit…','prog'] };
+  const days = []; for (let i = 0; i < 35; i++) days.push(i - 1);
+  return `<div class="p-cal" style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px"><div class="m-row" style="margin-bottom:8px"><b style="font-size:15px;color:var(--ink)">Diciembre 2026</b><span class="m-btn">Hoy</span><span class="m-sp"></span><span class="m-seg"><span>Semana</span><span class="on">Mes</span></span></div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'].map(x => `<div style="font-size:10px;font-weight:700;color:var(--muted);padding:2px 4px">${x}</div>`).join('')}
+    ${days.map(n => { const dd = n + 1; const ok = dd >= 1 && dd <= 31; const e = ok ? ev[dd] : null; return `<div style="height:64px;border:1px solid var(--line-2);border-radius:8px;padding:4px;font-size:10.5px;color:var(--sec);${dd === 1 ? 'background:var(--brand-soft-2)' : ''}">${ok ? dd : ''}${e ? `<div style="margin-top:4px;border-radius:5px;padding:2px 5px;font-size:10px;font-weight:600;background:${rgba(EST[e[1]][1], .16)};color:var(--ink);white-space:nowrap;overflow:hidden">${e[0]}</div>` : ''}</div>`; }).join('')}</div></div>`;
+}
+
+/* ---------------- vista tabla ---------------- */
+const BASE_COLS = [
+  { k:'cod', l:'Codigo', w:108, r:t => `<span style="color:var(--brand);font-weight:600;font-size:11px">${t.n}</span>` },
+  { k:'desc', l:'Descripcion', w:180, r:t => `<span style="color:var(--sec)">${t.desc || '-'}</span>` },
+  { k:'est', l:'Etapa', w:132, r:t => estChip(t.est) },
+  { k:'resp', l:'Asignado', w:142, r:t => t.resp ? `<span class="t-dir"><i>${iniciales(t.resp)}</i><span>${t.resp}</span></span>` : '<span style="color:var(--muted);font-style:italic">Sin asignar</span>' },
+  { k:'etiq', l:'Etiquetas', w:112, r:t => t.etq ? `<span class="m-pill vio">${t.etq}</span>` : '' },
+  { k:'prio', l:'Prioridad', w:96, r:t => prioPill(t.prio) },
+  { k:'due', l:'Vence', w:96, r:t => t.due || '-' },
+  { k:'valor', l:'Valor', w:104, num:true, r:t => pesos(t.valor) },
+  { k:'orig', l:'Origen', w:132, r:t => t.orig }
+];
+const DYN = {
+  tipo:{ k:'tipo', l:'Tipo de trabajo', w:140, r:(t, o) => { const v = (o.vals || {})[t.id]; return v ? `<span class="t-prio" style="color:${TIPOS_TRABAJO.find(x => x[0] === v)[1]};background:${rgba(TIPOS_TRABAJO.find(x => x[0] === v)[1], .15)}">${v}</span>` : '-'; } },
+  iva:{ k:'iva', l:'Valor con IVA', w:122, num:true, calc:true, r:t => iva(t.valor) },
+  prov:{ k:'prov', l:'Proveedor', w:190, r:(t, o) => { const v = (o.prov || {})[t.id]; return v ? `<span class="t-dir"><i>${iniciales(v)}</i><span>${v}</span></span>` : '-'; } }
+};
+function tabla(o) {
+  const all = BASE_COLS.concat((o.campos || []).map(k => DYN[k]));
+  const from = o.scroll ? all.findIndex(c => c.k === o.scroll) : 0;
+  const vis = all.slice(from);
+  const PIN = 30 + 28 + 250;
+  const rows = datos(o);
+  const al = o.alta;
+  const cell = (c, t) => `<td class="${c.num ? 'num' : ''} ${c.calc ? 'calc' : ''} t-cell" data-id="cell-${t.id}-${c.k}" ${c.calc ? 'title="Campo calculado"' : ''}>${c.r(t, o)}${(o.pop && o.pop.row === t.id && o.pop.k === c.k) ? o.pop.html : ''}</td>`;
+  const altaCell = c => {
+    const v = (al.v || {})[c.k];
+    const foc = al.foc === c.k;
+    let inner;
+    if (c.k === 'cod') inner = '<span class="t-ni">—</span>';
+    else if (c.k === 'est') inner = estChip('pend');
+    else if (c.k === 'prio') inner = prioPill(v || 'Normal') + ` <span style="color:var(--muted)">${ic('chev',11)}</span>`;
+    else if (c.k === 'iva') inner = '<span class="t-ni" title="Se diligencia en la ficha">—</span>';
+    else if (c.k === 'tipo') inner = `<span class="t-ni ${v ? 'v' : ''} ${foc ? 'foc' : ''}">${v || 'Elegir...'}<span class="cv">${ic('chev',11)}</span></span>`;
+    else if (c.k === 'prov') inner = `<span class="t-ni ${v ? 'v' : ''} ${foc ? 'foc' : ''}">${v ? `<span class="t-dir"><i>${iniciales(v)}</i><span>${v}</span></span>` : 'Buscar tercero'}<span class="cv">${ic('chev',11)}</span></span>`;
+    else if (c.k === 'resp') inner = `<span class="t-ni ${v ? 'v' : ''} ${foc ? 'foc' : ''}">${v || 'Sin asignar'}<span class="cv">${ic('chev',11)}</span></span>`;
+    else if (c.k === 'etiq') inner = '<span class="t-ni">Etiquetas</span>';
+    else if (c.k === 'orig') inner = `<span class="t-ni ${v ? 'v' : ''}">${v || 'Sin relación'}<span class="cv">${ic('chev',11)}</span></span>`;
+    else if (c.k === 'due') inner = `<span class="t-ni ${v ? 'v' : ''} ${foc ? 'foc' : ''}">${v || 'dd/mm/aaaa'}</span>`;
+    else if (c.k === 'valor') inner = `<span class="t-ni ${v ? 'v' : ''} ${foc ? 'foc' : ''}" style="justify-content:flex-end">${v || '$'}</span>`;
+    else inner = `<span class="t-ni ${v ? 'v' : ''} ${foc ? 'foc' : ''}">${v || 'Descripcion'}</span>`;
+    return `<td class="t-cell" data-id="alta-${c.k}">${inner}${al.pop && al.pop.k === c.k ? al.pop.html : ''}</td>`;
+  };
+  const widthAll = PIN + vis.reduce((s, c) => s + c.w, 0) + 44;
+  const thumbW = Math.round(940 * Math.min(1, 940 / (PIN + all.reduce((s, c) => s + c.w, 0) + 44)));
+  const thumbX = from ? 940 - thumbW : 0;
+  const grupos = o.agrupado ? TIPOS_TRABAJO.map(([g]) => [g, rows.filter(t => (o.vals || {})[t.id] === g)]).filter(([, l]) => l.length) : null;
+  const rowHtml = t => `<tr data-id="row-${t.id}" class="${t.nueva ? 'nueva' : ''}"><td><span class="ck"></span></td><td><span class="ex" data-id="exp-${t.id}">${o.hover === t.id ? ic('expand',13) : ''}</span></td><td class="tit pin" data-id="tit-${t.id}">${t.sub ? `<span class="t-chip" style="margin-right:6px">› ${t.sub}</span>` : ''}${t.tit}</td>${vis.map(c => cell(c, t)).join('')}<td></td></tr>`;
+  return `<div class="t-tw" style="width:956px">
+    <table class="t-tbl" style="width:${widthAll}px"><colgroup><col style="width:30px"><col style="width:28px"><col style="width:250px">${vis.map(c => `<col style="width:${c.w}px">`).join('')}<col style="width:44px"></colgroup>
+    <thead><tr><th class="pl"><span class="ck"></span></th><th class="pl"></th><th class="pin">Titulo<span class="ch">${ic('chev',11)}</span></th>
+    ${vis.map(c => `<th class="${c.num ? 'num' : ''} ${o.colMenu === c.k ? 'on' : ''}" data-id="hdr-${c.k}">${c.l}<span class="ch" data-id="chev-${c.k}">${ic('chev',11)}</span></th>`).join('')}
+    <th class="add" data-id="addcol" title="Crear campo nuevo (columna)"><span>${ic('plus',13)}</span></th></tr></thead>
+    <tbody>${grupos ? grupos.map(([g, l]) => `<tr class="t-grp"><td colspan="${vis.length + 4}"><span data-id="grp-${g}">${g}<span class="n">${l.length}</span></span></td></tr>${l.map(rowHtml).join('')}`).join('') : rows.map(rowHtml).join('')}
+    ${al ? `<tr class="alta" data-id="alta-row"><td></td><td><span class="ex" data-id="alta-exp" title="Crear y abrir la tarea">${ic('expand',13)}</span></td><td class="pin"><span class="t-ni ${al.tit ? 'v' : ''} ${al.foc === 'tit' ? 'foc' : ''}" data-id="alta-tit">${al.tit || 'Nueva tarea...'}</span></td>${vis.map(altaCell).join('')}<td></td></tr>
+      <tr class="hint"><td></td><td></td><td colspan="${vis.length + 2}"><span class="kb">Enter</span>o clic fuera para guardar la fila · <span class="kb">Tab</span>entre campos · <span class="kb">Esc</span>para cancelar</td></tr>`
+      : grupos ? '' : `<tr class="cta"><td></td><td></td><td colspan="${vis.length + 2}"><span class="t-addrow" data-id="cta-agregar">${ic('plus',12)} Agregar tarea</span></td></tr>`}
+    </tbody></table>
+    <div class="t-sbar"><i style="left:${thumbX}px;width:${thumbW}px"></i></div>
+    ${`<div class="t-foot"><span>${rows.length} registros · mostrando ${rows.length}</span></div>`}
+    ${o.colMenu ? colMenu(o.colMenu) : ''}</div>`;
+}
+function colMenu(k) {
+  return `<div class="m-ctx" data-id="colmenu" style="right:60px;top:40px;width:220px">
+    <div data-id="cm-editar">${ic('edit',14)} Editar campo</div><hr>
+    <div>${ic('copy',14)} Duplicar campo</div><div>${ic('chevr',14).replace('M9 6l6 6-6 6','M15 6l-6 6 6 6')} Insertar a la izquierda</div><div>${ic('chevr',14)} Insertar a la derecha</div><hr>
+    <div>${ic('sort',14)} Ordenar A → Z</div><div>${ic('sort',14)} Ordenar Z → A</div><hr>
+    <div data-id="cm-filtrar">${ic('filter',14)} Filtrar por este campo</div><div data-id="cm-agrupar">${ic('grid',14)} Agrupar por este campo</div><hr>
+    <div>${ic('eyeoff',14)} Ocultar el campo</div><div class="danger">${ic('trash',14)} Eliminar campo</div></div>`;
+}
+function filtroPop() {
+  return `<div class="t-flt" data-id="filtro-pop" style="left:0;top:40px"><h5>Filtros</h5>
+    <div class="r"><span style="width:44px">Donde</span><span class="m-inp">Tipo de trabajo<span class="cv">${ic('chev',12)}</span></span><span class="m-inp" style="flex:0 0 110px">es<span class="cv">${ic('chev',12)}</span></span><span class="m-inp" data-id="filtro-valor">Eléctrico<span class="cv">${ic('chev',12)}</span></span><span style="color:var(--muted)">${ic('x',13)}</span></div>
+    <div class="f"><span>+ Agregar filtro</span><span style="color:var(--sec)">Limpiar todo</span></div></div>`;
+}
+function columnasPop() {
+  const cols = [['Titulo','fija',true],['Codigo','',true],['Descripcion','',true],['Etapa','',true],['Asignado','',true],['Progreso','',false],['Etiquetas','',true],['Prioridad','',true],['Vence','',true],['Valor','',true],['Origen','',true],['Tipo de trabajo','DIN',true],['Valor con IVA','DIN',true],['Proveedor','DIN',true]];
+  return `<div class="t-colm" data-id="columnas-pop" style="right:150px;top:40px">${cols.map(([n, tg, on]) => `<div class="r"><span class="ar">▲▼</span><span class="bx ${on ? '' : 'off'}">${on ? ic('check',10) : ''}</span>${n}${tg ? `<span class="tg ${tg === 'fija' ? 'g' : ''}">${tg}</span>` : ''}</div>`).join('')}
+    <div class="f"><span>Ocultar todos</span><span>Mostrar todo</span><span style="color:var(--sec)">Restablecer</span></div></div>`;
+}
+/* desplegables de la fila de alta / celdas */
+const popLista = (q, opts, hi, up) => `<div class="t-pop ${up ? 'up' : ''}" data-id="pop">${q ? '<div class="q">Buscar...</div>' : ''}${opts.map(([t, c], i) => `<div class="o ${i === hi ? 'hi' : ''}" data-id="opt-${i}">${c ? `<span class="t-prio" style="color:${c};background:${rgba(c, .15)}">${t}</span>` : t}</div>`).join('')}</div>`;
+
+/* ---------------- modal "Crear campo nuevo" ---------------- */
+const TIPOS_CAMPO = [
+  ['Basicos', [['texto','Texto de una sola linea','Texto corto de una linea','text'],['largo','Texto largo','Texto largo de varias lineas','para'],['numero','Numero','Cantidad numerica','calc'],['moneda','Moneda','Valor con simbolo de moneda','money'],['pct','Porcentaje','Valor porcentual (%)','pct']]],
+  ['Fecha y hora', [['fecha','Fecha','Fecha (dia/mes/ano)','cal'],['fh','Fecha y hora','Fecha con hora','clock']]],
+  ['Seleccion', [['lista','Lista','Lista de opciones a elegir','lchk'],['multi','Lista múltiple','Varias opciones a la vez','multi'],['sino','Si / No','Si o No','box']]],
+  ['Relacion', [['usuario','Usuario','Un usuario de la copropiedad','user'],['dir','Directorio','Un tercero (persona o empresa)','book']]],
+  ['Otros', [['email','Email','Direccion de correo','mail'],['tel','Telefono','Numero telefonico','phone'],['url','URL','Direccion web (enlace)','link'],['fx','Funcion / calculado','Se calcula desde otros campos','fx']]]
+];
+function crearCampo(o = {}) {
+  const tipo = o.tipo || 'texto';
+  let cfg;
+  if (tipo === 'lista') cfg = `<div data-id="ccm-opciones">${(o.opciones || []).map(([t, c]) => `<div class="ol-r"><span class="g">⠿</span><span class="sw" style="background:${c}"></span><span class="m-inp">${t}</span><span class="e">${ic('eye',14)}</span><span class="x">×</span></div>`).join('')}${o.opcTyping ? `<div class="ol-r"><span class="g">⠿</span><span class="sw" style="background:#90A4B7"></span><span class="m-inp foc">${o.opcTyping}</span><span class="e">${ic('eye',14)}</span><span class="x">×</span></div>` : ''}<span class="ol-add" data-id="ol-add">+ Agregar opción</span></div>`;
+  else if (tipo === 'fx') cfg = fxEditor(o.fx || {});
+  else if (tipo === 'dir' || tipo === 'usuario' || tipo === 'sino' || tipo === 'fecha' || tipo === 'fh') cfg = '<div class="m-note">Sin configuración adicional para este tipo.</div>';
+  else cfg = '<span class="m-inp ph" style="max-width:260px">Máximo de caracteres (sin límite)</span>';
+  return `<div class="m-ov ov2"></div><div class="m-modal z2 ccm" data-id="ccm">
+    <div class="m-mh"><div class="m-mh-ic">${ic('cols',18)}</div><div style="flex:1"><h4>Crear campo nuevo</h4><p>Elige el tipo y su configuracion. Nueva columna para tarea.</p></div><span class="m-x">${ic('x',14)}</span></div>
+    <div class="m-mb"><div class="ccm-in" style="top:${-(o.y || 0)}px">
+      <label class="m-lbl">Nombre del campo</label><div class="m-inp ${o.nombre ? '' : 'ph'} ${o.focNombre ? 'foc' : ''}" data-id="ccm-nombre">${o.nombre || 'Ej. Horas estimadas, Responsable externo'}</div>
+      <div class="ccm-sec">Tipo de campo</div>
+      ${TIPOS_CAMPO.map(([cat, ts]) => `<div class="ccm-cat">${cat}</div><div class="ccm-ty">${ts.map(([k, b, s, i]) => `<div class="ccm-t ${tipo === k ? 'on' : ''}" data-id="ty-${k}"><span class="i">${ic(i,14)}</span><span><b>${b}</b><small>${s}</small></span></div>`).join('')}</div>`).join('')}
+      <div class="ccm-sec">Configuración del tipo</div><div class="ccm-cfg" data-id="ccm-cfg">${cfg}</div>
+      <label class="m-lbl" style="margin-top:12px">Descripción (opcional)</label><div class="m-inp ph" style="min-height:50px;align-items:flex-start">${o.descTxt || 'Nota o ayuda del campo; se muestra en el menu de la columna'}</div>
+      <p class="ccm-note">El campo se agrega como una columna al final de la tabla y queda disponible en la ficha de tarea. Es exclusivo de esta copropiedad y se comporta como un campo fijo en filtros, agrupar, ordenar y reportes.</p>
+    </div></div>
+    <div class="m-mf"><span class="m-btn">Cancelar</span><span class="m-btn pri" data-id="ccm-crear">${ic('plus',13)} Crear campo</span></div></div>`;
+}
+const OPS = 'Suma';
+function fxEditor(f) {
+  const paso = (n, op, rows) => `<div class="fx-p" data-id="fx-paso-${n}"><div class="fx-h"><span class="pn">Paso ${n}</span><span class="m-inp" data-id="fx-op-${n}">${op}<span class="cv">${ic('chev',12)}</span></span>${n > 1 ? '<span style="color:var(--muted)">×</span>' : ''}</div>
+    ${rows.map(([ab, t, v, id]) => `<div class="fx-o"><span class="ab">${ab}</span><span class="m-inp t">${t}<span class="cv">${ic('chev',12)}</span></span><span class="m-inp v ${v ? '' : 'ph'}" ${id ? `data-id="${id}"` : ''}>${v || '- elige campo -'}${t !== 'Constante' ? `<span class="cv">${ic('chev',12)}</span>` : ''}</span></div>`).join('')}</div>`;
+  const p1 = f.op1 ? paso(1, f.op1, f.op1 === 'Suma' ? [['', 'Campo', '', 'fx-a1']] : [['A', 'Campo', f.a1 || '', 'fx-a1'], ['B', f.b1t || 'Campo', f.b1 || '', 'fx-b1']]) : paso(1, 'Suma', [['', 'Campo', '', 'fx-a1']]);
+  const p2 = f.op2 ? paso(2, f.op2, [['valor', 'Resultado de paso', 'Paso 1', 'fx-a2'], ['decimales', 'Constante', '0', 'fx-b2']]) : '';
+  const pv = f.op2 ? `<div><b style="color:var(--sec)">Paso 1:</b> <code>(Valor × 1.19)</code></div><div><b style="color:var(--sec)">Paso 2:</b> <code>redondear(Paso 1, 0 dec.)</code></div><div style="margin-top:3px;font-weight:700;color:var(--ink)">Resultado = Paso 2</div>`
+    : `<code>${f.prev || '(…)'}</code>`;
+  return `${p1}${p2}<div class="fx-f"><b data-id="fx-addpaso">+ Agregar paso</b>El resultado del campo es el último paso.</div>
+    <div class="fx-pv" data-id="fx-preview"><div class="l">Así queda la fórmula</div>${pv}</div>`;
+}
+const OPS_LISTA = ['Suma','Promedio','Conteo (campos con valor)','Mínimo','Máximo','Resta (A - B)','Multiplicación (A x B)','División (A / B)','Porcentaje (A / B x 100)','Potencia (base ^ exponente)','Redondear (valor a N decimales)','Valor absoluto (|A|)','Si A = B → valor, si no otro','Si A ≠ B → valor, si no otro','Si A > B → valor, si no otro','Si A ≥ B → valor, si no otro','Si A < B → valor, si no otro','Si A ≤ B → valor, si no otro','Días desde hoy (antigüedad de una fecha)','Días entre 2 fechas (hasta − desde)'];
+function opsMenu(hi) {
+  return `<div class="t-sel" data-id="ops-menu" style="left:150px;top:500px;width:330px;max-height:230px;overflow:hidden;z-index:250">${OPS_LISTA.slice(4, 12).map(x => `<div class="${x === hi ? 'hi' : ''}" ${x === hi ? 'data-id="op-hi"' : ''}>${x}</div>`).join('')}</div>`;
+}
+
+/* ---------------- Directorio: mini modal y alta de contacto ---------------- */
+const CANDS = [
+  ['Electro Servicios JM S.A.S.', 'NIT ****8830', false, 'Conjunto Los Pinos'],
+  ['Elena Vargas Ríos', 'CC ****3317', true, ''],
+  ['Eléctricos Andinos S.A.S.', 'NIT ****4521', true, '']
+];
+function cdirPop(o = {}) {
+  const lista = o.q ? `${CANDS.map(([n, d, aqui, otra], i) => `<div class="sp-it ${o.hi === i ? 'hi' : ''}" data-id="cand-${i}"><i>${iniciales(n)}</i><span class="b"><b>${n}</b><small>${d}${otra ? ` · en ${otra}` : ''}</small></span><span class="sp-bd ${aqui ? 'aqui' : 'traer'}">${aqui ? 'Aquí' : 'Traer'}</span></div>`).join('')}<div class="sp-new" data-id="crear-contacto">${ic('plus',13)} Crear contacto nuevo</div>`
+    : '<div class="sp-hint">Escribe al menos 3 letras del nombre o del documento.</div>';
+  return `<div class="cdir" data-id="cdir" style="${o.pos || 'left:0;top:calc(100% + 4px)'}"><div class="cdir-h">Proveedor</div>
+    <div class="q ${o.q ? '' : 'ph'}">${ic('search',13)} ${o.q || 'Buscar por nombre, NIT o documento...'}</div>${lista}
+    <div class="cdir-f"><span>3 letras para buscar · ↑↓ Enter elige · Esc cierra</span></div></div>`;
+}
+function contactoModal(o = {}) {
+  return `<div class="m-ov ov3"></div><div class="m-modal z3 spm" data-id="sp-modal">
+    <div class="m-mh"><div class="m-mh-ic">${ic('user',18)}</div><div style="flex:1"><h4>Nuevo contacto en el Directorio</h4><p>Se crea en el Directorio de la copropiedad y queda asignado aquí.</p></div>
+    <div class="mha"><span class="ok" data-id="sp-crear" title="Crear y asignar">${ic('check',15)}</span><span title="Cancelar">${ic('undo',15)}</span><span title="Cerrar">${ic('x',15)}</span></div></div>
+    <div class="m-mb"><div class="sp-tipos"><span>Persona natural</span><span class="on" data-id="sp-empresa">Empresa</span></div>
+      <div class="m-g2"><div><label class="m-lbl">NIT *</label><div class="m-inp ${o.nit ? '' : 'ph'}">${o.nit || 'NIT'}</div></div><div><label class="m-lbl">Razón social *</label><div class="m-inp ${o.rs ? '' : 'ph'}">${o.rs || 'Razón social'}</div></div></div>
+      <div class="m-g2" style="margin-top:10px"><div><label class="m-lbl">Email</label><div class="m-inp ${o.mail ? '' : 'ph'}">${o.mail || 'Opcional'}</div></div><div><label class="m-lbl">Teléfono</label><div class="m-inp ${o.tel ? '' : 'ph'}">${o.tel || 'Opcional'}</div></div></div>
+      <div class="m-note" style="margin-top:10px">Los demás correos, teléfonos y direcciones se completan en la ficha.</div></div></div>`;
+}
+
+/* ---------------- ficha de la tarea ---------------- */
+function ficha(t, o = {}) {
+  const nueva = !!o.nueva;
+  const v = o.v || {};
+  const inp = (val, ph, id, foc) => `<div class="m-inp ${val ? '' : 'ph'} ${foc ? 'foc' : ''}" ${id ? `data-id="${id}"` : ''}>${val || ph}</div>`;
+  const tab = o.tab || 'detalle';
+  const detalle = `<div class="tf-f"><label class="m-lbl">Título *</label>${inp(v.tit !== undefined ? v.tit : t.tit, 'Ej. Cambio de luminarias piso 3', 'f-titulo', o.foc === 'tit')}</div>
+    <div class="tf-f"><label class="m-lbl">Descripción</label><div class="m-inp ${(v.desc !== undefined ? v.desc : t.desc) ? '' : 'ph'}" style="min-height:58px;align-items:flex-start;position:relative" data-id="f-desc">${(v.desc !== undefined ? v.desc : t.desc) || 'Detalle de la tarea...'}<span style="position:absolute;right:8px;bottom:6px;color:var(--brand)" data-id="f-mic">${ic('mic',15)}</span></div></div>
+    <div class="m-g2 tf-f"><div><label class="m-lbl">Etapa</label><div class="m-inp">${estChip(t.est, false)}<span class="cv">${ic('chev',12)}</span></div></div><div><label class="m-lbl">Prioridad</label><div class="m-inp ${o.foc === 'prio' ? 'foc' : ''}" data-id="f-prio">${prioPill(v.prio || t.prio)}<span class="cv">${ic('chev',12)}</span></div></div></div>
+    <div class="tf-sec">Origen de la tarea</div>
+    <div class="m-g2 tf-f" data-id="f-origen"><div><label class="m-lbl">Relacionado con</label><div class="m-inp">${v.rel || 'Sin relación'}<span class="cv">${ic('chev',12)}</span></div></div><div><label class="m-lbl">Origen</label><div class="m-inp ${v.origen ? '' : 'ph'}">${v.origen || '-'}</div></div></div>
+    <div class="tf-f"><label class="m-lbl">Progreso${o.conSub ? ' <span style="font-weight:500;color:var(--muted)">- se calcula desde las subtareas</span>' : ''}</label><div class="m-row"><span class="m-mini" style="flex:1;width:auto"><i style="width:${o.prog || 0}%"></i></span><b style="font-size:12px;color:var(--ink)">${o.prog || 0}%</b></div></div>
+    <div class="tf-f" data-id="f-valor"><label class="m-lbl">Valor (COP)</label>${inp(v.valor || (nueva ? '' : pesos(t.valor).replace('$', '$ ')), '$ Ej. 1200000')}</div>
+    <div class="tf-f"><label class="m-lbl">Solicitante</label><div class="m-inp" style="background:var(--brand-soft-2)"><span class="t-dir"><i>AD</i><span>Admin</span></span></div><div class="m-note" style="margin-top:3px">Por defecto: tu (usuario actual). Puedes asignar otro.</div></div>
+    <div class="tf-f" data-id="f-resp"><label class="m-lbl">Responsables</label><div class="m-inp ${v.resp ? '' : 'ph'}">${v.resp ? `<span class="t-dir"><i>${iniciales(v.resp)}</i><span>${v.resp}</span></span>` : 'Agregar responsable...'}</div></div>
+    <div class="tf-f" data-id="f-fechas" style="display:grid;grid-template-columns:1fr 90px 1fr 90px;gap:8px"><div><label class="m-lbl">Inicio</label>${inp(v.ini, 'dd/mm/aaaa')}</div><div><label class="m-lbl">Hora</label>${inp('', '--:--')}</div><div><label class="m-lbl">Fin</label>${inp(v.fin, 'dd/mm/aaaa')}</div><div><label class="m-lbl">Hora</label>${inp('', '--:--')}</div></div>
+    <div class="tf-sec">Checklist</div><div data-id="f-checklist">${(o.check || []).map(([x, on]) => `<div class="tf-chk"><span class="bx ${on ? 'on' : ''}">${on ? ic('check',10) : ''}</span>${x}</div>`).join('')}<div class="m-row" style="margin-top:4px"><div class="m-inp ph" style="flex:1">${o.checkTyping || 'Nuevo item del checklist...'}</div><span class="m-btn soft">${ic('plus',12)} Agregar</span></div></div>
+    ${o.campos ? `<div class="tf-sec">Campos personalizados</div><div class="tf-cp" data-id="f-campos">
+      <span class="k">Tipo de trabajo</span><div class="m-inp">${o.campos.tipo ? `<span class="t-prio" style="color:#B45309;background:${rgba('#F59E0B', .15)}">${o.campos.tipo}</span>` : '<span style="color:var(--muted)">Elegir...</span>'}<span class="cv">${ic('chev',12)}</span></div>
+      <span class="k">Valor con IVA</span><div class="m-inp" style="background:var(--head);color:var(--sec)" title="Campo calculado">${o.campos.iva || '-'}</div>
+      <span class="k">Proveedor</span><div class="m-inp" data-id="f-prov">${o.campos.prov ? `<span class="t-dir"><i>${iniciales(o.campos.prov)}</i><span>${o.campos.prov}</span></span>` : '<span style="color:var(--muted)">Buscar o crear un tercero</span>'}<span class="cv">${ic('chev',12)}</span></div></div>
+      <div class="tf-hint">Los campos personalizados los define el administrador en la configuración del tablero; en la tarea solo se diligencian. No se crean desde este modal.</div>` : ''}`;
+  const subt = `<div class="m-note" style="margin-bottom:8px">${o.subs && o.subs.length ? o.subs.map(s => s[0]).join(' · ') : 'Sin subtareas todavia.'}</div>
+    <table class="t-tbl" style="width:100%;border:1px solid var(--line);border-radius:10px"><thead><tr><th class="pl" style="width:28px"></th><th>Titulo</th><th style="width:130px">Etapa</th><th style="width:140px">Asignado</th></tr></thead><tbody>
+    ${(o.subs || []).map(([n, e, r]) => `<tr><td></td><td class="tit">${n}</td><td>${estChip(e)}</td><td>${r || '<span style="color:var(--muted);font-style:italic">Sin asignar</span>'}</td></tr>`).join('')}
+    ${o.subTyping ? `<tr class="alta"><td></td><td><span class="t-ni v foc">${o.subTyping}</span></td><td>${estChip('pend')}</td><td><span class="t-ni">Sin asignar</span></td></tr>` : `<tr class="cta"><td></td><td colspan="3"><span class="t-addrow" data-id="sub-agregar">${ic('plus',12)} Agregar subtarea</span></td></tr>`}</tbody></table>`;
+  const chat = `<div class="tf-r"><div style="padding:10px 12px 0;font-size:11.5px;font-weight:700;color:var(--sec)">Actividad</div><div class="tf-chat">
+      ${nueva ? '<div class="m-note" style="text-align:center">Guarda la tarjeta para registrar actividad y adjuntar archivos.</div>' : (o.msgs || []).map(m => `<div class="tf-msg ${m.me ? 'me' : ''}"><small>${m.who} · ${m.h}</small>${m.t}</div>`).join('')}</div>
+    ${nueva ? '' : `<div class="tf-in">${o.mencion ? `<div class="tf-men" data-id="mencion-pop"><div class="hi" data-id="men-laura"><i>LM</i>Laura Méndez</div></div>` : ''}<div class="m-row"><span style="color:var(--muted)">${ic('clip',15)}</span><div class="m-inp ${o.comentario ? '' : 'ph'} ${o.comentario ? 'foc' : ''}" style="flex:1" data-id="chat-input">${o.comentario || 'Escribe un comentario o @menciona...'}</div><span style="color:var(--brand)">${ic('mic',15)}</span><span class="m-btn pri" data-id="chat-enviar" style="padding:7px 9px">${ic('send',13)}</span></div></div>`}</div>`;
+  return `<div class="m-ov"></div><div class="m-modal tf" data-id="ficha">
+    <div class="m-mh" style="border-bottom:0;padding-bottom:6px"><div style="flex:1"><div class="tf-bc">Conjunto Altos del Bosque › <b>Tablero General</b>${nueva ? '' : ` › ${t.n}`}</div><h4 style="margin-top:4px">${nueva ? 'Nueva tarea' : 'Detalle de la tarea'}</h4></div><span class="m-x">${ic('x',14)}</span></div>
+    <div class="tf-tabs"><span class="${tab === 'detalle' ? 'on' : ''}">${ic('edit',13)} Detalle</span><span class="${tab === 'sub' ? 'on' : ''}" data-id="ftab-sub">${ic('check',13)} Sub-tareas${o.subs && o.subs.length ? ` <em>${o.subs.length}</em>` : ''}</span><span>${ic('file',13)} Documentos</span><span>${ic('history',13)} Historial${nueva ? '' : ' <em>4</em>'}</span></div>
+    <div class="m-mb"><div class="tf-l"><div class="tf-li" style="top:${-(o.y || 0)}px">${tab === 'sub' ? subt : detalle}</div></div>${chat}</div>
+    <div class="m-mf">${nueva ? '' : `<span class="m-btn danger">${ic('trash',13)} Eliminar</span><span class="m-sp"></span><span class="m-btn">${ic('copy',13)} Copiar</span>`}<span class="m-btn">Cancelar</span><span class="m-btn pri" data-id="f-guardar">${ic('check',13)} Guardar</span></div></div>`;
+}
+const MSGS = [{ who:'Jorge Pérez', h:'09:12', t:'Ya pedí las luminarias LED al proveedor.' }, { who:'Laura Méndez', h:'10:40', t:'Recuerda adjuntar la factura para causarla.' }];
+
+/* ---------------- cerrar tarea y pestana Cerrados ---------------- */
+function cierreModal(o = {}) {
+  return `<div class="m-ov"></div><div class="m-modal tcz" data-id="cierre">
+    <div class="m-mb" style="padding:18px 20px"><h4 style="margin:0;font-size:16px;color:var(--ink)">Cerrar tarea</h4><div class="m-note" style="margin:2px 0 12px">Revisión del tanque de agua</div>
+      <label class="m-lbl">Motivo de cierre *</label><div class="m-inp ${o.motivo ? '' : 'ph'} ${o.abierto ? 'foc' : ''}" data-id="cierre-motivo">${o.motivo || 'Elige un motivo...'}<span class="cv">${ic('chev',12)}</span></div>
+      <p class="m-note" style="margin:10px 0 0">Al cerrar, la tarea desaparece del tablero activo y queda en la pestana "Cerrados".</p></div>
+    <div class="m-mf"><span class="m-btn">Cancelar</span><span class="m-btn pri" data-id="cierre-ok" style="${o.motivo ? '' : 'opacity:.5'}">Cerrar tarea</span></div>
+    ${o.abierto ? `<div class="t-sel" data-id="motivos" style="left:20px;top:128px">${MOTIVOS.map(([n, c], i) => `<div class="${i === 0 ? 'hi' : ''}" ${i === 0 ? 'data-id="motivo-0"' : ''}>${n} (${c})</div>`).join('')}</div>` : ''}</div>`;
+}
+function cerrados(o) {
+  const rows = [['T-2026-0033','Revisión del tanque de agua','Alta','comp','Resuelta satisfactoriamente','01/12/2026 10:22'],['T-2026-0027','Cambio de chapa portería peatonal','Normal','comp','Completada con observaciones','27/11/2026 16:05'],['T-2026-0019','Cotizar poda de árboles','Baja','canc','Descartada / no aplica','20/11/2026 09:31']];
+  return `<table class="m-tbl t-cerr"><thead><tr><th>Número</th><th>Tarea</th><th>Prioridad</th><th>Estado final</th><th>Motivo de cierre</th><th>Cerrada</th><th></th></tr></thead><tbody>
+    ${rows.map(([n, t, p, e, m, f], i) => `<tr data-id="cerr-${i}"><td style="color:var(--brand);font-weight:600">${n}</td><td class="nm">${t}</td><td>${prioPill(p)}</td><td>${estChip(e, false)}</td><td>${m}</td><td>${f}</td><td><span class="t-reab" data-id="reabrir-${i}" title="Reabrir: vuelve al tablero activo">${ic('restore',12)} Reabrir</span></td></tr>`).join('')}</tbody></table>`;
+}
+
+/* ---------------- pantalla de inicio de la app ---------------- */
+const dashboard = () => shell(`<h1 class="m-h1">Buenos días, Admin</h1><p class="m-sub">Resumen de la copropiedad</p><div class="m-cards" style="margin-top:16px"><div class="m-card"><div class="m-card-t">Tareas abiertas</div><div class="m-card-s">7 en el tablero General</div></div><div class="m-card"><div class="m-card-t">PQRSD en gestión</div><div class="m-card-s">6 abiertas</div></div><div class="m-card"><div class="m-card-t">Pólizas por vencer</div><div class="m-card-s">1</div></div></div>`, 'ops', '/dashboard-ph');
+
+/* estados reutilizados */
+const C_LISTA = { campos:['tipo'], vals:TIPO_DE };
+const C_TODOS = { campos:['tipo','iva','prov'], vals:TIPO_DE, prov:PROV_DE };
+const ALTA_FX = { tit:'Revisar tablero eléctrico del sótano', foc:'valor', v:{ resp:'Jorge Pérez', valor:'620000' } };
+
+const SC = [
+{
+  id:'tablero', t:'Conocer el tablero de tareas', roles:['Administrador','Equipo de la administración'],
+  obj:'Ubicar el módulo, leer las etapas y las tarjetas, y cambiar entre Tarjetas, Tabla, Calendario y Gantt.',
+  learn:['Cada columna del tablero es una etapa: Pendiente, En progreso, En revision, Bloqueada, Completada y Cancelada.','La tarjeta muestra prioridad, responsable, subtareas y cuánto tiempo lleva en la etapa.','La misma información se ve como Tabla, Calendario o Gantt; la tabla es donde se crean tareas en línea y se agregan campos.'],
+  steps:[
+    { t:'Entra al módulo', d:'<p>En el menú abre <b>Gestión Operativa</b> y luego <b>Tareas</b>.</p>', s:dashboard, hl:'nav-tareas', tip:'Clic en <b>Tareas</b>.' },
+    { t:'El tablero General', d:'<p>Se abre el tablero <b>General</b>, el tablero principal de la copropiedad. Arriba están las pestañas <b>Activos</b> (lo que está en curso) y <b>Cerrados</b> (lo terminado).</p><p>Cada columna es una <b>etapa</b>, con su color y el número de tarjetas.</p>', s:() => tarPage(), hl:'col-pend', tip:'Etapa <b>Pendiente</b>: 3 tareas.' },
+    { t:'Lee una tarjeta', d:'<p>Cada tarjeta muestra:</p><ul><li>El <b>título</b> y la <b>prioridad</b> (Urgente, Alta, Normal o Baja).</li><li>El <b>responsable</b> o “Sin asignar”.</li><li>Cuántas <b>subtareas</b> tiene (“2 sub”).</li><li>Cuánto tiempo lleva <b>en esa etapa</b> (“3 dias”).</li></ul>', s:() => tarPage(), hl:'card-0041', tip:'Urgente, de Jorge Pérez, con 2 subtareas.' },
+    { t:'Pasa a la vista Tabla', d:'<p>El selector de vistas está a la derecha de la barra: <b>Tarjetas</b>, <b>Tabla</b>, <b>Calendario</b> y <b>Gantt</b>. Cambia a <b>Tabla</b>.</p>', s:() => tarPage(), hl:'vista-tabla', tip:'Clic en <b>Tabla</b>.' },
+    { t:'La tabla', d:'<p>Cada fila es una tarea. La columna <b>Titulo</b> queda fija al desplazarte a la derecha. Cada encabezado tiene su flecha de <b>opciones de columna</b>, y al final está el <b>+</b> para crear campos.</p><p>Abajo, el conteo: “7 registros · mostrando 7”.</p>', s:() => tarPage({ view:'tabla' }), hl:'tit-0041', tip:'Una fila por tarea.' },
+    { t:'Calendario y Gantt', d:'<p><b>Calendario</b> (por mes o por semana) y <b>Gantt</b> ubican las tareas en sus fechas. Sirven para planear la semana del equipo.</p>', s:() => tarPage({ view:'calendario' }), hl:'vista-gantt', tip:'También puedes ver el <b>Gantt</b>.' }
+  ]
+},
+{
+  id:'nueva', t:'Crear una tarea completa con “Nueva tarea”', roles:['Administrador','Equipo de la administración'],
+  obj:'Caso: hay que cambiar el filtro de la piscina. Se crea la tarea con todos sus datos desde la ficha.',
+  learn:['“Nueva tarea” abre la ficha completa en la primera etapa del tablero.','El origen relaciona la tarea con un inmueble, una zona común o un equipo.','El solicitante eres tú por defecto; los responsables reciben la tarea.'],
+  steps:[
+    { t:'Clic en “Nueva tarea”', d:'<p>El botón morado de la cabecera abre la ficha para crear la tarea.</p>', s:() => tarPage(), hl:'btn-nueva', tip:'Clic en <b>Nueva tarea</b>.' },
+    { t:'Título y descripción', d:'<p>Escribe el <b>Título</b> (obligatorio) y la <b>Descripción</b>. Con el <b>micrófono</b> puedes dictar la descripción en lugar de escribirla.</p>', s:() => tarPage() + ficha(NUEVA_FICHA, { nueva:true, v:{ tit:'Cambiar el filtro de la piscina', desc:'El filtro de arena cumplió su vida útil' }, foc:'tit' }), hl:'f-titulo', tip:'Título obligatorio.' },
+    { t:'Etapa y prioridad', d:'<p>La tarea nace en la primera etapa, <b>Pendiente</b>. Elige la <b>Prioridad</b>: aquí, <b>Alta</b>.</p>', s:() => tarPage() + ficha(NUEVA_FICHA, { nueva:true, v:{ tit:'Cambiar el filtro de la piscina', desc:'El filtro de arena cumplió su vida útil', prio:'Alta' }, foc:'prio' }), hl:'f-prio', tip:'Prioridad <b>Alta</b>.' },
+    { t:'Origen de la tarea', d:'<p>En <b>Relacionado con</b> elige <b>Inmueble / unidad</b>, <b>Zona común</b> o <b>Equipo / activo</b>, y luego cuál en <b>Origen</b>. Aquí: Zona común › Piscina.</p>', s:() => tarPage() + ficha(NUEVA_FICHA, { nueva:true, v:{ tit:'Cambiar el filtro de la piscina', desc:'El filtro de arena cumplió su vida útil', prio:'Alta', rel:'Zona común', origen:'Piscina' } }), hl:'f-origen', tip:'Zona común › Piscina.' },
+    { t:'Valor y responsables', d:'<p>Escribe el <b>Valor (COP)</b> estimado. El <b>Solicitante</b> eres tú por defecto. En <b>Responsables</b> agrega a quien hará el trabajo: <b>Jorge Pérez</b>.</p>', s:() => tarPage() + ficha(NUEVA_FICHA, { nueva:true, y:250, v:{ tit:'Cambiar el filtro de la piscina', prio:'Alta', rel:'Zona común', origen:'Piscina', valor:'$ 920000', resp:'Jorge Pérez' } }), hl:'f-resp', tip:'Responsable: <b>Jorge Pérez</b>.' },
+    { t:'Fechas', d:'<p>Indica <b>Inicio</b> y <b>Fin</b> (con hora si hace falta). La fecha de fin es la que se ve como <b>Vence</b> en la tabla y la que ubica la tarea en el calendario.</p>', s:() => tarPage() + ficha(NUEVA_FICHA, { nueva:true, y:250, v:{ tit:'Cambiar el filtro de la piscina', prio:'Alta', rel:'Zona común', origen:'Piscina', valor:'$ 920000', resp:'Jorge Pérez', ini:'02/12/2026', fin:'09/12/2026' } }), hl:'f-fechas', tip:'Fin: 9 de diciembre.' },
+    { t:'Guarda', d:'<p>Con <b>Guardar</b> se crea la tarea.</p>', s:() => tarPage() + ficha(NUEVA_FICHA, { nueva:true, y:250, v:{ tit:'Cambiar el filtro de la piscina', prio:'Alta', rel:'Zona común', origen:'Piscina', valor:'$ 920000', resp:'Jorge Pérez', ini:'02/12/2026', fin:'09/12/2026' } }), hl:'f-guardar', tip:'Clic en <b>Guardar</b>.' },
+    { t:'Ya está en el tablero', d:'<p>La tarea aparece en la columna <b>Pendiente</b>, con su prioridad y su responsable.</p>', s:() => tarPage({ extra:[NUEVA_FICHA] }), hl:'card-0042', tip:'Nueva tarea en Pendiente.' }
+  ]
+},
+{
+  id:'inline', t:'Crear tareas en línea desde la tabla', roles:['Administrador','Equipo de la administración'],
+  obj:'Crear varias tareas seguidas, fila por fila, sin abrir la ficha: título, responsable, prioridad, fecha y valor.',
+  learn:['“Agregar tarea” abre una fila de alta al final de la tabla.','Tab pasa de un campo al siguiente; Enter o clic fuera guarda; Esc cancela.','La fila recién creada queda resaltada en violeta hasta que se recarga la tabla.'],
+  steps:[
+    { t:'Clic en “Agregar tarea”', d:'<p>En la vista <b>Tabla</b>, al final de las filas, está <b>Agregar tarea</b>.</p>', s:() => tarPage({ view:'tabla' }), hl:'cta-agregar', tip:'Clic en <b>Agregar tarea</b>.' },
+    { t:'Escribe el título', d:'<p>Se abre la <b>fila de alta</b> con el cursor en el título (“Nueva tarea...”). Escribe <b>Limpieza de canales de aguas lluvias</b>.</p><p>Debajo, la ayuda recuerda las teclas: <b>Enter</b> o clic fuera guarda la fila, <b>Tab</b> pasa entre campos y <b>Esc</b> cancela.</p>', s:() => tarPage({ view:'tabla', alta:{ tit:'Limpieza de canales de aguas lluvias', foc:'tit' } }), hl:'alta-tit', tip:'Título de la tarea.' },
+    { t:'Tab hasta “Asignado”', d:'<p>Con <b>Tab</b> recorres los campos (la tabla se desplaza; el título queda fijo). En <b>Asignado</b> se abre la lista de personas, con buscador. Elige <b>Jorge Pérez</b>.</p>', s:() => tarPage({ view:'tabla', scroll:'resp', alta:{ tit:'Limpieza de canales de aguas lluvias', foc:'resp', pop:{ k:'resp', html:popLista(true, [['Sin asignar'],['Jorge Pérez'],['Laura Méndez'],['Admin']], 1, true) } } }), hl:'opt-1', tip:'Elige <b>Jorge Pérez</b>.' },
+    { t:'Prioridad', d:'<p>La fila trae <b>Normal</b> por defecto. Cámbiala a <b>Alta</b>.</p>', s:() => tarPage({ view:'tabla', scroll:'resp', alta:{ tit:'Limpieza de canales de aguas lluvias', v:{ resp:'Jorge Pérez' }, pop:{ k:'prio', html:popLista(true, Object.keys(PRIO).map(p => [p, PRIO[p]]), 1, true) } } }), hl:'opt-1', tip:'Prioridad <b>Alta</b>.' },
+    { t:'Fecha y valor', d:'<p>Sigue con <b>Tab</b>: pon la fecha en <b>Vence</b> y el <b>Valor</b>.</p>', s:() => tarPage({ view:'tabla', scroll:'resp', alta:{ tit:'Limpieza de canales de aguas lluvias', foc:'valor', v:{ resp:'Jorge Pérez', prio:'Alta', due:'11/12/2026', valor:'850000' } } }), hl:'alta-valor', tip:'Valor: 850.000.' },
+    { t:'Enter para guardar', d:'<p>Pulsa <b>Enter</b> (o haz clic fuera de la fila). La tarea se crea en la primera etapa, <b>Pendiente</b>.</p>', s:() => tarPage({ view:'tabla', scroll:'resp', alta:{ tit:'Limpieza de canales de aguas lluvias', v:{ resp:'Jorge Pérez', prio:'Alta', due:'11/12/2026', valor:'$ 850000' } } }), hl:'alta-tit', tip:'<b>Enter</b> guarda la fila.' },
+    { t:'La fila nueva queda resaltada', d:'<p>La tarea recién creada queda al final, resaltada en <b>violeta</b>, hasta que la tabla se recarga. El cursor vuelve a <b>Agregar tarea</b> para seguir creando.</p>', s:() => tarPage({ view:'tabla', extra:[NUEVA_INLINE] }), hl:'tit-0043', tip:'Recién creada.' },
+    { t:'¿Necesitas más detalle?', d:'<p>En la fila de alta, el ícono de <b>expandir</b> (a la izquierda del título) crea la tarea y abre su ficha completa. Si no escribiste título, se crea como “Nueva tarea”; si la fila estaba vacía y cierras la ficha sin guardar nada, se descarta sola.</p><div class="step-note">Esc cancela la fila sin crear nada.</div>', s:() => tarPage({ view:'tabla', alta:{ tit:'Revisar extintores torre 3', foc:'tit' } }), hl:'alta-exp', tip:'<b>Crear y abrir la tarea</b>.' }
+  ]
+},
+{
+  id:'rapida', t:'Alta rápida desde el tablero', roles:['Equipo de la administración'],
+  obj:'Agregar una tarea directamente en una columna del tablero, sin cambiar a la tabla.',
+  learn:['“+ Agregar” al pie de cada columna crea la tarea en esa etapa.','Tab muestra más campos: descripción, responsable, prioridad, valor y relación.','Enter crea la tarea y Esc cierra el recuadro.'],
+  steps:[
+    { t:'“+ Agregar” en la columna', d:'<p>Al pie de cada columna está <b>+ Agregar</b>. La tarea se crea en esa etapa: aquí, <b>En progreso</b>, porque Jorge ya está revisando las luces.</p>', s:() => tarPage(), hl:'add-prog', tip:'Clic en <b>+ Agregar</b> de En progreso.' },
+    { t:'Escribe el título', d:'<p>Escribe <b>Revisar luces del parqueadero</b>.</p>', s:() => tarPage({ composer:{ tit:'Revisar luces del parqueadero' } }), hl:'composer', tip:'Título de la tarea.' },
+    { t:'Tab agrega campos', d:'<p>Con <b>Tab</b> aparecen más campos: <b>Descripción (opcional)</b>, responsable, prioridad, <b>Valor ($)</b>, <b>Relacionar con... (opcional)</b> y los campos propios del tablero. Puedes dejarlos vacíos.</p>', s:() => tarPage({ composer:{ tit:'Revisar luces del parqueadero', mas:true } }), hl:'composer', tip:'Tab agrega campos.' },
+    { t:'Agregar', d:'<p>Pulsa <b>Enter</b> o <b>Agregar</b>. La tarjeta queda en En progreso.</p>', s:() => tarPage({ composer:{ tit:'Revisar luces del parqueadero', mas:true } }), hl:'comp-agregar', tip:'Clic en <b>Agregar</b>.' }
+  ]
+},
+{
+  id:'campo', t:'Crear un campo nuevo: lista “Tipo de trabajo”', roles:['Administrador'],
+  obj:'Agregar al tablero una columna propia de tipo Lista para clasificar las tareas, y usarla para filtrar.',
+  learn:['El “+” al final del encabezado crea un campo nuevo, que se agrega como columna al final.','Cada opción de la lista tiene su color y se puede ocultar con el ojo.','El campo se comporta como uno fijo: se llena en la fila de alta, en la celda y en la ficha, y sirve para filtrar, agrupar y ordenar.'],
+  steps:[
+    { t:'Clic en “+” del encabezado', d:'<p>En la vista <b>Tabla</b>, desplázate a la derecha. Al final del encabezado está el <b>+</b>: “Crear campo nuevo (columna)”.</p>', s:() => tarPage({ view:'tabla', scroll:'due' }), hl:'addcol', tip:'Clic en <b>+</b>.' },
+    { t:'Nombre del campo', d:'<p>Se abre <b>Crear campo nuevo</b>. Escribe el nombre: <b>Tipo de trabajo</b>.</p><p>Los tipos están agrupados: Basicos, Fecha y hora, Seleccion, Relacion y Otros.</p>', s:() => tarPage({ view:'tabla', scroll:'due' }) + crearCampo({ nombre:'Tipo de trabajo', focNombre:true }), hl:'ccm-nombre', tip:'Nombre: <b>Tipo de trabajo</b>.' },
+    { t:'Elige “Lista”', d:'<p>En <b>Seleccion</b>, elige <b>Lista</b> (una opción por tarea). <b>Lista múltiple</b> permite varias a la vez y <b>Si / No</b> es una casilla.</p>', s:() => tarPage({ view:'tabla', scroll:'due' }) + crearCampo({ nombre:'Tipo de trabajo', tipo:'lista' }), hl:'ty-lista', tip:'Tarjeta <b>Lista</b>.' },
+    { t:'Agrega las opciones', d:'<p>En <b>Configuración del tipo</b>, usa <b>+ Agregar opción</b> para cada una: Eléctrico, Plomería, Pintura y Aseo.</p><p>Cada opción tiene su <b>color</b> (clic en el cuadro), un <b>ojo</b> para ocultarla y se reordena arrastrando.</p>', s:() => tarPage({ view:'tabla', scroll:'due' }) + crearCampo({ nombre:'Tipo de trabajo', tipo:'lista', y:330, opciones:TIPOS_TRABAJO.slice(0, 3), opcTyping:'Aseo' }), hl:'ol-add', tip:'<b>+ Agregar opción</b>.' },
+    { t:'Crear campo', d:'<p>Escribe una descripción si quieres (se muestra en el menú de la columna) y pulsa <b>Crear campo</b>.</p>', s:() => tarPage({ view:'tabla', scroll:'due' }) + crearCampo({ nombre:'Tipo de trabajo', tipo:'lista', y:330, opciones:TIPOS_TRABAJO }), hl:'ccm-crear', tip:'Clic en <b>Crear campo</b>.' },
+    { t:'La columna nueva', d:'<p><b>Tipo de trabajo</b> aparece como columna al final de la tabla, vacía (“-”) en las tareas que ya existían. También queda en la ficha de cada tarea.</p>', s:() => tarPage({ view:'tabla', scroll:'due', campos:['tipo'] }), hl:'hdr-tipo', tip:'Columna nueva al final.' },
+    { t:'Llena la celda', d:'<p>Haz clic en la celda de una tarea y elige la opción. En la <b>fila de alta</b> el campo aparece como “Elegir...”.</p>', s:() => tarPage({ view:'tabla', scroll:'due', campos:['tipo'], pop:{ row:'0041', k:'tipo', html:popLista(true, TIPOS_TRABAJO, 0) } }), hl:'opt-0', tip:'Elige <b>Eléctrico</b>.' },
+    { t:'Filtra por el campo', d:'<p>En <b>Filtros</b> el campo nuevo aparece junto a los fijos: “Donde <b>Tipo de trabajo</b> es <b>Eléctrico</b>”. También sirve en <b>Agrupar</b> y <b>Ordenar</b>.</p>', s:() => tarPage({ view:'tabla', scroll:'due', filtro:true, filtroPop:true, campos:['tipo'], vals:TIPO_DE, quitar:['0040','0038','0035','0033','0031'] }), hl:'filtro-valor', tip:'Solo las de tipo Eléctrico.' }
+  ]
+},
+{
+  id:'formula', t:'Campo de fórmula: “Valor con IVA”', roles:['Administrador'],
+  obj:'Crear un campo que se calcula solo a partir de otros campos: el valor de la tarea más el 19 % de IVA, redondeado.',
+  learn:['El tipo “Funcion / calculado” arma la fórmula por pasos: operación + campos o constantes.','La vista “Así queda la fórmula” se escribe sola mientras eliges.','Las fuentes son Vence, Valor y los campos propios de tipo Numero, Moneda, Fecha o Fecha y hora. El resultado es de solo lectura y se recalcula cuando cambian.'],
+  steps:[
+    { t:'Elige “Funcion / calculado”', d:'<p>Con el <b>+</b> del encabezado abre <b>Crear campo nuevo</b>. Nombre: <b>Valor con IVA</b>. En <b>Otros</b>, elige <b>Funcion / calculado</b>: “Se calcula desde otros campos”.</p>', s:() => tarPage({ view:'tabla', scroll:'due', campos:['tipo'], vals:TIPO_DE }) + crearCampo({ nombre:'Valor con IVA', tipo:'fx' }), hl:'ty-fx', tip:'Tarjeta <b>Funcion / calculado</b>.' },
+    { t:'Paso 1: la operación', d:'<p>En <b>Configuración del tipo</b> aparece el <b>Paso 1</b>. Abre la operación y elige <b>Multiplicación (A x B)</b>.</p><p>Hay sumas, promedios, restas, divisiones, porcentajes, redondeos, condiciones (“Si A > B → valor, si no otro”) y operaciones de fechas (“Días entre 2 fechas”).</p>', s:() => tarPage({ view:'tabla', scroll:'due', campos:['tipo'], vals:TIPO_DE }) + crearCampo({ nombre:'Valor con IVA', tipo:'fx', y:330 }) + opsMenu('Multiplicación (A x B)'), hl:'op-hi', tip:'<b>Multiplicación (A x B)</b>.' },
+    { t:'A = Valor, B = 1.19', d:'<p>En <b>A</b> deja <b>Campo</b> y elige <b>Valor</b>. En <b>B</b> cambia a <b>Constante</b> y escribe <b>1.19</b>.</p><p>La vista previa muestra: <code>(Valor × 1.19)</code>.</p>', s:() => tarPage({ view:'tabla', scroll:'due', campos:['tipo'], vals:TIPO_DE }) + crearCampo({ nombre:'Valor con IVA', tipo:'fx', y:330, fx:{ op1:'Multiplicación (A x B)', a1:'Valor', b1t:'Constante', b1:'1.19', prev:'(Valor × 1.19)' } }), hl:'fx-preview', tip:'Así queda la fórmula.' },
+    { t:'Paso 2: redondear', d:'<p>Con <b>+ Agregar paso</b> agrega el <b>Paso 2</b>: <b>Redondear (valor a N decimales)</b>. En <b>valor</b> elige <b>Resultado de paso › Paso 1</b>; en <b>decimales</b>, Constante <b>0</b>.</p><p>El resultado del campo es el <b>último paso</b>: “Resultado = Paso 2”.</p>', s:() => tarPage({ view:'tabla', scroll:'due', campos:['tipo'], vals:TIPO_DE }) + crearCampo({ nombre:'Valor con IVA', tipo:'fx', y:400, fx:{ op1:'Multiplicación (A x B)', a1:'Valor', b1t:'Constante', b1:'1.19', op2:'Redondear (valor a N decimales)' } }), hl:'fx-preview', tip:'Dos pasos: multiplicar y redondear.' },
+    { t:'Crear campo', d:'<p>Pulsa <b>Crear campo</b>.</p>', s:() => tarPage({ view:'tabla', scroll:'due', campos:['tipo'], vals:TIPO_DE }) + crearCampo({ nombre:'Valor con IVA', tipo:'fx', y:400, fx:{ op1:'Multiplicación (A x B)', a1:'Valor', b1t:'Constante', b1:'1.19', op2:'Redondear (valor a N decimales)' } }), hl:'ccm-crear', tip:'Clic en <b>Crear campo</b>.' },
+    { t:'La columna se calcula sola', d:'<p><b>Valor con IVA</b> ya trae el resultado en cada tarea: $480.000 × 1,19 = <b>571200</b>. Es de <b>solo lectura</b> (“Campo calculado”). Si cambias el Valor de la tarea, se recalcula.</p>', s:() => tarPage({ view:'tabla', scroll:'valor', campos:['tipo','iva'], vals:TIPO_DE }), hl:'cell-0041-iva', tip:'Calculado: 571200.' },
+    { t:'En la fila de alta no se escribe', d:'<p>En la fila de alta el campo calculado sale con “—”: se llena solo al guardar la tarea, a partir del Valor que escribas.</p>', s:() => tarPage({ view:'tabla', scroll:'valor', campos:['tipo','iva'], vals:TIPO_DE, alta:ALTA_FX }), hl:'alta-iva', tip:'Se calcula al guardar.' }
+  ]
+},
+{
+  id:'directorio', t:'Campo ligado al Directorio: “Proveedor”', roles:['Administrador','Equipo de la administración'],
+  obj:'Crear un campo que vincula cada tarea con un tercero del Directorio (persona o empresa), buscarlo, traerlo de otra copropiedad o crearlo sin salir de la tabla.',
+  learn:['El tipo “Directorio” guarda un tercero del Directorio, no un texto suelto.','Con 3 letras se busca por nombre, NIT o documento; “Aquí” está en esta copropiedad y “Traer” lo copia desde otra de la organización.','“Crear contacto nuevo” lo crea en el Directorio y lo deja asignado de una vez.'],
+  steps:[
+    { t:'Elige “Directorio”', d:'<p>Con el <b>+</b> abre <b>Crear campo nuevo</b>. Nombre: <b>Proveedor</b>. En <b>Relacion</b>, elige <b>Directorio</b>: “Un tercero (persona o empresa)”. No necesita configuración adicional.</p><div class="step-note"><b>Usuario</b>, en cambio, liga a un usuario de la copropiedad (alguien con acceso a la app).</div>', s:() => tarPage({ view:'tabla', scroll:'valor', campos:['tipo','iva'], vals:TIPO_DE }) + crearCampo({ nombre:'Proveedor', tipo:'dir' }), hl:'ty-dir', tip:'Tarjeta <b>Directorio</b>.' },
+    { t:'Crear campo', d:'<p>Pulsa <b>Crear campo</b>. La columna <b>Proveedor</b> se agrega al final.</p>', s:() => tarPage({ view:'tabla', scroll:'valor', campos:['tipo','iva'], vals:TIPO_DE }) + crearCampo({ nombre:'Proveedor', tipo:'dir' }), hl:'ccm-crear', tip:'Clic en <b>Crear campo</b>.' },
+    { t:'Llega con Tab al Proveedor', d:'<p>En la fila de alta, al llegar con <b>Tab</b> al campo <b>Proveedor</b> (“Buscar tercero”), se abre el buscador del Directorio.</p>', s:() => tarPage({ view:'tabla', scroll:'orig', campos:['tipo','iva','prov'], vals:TIPO_DE, prov:PROV_DE, alta:{ tit:'Revisar tablero eléctrico del sótano', foc:'prov', v:{ valor:'$ 620000', tipo:'Eléctrico' }, pop:{ k:'prov', html:cdirPop({ pos:'right:0;bottom:calc(100% + 4px)' }) } } }), hl:'cdir', tip:'Buscador del Directorio.' },
+    { t:'Busca con 3 letras', d:'<p>Escribe <b>ele</b>. Salen las personas y empresas que coinciden por nombre, NIT o documento (el documento sale enmascarado).</p><ul><li><b>Aquí</b>: ya está en el Directorio de esta copropiedad.</li><li><b>Traer</b>: está en otra copropiedad de tu organización; al elegirlo se trae a esta.</li></ul><p>Elige <b>Eléctricos Andinos S.A.S.</b> con clic o con las flechas y Enter.</p>', s:() => tarPage({ view:'tabla', scroll:'orig', campos:['tipo','iva','prov'], vals:TIPO_DE, prov:PROV_DE, alta:{ tit:'Revisar tablero eléctrico del sótano', foc:'prov', v:{ valor:'$ 620000', tipo:'Eléctrico' }, pop:{ k:'prov', html:cdirPop({ q:'ele', hi:2, pos:'right:0;bottom:calc(100% + 4px)' }) } } }), hl:'cand-2', tip:'<b>Aquí</b>: ya está en esta copropiedad.' },
+    { t:'¿No existe? Créalo', d:'<p>Si el tercero no aparece, <b>Crear contacto nuevo</b> abre el alta sin salir de la tabla.</p>', s:() => tarPage({ view:'tabla', scroll:'orig', campos:['tipo','iva','prov'], vals:TIPO_DE, prov:PROV_DE, alta:{ tit:'Revisar tablero eléctrico del sótano', foc:'prov', v:{ valor:'$ 620000', tipo:'Eléctrico' }, pop:{ k:'prov', html:cdirPop({ q:'ele', pos:'right:0;bottom:calc(100% + 4px)' }) } } }), hl:'crear-contacto', tip:'<b>Crear contacto nuevo</b>.' },
+    { t:'Nuevo contacto en el Directorio', d:'<p>Elige <b>Persona natural</b> o <b>Empresa</b>. Para una empresa: <b>NIT</b> y <b>Razón social</b> (obligatorios), y si quieres email y teléfono. Lo demás se completa luego en la ficha del Directorio.</p><p>El botón de <b>chulo</b> (“Crear y asignar”) o Enter lo crea en el Directorio y lo deja en la celda.</p>', s:() => tarPage({ view:'tabla', scroll:'orig', campos:['tipo','iva','prov'], vals:TIPO_DE, prov:PROV_DE, alta:{ tit:'Revisar tablero eléctrico del sótano', v:{ valor:'$ 620000', tipo:'Eléctrico' } } }) + contactoModal({ nit:'901456789', rs:'Tableros y Redes S.A.S.', mail:'contacto@tablerosyredes.co', tel:'604 444 1020' }), hl:'sp-crear', tip:'<b>Crear y asignar</b>.' },
+    { t:'Queda vinculado', d:'<p>La celda muestra las iniciales y el nombre del tercero. Clic en la celda para cambiarlo; <b>Quitar</b> (o Supr) lo desvincula.</p><p>En la ficha de la tarea, el campo aparece en <b>Campos personalizados</b> como “Buscar o crear un tercero”.</p>', s:() => tarPage({ view:'tabla', scroll:'orig', campos:['tipo','iva','prov'], vals:TIPO_DE, prov:PROV_DE }), hl:'cell-0041-prov', tip:'Proveedor vinculado.' }
+  ]
+},
+{
+  id:'columnas', t:'Organizar columnas: menú de columna, agrupar y mostrar/ocultar', roles:['Administrador'],
+  obj:'Usar el menú de cada columna, agrupar la tabla por un campo propio y elegir qué columnas se ven.',
+  learn:['La flecha de cada encabezado abre el menú de la columna: editar, duplicar, ordenar, filtrar, agrupar, ocultar o eliminar.','Agrupar muestra la tabla por grupos, con su conteo.','“Columnas” reordena con las flechas y muestra u oculta; Titulo es fija.'],
+  steps:[
+    { t:'Menú de la columna', d:'<p>Clic en la flecha del encabezado <b>Tipo de trabajo</b>. El menú trae: <b>Editar campo</b>, <b>Duplicar campo</b>, <b>Insertar a la izquierda / derecha</b>, <b>Ordenar A → Z / Z → A</b>, <b>Filtrar por este campo</b>, <b>Agrupar por este campo</b>, <b>Ocultar el campo</b> y <b>Eliminar campo</b>.</p><div class="step-note">Los campos del sistema (Etapa, Prioridad, Valor...) no se eliminan.</div>', s:() => tarPage({ view:'tabla', scroll:'due', campos:['tipo','iva','prov'], vals:TIPO_DE, prov:PROV_DE, colMenu:'tipo' }), hl:'cm-agrupar', tip:'<b>Agrupar por este campo</b>.' },
+    { t:'Tabla agrupada', d:'<p>La tabla se muestra por grupos (Eléctrico, Plomería, Pintura, Aseo), cada uno con su conteo. El botón <b>Agrupar</b> queda violeta con el nombre del campo.</p>', s:() => tarPage({ view:'tabla', scroll:'due', agrupado:true, campos:['tipo','iva','prov'], vals:TIPO_DE, prov:PROV_DE }), hl:'grp-Eléctrico', tip:'Grupo <b>Eléctrico</b>: 2 tareas.' },
+    { t:'Menú “Columnas”', d:'<p><b>Columnas</b> lista todos los campos. Con <b>▲▼</b> cambias el orden y con la casilla los muestras u ocultas. <b>Titulo</b> es <b>fija</b>; los campos propios llevan la marca <b>DIN</b>.</p><p>Abajo: <b>Ocultar todos</b>, <b>Mostrar todo</b> y <b>Restablecer</b>.</p>', s:() => tarPage({ view:'tabla', colPop:true, campos:['tipo','iva','prov'], vals:TIPO_DE, prov:PROV_DE }), hl:'columnas-pop', tip:'Orden y visibilidad de columnas.' },
+    { t:'Ordenar', d:'<p><b>Ordenar</b> (en la barra) o “Ordenar A → Z” en el menú de la columna. Los filtros y la agrupación se recuerdan para la próxima vez que abras el tablero.</p>', s:() => tarPage({ view:'tabla', campos:['tipo','iva','prov'], vals:TIPO_DE, prov:PROV_DE }), hl:'tb-ordenar', tip:'<b>Ordenar</b>.' }
+  ]
+},
+{
+  id:'ficha', t:'Trabajar una tarea: ficha, checklist, subtareas y actividad', roles:['Equipo de la administración'],
+  obj:'Abrir la ficha de una tarea, llenar sus campos propios, usar el checklist, crear subtareas y conversar con el equipo con @menciones.',
+  learn:['El ícono de expandir de la fila (o clic en la tarjeta) abre la ficha.','Los campos propios se llenan en “Campos personalizados”; no se crean desde la ficha.','Las subtareas son tareas hijas; con subtareas, el progreso se calcula solo.','En Actividad, @nombre avisa a ese usuario de la copropiedad.'],
+  steps:[
+    { t:'Abre la ficha', d:'<p>Pasa el mouse por la fila y haz clic en el ícono de <b>expandir</b>, a la izquierda del título. En el tablero basta con clic en la tarjeta.</p>', s:() => tarPage({ view:'tabla', hover:'0041', campos:['tipo','iva','prov'], vals:TIPO_DE, prov:PROV_DE }), hl:'exp-0041', tip:'Abrir la tarea.' },
+    { t:'Campos personalizados', d:'<p>La ficha tiene las pestañas <b>Detalle</b>, <b>Sub-tareas</b>, <b>Documentos</b> e <b>Historial</b>, y a la derecha la <b>Actividad</b>.</p><p>Más abajo, en <b>Campos personalizados</b>, están los campos del tablero: la lista, el calculado (solo lectura) y el del Directorio.</p>', s:() => tarPage({ view:'tabla' }) + ficha(T0[0], { y:560, conSub:true, prog:50, check:[['Comprar 3 luminarias LED', true],['Instalar y probar', false]], campos:{ tipo:'Eléctrico', iva:'571200', prov:'Eléctricos Andinos S.A.S.' }, subs:[['Comprar luminarias','prog','Jorge Pérez'],['Instalar luminarias','pend','']], msgs:MSGS }), hl:'f-campos', tip:'Campos propios del tablero.' },
+    { t:'Checklist', d:'<p>El <b>Checklist</b> sirve para los pasos cortos de la tarea: escribe en “Nuevo item del checklist...” y pulsa <b>Agregar</b>. Marca cada uno al terminarlo.</p>', s:() => tarPage({ view:'tabla' }) + ficha(T0[0], { y:430, conSub:true, prog:50, check:[['Comprar 3 luminarias LED', true],['Instalar y probar', false]], checkTyping:'Retirar las luminarias viejas', campos:{ tipo:'Eléctrico', iva:'571200', prov:'Eléctricos Andinos S.A.S.' }, subs:[['Comprar luminarias','prog','Jorge Pérez'],['Instalar luminarias','pend','']], msgs:MSGS }), hl:'f-checklist', tip:'Pasos cortos de la tarea.' },
+    { t:'Sub-tareas', d:'<p>En <b>Sub-tareas</b> está la tabla de tareas hijas. <b>Agregar subtarea</b> crea una fila nueva, igual que en la tabla principal.</p><p>Con subtareas, el <b>Progreso</b> “se calcula desde las subtareas”.</p>', s:() => tarPage({ view:'tabla' }) + ficha(T0[0], { tab:'sub', subs:[['Comprar luminarias','prog','Jorge Pérez'],['Instalar luminarias','pend','']], msgs:MSGS }), hl:'sub-agregar', tip:'<b>Agregar subtarea</b>.' },
+    { t:'Menciona a alguien', d:'<p>En <b>Actividad</b>, escribe un comentario. Al teclear <b>@lau</b> aparecen los usuarios que coinciden: elige a <b>Laura Méndez</b> y queda <b>@laura.méndez</b> en el texto.</p>', s:() => tarPage({ view:'tabla' }) + ficha(T0[0], { y:0, conSub:true, prog:50, msgs:MSGS, mencion:true, comentario:'Factura en camino, @lau' }), hl:'men-laura', tip:'Elige a <b>Laura Méndez</b>.' },
+    { t:'Envía el comentario', d:'<p>Con <b>Enviar</b> el comentario queda en la actividad con tu nombre y la hora. <b>Laura recibe una notificación</b> de la mención. Solo se puede mencionar a usuarios de esta copropiedad.</p><p>Con el clip puedes adjuntar un archivo junto al mensaje.</p>', s:() => tarPage({ view:'tabla' }) + ficha(T0[0], { y:0, conSub:true, prog:50, msgs:MSGS, comentario:'Factura en camino, <span class="mn">@laura.méndez</span>' }), hl:'chat-enviar', tip:'Clic en <b>Enviar</b>.' }
+  ]
+},
+{
+  id:'cerrar', t:'Mover por etapas, cerrar y reabrir', roles:['Equipo de la administración','Administrador'],
+  obj:'Avanzar una tarea arrastrando su tarjeta, cerrarla con un motivo y consultarla o reabrirla desde “Cerrados”.',
+  learn:['Las tarjetas se arrastran entre columnas para cambiar de etapa.','Al llevarla a una etapa de cierre (Completada o Cancelada) se pide el motivo; la tarea sale del tablero activo.','En “Cerrados” se consultan las tareas cerradas con su motivo, y “Reabrir” las devuelve al tablero.'],
+  steps:[
+    { t:'Arrastra la tarjeta', d:'<p>Desplaza el tablero a la derecha y arrastra <b>Revisión del tanque de agua</b> desde <b>En revision</b> hasta <b>Completada</b>. La columna destino se resalta.</p>', s:() => tarPage({ desde:'prog', drop:'comp', ghost:'0033' }), hl:'col-comp', tip:'Suelta en <b>Completada</b>.' },
+    { t:'Elige el motivo de cierre', d:'<p><b>Completada</b> es una etapa de cierre, así que la app pide el <b>Motivo de cierre</b>. Cada motivo trae su clasificación: cierre correcto, via interna agotada o perdida.</p>', s:() => tarPage({ desde:'prog', drop:'comp', ghost:'0033' }) + cierreModal({ abierto:true }), hl:'motivo-0', tip:'<b>Resuelta satisfactoriamente</b>.' },
+    { t:'Cerrar tarea', d:'<p>Con el motivo elegido, pulsa <b>Cerrar tarea</b>. Si cancelas, la tarea vuelve a su etapa.</p>', s:() => tarPage({ desde:'prog', drop:'comp', ghost:'0033' }) + cierreModal({ motivo:'Resuelta satisfactoriamente (cierre correcto)' }), hl:'cierre-ok', tip:'Clic en <b>Cerrar tarea</b>.' },
+    { t:'Sale del tablero activo', d:'<p>La tarea desaparece de <b>Activos</b>. Abre la pestaña <b>Cerrados</b> para verla.</p>', s:() => tarPage({ quitar:['0033'] }), hl:'tab-cerrados', tip:'Clic en <b>Cerrados</b>.' },
+    { t:'Consulta y reabre', d:'<p><b>Cerrados</b> es una tabla de consulta: número, tarea, prioridad, <b>estado final</b>, <b>motivo de cierre</b> y fecha. Clic en una fila abre la ficha.</p><p><b>Reabrir</b> devuelve la tarea al tablero activo.</p>', s:() => tarPage({ cerrados:true }), hl:'reabrir-0', tip:'<b>Reabrir</b>: vuelve al tablero activo.' }
+  ]
+}
+];
+
+/* portada del manual */
+function home() {
+  cur = null; idx = 0;
+  document.querySelector('.app').classList.remove('sin-guia');
+  setHash('');
+  $g.innerHTML = `<div class="g-sc-num">Escenarios</div><p class="g-sc-obj" style="margin-top:4px">Elige un caso de uso. Cada uno se recorre paso a paso.</p>
+    <ul class="sc-list">${SC.map((s, i) => `<li><button class="sc-item ${done.has(s.id) ? 'done' : ''}" data-sc="${i}"><span class="step-n">${done.has(s.id) ? '✓' : i + 1}</span><span><b>${s.t}</b><small>${s.steps.length} pasos · ${s.roles.join(', ')}</small></span></button></li>`).join('')}</ul>`;
+  $n.innerHTML = `<div class="g-prog">${done.size} de ${SC.length} escenarios completados<div class="g-bar"><i style="width:${done.size * 100 / SC.length}%"></i></div></div><button class="btn pri" data-sc="0">Empezar</button>`;
+  $v.innerHTML = `<div class="home">
+    <div class="g-sc-num">PROPIA · Gestión Operativa</div>
+    <h1>Manual interactivo del módulo Tareas</h1>
+    <p class="lead">Tareas organiza el trabajo de la administración en tableros por etapas. Cada tarea tiene responsable, prioridad, fechas, valor, subtareas y una conversación con el equipo, y la copropiedad puede agregar sus propios campos: listas, fórmulas que se calculan solas y campos ligados al Directorio. Este simulador recorre los casos de uso con pantallas que imitan la aplicación. Cada escenario es un ejemplo independiente sobre el mismo tablero de ejemplo, al martes 1 de diciembre de 2026.</p>
+    <div class="h-how"><div><b>1. Elige un escenario</b>Cada uno es un caso real de trabajo.</div><div><b>2. Sigue los pasos</b>La columna izquierda explica qué hacer y por qué.</div><div><b>3. Avanza</b>Con <span class="kbd">Siguiente</span>, la tecla <span class="kbd">→</span> o haciendo clic en el elemento resaltado.</div></div>
+    <div class="h-grid">${SC.map((s, i) => `<button class="h-card" data-sc="${i}"><span class="g-sc-num">Escenario ${i + 1}</span><b>${s.t}</b><p>${s.obj}</p><span class="meta">${s.steps.length} pasos · ${s.roles[0]}${done.has(s.id) ? ' · <span class="ok">✓ Completado</span>' : ''}</span></button>`).join('')}</div>
+    <div class="rules"><h2>Reglas clave del módulo</h2><div class="rules-grid">
+      <div><h3>Tres formas de crear una tarea</h3><table><tr><td>Nueva tarea</td><td>Ficha completa, en la primera etapa del tablero.</td></tr><tr><td>Fila de alta (Tabla)</td><td>“Agregar tarea”: Tab entre campos, Enter o clic fuera guarda, Esc cancela.</td></tr><tr><td>+ Agregar (Tarjetas)</td><td>En la columna de la etapa: Tab agrega campos, Enter crea.</td></tr></table>
+        <h3 style="margin-top:14px">Etapas y cierre</h3><ul><li>Las columnas del tablero son sus etapas; se arrastran las tarjetas entre ellas.</li><li>Completada y Cancelada son etapas de cierre: piden un motivo y la tarea pasa a “Cerrados”.</li><li>Las tareas cerradas se consultan y se pueden reabrir.</li></ul></div>
+      <div><h3>Campos propios (el “+” de la tabla)</h3><table><tr><td>Basicos</td><td>Texto, texto largo, número, moneda, porcentaje.</td></tr><tr><td>Fecha y hora</td><td>Fecha, fecha y hora.</td></tr><tr><td>Seleccion</td><td>Lista, lista múltiple, Sí / No.</td></tr><tr><td>Relacion</td><td>Usuario (de la copropiedad) y Directorio (tercero: persona o empresa).</td></tr><tr><td>Otros</td><td>Email, teléfono, URL y Funcion / calculado.</td></tr></table>
+        <ul style="margin-top:8px"><li>Cada campo nuevo va al final de la tabla y a la ficha; sirve para filtrar, agrupar y ordenar.</li><li>Una fórmula usa Vence, Valor y los campos propios Numero, Moneda, Fecha o Fecha y hora; es de solo lectura.</li><li>Los campos son de esta copropiedad: no aparecen en otras.</li></ul></div>
+    </div></div></div>`;
+}
+
+/* ================================================================
+   MOTOR DEL SIMULADOR
+   ================================================================ */
+const STAGE_W = 1200, STAGE_H = 740;
+let cur = null;      // indice del escenario
+let idx = 0;         // indice del paso
+let scale = 1;
+const done = new Set(JSON.parse(safeGet('propia_manual_tareas_done') || '[]'));
+
+function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+// Vista: zoom = null (automatico: ampliado en pantallas angostas), true/false (elegido); guia = columna de pasos visible.
+const vista = { zoom: null, guia: true };
+try { const v = JSON.parse(safeGet('propia_manual_vista') || '{}'); if (typeof v.zoom === 'boolean') vista.zoom = v.zoom; if (v.guia === false) vista.guia = false; } catch (e) {}
+const angosto = () => window.innerWidth <= 980;
+const zoomActivo = () => (vista.zoom === null ? angosto() : vista.zoom);
+let vistaZona = { x: 0, y: 0, w: 1200, h: 740 };
+function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function guardarVista() { safeSet('propia_manual_vista', JSON.stringify({ zoom: vista.zoom, guia: vista.guia })); }
+function setHash(h) { try { history.replaceState(null, '', h || location.href.split('#')[0]); } catch (e) {} }
+
+const $g = document.getElementById('gbody');
+const $n = document.getElementById('gnav');
+const $v = document.getElementById('viewer');
+
+function start(i, step = 0) {
+  cur = i; idx = step;
+  render();
+}
+
+function render() {
+  const sc = SC[cur], st = sc.steps[idx], last = idx === sc.steps.length - 1;
+  setHash('#' + sc.id + '-' + (idx + 1));
+  $g.innerHTML = `<button class="g-back" data-home>${ic('chevr',13).replace('M9 6l6 6-6 6', 'M15 6l-6 6 6 6')} Todos los escenarios</button>
+    <div class="g-sc-num">Escenario ${cur + 1} de ${SC.length}</div><div class="g-sc-t">${sc.t}</div><p class="g-sc-obj">${sc.obj}</p>
+    <div class="g-roles">${sc.roles.map(r => `<span class="g-role">${r}</span>`).join('')}</div>
+    <ol class="steps">${sc.steps.map((s, i) => `<li class="step ${i === idx ? 'cur' : ''} ${i < idx ? 'done' : ''}"><button class="step-h" data-step="${i}"><span class="step-n">${i < idx ? '✓' : i + 1}</span><span class="step-t">${s.t}</span></button>
+      <div class="step-d">${s.d}${i === idx && s.hl ? `<div class="step-do">${ic('chevr',14)}<span>${s.tip.replace(/<[^>]+>/g, '')}</span></div>` : ''}</div></li>`).join('')}</ol>`;
+  $n.innerHTML = `<button class="btn" data-prev ${idx === 0 ? 'disabled' : ''}>Anterior</button><div class="g-prog">Paso ${idx + 1} de ${sc.steps.length}<div class="g-bar"><i style="width:${(idx + 1) * 100 / sc.steps.length}%"></i></div></div><button class="btn pri" data-next>${last ? 'Terminar' : 'Siguiente'}</button>`;
+  document.querySelector('.app').classList.toggle('sin-guia', !vista.guia && !angosto());
+  const z = zoomActivo();
+  $v.innerHTML = `<div class="v-top"><div class="v-title">${idx + 1}. ${st.t}</div>
+    <div class="v-tools"><button class="vbtn v-guia" data-guia title="Mostrar u ocultar la columna de pasos">${vista.guia ? 'Ocultar pasos' : 'Mostrar pasos'}</button>
+    <button class="vbtn ${z ? 'on' : ''}" data-zoom title="Ampliar la zona resaltada o ver toda la pantalla">${ic('search',14)} ${z ? 'Ver pantalla completa' : 'Ampliar zona'}</button>
+    <button class="vbtn" data-prev title="Paso anterior (←)" ${idx === 0 ? 'disabled' : ''}>‹</button><button class="vbtn pri" data-next title="Paso siguiente (→)">›</button></div></div>
+    <div class="frame-wrap" id="fw"><div class="frame" id="frame"><div class="frame-bar"><i></i><i></i><i></i><span class="frame-url" id="furl">app.propia-ad.com</span></div><div class="stage-box" id="sbox"><div id="stage"></div></div></div></div>`;
+  const stage = document.getElementById('stage');
+  stage.innerHTML = st.s();
+  const app = stage.querySelector('[data-url]');
+  document.getElementById('furl').textContent = 'app.propia-ad.com' + (app ? app.dataset.url : '');
+  fit();
+  placeHighlight();
+  const curStep = $g.querySelector('.step.cur');
+  if (curStep) curStep.scrollIntoView({ block:'nearest' });
+}
+
+function fit() {
+  const fw = document.getElementById('fw');
+  const sbox = document.getElementById('sbox');
+  const stage = document.getElementById('stage');
+  if (!fw || !stage) return;
+  const narrow = angosto();
+  const availW = fw.clientWidth;
+  const availH = narrow ? Math.max(300, Math.round(window.innerHeight * 0.62)) : Math.max(260, fw.clientHeight - 30);
+  if (!zoomActivo()) {
+    scale = Math.min(availW / STAGE_W, (narrow ? Infinity : availH) / STAGE_H, 1.15);
+    vistaZona = { x: 0, y: 0, w: STAGE_W, h: STAGE_H };
+    stage.style.transform = `scale(${scale})`;
+    sbox.style.width = STAGE_W * scale + 'px';
+    sbox.style.height = STAGE_H * scale + 'px';
+    document.getElementById('frame').style.width = STAGE_W * scale + 'px';
+    return;
+  }
+  // Zona ampliada: se encuadra el elemento resaltado (con aire para la burbuja) y se agranda hasta llenar el ancho.
+  stage.style.transform = 'none';
+  const st = SC[cur].steps[idx];
+  const el = st.hl ? stage.querySelector(`[data-id="${st.hl}"]`) : null;
+  let fx = STAGE_W / 2, fy = STAGE_H / 2, ew = 600, eh = 300;
+  if (el) {
+    const s0 = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+    fx = r.left - s0.left + r.width / 2; fy = r.top - s0.top + r.height / 2; ew = r.width; eh = r.height;
+  }
+  // En celular se encuadra casi solo el elemento (letra legible); en escritorio se deja contexto alrededor.
+  let vw = Math.min(STAGE_W, Math.max(ew + (narrow ? 40 : 260), narrow ? 340 : 680));
+  let sc = Math.min(availW / vw, 2.2);
+  vw = Math.min(STAGE_W, availW / sc);
+  let vh = Math.min(STAGE_H, availH / sc);
+  if (eh + 220 > vh && vh < STAGE_H) { vh = Math.min(STAGE_H, eh + 220); sc = Math.min(sc, availH / vh); vw = Math.min(STAGE_W, availW / sc); }
+  const x0 = Math.max(0, Math.min(STAGE_W - vw, fx - vw / 2));
+  const y0 = Math.max(0, Math.min(STAGE_H - vh, fy - vh / 2));
+  scale = sc;
+  vistaZona = { x: x0, y: y0, w: vw, h: vh };
+  stage.style.transform = `scale(${sc}) translate(${-x0}px, ${-y0}px)`;
+  sbox.style.width = vw * sc + 'px';
+  sbox.style.height = vh * sc + 'px';
+  document.getElementById('frame').style.width = vw * sc + 'px';
+}
+
+function placeHighlight() {
+  const stage = document.getElementById('stage');
+  if (!stage) return;
+  stage.querySelectorAll('.hl-ring,.hl-tip').forEach(e => e.remove());
+  const st = SC[cur].steps[idx];
+  if (!st.hl) return;
+  const el = stage.querySelector(`[data-id="${st.hl}"]`);
+  if (!el) return;
+  const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const x = (r.left - s.left) / scale, y = (r.top - s.top) / scale, w = r.width / scale, h = r.height / scale;
+  const pad = 5;
+  const ring = document.createElement('div');
+  ring.className = 'hl-ring';
+  Object.assign(ring.style, { left:(x - pad) + 'px', top:(y - pad) + 'px', width:(w + pad * 2) + 'px', height:(h + pad * 2) + 'px' });
+  stage.appendChild(ring);
+  const tip = document.createElement('div');
+  tip.className = 'hl-tip';
+  tip.innerHTML = st.tip;
+  stage.appendChild(tip);
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  const X0 = vistaZona.x, Y0 = vistaZona.y, X1 = vistaZona.x + vistaZona.w, Y1 = vistaZona.y + vistaZona.h;
+  let tx = x + w / 2 - tw / 2, ty = y + h + pad + 12;
+  if (ty + th > Y1 - 8) ty = y - pad - 12 - th;
+  if (ty < Y0 + 8) { ty = Math.min(Y1 - th - 8, y + 8); tx = x + w + 16; if (tx + tw > X1 - 8) tx = x - tw - 16; }
+  tx = Math.max(X0 + 8, Math.min(X1 - tw - 8, tx));
+  tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
+}
+
+function next() {
+  const sc = SC[cur];
+  if (idx < sc.steps.length - 1) { idx++; render(); return; }
+  done.add(sc.id); safeSet('propia_manual_tareas_done', JSON.stringify([...done]));
+  const stage = document.getElementById('stage');
+  const nxt = cur < SC.length - 1 ? SC[cur + 1] : null;
+  const ov = document.createElement('div');
+  ov.className = 'done-ov';
+  ov.innerHTML = `<div class="done-card"><div class="done-ic">${ic('check',26)}</div><h3>Escenario completado</h3><div style="color:var(--sec)">${sc.t}</div>
+    <b style="display:block;margin-top:14px;color:var(--ink)">Lo que aprendiste</b><ul>${sc.learn.map(l => `<li>${l}</li>`).join('')}</ul>
+    <div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end"><button class="btn" data-home>Ver todos</button>${nxt ? `<button class="btn pri" data-sc="${cur + 1}">Siguiente escenario: ${nxt.t}</button>` : '<button class="btn pri" data-home>Terminar</button>'}</div></div>`;
+  document.getElementById('sbox').appendChild(ov);
+  $n.querySelector('[data-next]').textContent = nxt ? 'Siguiente escenario' : 'Terminar';
+  $n.querySelector('[data-next]').setAttribute('data-sc', nxt ? cur + 1 : '');
+  if (!nxt) $n.querySelector('[data-next]').setAttribute('data-home', '');
+  $n.querySelector('[data-next]').removeAttribute('data-next');
+}
+function prev() { if (idx > 0) { idx--; render(); } }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-sc],[data-home],[data-next],[data-prev],[data-step],[data-guia],[data-zoom]');
+  if (t) {
+    if (t.hasAttribute('data-guia')) { vista.guia = !vista.guia; guardarVista(); return render(); }
+    if (t.hasAttribute('data-zoom')) { vista.zoom = !zoomActivo(); guardarVista(); return render(); }
+    if (t.hasAttribute('data-home')) return home();
+    if (t.hasAttribute('data-sc') && t.dataset.sc !== '') return start(+t.dataset.sc);
+    if (t.hasAttribute('data-next')) return next();
+    if (t.hasAttribute('data-prev')) return prev();
+    if (t.hasAttribute('data-step')) { idx = +t.dataset.step; return render(); }
+  }
+  if (cur === null) return;
+  const stage = document.getElementById('stage');
+  if (!stage || !stage.contains(e.target) || e.target.closest('.done-ov')) return;
+  const st = SC[cur].steps[idx];
+  if (st.hl && e.target.closest(`[data-id="${st.hl}"]`)) return next();
+  const tip = stage.querySelector('.hl-tip');
+  if (tip) { tip.classList.remove('shake'); void tip.offsetWidth; tip.classList.add('shake'); }
+});
+document.addEventListener('keydown', e => {
+  if (cur === null) return;
+  if (e.key === 'ArrowRight') { const b = $n.querySelector('.btn.pri'); if (b) b.click(); }
+  else if (e.key === 'ArrowLeft') prev();
+  else if (e.key === 'Escape') home();
+});
+let rz;
+window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (cur !== null) { fit(); placeHighlight(); } }, 80); });
+
+/* enlace directo: #inline-3 */
+(function boot() {
+  const m = location.hash.match(/^#([a-z]+)-(\d+)$/);
+  const i = m ? SC.findIndex(s => s.id === m[1]) : -1;
+  if (i >= 0) start(i, Math.min(SC[i].steps.length - 1, Math.max(0, +m[2] - 1)));
+  else home();
+})();
+</script>
+</body>
+</html>
