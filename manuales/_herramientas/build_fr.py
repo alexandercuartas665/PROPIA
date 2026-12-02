@@ -93,8 +93,94 @@ FR['composer'] = re.sub(r'(<select class="tb-composer-sel[^"]*"[^>]*>)(.*?)(</se
                         lambda m: m.group(1) + (re.search(r'<option value="" selected="">Sin asignar</option>', m.group(2)) and '<option value="" selected="">Sin asignar</option><option>Jorge Pérez</option><option>Laura Méndez</option>' or m.group(2)) + m.group(3),
                         FR['composer'], flags=re.S)
 
+# ================= piezas de la ampliacion (chat, tabla a fondo, configuracion, calendario) =================
+def msg_con(h, clase):
+    n = 0
+    while True:
+        m = find(h, 'tbc-msg', n)
+        if m is None: return None
+        if clase in m: return m
+        n += 1
+CF = load('m-chatfiles.html')
+FR['msgPdf'] = nostyle(need(msg_con(CF, 'tbc-bubble-pdf'), 'msgPdf'))
+FR['msgImg'] = nostyle(need(msg_con(CF, 'tbc-bubble-img'), 'msgImg'))
+FR['lightbox'] = nostyle(need(find(load('m-lightbox.html'), 'tbc-lightbox'), 'lightbox'))
+FR['pendFile'] = nostyle(need(find(load('m-chatpend.html'), 'tbc-pendfile'), 'pendFile'))
+FR['docsTab'] = nostyle(need(find(load('m-documentos.html'), 'tbc-expwrap'), 'docsTab'))
+FR['histTab'] = nostyle(need(find(load('m-historial.html'), 'tbc-histtab'), 'histTab'))
+FR['texp'] = nostyle(need(find(load('st-texp.html'), 'texp-menu'), 'texp'))
+FR['selbar'] = nostyle(need(find(load('st-selbar.html'), 'tb-selbar'), 'selbar'))
+FR['ctxRow'] = nostyle(need(find(load('st-ctxrow.html'), 'ctx-menu'), 'ctxRow'))
+FR['copia'] = nostyle(need(containing(load('m-copia.html'), 'tb-modal-bd', 'tbcopy'), 'copia'))
+SFL = load('st-subfila.html')
+FR['rowChild'] = nostyle(need(find(SFL, 'tb-row-child'), 'rowChild'))
+FR['subAdd'] = nostyle(need(find(SFL, 'tb-subadd-row'), 'subAdd'))
+FR['tagr2'] = nostyle(need(find(load('st-agrupar2-menu.html'), 'tagr-menu'), 'tagr2'))
+FR['group1'] = nostyle(need(find(load('page-agrupada2.html'), 'tb-grp-lvl1'), 'group1'))
+FR['filterpop2'] = nostyle(need(find(load('st-filtros2.html'), 'tb-filterpop'), 'filterpop2'))
+FR['tord'] = nostyle(need(find(load('st-ordenar2.html'), 'tord-menu'), 'tord'))
+FR['ecsEtapa'] = nostyle(need(find(load('m-etapa.html'), 'ecs-back'), 'ecsEtapa'))
+FR['ecsEtiq'] = nostyle(need(find(load('m-etiq.html'), 'ecs-back'), 'ecsEtiq'))
+FR['ecsPrio'] = nostyle(need(find(load('m-prio.html'), 'ecs-back'), 'ecsPrio'))
+FR['gecEtapas'] = nostyle(need(find(load('m-etapas-gestor.html'), 'gec-pop'), 'gecEtapas'))
+FR['popEtiq'] = nostyle(need(find(load('m-etiq-gestor.html'), 'tbfld-pop'), 'popEtiq'))
+FR['popPrio'] = nostyle(need(find(load('m-prio-gestor.html'), 'tbfld-pop'), 'popPrio'))
+FR['semana'] = nostyle(need(find(load('page-semana.html'), 'tcal'), 'semana'))
+FR['gantt'] = nostyle(need(find(load('page-gantt2.html'), 'tg'), 'gantt'))
+FR['tablerosWrap'] = nostyle(need(find(load('page-tableros.html'), 'tb-wrap'), 'tablerosWrap'))
+FR['nuevoTablero'] = nostyle(need(containing(load('m-nuevo-tablero.html'), 'tb-modal-bd', 'Nombre del tablero'), 'nuevoTablero'))
+
 # ================= limpieza de datos reales de la demo (privacidad) =================
 del FR['ganttWrap']   # no se usa
+# archivos: sin enlaces ni contenido real
+for k in ['msgPdf', 'msgImg', 'lightbox']:
+    v = re.sub(r'\s(href|src)="[^"]*"', ' \\1="#"', FR[k])
+    v = re.sub(r'(<iframe class="tbc-bubble-pdf-fr")[^>]*>', r'\1 src="about:blank" tabindex="-1">', v)
+    v = re.sub(r'title="Abrir [^"]*"', 'title="Abrir archivo"', v)
+    v = re.sub(r'(<a class="tbc-bubble-file"[^>]*title=")[^"]*', r'\1archivo', v)
+    v = re.sub(r'(<span class="tbc-bubble-fnm">)[^<]*', r'\1archivo', v)
+    v = re.sub(r'alt="[^"]*"', 'alt=""', v)
+    v = re.sub(r'(<div class="tbc-bubble-tx tbc-bubble-cap">)[^<]*', r'\1Mensaje', v)
+    v = re.sub(r'(<span class="tbc-msg-au">)[^<]*', r'\1Admin', v)
+    FR[k] = re.sub(r'(<div class="tb-ava tbc-msg-ava">)[^<]*', r'\1AD', v)
+FR['pendFile'] = re.sub(r'(<span class="tbc-pendfile-nm">)[^<]*', r'\1archivo.pdf', FR['pendFile'])
+FR['docsTab'] = re.sub(r'Expediente T-\d{4}-\d{4}', 'Expediente T-2026-0041', FR['docsTab'])
+# historial: una sola entrada plantilla
+h = FR['histTab']; its = []
+n = 0
+while True:
+    o = find(h, 'tbc-log-i', n)
+    if o is None: break
+    its.append(o); n += 1
+for x in its[1:]: h = h.replace(x, '', 1)
+FR['histTab'] = re.sub(r'(<div class="tbc-log-t">)[^<]*', r'\1Evento', h)
+FR['copia'] = re.sub(r'(<div class="tbcopy-src">Original: <b>)[^<]*', r'\1Tarea', FR['copia'])
+FR['copia'] = re.sub(r'(placeholder="Título de la copia\.\.\." value=")[^"]*', r'\1', FR['copia'])
+FR['rowChild'] = re.sub(r'(<div class="tb-row-t tb-editable"[^>]*>)[^<]*', r'\1Subtarea', FR['rowChild'])
+FR['rowChild'] = re.sub(r'(<div class="tb-editable tb-row-desc-prev"[^>]*>)[^<]*', r'\1-', FR['rowChild'])
+FR['rowChild'] = re.sub(r'(<span class="tb-row-num cod-key"[^>]*>)[^<]*', r'\1T-2026-0045', FR['rowChild'])
+# etiquetas de la demo -> ejemplo
+ETQ = ['Torre 2', 'Torre 1', 'Zonas comunes', 'Proveedor externo', 'Garantía', 'Urgente cliente', 'Consejo']
+for k in ['ecsEtiq', 'popEtiq']:
+    i = iter(ETQ)
+    FR[k] = re.sub(r'(<span class="(?:tb-tag-tx|ecs-opt-txt)"[^>]*>)[^<]*', lambda m: m.group(1) + next(i, 'Etiqueta'), FR[k])
+    i = iter(ETQ)
+    FR[k] = re.sub(r'(<input class="ecs-opt-in"[^>]*value=")[^"]*', lambda m: m.group(1) + next(i, 'Etiqueta'), FR[k])
+# etiquetas de la demo en cualquier otra plantilla (filas, etc.)
+for k in FR:
+    if k not in ('ecsEtiq', 'popEtiq'):
+        FR[k] = re.sub(r'(<span class="tb-tag-tx"[^>]*>)[^<]*', r'\1Etiqueta', FR[k])
+# tableros de proyecto: nombres de ejemplo
+FR['tablerosWrap'] = re.sub(r'(<div class="tb-card-nom">)fachada', r'\1Proyecto fachada 2027', FR['tablerosWrap'])
+FR['tablerosWrap'] = neutral_avatars(FR['tablerosWrap']) if 'neutral_avatars' in dir() else FR['tablerosWrap']
+# semana y gantt: titulos de la demo -> neutros (el manual pone los suyos)
+FR['semana'] = re.sub(r'(<div class="tcal-wev-t">)[^<]*', r'\1Tarea', FR['semana'])
+FR['semana'] = re.sub(r'(<div class="tcal-wev-r">)[^<]*', r'\1Responsable', FR['semana'])
+g = FR['gantt']
+g = re.sub(r'(<span class="tg-task-t"[^>]*>)[^<]*', r'\1Tarea', g)
+g = re.sub(r'(<span class="tg-bar-lbl">)[^<]*', r'\1Tarea', g)
+g = re.sub(r'(<button class="tg-task-btn" title=")[^"]*', r'\1Tarea', g)
+FR['gantt'] = re.sub(r'(<button class="tg-bar[^"]*"[^>]*title=")[^"]*', r'\1Tarea', g)
 
 def all_of(h, cls):
     res, n = [], 0

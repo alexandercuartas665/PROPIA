@@ -140,8 +140,9 @@ function boardPage(o = {}) {
   if (o.agrupado) { const b = $('.tagr-btn', bar); b.classList.add('on'); }
   wrap.append(bar);
   if (view === 'tabla') wrap.append(...tabla(o));
-  else if (view === 'calendario') { const c = F('calWrap'); wrap.append($('.tcal', c) || E('<div></div>')); fillCal(wrap); }
-  else if (view === 'gantt') { const g = F('ganttWrap'); const z = $('.tg-titlebar', g); if (z) wrap.append(z.parentElement); }
+  else if (view === 'calendario' && o.semana) wrap.append(semana());
+  else if (view === 'calendario') { const c = F('calWrap'); wrap.append($('.tcal', c) || E('<div></div>')); fillCal(wrap); tag($$('.tcal-mode', wrap).find(b => b.textContent.trim() === 'Semana'), 'cal-semana'); }
+  else if (view === 'gantt') wrap.append(gantt());
   else wrap.append(kanban(o));
   return wrap;
 }
@@ -318,7 +319,18 @@ function tabla(o) {
       const acc = $('.tb-lc-acc', gr);
       (o.campos || []).forEach(k => gr.insertBefore(E(`<div class="tb-lc tb-lc-campo tb-cc-${k} tb-grp-tot ${k === 'iva' ? 'tb-num' : ''}">${k === 'iva' ? l.reduce((s, t) => s + (t.valor ? Math.round(t.valor * 1.19) : 0), 0) : ''}</div>`), acc));
       list.append(gr);
-      l.forEach(t => list.append(fila(t, o)));
+      if (o.agrupado2) {
+        Object.keys(PRIO).forEach(p => {
+          const l2 = l.filter(t => t.prio === p); if (!l2.length) return;
+          const g1 = F('group1'); const ld = $('.tb-grp-lead', g1);
+          txt(ld, '.tb-group-nom', p); txt(ld, '.tb-col-count', String(l2.length)); tag(ld, `grp2-${g}-${p}`);
+          $$('.tb-lc-campo', g1).forEach(x => x.remove());
+          const tv = $('.tb-lc-valor', g1); if (tv) tv.textContent = '$ ' + l2.reduce((s, t) => s + (t.valor || 0), 0).toLocaleString('es-CO');
+          const acc1 = $('.tb-lc-acc', g1); (o.campos || []).forEach(k => g1.insertBefore(E(`<div class="tb-lc tb-lc-campo tb-cc-${k} tb-grp-tot ${k === 'iva' ? 'tb-num' : ''}"></div>`), acc1));
+          list.append(g1);
+          l2.forEach(t => list.append(fila(t, o)));
+        });
+      } else l.forEach(t => list.append(fila(t, o)));
     });
   } else rows.forEach(t => list.append(fila(t, o)));
   if (o.alta) { list.append(altaFila(o)); const h = sinCampos('hint', o); const acc = $('.tb-row-acc', h); (o.campos || []).forEach(k => h.insertBefore(E(`<div class="tb-row-campo tb-cc-${k}"></div>`), acc)); list.append(h); }
@@ -471,10 +483,37 @@ function ficha(k, t, o = {}) {
       chat.innerHTML = '';
       chat.append(E('<div class="tbc-daysep"><span>lunes, 30 de noviembre 2026</span></div>'));
       (o.msgs || MSGS).forEach(mm => chat.append(msg(mm, false)));
+      if (o.archivos) {
+        const pdf = F('msgPdf'); txt(pdf, '.tbc-msg-ava', 'JP'); txt(pdf, '.tbc-msg-au', 'Jorge Pérez'); txt(pdf, '.tbc-msg-dt', '10:58');
+        $$('.tbc-bubble-fnm', pdf).forEach(x => x.textContent = 'cotizacion-luminarias.pdf'); $$('a', pdf).forEach(a => a.title = 'Abrir cotizacion-luminarias.pdf');
+        tag($('.tbc-bubble-pdf', pdf), 'msg-pdf'); tag($('.tbc-bubble-file', pdf), 'msg-pdf-file');
+        chat.append(pdf);
+        const im = F('msgImg'); txt(im, '.tbc-msg-au', 'Admin'); txt(im, '.tbc-msg-dt', '11:02');
+        $('.tbc-bubble-img img', im).setAttribute('src', FOTO); $$('.tbc-bubble-fnm', im).forEach(x => x.textContent = 'pasillo-torre2.jpg');
+        txt(im, '.tbc-bubble-cap', 'Así quedó el pasillo antes del cambio');
+        tag($('.tbc-bubble-img', im), 'msg-img');
+        chat.append(im);
+      }
       if (o.enviado) { chat.append(E('<div class="tbc-daysep"><span>martes, 1 de diciembre 2026</span></div>')); chat.append(msg({ who:'Admin', h:'11:05', t:o.enviado }, true)); }
     }
   }
   const ta = $('.tbc-chat-input', m); if (ta) { setVal(ta, o.comentario || ''); tag(ta, 'chat-input'); }
+  tag($('.tbc-chat-clip', m), 'chat-clip');
+  if (o.pend) { const cw = $('.tbc-composerwrap', m); const pf = F('pendFile'); txt(pf, '.tbc-pendfile-nm', o.pend); tag(pf, 'pend-file'); cw.prepend(pf); if (ta) ta.setAttribute('placeholder', 'Anade un comentario (opcional)...'); }
+  if (o.tab === 'docs' || o.tab === 'hist') {
+    const body = $('.tbc-body', m);
+    let nuevo;
+    if (o.tab === 'docs') { nuevo = F('docsTab'); tag($('.gpq-exp-open', nuevo), 'docs-abrir'); tag($('.gpq-exp-folders', nuevo), 'docs-carpetas'); $$('.gpq-exp-folder', nuevo).forEach((f, i) => { const c = $('.gpq-exp-folder-ct', f); if (c) c.innerHTML = i === 0 ? '2<small>/2</small>' : '1<small>/1</small>'; }); const ft = $('.gpq-exp-foot-n', nuevo); if (ft) ft.lastChild.textContent = ' 3 de 3 documento(s) cargado(s)'; }
+    else {
+      nuevo = F('histTab'); const log = $('.tbc-log', nuevo); const it = $('.tbc-log-i', log); log.innerHTML = '';
+      [['Adjunto agregado: pasillo-torre2.jpg','1 dic 2026, 11:02'],['Adjunto agregado: cotizacion-luminarias.pdf','1 dic 2026, 10:58'],['Persona mencionada en comentario','1 dic 2026, 10:41'],['Comentario agregado','1 dic 2026, 10:41'],['Etiqueta asignada','28 nov 2026, 08:16'],['Tarea creada con prioridad Urgente','28 nov 2026, 08:15']].forEach(([a, b]) => { const x = it.cloneNode(true); txt(x, '.tbc-log-t', a); txt(x, '.tbc-log-d', b); log.append(x); });
+      tag(log, 'hist-log');
+    }
+    if (body) body.replaceWith(nuevo);
+    $$('.tbc-tab', m).forEach(b => b.classList.toggle('on', (o.tab === 'docs' && /Documentos/.test(b.textContent)) || (o.tab === 'hist' && /Historial/.test(b.textContent))));
+    $$('.tbc-tab', m).forEach(b => { if (/Documentos/.test(b.textContent)) { tag(b, 'ftab-docs'); if (!$('.tbc-tab-badge', b)) b.append(E('<span class="tbc-tab-badge">3</span>')); } if (/Historial/.test(b.textContent)) tag(b, 'ftab-hist'); });
+  }
+  $$('.tbc-tab', m).forEach(b => { if (/Documentos/.test(b.textContent) && !b.hasAttribute('data-id')) tag(b, 'ftab-docs'); if (/Historial/.test(b.textContent) && !b.hasAttribute('data-id')) tag(b, 'ftab-hist'); });
   tag($('.tbc-chat-send', m), 'chat-enviar');
   const men = $('.tbc-mencion-pop', m); if (men) { txt(men, '.tbc-mencion-ava', 'LM'); txt(men, '.tbc-mencion-nm', 'Laura Méndez'); tag($('.tbc-mencion-it', men), 'men-laura'); }
   /* sub-tareas (tabla embebida) */
@@ -518,8 +557,148 @@ function fillCal(wrap) {
     const dn = $('.tcal-daynum', c); const out = c.classList.contains('tcal-out'); const d = +dn.textContent;
     dn.className = 'tcal-daynum ' + (!out && d === 1 ? 'tcal-hoy' : '');
     const evs = $('.tcal-events', c); evs.innerHTML = '';
-    if (!out && ev[d]) { const b = tpl.cloneNode(true); b.textContent = tit[d]; b.style.borderLeftColor = EST[ev[d]][2]; b.title = tit[d]; evs.append(b); }
+    if (!out && ev[d]) { const b = tpl.cloneNode(true); b.textContent = tit[d]; b.style.borderLeftColor = EST[ev[d]][2]; b.title = tit[d]; tag(b, 'cal-ev-' + d); evs.append(b); }
   });
+}
+
+/* ================================================================
+   AMPLIACION: chat y archivos, tabla a fondo, configuracion, calendario
+   ================================================================ */
+const FOTO = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><rect width="640" height="420" fill="#D9DEE6"/><rect x="0" y="300" width="640" height="120" fill="#B9C0CB"/><polygon points="0,300 230,170 410,170 640,300" fill="#C8CED8"/><rect x="230" y="40" width="180" height="130" fill="#EEF1F5"/><g fill="#FFF7C2" stroke="#E0C200" stroke-width="3"><rect x="130" y="70" width="70" height="18" rx="4"/><rect x="285" y="20" width="70" height="14" rx="4"/><rect x="440" y="70" width="70" height="18" rx="4"/></g><text x="320" y="390" font-family="Arial" font-size="22" fill="#4B5563" text-anchor="middle">Pasillo torre 2 - piso 4</text></svg>');
+function navActivo(href) {
+  $$('.pnav-item.active, .pnav-flat.active').forEach(a => { a.classList.remove('active'); a.removeAttribute('aria-current'); });
+  const a = $(`a[href="${href}"]`); if (a) { a.classList.add('active'); a.setAttribute('aria-current', 'page'); }
+}
+function filaDe(id) { return $(`[data-id="row-${id}"]`); }
+function abrirSubtareas(id, subs, typing) {
+  const r = filaDe(id); const sc = $('.tb-subctl', r); sc.className = 'tb-subctl tb-subctl-count open';
+  let ref = r;
+  subs.forEach(([n, e, resp], i) => {
+    const c = F('rowChild');
+    txt(c, '.tb-row-t', n);
+    const et = $('.tb-row-cell-est .lbx-trg', c); if (et) { et.setAttribute('style', chip(EST[e][1])); txt(et, '.lbx-trg-tx', EST[e][0]); }
+    const rc = $('.tb-row-resp', c); if (rc) respCell(rc, resp);
+    txt(c, '.tb-row-num', 'T-2026-00' + (45 + i));
+    $$('.tb-row-campo', c).forEach(x => x.remove());
+    tag($('.tb-row-t', c), 'child-' + i);
+    ref.after(c); ref = c;
+  });
+  const a = F('subAdd'); $$('.tb-row-campo', a).forEach(x => x.remove());
+  const inp = $('.tb-subadd-inp', a); tag(inp, 'subadd-inp'); if (typing) setVal(inp, typing);
+  ref.after(a);
+}
+function selMulti(ids) {
+  ids.forEach(id => { const r = filaDe(id); r.classList.add('tb-row-ischk'); const c = $('.tb-selchk input', r); c.setAttribute('checked', ''); c.checked = true; tag($('.tb-selchk', r), 'chk-' + id); });
+  const b = F('selbar'); txt(b, '.tb-selbar-n', ids.length + ' seleccionadas'); tag(b, 'selbar'); tag($('.tb-selbar-del', b), 'selbar-del');
+  $('.tb-list').prepend(b);
+}
+function ctxEn(id) {
+  const m = F('ctxRow'); const r = $(`[data-id="tit-${id}"]`).getBoundingClientRect();
+  m.style.left = (r.left + 80) + 'px'; m.style.top = (r.bottom - 4) + 'px';
+  tag($$('.ctx-it', m).find(b => /Copiar/.test(b.textContent)), 'ctx-copiar'); tag(m, 'ctx-row');
+  ov(m);
+}
+function copiaModal(t) {
+  const m = F('copia');
+  $('.tbcopy-src b', m).textContent = t.tit;
+  setVal($('.tbcopy-bd input', m), t.tit + ' (copia)');
+  tag($$('.tbcopy-foot button', m).pop(), 'copia-ok'); tag($('.tbcopy-toggles', m), 'copia-conservar');
+  return m;
+}
+function editarCelda(id, v) { const c = $('.tb-row-due', filaDe(id)); c.innerHTML = `<input type="date" class="tb-cell-inp" value="${v}">`; tag(c.firstChild, 'celda-due'); c.firstChild.focus(); }
+function menuDescarga() { const w = $('.texp-wrap'); const m = F('texp'); tag(m, 'texp-menu'); tag($$('.texp-item', m)[0], 'texp-excel'); $('.texp-btn').classList.add('on'); w.append(m); }
+const CAMPOS_EJ = ['Tipo de trabajo', 'Valor con IVA', 'Proveedor'];
+function opcionesEjemplo(s) { [...s.options].forEach(o => { if (/^(poliza|seguro|ValorX2)$/.test(o.textContent.trim())) o.remove(); }); CAMPOS_EJ.forEach(n => s.append(new Option(n))); }
+function elegir(s, texto) { [...s.options].forEach(o => { if (o.textContent.trim() === texto) o.setAttribute('selected', ''); else o.removeAttribute('selected'); }); }
+function filtros2() {
+  const w = $('.tb-menuwrap'); const p = F('filterpop2');
+  $$('select.tb-frule-f', p).forEach(opcionesEjemplo);
+  tag($('.tb-frule-logic', p), 'filtro-logica'); tag($('.tb-filter-add', p), 'filtro-agregar');
+  $('.tb-filter-btn').classList.add('on');
+  w.append(p);
+}
+function ordenarMenu() {
+  const w = $('.tord-wrap'); const m = F('tord'); const s = $('.tord-sel', m);
+  opcionesEjemplo(s); elegir(s, 'Vencimiento');
+  tag(m, 'tord-menu'); tag($('.tord-dir', m), 'tord-dir');
+  $('.tord-btn').classList.add('on');
+  w.append(m);
+}
+function agrupar2Menu() {
+  const w = $('.tagr-wrap'); const m = F('tagr2');
+  $$('.tagr-sel', m).forEach((s, i) => { opcionesEjemplo(s); elegir(s, i === 0 ? 'Tipo de trabajo' : 'Prioridad'); });
+  tag(m, 'tagr-menu'); tag($$('.tagr-row', m)[1], 'tagr-nivel2'); tag($('.tagr-add', m), 'tagr-add');
+  w.append(m);
+}
+/* editores de configuracion */
+function etapaModal() { const m = F('ecsEtapa'); tag($('.ecs-cierre', m) || $$('.ecs-fld', m)[4], 'etapa-cierre'); tag($$('button', m).find(b => /Gestionar colores y orden/.test(b.textContent)), 'etapa-gestionar'); tag($$('.ecs-fld', m).find(f => /Motivos de cierre/.test(f.textContent)), 'etapa-motivos'); return m; }
+function gestorEtapas() {
+  const p = F('gecEtapas');
+  const cnt = { 'Pendiente':3, 'En progreso':2, 'En revision':1, 'Bloqueada':1, 'Completada':0, 'Cancelada':0 };
+  $$('*', p).forEach(n => { if (n.children.length === 0 && /^\d+ tarjetas$/.test(n.textContent.trim())) { const row = n.closest('[class]').parentElement; const nom = Object.keys(cnt).find(k => row && row.textContent.includes(k)); if (nom != null) n.textContent = cnt[nom] + ' tarjetas'; } });
+  tag(p, 'gestor-etapas'); return p;
+}
+function etiqModal() { const m = F('ecsEtiq'); tag($$('button', m).find(b => /Gestionar colores y orden/.test(b.textContent)), 'etiq-gestionar'); return m; }
+function prioModal() { const m = F('ecsPrio'); tag($$('button', m).find(b => /Gestionar colores y orden/.test(b.textContent)), 'prio-gestionar'); return m; }
+/* tableros de proyecto */
+function vistaTableros(o = {}) {
+  const p = $('#__page'); p.innerHTML = ''; $('#__ov').innerHTML = ''; FD.scrollingElement.scrollTop = 0;
+  const w = F('tablerosWrap'); p.append(w); navActivo('/tableros');
+  tag($$('.tb-head-actions button', w)[0], 'btn-nuevo-tablero'); tag($('.tb-card', w), 'tablero-0'); tag($('.tb-card-open', w), 'tablero-abrir');
+  $$('.tb-card-count', w).forEach((c, i) => c.textContent = ['12 tarjetas', '4 tarjetas'][i] || c.textContent);
+  if (o.nuevo) {
+    const m = F('nuevoTablero');
+    setVal($('.tb-modal-body input', m), 'Mantenimiento preventivo 2026');
+    setVal($('.tb-modal-body textarea', m), 'Rutinas mensuales de equipos y zonas comunes');
+    $$('.tb-color', m).forEach(b => b.className = 'tb-color ' + (b.title === 'Azul' ? 'on' : ''));
+    const ok = $('.tb-btn-primary', m); ok.removeAttribute('disabled'); tag(ok, 'tablero-guardar'); tag($('.tb-colors', m), 'tablero-colores');
+    ov(m);
+  }
+}
+/* calendario por semana y Gantt (datos del ejemplo) */
+function semana() {
+  const s = F('semana');
+  const ev = { '2':[T0[5]], '4':[T0[0]] };
+  $$('.tcal-wcol', s).forEach(c => {
+    const n = $('.tcal-wnum', c).firstChild.textContent.trim();
+    const h = $('.tcal-whead', c); h.className = 'tcal-whead ' + (n === '1' ? 'hoy' : '');
+    const b = $('.tcal-wbody', c); b.innerHTML = '';
+    (ev[n] || []).forEach(t => b.append(E(`<button class="tcal-wev" style="border-left-color:${t.color || EST[t.est][2]}" title="En &quot;${EST[t.est][0]}&quot; hace ${t.age}"><div class="tcal-wev-t">${t.tit}</div>${t.resp ? `<div class="tcal-wev-r">${t.resp}</div>` : ''}</button>`)));
+    if (!(ev[n] || []).length) b.append(E('<div class="tcal-wempty">—</div>'));
+    if (n === '4') tag(b.firstChild, 'sem-ev');
+  });
+  tag($$('.tcal-mode', s).find(b => b.textContent.trim() === 'Semana'), 'cal-semana');
+  return s;
+}
+function gantt() {
+  const g = F('gantt');
+  const ini = new Date('2026-11-23T12:00:00'), dias = 35, W = 34;
+  const L = ['Do','Lu','Ma','Mi','Ju','Vi','Sa'];
+  txt(g, '.tg-title', 'Cronograma - 23 nov. 2026 - 27 dic. 2026');
+  const head = $('.tg-row.tg-head', g), tpl = $$('.tg-row', g).find(r => !r.classList.contains('tg-head'));
+  $$('.tg-row', g).forEach(r => { if (r !== head) r.remove(); });
+  const dayIdx = d => Math.round((new Date(d + 'T12:00:00') - ini) / 864e5);
+  const hoy = dayIdx(HOY);
+  const htime = $('.tg-time', head); const dc = $('.tg-daycol', htime); htime.innerHTML = '';
+  for (let i = 0; i < dias; i++) { const d = new Date(ini.getTime() + i * 864e5); const c = dc.cloneNode(true); const we = d.getDay() === 0 || d.getDay() === 6; c.className = 'tg-daycol ' + (we ? 'tg-we ' : '') + (i === hoy ? 'tg-today' : ''); txt(c, '.tg-dow', L[d.getDay()]); const dn = $('.tg-dnum', c); dn.textContent = d.getDate(); dn.className = 'tg-dnum ' + (i === hoy ? 'tg-dnum-hoy' : ''); htime.append(c); }
+  const inner = $('.tg-inner', g); inner.style.width = (240 + dias * W) + 'px';
+  const tareas = T0.filter(t => t.due);
+  const inicio = { '0041':'2026-11-28', '0040':'2026-11-26', '0038':'2026-12-09', '0036':'2026-11-27', '0035':'2026-12-14', '0033':'2026-11-30', '0031':'2026-12-15' };
+  tareas.forEach(t => {
+    const r = tpl.cloneNode(true);
+    $('.tg-dot', r).style.background = EST[t.est][1];
+    const tb = $('.tg-task-btn', r); tb.title = `En "${EST[t.est][0]}" hace ${t.age}`; txt(r, '.tg-task-t', t.tit);
+    const lane = $('.tg-lane', r); const cell = $('.tg-cell', lane); lane.innerHTML = '';
+    for (let i = 0; i < dias; i++) { const d = new Date(ini.getTime() + i * 864e5); const c = cell.cloneNode(true); c.className = 'tg-cell ' + (d.getDay() === 0 || d.getDay() === 6 ? 'tg-we ' : '') + (i === hoy ? 'tg-today' : ''); lane.append(c); }
+    const a = dayIdx(inicio[t.id]), b = dayIdx(t.due), off = a, dur = Math.max(1, b - a + 1);
+    const vi = Math.max(0, off), vf = Math.min(dias, off + dur);
+    if (vf > vi) lane.append(E(`<button class="tg-bar ${off < 0 ? 'tg-bar-cl' : ''} ${off + dur > dias ? 'tg-bar-cr' : ''}" style="left:${vi * W + 2}px;width:${(vf - vi) * W - 4}px;background:${t.color || EST[t.est][2]}" title="${t.tit} (0%)"><span class="tg-bar-rest" style="left:0%"></span><span class="tg-bar-lbl">${t.tit}</span></button>`));
+    tag(r, 'g-' + t.id);
+    inner.append(r);
+  });
+  txt(g, '.tcal-count', tareas.length + ' en cronograma');
+  $$('.tg-note', g).forEach(x => x.remove());
+  return g;
 }
 
 /* ================================================================
@@ -540,16 +719,20 @@ const FCH = { conSub:true, prog:0, check:[['Comprar 3 luminarias LED', true],['I
 
 const SC = [
 {
-  id:'tablero', t:'Conocer el tablero de tareas', roles:['Administrador','Equipo de la administración'],
-  obj:'Ubicar el módulo, leer las etapas y las tarjetas, y cambiar entre Tarjetas, Tabla, Calendario y Gantt.',
-  learn:['Cada columna del tablero es una etapa: Pendiente, En progreso, En revision, Bloqueada, Completada y Cancelada.','La tarjeta muestra prioridad, fecha de vencimiento, responsable, subtareas y cuánto tiempo lleva en la etapa.','La misma información se ve como Tabla, Calendario o Gantt; la tabla es donde se crean tareas en línea y se agregan campos.'],
+  id:'tablero', t:'Conocer el tablero de tareas y los tableros de proyecto', roles:['Administrador','Equipo de la administración'],
+  obj:'Ubicar el módulo, leer las etapas y las tarjetas, usar Tabla, Calendario (mes y semana) y Gantt, y crear tableros de proyecto.',
+  learn:['Cada columna del tablero es una etapa: Pendiente, En progreso, En revision, Bloqueada, Completada y Cancelada.','La tarjeta muestra prioridad, fecha de vencimiento, responsable, subtareas y cuánto tiempo lleva en la etapa.','La misma información se ve como Tabla, Calendario (mes o semana) o Gantt; la tabla es donde se crean tareas en línea y se agregan campos.','Además del General, en Tableros se crean tableros de proyecto con su nombre, color y equipo.'],
   steps:[
     { t:'Entra al módulo', d:'<p>En el menú, dentro de <b>Gestión Operativa</b>, abre <b>Tareas</b>.</p>', s:() => vista({}), hl:'.pnav-sub a[title="Tareas"], a[title="Tareas"]', tip:'Clic en <b>Tareas</b>.' },
     { t:'El tablero General', d:'<p>Se abre el tablero <b>General</b>, el principal de la copropiedad. Arriba están las pestañas <b>Activos</b> (lo que está en curso) y <b>Cerrados</b> (lo terminado).</p><p>Cada columna es una <b>etapa</b>, con su color y el número de tarjetas.</p>', s:() => vista({}), hl:'[data-id="col-pend"]', tip:'Etapa <b>Pendiente</b>: 3 tareas.' },
     { t:'Lee una tarjeta', d:'<p>Cada tarjeta muestra:</p><ul><li>El <b>título</b>, la <b>prioridad</b> y la <b>fecha de vencimiento</b> (en rojo si ya venció).</li><li>El <b>responsable</b> o “Sin asignar”.</li><li>Cuántas <b>subtareas</b> tiene (“2 sub”).</li><li>Cuánto tiempo lleva <b>en esa etapa</b> (“3 días”).</li></ul>', s:() => vista({}), hl:'[data-id="card-0041"]', tip:'Urgente, vence el viernes, de Jorge Pérez.' },
     { t:'Pasa a la vista Tabla', d:'<p>El selector de vistas está a la derecha de la barra: <b>Tarjetas</b>, <b>Tabla</b>, <b>Calendario</b> y <b>Gantt</b>. Cambia a <b>Tabla</b>.</p>', s:() => vista({}), hl:'[data-id="vista-tabla"]', tip:'Clic en <b>Tabla</b>.' },
     { t:'La tabla', d:'<p>Cada fila es una tarea. La columna <b>Titulo</b> queda fija al desplazarte a la derecha. Cada encabezado tiene su flecha de <b>opciones de columna</b>, y al final está el <b>+</b> para crear campos.</p><p>Abajo, el conteo: “7 registros · mostrando 7”.</p>', s:() => vista({ view:'tabla' }), hl:'[data-id="tit-0041"]', tip:'Una fila por tarea.' },
-    { t:'Calendario y Gantt', d:'<p><b>Calendario</b> (por mes o por semana) ubica cada tarea en su fecha de vencimiento. <b>Gantt</b> la muestra como barra en el cronograma. Sirven para planear la semana del equipo.</p>', s:() => vista({ view:'calendario' }), hl:'[data-id="vista-gantt"]', tip:'También está el <b>Gantt</b>.' }
+    { t:'Calendario del mes', d:'<p><b>Calendario</b> ubica cada tarea en su <b>fecha de vencimiento</b>. Hoy queda marcado. Con las flechas pasas de mes y <b>Hoy</b> vuelve al mes actual. Clic en una tarea abre su ficha.</p>', s:() => vista({ view:'calendario' }), hl:'[data-id="cal-ev-4"]', tip:'Vence el viernes 4.' },
+    { t:'Calendario por semana', d:'<p>Con <b>Semana</b> ves los 7 días con más detalle: cada tarea con su <b>responsable</b>. Los días sin tareas muestran “—”.</p>', s:() => vista({ view:'calendario', semana:true }), hl:'[data-id="sem-ev"]', tip:'Tarea del viernes con su responsable.' },
+    { t:'Gantt: el cronograma', d:'<p><b>Gantt</b> muestra cada tarea como una <b>barra</b> desde su inicio hasta su fin, en una ventana de 5 semanas. El color es el de la tarea o su etapa y la parte clara es lo que falta por avanzar. Hoy queda resaltado.</p><div class="step-note">Las tareas sin fechas no aparecen en el cronograma; abajo se avisa cuántas son.</div>', s:() => vista({ view:'gantt' }), hl:'[data-id="g-0041"] .tg-bar', tip:'Barra de 28 nov. a 4 dic.' },
+    { t:'Tableros de proyecto', d:'<p>Además del <b>General</b>, la copropiedad puede tener <b>tableros de proyecto</b>: en el menú, <b>Tableros</b>. Cada tarjeta muestra su color, cuántas tareas tiene y <b>Abrir tablero</b>. El lápiz edita el tablero.</p>', s:() => vistaTableros(), hl:'[data-id="tablero-0"]', tip:'Un tablero de proyecto.' },
+    { t:'Crea un tablero', d:'<p><b>Nuevo tablero</b> pide <b>nombre</b>, descripción, <b>color</b> y los <b>usuarios</b> que pueden trabajar en él. Con <b>Guardar tablero</b> aparece en la galería, con sus propias etapas, etiquetas y campos.</p>', s:() => vistaTableros({ nuevo:true }), hl:'[data-id="tablero-guardar"]', tip:'Clic en <b>Guardar tablero</b>.' }
   ]
 },
 {
@@ -579,6 +762,8 @@ const SC = [
     { t:'Fecha y valor', d:'<p>Sigue con <b>Tab</b>: pon la fecha en <b>Vence</b> y el <b>Valor</b>.</p>', s:() => vista({ view:'tabla', alta:{ tit:'Limpieza de canales de aguas lluvias', v:{ resp:'Jorge Pérez', prio:'Alta', due:'2026-12-11', valor:'850000' } } }), post:() => { scrollTabla(420)(); $('[data-id="alta-valor"]').focus(); }, hl:'[data-id="alta-valor"]', tip:'Valor: 850.000.' },
     { t:'Enter para guardar', d:'<p>Pulsa <b>Enter</b> (o haz clic fuera de la fila). La tarea se crea en la primera etapa, <b>Pendiente</b>.</p>', s:() => vista({ view:'tabla', alta:{ tit:'Limpieza de canales de aguas lluvias', v:{ resp:'Jorge Pérez', prio:'Alta', due:'2026-12-11', valor:'850000' } } }), hl:'[data-id="alta-tit"]', tip:'<b>Enter</b> guarda la fila.' },
     { t:'La fila nueva queda resaltada', d:'<p>La tarea recién creada queda al final, resaltada en <b>violeta</b>, hasta que la tabla se recarga. El cursor vuelve a <b>Agregar tarea</b> para seguir creando.</p>', s:() => vista({ view:'tabla', extra:[NUEVA_INLINE] }), hl:'[data-id="tit-0043"]', tip:'Recién creada.' },
+    { t:'Subtareas desde la fila', d:'<p>El contador junto al título (“2”) indica cuántas <b>subtareas</b> tiene la tarea. Clic en él las despliega debajo, marcadas con “└”.</p><p>En una fila sin subtareas, el mismo botón dice <b>Agregar subtarea</b>.</p>', s:() => vista({ view:'tabla' }), post:() => abrirSubtareas('0041', [['Comprar luminarias','prog','Jorge Pérez'],['Instalar luminarias','pend','']]), hl:'[data-id="child-0"]', tip:'Subtarea de la fila.' },
+    { t:'Crea una subtarea en línea', d:'<p>Debajo de las subtareas aparece <b>+ Agregar subtarea...</b>: escribe el título y completa los campos igual que en la fila de alta. Enter la crea dentro de la tarea.</p>', s:() => vista({ view:'tabla' }), post:() => abrirSubtareas('0041', [['Comprar luminarias','prog','Jorge Pérez'],['Instalar luminarias','pend','']], 'Retirar luminarias viejas'), hl:'[data-id="subadd-inp"]', tip:'Nueva subtarea.' },
     { t:'¿Necesitas más detalle?', d:'<p>En la fila de alta, el ícono de <b>expandir</b> (a la izquierda del título) crea la tarea y abre su ficha completa. Si no escribiste título, se crea como “Nueva tarea”; si la fila estaba vacía y cierras la ficha sin guardar nada, se descarta sola.</p><div class="step-note">Esc cancela la fila sin crear nada.</div>', s:() => vista({ view:'tabla', alta:{ tit:'Revisar extintores torre 3' } }), hl:'[data-id="alta-exp"]', tip:'<b>Crear y abrir la tarea</b>.' }
   ]
 },
@@ -639,39 +824,59 @@ const SC = [
   ]
 },
 {
-  id:'columnas', t:'Organizar columnas: menú de columna, agrupar y mostrar/ocultar', roles:['Administrador'],
-  obj:'Usar el menú de cada columna, agrupar la tabla por un campo propio y elegir qué columnas se ven.',
-  learn:['La flecha de cada encabezado abre el menú de la columna: editar, duplicar, insertar, ordenar, filtrar, agrupar, ocultar o eliminar.','Agrupar muestra la tabla por grupos, con su conteo y el total de las columnas numéricas.','“Columnas” reordena con las flechas y muestra u oculta con el ojo; Titulo es fija.'],
+  id:'columnas', t:'Trabajar la tabla: agrupar, filtrar, ordenar, descargar y acciones', roles:['Administrador','Equipo de la administración'],
+  obj:'Agrupar en uno y dos niveles, filtrar con varias condiciones, ordenar, descargar la vista, editar en la celda, seleccionar varias, usar el clic derecho y ajustar columnas, etiquetas y prioridades.',
+  learn:['La flecha de cada encabezado abre el menú de la columna: editar, duplicar, insertar, ordenar, filtrar, agrupar, ocultar o eliminar.','Agrupar admite varios niveles; cada grupo muestra su conteo y el total de las columnas de valor.','Filtros combina condiciones con Y / O; Ordenar admite varios criterios; la descarga sale tal como se ve.','Clic derecho en una fila: abrir, copiar o eliminar. Las casillas permiten eliminar varias a la vez.','Etiquetas y prioridades se crean, colorean y ordenan desde “Editar campo” de su columna.'],
   steps:[
     { t:'Menú de la columna', d:'<p>Clic en la flecha del encabezado <b>Tipo de trabajo</b>. El menú trae: <b>Editar campo</b>, <b>Duplicar campo</b>, <b>Insertar a la izquierda / derecha</b>, <b>Ordenar A -> Z / Z -> A</b>, <b>Filtrar por este campo</b>, <b>Agrupar por este campo</b>, <b>Ocultar el campo</b> y <b>Eliminar campo</b>.</p><div class="step-note">Los campos del sistema (Etapa, Prioridad, Valor...) no se eliminan.</div>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => { scrollFin(); const m = E(FR.ctx); tag($$('.ctx-it', m).find(b => /Agrupar/.test(b.textContent)), 'cm-agrupar'); abrirEn(m, '[data-id="chev-tipo"]', { right:true }); }, hl:'[data-id="cm-agrupar"]', tip:'<b>Agrupar por este campo</b>.' },
     { t:'Tabla agrupada', d:'<p>La tabla se muestra por grupos (Eléctrico, Plomería, Pintura, Aseo), cada uno con su conteo y el <b>total</b> de las columnas de valor. El botón <b>Agrupar</b> queda violeta.</p>', s:() => vista({ view:'tabla', agrupado:true, ...C_TODOS }), hl:'[data-id="grp-Eléctrico"]', tip:'Grupo <b>Eléctrico</b>: 2 tareas.' },
     { t:'Menú “Columnas”', d:'<p><b>Columnas</b> lista todos los campos, con buscador. Con <b>▲▼</b> cambias el orden y con el <b>ojo</b> los muestras u ocultas. <b>Titulo</b> es <b>fija</b>; los campos propios llevan la marca <b>DIN</b>.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => { const w = $('.tcol-wrap'); const m = E(FR.tcol); const list = $('.tcol-list', m); const tpl = $$('.tcol-it', list).find(x => /tcol-dyn/.test(x.innerHTML)); $$('.tcol-it', list).filter(x => /tcol-dyn/.test(x.innerHTML)).forEach(x => x.remove()); ['Tipo de trabajo','Valor con IVA','Proveedor'].forEach(n => { const it = tpl.cloneNode(true); $('.tcol-name', it).innerHTML = `${n}<span class="tcol-dyn" title="Campo personalizado">din</span>`; list.append(it); }); tag(m, 'columnas-pop'); w.append(m); }, hl:'[data-id="columnas-pop"]', tip:'Orden y visibilidad de columnas.' },
-    { t:'Ordenar', d:'<p><b>Ordenar</b> (en la barra) o “Ordenar A -> Z” en el menú de la columna. Los filtros y la agrupación se recuerdan para la próxima vez que abras el tablero.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), hl:'[data-id="tb-ordenar"]', tip:'<b>Ordenar</b>.' }
+    { t:'Agrupa en dos niveles', d:'<p>En <b>Agrupar</b> ves los niveles activos. <b>+ Agregar agrupacion</b> suma otro: aquí <b>Tipo de trabajo</b> y, dentro, <b>Prioridad</b>. La × quita un nivel.</p>', s:() => vista({ view:'tabla', agrupado:true, ...C_TODOS }), post:agrupar2Menu, hl:'[data-id="tagr-nivel2"]', tip:'Segundo nivel: <b>Prioridad</b>.' },
+    { t:'Tabla con dos niveles', d:'<p>Cada tipo de trabajo se abre en sus prioridades, con el conteo y el total del valor de cada subgrupo.</p>', s:() => vista({ view:'tabla', agrupado:true, agrupado2:true, ...C_TODOS }), hl:'[data-id="grp2-Eléctrico-Urgente"]', tip:'Eléctrico › Urgente: 2 tareas.' },
+    { t:'Filtros con varias condiciones', d:'<p>En <b>Filtros</b>, <b>Agregar filtro</b> suma condiciones. Entre ellas eliges <b>Y</b> (se cumplen todas) u <b>O</b> (basta una). Aquí: Prioridad es <b>Urgente</b> Y Etapa es <b>Pendiente</b>. <b>Limpiar todo</b> las quita.</p>', s:() => vista({ view:'tabla', ...C_TODOS, quitar:['0040','0038','0036','0035','0033','0031'] }), post:filtros2, hl:'[data-id="filtro-logica"]', tip:'<b>Y</b> u <b>O</b> entre condiciones.' },
+    { t:'Ordenar', d:'<p><b>Ordenar</b> abre la lista de criterios: elige el campo (aquí <b>Vencimiento</b>) y el sentido con <b>A -> Z</b> / <b>Z -> A</b>. <b>Agregar orden</b> suma un criterio de desempate. También puedes usar “Ordenar A -> Z” del menú de la columna.</p><p>Los filtros y la agrupación se recuerdan para la próxima vez que abras el tablero; el orden no.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:ordenarMenu, hl:'[data-id="tord-dir"]', tip:'Sentido del orden.' },
+    { t:'Descarga la vista', d:'<p>El botón de <b>descarga</b> (junto a Columnas) baja la tabla a <b>Excel (.xlsx)</b> o <b>CSV (.csv)</b> “tal como se ve”: con las columnas, filtros, orden y grupos que tengas.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:menuDescarga, hl:'[data-id="texp-excel"]', tip:'<b>Excel (.xlsx)</b>.' },
+    { t:'Edita en la celda', d:'<p>Clic en una celda la edita ahí mismo: un texto, la fecha, el valor, la etapa o el responsable. Enter o salir de la celda guarda; Esc cancela.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => editarCelda('0040', '2026-12-10'), hl:'[data-id="celda-due"]', tip:'Cambia la fecha de vencimiento.' },
+    { t:'Selecciona varias', d:'<p>Las <b>casillas</b> de la izquierda marcan tareas. Arriba aparece la barra “2 seleccionadas” con <b>Eliminar</b> (pide confirmación) y <b>Deseleccionar</b>. La casilla del encabezado marca todas.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => selMulti(['0035','0031']), hl:'[data-id="selbar"]', tip:'Acciones sobre las marcadas.' },
+    { t:'Clic derecho en una fila', d:'<p>El <b>clic derecho</b> sobre una tarea abre su menú: <b>Abrir la tarea</b>, <b>Copiar</b> y <b>Eliminar</b>.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => ctxEn('0033'), hl:'[data-id="ctx-copiar"]', tip:'Clic en <b>Copiar</b>.' },
+    { t:'Copia una tarea', d:'<p><b>Copiar tarea</b> pide el título de la copia, la <b>etapa destino</b> y <b>cuántas</b> copias (hasta 20). Eliges qué conservar del original: responsables, etiquetas, relacionado con y campos personalizados.</p><div class="step-note">Cada copia es una tarea independiente (no una subtarea); el original guarda la traza.</div>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(copiaModal(T0[5])); }, hl:'[data-id="copia-conservar"]', tip:'Qué conservar del original.' },
+    { t:'Etiquetas del tablero', d:'<p>En la flecha de <b>Etiquetas</b> › <b>Editar campo</b> ves las etiquetas del tablero; puedes añadir nuevas (las existentes no se quitan, pueden estar en uso). <b>Gestionar colores y orden</b> abre su editor.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(etiqModal()); }, hl:'[data-id="etiq-gestionar"]', tip:'<b>Gestionar colores y orden</b>.' },
+    { t:'Gestiona las etiquetas', d:'<p>Clic en el <b>punto</b> cambia el color y en el nombre lo renombras; el número dice cuántas tareas la usan. Son exclusivas de este tablero.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => abrirEn(F('popEtiq'), '[data-id="chev-etiq"]'), hl:'.tbfld-pop', tip:'Etiquetas: color, nombre y uso.' },
+    { t:'Prioridades', d:'<p>Igual con <b>Prioridad</b>: <b>Editar campo</b> › <b>Gestionar colores y orden</b>. Ahí cambias su color y su <b>orden</b> con las flechas, y puedes crear una nueva (por ejemplo “Crítica”).</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => abrirEn(F('popPrio'), '[data-id="chev-prio"]'), hl:'.tbfld-pop', tip:'Prioridades: color y orden.' }
   ]
 },
 {
-  id:'ficha', t:'Trabajar una tarea: ficha, checklist, subtareas y actividad', roles:['Equipo de la administración'],
-  obj:'Abrir la ficha de una tarea, llenar sus campos propios, usar el checklist, crear subtareas y conversar con el equipo con @menciones.',
-  learn:['El ícono de expandir de la fila (o clic en la tarjeta) abre la ficha.','Los campos propios se llenan en “Campos personalizados”; no se crean desde la ficha.','Las subtareas son tareas hijas; con subtareas, el progreso se calcula solo.','En Actividad, @nombre avisa a ese usuario de la copropiedad.'],
+  id:'ficha', t:'Trabajar una tarea: ficha, chat, archivos, documentos e historial', roles:['Equipo de la administración'],
+  obj:'Abrir la ficha, llenar sus campos propios, usar el checklist y las subtareas, conversar con @menciones, adjuntar y abrir archivos, y revisar sus documentos y su historial.',
+  learn:['El ícono de expandir de la fila (o clic en la tarjeta) abre la ficha.','Los campos propios se llenan en “Campos personalizados”; no se crean desde la ficha.','Las subtareas son tareas hijas; con subtareas, el progreso se calcula solo.','En Actividad, @nombre avisa a ese usuario de la copropiedad; el clip adjunta archivos al mensaje y las imágenes se amplían con un clic.','Documentos es el expediente de la tarea y Historial su bitácora.'],
   steps:[
     { t:'Abre la ficha', d:'<p>En la fila, clic en el ícono de <b>expandir</b>, a la izquierda del título. En el tablero basta con clic en la tarjeta.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), hl:'[data-id="exp-0041"]', tip:'Abrir la tarea.' },
     { t:'Campos personalizados', d:'<p>La ficha tiene las pestañas <b>Detalle</b>, <b>Sub-tareas</b>, <b>Documentos</b> e <b>Historial</b>, y a la derecha la <b>Actividad</b>.</p><p>Más abajo, en <b>Campos personalizados</b>, están los campos del tablero: la lista, el calculado y el del Directorio.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(ficha('detalle', T0[0], FCH)); }, post:() => fichaScroll(800), hl:'[data-id="f-campos"]', tip:'Campos propios del tablero.' },
     { t:'Checklist', d:'<p>El <b>Checklist</b> sirve para los pasos cortos de la tarea: escribe en “Nuevo item del checklist...” y pulsa <b>Agregar</b>. Marca cada uno al terminarlo.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(ficha('detalle', T0[0], Object.assign({}, FCH, { checkTyping:'Retirar las luminarias viejas' }))); }, post:() => fichaScroll(600), hl:'[data-id="f-checklist"]', tip:'Pasos cortos de la tarea.' },
     { t:'Sub-tareas', d:'<p>En <b>Sub-tareas</b> está la tabla de tareas hijas. <b>Agregar subtarea</b> crea una fila nueva, igual que en la tabla principal.</p><p>Con subtareas, el <b>Progreso</b> “se calcula desde las subtareas”: es el promedio del progreso de cada una (una completada cuenta 100 %). Aquí ninguna está completada, así que va en 0 %.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(ficha('sub', T0[0], FCH)); }, hl:'[data-id="sub-agregar"]', tip:'<b>Agregar subtarea</b>.' },
     { t:'Menciona a alguien', d:'<p>En <b>Actividad</b>, escribe un comentario. Al teclear <b>@lau</b> aparecen los usuarios que coinciden: elige a <b>Laura Méndez</b> y queda <b>@laura.méndez</b> en el texto.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(ficha('mencion', T0[0], Object.assign({}, FCH, { comentario:'Factura en camino, @lau' }))); }, hl:'[data-id="men-laura"]', tip:'Elige a <b>Laura Méndez</b>.' },
-    { t:'Envía el comentario', d:'<p>Con <b>Enviar</b> el comentario queda en la actividad con tu nombre y la hora. <b>Laura recibe una notificación</b> de la mención. Solo se puede mencionar a usuarios de esta copropiedad.</p><p>Con el clip puedes adjuntar un archivo junto al mensaje.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(ficha('detalle', T0[0], Object.assign({}, FCH, { comentario:'Factura en camino, @laura.méndez ' }))); }, hl:'[data-id="chat-enviar"]', tip:'Clic en <b>Enviar</b>.' }
+    { t:'Envía el comentario', d:'<p>Con <b>Enviar</b> el comentario queda en la actividad con tu nombre y la hora. <b>Laura recibe una notificación</b> de la mención. Solo se puede mencionar a usuarios de esta copropiedad.</p><p>Con el clip puedes adjuntar un archivo junto al mensaje.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(ficha('detalle', T0[0], Object.assign({}, FCH, { comentario:'Factura en camino, @laura.méndez ' }))); }, hl:'[data-id="chat-enviar"]', tip:'Clic en <b>Enviar</b>.' },
+    { t:'Adjunta un archivo', d:'<p>El <b>clip</b> elige un archivo (foto, PDF, Word, Excel, texto o CSV). Queda listo encima de la caja, con su <b>×</b> para quitarlo, y el texto se vuelve opcional (“Anade un comentario (opcional)...”). Se sube al <b>Enviar</b>, junto con el comentario.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(ficha('detalle', T0[0], Object.assign({}, FCH, { pend:'cotizacion-luminarias.pdf', comentario:'Cotización del proveedor' }))); }, hl:'[data-id="pend-file"]', tip:'Archivo listo para enviar.' },
+    { t:'Archivos en la conversación', d:'<p>El mensaje queda con el archivo: un <b>PDF</b> muestra su primera página y debajo el nombre del archivo; una <b>imagen</b> se ve en miniatura con su texto. Cada mensaje lleva quién lo envió y la hora.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(ficha('detalle', T0[0], Object.assign({}, FCH, { archivos:true }))); }, post:() => { const c = $('.tbc-chat'); if (c) c.scrollTop = c.scrollHeight; }, hl:'[data-id="msg-pdf"]', tip:'PDF enviado por Jorge.' },
+    { t:'Abre o descarga el archivo', d:'<p>Clic en el <b>nombre del archivo</b> (o en <b>Abrir</b> sobre la vista del PDF) lo abre en una pestaña nueva, desde donde se descarga.</p><div class="step-note">Los archivos de la tarea también quedan en su expediente de Documentos.</div>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(ficha('detalle', T0[0], Object.assign({}, FCH, { archivos:true }))); }, post:() => { const c = $('.tbc-chat'); if (c) c.scrollTop = c.scrollHeight; }, hl:'[data-id="msg-pdf-file"]', tip:'Abrir <b>cotizacion-luminarias.pdf</b>.' },
+    { t:'Amplía una imagen', d:'<p>Clic en una imagen del chat (“Clic para ampliar”) la abre en grande sobre la pantalla; la <b>×</b> la cierra.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(ficha('detalle', T0[0], Object.assign({}, FCH, { archivos:true }))); const lb = F('lightbox'); $('img', lb).setAttribute('src', FOTO); tag(lb, 'lightbox'); ov(lb); }, hl:'[data-id="lightbox"] img', tip:'Imagen ampliada.' },
+    { t:'Pestaña Documentos', d:'<p><b>Documentos</b> muestra el <b>expediente</b> de la tarea en el módulo de Documentos, organizado en carpetas con cuántos archivos hay en cada una. Los adjuntos de la tarea y de sus subtareas se guardan ahí. <b>Abrir expediente</b> lo abre completo.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(ficha('detalle', T0[0], Object.assign({}, FCH, { tab:'docs' }))); }, hl:'[data-id="docs-carpetas"]', tip:'Carpetas del expediente.' },
+    { t:'Pestaña Historial', d:'<p><b>Historial</b> es la bitácora de la tarea, de lo más reciente a lo más antiguo: creación, etiquetas, comentarios, menciones y adjuntos, cada uno con su fecha y hora. Es de solo lectura.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(ficha('detalle', T0[0], Object.assign({}, FCH, { tab:'hist' }))); }, hl:'[data-id="hist-log"]', tip:'Bitácora de la tarea.' }
   ]
 },
 {
-  id:'cerrar', t:'Mover por etapas, cerrar y reabrir', roles:['Equipo de la administración','Administrador'],
+  id:'cerrar', t:'Mover por etapas, cerrar, reabrir y configurar etapas', roles:['Equipo de la administración','Administrador'],
   obj:'Avanzar una tarea arrastrando su tarjeta, cerrarla con un motivo y consultarla o reabrirla desde “Cerrados”.',
-  learn:['Las tarjetas se arrastran entre columnas para cambiar de etapa (también desde la columna Etapa de la tabla).','Al llevarla a una etapa de cierre (Completada o Cancelada) se pide el motivo; la tarea sale del tablero activo.','En “Cerrados” se consultan las tareas cerradas con su motivo, y “Reabrir” las devuelve al tablero.'],
+  learn:['Las tarjetas se arrastran entre columnas para cambiar de etapa (también desde la columna Etapa de la tabla).','Al llevarla a una etapa de cierre (Completada o Cancelada) se pide el motivo; la tarea sale del tablero activo.','En “Cerrados” se consultan las tareas cerradas con su motivo, y “Reabrir” las devuelve al tablero.','Las etapas, su color y orden, las etapas de cierre y los motivos se configuran en “Editar campo” de la columna Etapa.'],
   steps:[
     { t:'Arrastra la tarjeta', d:'<p>Desplaza el tablero a la derecha y arrastra <b>Revisión del tanque de agua</b> desde <b>En revision</b> hasta <b>Completada</b>. La columna destino se resalta.</p>', s:() => vista({ desde:'prog', drop:'comp', ghost:'0033' }), hl:'[data-id="col-comp"]', tip:'Suelta en <b>Completada</b>.' },
     { t:'Elige el motivo de cierre', d:'<p><b>Completada</b> es una etapa de cierre, así que la app pide el <b>Motivo de cierre</b>. Cada motivo trae su clasificación: cierre correcto, via interna agotada o perdida.</p>', s:() => { vista({ desde:'prog', drop:'comp', ghost:'0033' }); ov(cierre({})); }, hl:'[data-id="cierre-motivo"]', tip:'Elige <b>Resuelta satisfactoriamente</b>.' },
     { t:'Cerrar tarea', d:'<p>Con el motivo elegido, pulsa <b>Cerrar tarea</b>. Si cancelas, la tarea vuelve a su etapa.</p>', s:() => { vista({ desde:'prog', drop:'comp', ghost:'0033' }); ov(cierre({ motivo:1 })); }, hl:'[data-id="cierre-ok"]', tip:'Clic en <b>Cerrar tarea</b>.' },
     { t:'Sale del tablero activo', d:'<p>La tarea desaparece de <b>Activos</b>. Abre la pestaña <b>Cerrados</b> para verla.</p>', s:() => vista({ quitar:['0033'] }), hl:'[data-id="tab-cerrados"]', tip:'Clic en <b>Cerrados</b>.' },
-    { t:'Consulta y reabre', d:'<p><b>Cerrados</b> es una tabla de consulta: número, tarea, prioridad, <b>estado final</b>, <b>motivo de cierre</b> y fecha. Clic en una fila abre la ficha.</p><p><b>Reabrir</b> devuelve la tarea al tablero activo.</p>', s:() => vista({ cerrados:true }), hl:'[data-id="reabrir-0"]', tip:'<b>Reabrir</b>: vuelve al tablero activo.' }
+    { t:'Consulta y reabre', d:'<p><b>Cerrados</b> es una tabla de consulta: número, tarea, prioridad, <b>estado final</b>, <b>motivo de cierre</b> y fecha. Clic en una fila abre la ficha.</p><p><b>Reabrir</b> devuelve la tarea al tablero activo.</p>', s:() => vista({ cerrados:true }), hl:'[data-id="reabrir-0"]', tip:'<b>Reabrir</b>: vuelve al tablero activo.' },
+    { t:'Configura las etapas', d:'<p>Las etapas se configuran en la flecha de la columna <b>Etapa</b> › <b>Editar campo</b>. Ahí está la lista de etapas (se pueden <b>añadir</b>; las existentes no se quitan porque pueden estar en uso) y <b>Gestionar colores y orden</b>.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(etapaModal()); }, hl:'[data-id="etapa-gestionar"]', tip:'<b>Gestionar colores y orden</b>.' },
+    { t:'Colores y orden de las etapas', d:'<p>En <b>Etapas (columnas)</b>: clic en el nombre para renombrar, en el color para cambiarlo y las flechas para reordenar. Cada etapa dice cuántas tarjetas tiene. Las etapas son las columnas del tablero.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => abrirEn(gestorEtapas(), '[data-id="chev-est"]'), hl:'[data-id="gestor-etapas"]', tip:'Renombrar, color y orden.' },
+    { t:'Etapas de cierre y motivos', d:'<p>En el mismo <b>Editar campo</b> de Etapa, <b>Estado de cierre</b> marca cuál o cuáles etapas cierran la tarea (al llegar ahí se pide el motivo). Más abajo, <b>Motivos de cierre</b>: cada motivo con su clasificación (cierre correcto, via interna agotada o perdida).</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(etapaModal()); }, post:() => { const e = $('[data-id="etapa-motivos"]'); if (e) e.scrollIntoView({ block:'center' }); }, hl:'[data-id="etapa-motivos"]', tip:'Motivos de cierre.' }
   ]
 }
 ];
