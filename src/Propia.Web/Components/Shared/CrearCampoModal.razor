@@ -18,7 +18,7 @@
             <div class="ccm-head-ic"><i class="fi fi-rr-table-columns"></i></div>
             <div class="ccm-head-tt">
                 <div class="ccm-head-h">@(EsEdicion ? "Editar campo" : "Crear campo nuevo")</div>
-                <div class="ccm-head-s">@(Subtitulo ?? (EsEdicion ? "Modifica el tipo y su configuracion. Columna de " + TituloSingular.ToLowerInvariant() + "." : "Elige el tipo y su configuracion. Nueva columna para " + TituloSingular.ToLowerInvariant() + "."))</div>
+                <div class="ccm-head-s">@(Subtitulo ?? (EsEdicion ? "Modifica el tipo y su configuraci\u00f3n. Columna de " + TituloSingular.ToLowerInvariant() + "." : "Elige el tipo y su configuraci\u00f3n. Nueva columna para " + TituloSingular.ToLowerInvariant() + "."))</div>
             </div>
             <button class="ccm-x" type="button" @onclick="Cerrar" aria-label="Cerrar"><i class="fi fi-rr-cross-small"></i></button>
         </div>
@@ -138,7 +138,7 @@
     [Parameter] public string TituloSingular { get; set; } = "registro";
     [Parameter] public string Ejemplo { get; set; } = "";
     /// <summary>Placeholder del campo Descripcion. Folders lo orienta a la busqueda con IA.</summary>
-    [Parameter] public string DescripcionPlaceholder { get; set; } = "Nota o ayuda del campo; se muestra en el menu de la columna";
+    [Parameter] public string DescripcionPlaceholder { get; set; } = "Nota o ayuda del campo; se muestra en el men\u00fa de la columna";
     /// <summary>Texto del pie bajo la descripcion; null = texto por defecto (columna de tabla).</summary>
     [Parameter] public string? NotaPie { get; set; }
     /// <summary>Subtitulo de la cabecera; null = texto por defecto (lenguaje de columna de tabla).</summary>
@@ -276,11 +276,11 @@
             : new[] { TipoCampoTablero.Texto, TipoCampoTablero.AreaTexto, TipoCampoTablero.Numero, TipoCampoTablero.Moneda, TipoCampoTablero.Porcentaje };
         var cats = new List<(string, TipoCampoTablero[])>
         {
-            ("Basicos", basicos),
+            ("B\u00e1sicos", basicos),
             ("Fecha y hora", new[] { TipoCampoTablero.Fecha, TipoCampoTablero.FechaHora }),
-            ("Seleccion", new[] { TipoCampoTablero.Seleccion, TipoCampoTablero.Booleano }),
+            ("Selecci\u00f3n", new[] { TipoCampoTablero.Seleccion, TipoCampoTablero.Booleano }),
         };
-        if (av) cats.Add(("Relacion", new[] { TipoCampoTablero.Usuario, TipoCampoTablero.Directorio }));
+        if (av) cats.Add(("Relaci\u00f3n", new[] { TipoCampoTablero.Usuario, TipoCampoTablero.Directorio }));
         // La Funcion aparece si la via avanzada la trae (av) O si el modulo la pide explicito (OfreceFuncion),
         // siempre solo al crear. Asi los 4 modulos con av no cambian y los demas la suman sin relaciones.
         var ofreceFx = (av || OfreceFuncion) && !EsEdicion;
@@ -297,44 +297,44 @@
 
     private static string TipoLabel(TipoCampoTablero t) => t switch
     {
-        TipoCampoTablero.Texto => "Texto de una sola linea",
+        TipoCampoTablero.Texto => "Texto de una sola l\u00ednea",
         TipoCampoTablero.AreaTexto => "Texto largo",
-        TipoCampoTablero.Numero => "Numero",
+        TipoCampoTablero.Numero => "N\u00famero",
         TipoCampoTablero.Moneda => "Moneda",
         TipoCampoTablero.Porcentaje => "Porcentaje",
         TipoCampoTablero.Fecha => "Fecha",
         TipoCampoTablero.FechaHora => "Fecha y hora",
         TipoCampoTablero.Hora => "Hora",
         TipoCampoTablero.Seleccion => "Lista",
-        TipoCampoTablero.Booleano => "Si / No",
-        TipoCampoTablero.Telefono => "Telefono",
+        TipoCampoTablero.Booleano => "S\u00ed / No",
+        TipoCampoTablero.Telefono => "Tel\u00e9fono",
         TipoCampoTablero.Email => "Email",
         TipoCampoTablero.Url => "URL",
-        TipoCampoTablero.Formula => "Funcion / calculado",
+        TipoCampoTablero.Formula => "Funci\u00f3n / calculado",
         TipoCampoTablero.Usuario => "Usuario",
         TipoCampoTablero.Directorio => "Directorio",
-        TipoCampoTablero.ModuloContributivo => "Modulo contributivo",
+        TipoCampoTablero.ModuloContributivo => "M\u00f3dulo contributivo",
         _ => "Texto"
     };
     private static string TipoDescripcion(TipoCampoTablero t) => t switch
     {
-        TipoCampoTablero.Texto => "Texto corto de una linea",
-        TipoCampoTablero.AreaTexto => "Texto largo de varias lineas",
-        TipoCampoTablero.Numero => "Cantidad numerica",
-        TipoCampoTablero.Moneda => "Valor con simbolo de moneda",
+        TipoCampoTablero.Texto => "Texto corto de una l\u00ednea",
+        TipoCampoTablero.AreaTexto => "Texto largo de varias l\u00edneas",
+        TipoCampoTablero.Numero => "Cantidad num\u00e9rica",
+        TipoCampoTablero.Moneda => "Valor con s\u00edmbolo de moneda",
         TipoCampoTablero.Porcentaje => "Valor porcentual (%)",
-        TipoCampoTablero.Fecha => "Fecha (dia/mes/ano)",
+        TipoCampoTablero.Fecha => "Fecha (d\u00eda/mes/a\u00f1o)",
         TipoCampoTablero.FechaHora => "Fecha con hora",
-        TipoCampoTablero.Hora => "Hora del dia",
+        TipoCampoTablero.Hora => "Hora del d\u00eda",
         TipoCampoTablero.Seleccion => "Lista de opciones a elegir",
-        TipoCampoTablero.Booleano => "Si o No",
-        TipoCampoTablero.Telefono => "Numero telefonico",
-        TipoCampoTablero.Email => "Direccion de correo",
-        TipoCampoTablero.Url => "Direccion web (enlace)",
+        TipoCampoTablero.Booleano => "S\u00ed o No",
+        TipoCampoTablero.Telefono => "N\u00famero telef\u00f3nico",
+        TipoCampoTablero.Email => "Direcci\u00f3n de correo",
+        TipoCampoTablero.Url => "Direcci\u00f3n web (enlace)",
         TipoCampoTablero.Formula => "Se calcula desde otros campos",
         TipoCampoTablero.Usuario => "Un usuario de la copropiedad",
         TipoCampoTablero.Directorio => "Un tercero (persona o empresa)",
-        TipoCampoTablero.ModuloContributivo => "Numero con 5 decimales",
+        TipoCampoTablero.ModuloContributivo => "N\u00famero con 5 decimales",
         _ => ""
     };
     private static string TipoIcon(TipoCampoTablero t) => t switch

@@ -756,6 +756,45 @@ public class TareasFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Editar_formula_desde_el_modal_compartido_cambia_pasos_y_descripcion_con_MERGE()
+    {
+        // 2026-12-02: "Editar campo" de un campo Formula abre el modal compartido (CrearCampoModal), que manda
+        // la presentacion + Descripcion por el PUT del campo. La formula se reemplaza; la Descripcion se guarda,
+        // y si llega null no se toca (MERGE: el editor retenido no la manda por esta ruta).
+        var tenantId = await SeedTenantAsync("Tareas editar formula");
+        var (svc, _, _) = Build(tenantId);
+        try
+        {
+            var tab = await svc.CrearTableroAsync(
+                new GuardarTableroRequest("Tab fx", null, "#6D4FE3", Array.Empty<Guid>()), CancellationToken.None);
+            const string fx2 = "{\"pasos\":[{\"op\":\"Multiplicacion\",\"ops\":[{\"t\":\"campo\",\"k\":\"valor\"},{\"t\":\"const\",\"v\":2}]}]}";
+            const string fx3 = "{\"pasos\":[{\"op\":\"Multiplicacion\",\"ops\":[{\"t\":\"campo\",\"k\":\"valor\"},{\"t\":\"const\",\"v\":3}]}]}";
+            var campo = await svc.AgregarCampoAsync(tab.Id, new GuardarCampoRequest(
+                "Valor x2", TipoCampoTablero.Formula, fx2, MostrarEnFiltro: true, Requerido: false), CancellationToken.None);
+
+            Assert.True(await svc.ActualizarCampoAsync(tab.Id, campo.Id,
+                new ActualizarCampoDefRequest("Valor x3", TipoCampoTablero.Formula, fx3, campo.Orden, "Triple del valor"),
+                CancellationToken.None));
+            var d1 = (await svc.ListarCamposActivosAsync(tab.Id, CancellationToken.None)).Single(x => x.Id == campo.Id);
+            Assert.Equal("Valor x3", d1.Label);
+            Assert.Equal(TipoCampoTablero.Formula, d1.Tipo);
+            var cfg = Propia.Application.MiCopropiedad.CampoFormulaConfig.Parse(d1.Opciones);
+            Assert.NotNull(cfg);
+            Assert.Equal(3m, cfg!.Pasos[0].Operandos[1].Valor);
+            Assert.Equal("Triple del valor", d1.Descripcion);
+            Assert.True(d1.MostrarEnFiltro);                 // flags avanzados intactos
+
+            // Descripcion null (editor retenido / cliente viejo) -> no se toca.
+            Assert.True(await svc.ActualizarCampoAsync(tab.Id, campo.Id,
+                new ActualizarCampoDefRequest("Valor x3", TipoCampoTablero.Formula, fx3, campo.Orden),
+                CancellationToken.None));
+            var d2 = (await svc.ListarCamposActivosAsync(tab.Id, CancellationToken.None)).Single(x => x.Id == campo.Id);
+            Assert.Equal("Triple del valor", d2.Descripcion);
+        }
+        finally { await CleanTenant(tenantId); }
+    }
+
+    [Fact]
     public async Task Lista_multiple_del_modal_guarda_opciones_json_y_varios_valores()
     {
         // Alex 2026-11-26: el modal "Crear campo" crea la "Lista multiple" como Seleccion + PermiteVarios con las
