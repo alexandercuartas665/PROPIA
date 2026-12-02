@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.344 (2026-12-02): manual de Tareas + fix Editar campo formula/Directorio/Usuario con modal compartido + tildes (commits 276f1b60, 1f88ad06). Sin migracion ni config.**
+
 > **v0.0.343 (2026-12-01): PQRSD plazos con festivos + dias habiles + menciones + regenerar link (commit bdee2dfa). 1 MIGRACION DE DATOS, aditiva (`20261201204439_AddFestivoAsuncion`, 9 festivos Asuncion 2024-2032). API y Web. APLICAR MIGRACION ANTES de arrancar la API nueva (job PqrsdAlertaPlazo recalcula vencimientos al arrancar).**
 
 > **v0.0.342 (2026-12-01): manuales de Expedientes y PQRSD + arreglos de PQRSD (commits b4e76bde, 52c91d17, 1e7ed2e3). Sin migracion ni config. DATO: al abrir pestana Tareas de una PQRSD, las tareas origen PQRSD que esten en tablero "PQRSD" se migran solas al tablero General (columna homonima).**
