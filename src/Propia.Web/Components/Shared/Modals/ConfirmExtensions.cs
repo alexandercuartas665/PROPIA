@@ -14,7 +14,7 @@ public static class ConfirmExtensions
         this IModalService modals,
         string mensaje,
         string? titulo = null,
-        string confirmar = "Si, continuar",
+        string confirmar = "S\u00ed, continuar",
         string cancelar = "Cancelar",
         bool peligro = true,
         string? confirmacionCheck = null)

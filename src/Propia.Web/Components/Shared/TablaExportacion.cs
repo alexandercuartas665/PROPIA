@@ -16,7 +16,10 @@ public sealed record ExportFila(IReadOnlyList<object?> Celdas, string? Grupo = n
     IReadOnlyList<string>? Ruta = null)
 {
     public bool EsGrupo => Grupo is not null;
-    public static ExportFila DeGrupo(string titulo, int nivel, int conteo) => new(Array.Empty<object?>(), titulo, nivel, conteo);
+    /// <summary>Cabecera de grupo. Totales (opcional) = celdas alineadas a las columnas con el total de cada columna
+    /// numerica del grupo (la primera celda se ignora: alli va el titulo del grupo).</summary>
+    public static ExportFila DeGrupo(string titulo, int nivel, int conteo, IReadOnlyList<object?>? totales = null)
+        => new(totales ?? Array.Empty<object?>(), titulo, nivel, conteo);
 }
 
 /// <summary>
@@ -93,6 +96,15 @@ public static class TablaExportador
                 var cel = hoja.Cell(fila, 1);
                 cel.Value = $"{new string(' ', f.Nivel * 4)}{f.Grupo} ({f.Conteo})";
                 cel.Style.Font.SetBold().Font.SetFontColor(f.Nivel == 0 ? Marca : Tinta);
+                // Totales del grupo bajo su columna (como en pantalla), en negrita.
+                for (var i = 1; i < v.Columnas.Count && i < f.Celdas.Count; i++)
+                {
+                    if (f.Celdas[i] is not decimal tot) continue;
+                    var ct = hoja.Cell(fila, i + 1);
+                    ct.Value = tot;
+                    if (!string.IsNullOrEmpty(v.Columnas[i].FormatoExcel)) ct.Style.NumberFormat.Format = v.Columnas[i].FormatoExcel;
+                    ct.Style.Font.SetBold().Font.SetFontColor(f.Nivel == 0 ? Marca : Tinta);
+                }
                 continue;
             }
             for (var i = 0; i < v.Columnas.Count && i < f.Celdas.Count; i++)
@@ -105,6 +117,9 @@ public static class TablaExportador
                     case decimal d: cel.Value = d; break;
                     case int n: cel.Value = n; break;
                     case double db: cel.Value = db; break;
+                    // Fecha real (se puede ordenar y filtrar en Excel), no texto.
+                    case DateOnly fd: cel.Value = fd.ToDateTime(TimeOnly.MinValue); cel.Style.DateFormat.Format = col.FormatoExcel ?? "dd/mm/yyyy"; break;
+                    case DateTime dt: cel.Value = dt; cel.Style.DateFormat.Format = col.FormatoExcel ?? "dd/mm/yyyy"; break;
                     default: cel.Value = f.Celdas[i]!.ToString(); break;
                 }
                 if (col.Numerica && !string.IsNullOrEmpty(col.FormatoExcel)) cel.Style.NumberFormat.Format = col.FormatoExcel;
@@ -151,6 +166,8 @@ public static class TablaExportador
                 decimal d => d.ToString(Es),
                 int n => n.ToString(Es),
                 double db => db.ToString(Es),
+                DateOnly fd => fd.ToString("dd/MM/yyyy", Es),
+                DateTime dt => dt.ToString("dd/MM/yyyy", Es),
                 _ => c.ToString() ?? ""
             });
             sb.AppendLine(string.Join(';', ruta.Concat(celdas).Select(Escapar)));

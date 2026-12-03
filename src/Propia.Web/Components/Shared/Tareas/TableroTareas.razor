@@ -190,7 +190,9 @@ else
             @* En vista Lista el buscador va junto a "Filtros" (como en PQRSD); aqui se oculta para no duplicarlo. *@
             @* En Tarjetas y Tabla el buscador va junto al boton Filtros (toolbar); aqui solo
                queda para calendario y gantt, que no tienen toolbar propia. *@
-            @if (_boardMode is "calendario" or "gantt") { <input class="tb-search" @bind="_buscarTarea" @bind:event="oninput" placeholder="Buscar por título o número..." /> }
+            @* Cerrados tampoco tiene toolbar: sin este buscador la busqueda escrita en Activos seguia filtrando la
+               tabla de cerradas sin verse ni poder borrarse. *@
+            @if (_verCerradas || _boardMode is "calendario" or "gantt") { <input class="tb-search" @bind="_buscarTarea" @bind:event="oninput" placeholder="Buscar por título o número..." /> }
             @* Sub-tareas: sin cabecera, el selector de vista de Calendario/Gantt va aqui para poder volver. *@
             @if (PadreTareaId is not null && !_verCerradas && _boardMode is "calendario" or "gantt") { @ModeSwitch }
         </div>
@@ -208,7 +210,7 @@ else
             <div class="tb-cerr">
                 @if (cerradas.Count == 0)
                 {
-                    <div class="tb-cerr-empty">No hay tareas cerradas@(string.IsNullOrWhiteSpace(_buscarTarea) ? "" : " para esa busqueda").</div>
+                    <div class="tb-cerr-empty">No hay tareas cerradas@(string.IsNullOrWhiteSpace(_buscarTarea) ? "" : " para esa b\u00fasqueda").</div>
                 }
                 else
                 {
@@ -478,9 +480,9 @@ else
                        Cada celda lleva la flecha (ChevCol) que abre el menu de columna (Oleada B). *@
                     @* data-clave: lo usa propiaTablaResize para medir el ancho de partida. Como destino de reordenar es
                        un no-op (titulo no esta en _colOrden: siempre va primero). *@
-                    <div class="tb-lc tb-lc-tit tb-lc-sort @(_pinTitulo ? "tb-pin tb-pin-h" : "")" data-clave="titulo" @onclick='() => SortBy("titulo")'><span>@ColLabel("titulo", "TITULO")</span>@SortInd("titulo")@ChevCol("titulo", "TITULO", false)<span class="tb-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown='e => IniciarResizeTbl(e, "titulo")' @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick='() => ResetResizeTbl("titulo")' @ondblclick:stopPropagation="true"></span></div>
-                    @if (_colDesc) { <div class="tb-lc tb-lc-desc tb-lc-sort" data-clave="desc" @onmousedown='e => IniciarReorderTbl(e, "desc")' @onclick='() => SortBy("descripcion")'><span>@ColLabel("desc", "DESCRIPCION")</span>@ChevCol("descripcion", "DESCRIPCION", false)@ColorDot("desc")<span class="tb-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown='e => IniciarResizeTbl(e, "desc")' @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick='() => ResetResizeTbl("desc")' @ondblclick:stopPropagation="true"></span></div> }
-                    @if (_colCodigo) { <div class="tb-lc tb-lc-cod tb-lc-sort" data-clave="cod" @onmousedown='e => IniciarReorderTbl(e, "cod")' @onclick='() => SortBy("numero")'><span>@ColLabel("cod", "CODIGO")</span>@SortInd("numero")@ChevCol("numero", "CODIGO", false)@ColorDot("cod")<span class="tb-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown='e => IniciarResizeTbl(e, "cod")' @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick='() => ResetResizeTbl("cod")' @ondblclick:stopPropagation="true"></span></div> }
+                    <div class="tb-lc tb-lc-tit tb-lc-sort @(_pinTitulo ? "tb-pin tb-pin-h" : "")" data-clave="titulo" @onclick='() => SortBy("titulo")'><span>@ColLabel("titulo", "T\u00cdTULO")</span>@SortInd("titulo")@ChevCol("titulo", "T\u00cdTULO", false)<span class="tb-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown='e => IniciarResizeTbl(e, "titulo")' @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick='() => ResetResizeTbl("titulo")' @ondblclick:stopPropagation="true"></span></div>
+                    @if (_colDesc) { <div class="tb-lc tb-lc-desc tb-lc-sort" data-clave="desc" @onmousedown='e => IniciarReorderTbl(e, "desc")' @onclick='() => SortBy("descripcion")'><span>@ColLabel("desc", "DESCRIPCI\u00d3N")</span>@ChevCol("descripcion", "DESCRIPCI\u00d3N", false)@ColorDot("desc")<span class="tb-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown='e => IniciarResizeTbl(e, "desc")' @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick='() => ResetResizeTbl("desc")' @ondblclick:stopPropagation="true"></span></div> }
+                    @if (_colCodigo) { <div class="tb-lc tb-lc-cod tb-lc-sort" data-clave="cod" @onmousedown='e => IniciarReorderTbl(e, "cod")' @onclick='() => SortBy("numero")'><span>@ColLabel("cod", "C\u00d3DIGO")</span>@SortInd("numero")@ChevCol("numero", "C\u00d3DIGO", false)@ColorDot("cod")<span class="tb-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown='e => IniciarResizeTbl(e, "cod")' @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick='() => ResetResizeTbl("cod")' @ondblclick:stopPropagation="true"></span></div> }
                     <div class="tb-lc tb-lc-est" data-clave="est" @onmousedown='e => IniciarReorderTbl(e, "est")'><span>@ColLabel("est", "ETAPA")</span>@ChevCol("est", "ETAPA", false)@ColorDot("est")<span class="tb-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown='e => IniciarResizeTbl(e, "est")' @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick='() => ResetResizeTbl("est")' @ondblclick:stopPropagation="true"></span></div>
                     @if (_colResp) { <div class="tb-lc tb-lc-resp tb-lc-sort" data-clave="resp" @onmousedown='e => IniciarReorderTbl(e, "resp")' @onclick='() => SortBy("asignado")'><span>@ColLabel("resp", "ASIGNADO")</span>@SortInd("asignado")@ChevCol("asignado", "ASIGNADO", false)@ColorDot("resp")<span class="tb-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown='e => IniciarResizeTbl(e, "resp")' @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick='() => ResetResizeTbl("resp")' @ondblclick:stopPropagation="true"></span></div> }
                     @if (_colProg) { <div class="tb-lc tb-lc-prog tb-lc-sort" data-clave="prog" @onmousedown='e => IniciarReorderTbl(e, "prog")' @onclick='() => SortBy("progreso")'><span>@ColLabel("prog", "PROGRESO")</span>@SortInd("progreso")@ChevCol("progreso", "PROGRESO", false)@ColorDot("prog")<span class="tb-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown='e => IniciarResizeTbl(e, "prog")' @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick='() => ResetResizeTbl("prog")' @ondblclick:stopPropagation="true"></span></div> }
@@ -1309,7 +1311,7 @@ else
                                         @* T-09: accept = pista de cliente; la validacion REAL (tipo + magic bytes) es server-side. *@
                                         <InputFile OnChange="SeleccionarArchivo" accept=".jpg,.jpeg,.png,.pdf,.docx,.xlsx,.txt,.csv" style="display:none" />
                                     </label>
-                                    <textarea data-dictado data-dictado-contexto="Comentario del equipo sobre una tarea" class="tbc-chat-input" rows="1" @bind="_nuevoComentario" @bind:event="oninput" @bind:after="DetectarMencion" placeholder="@(_pendingFileName is null ? "Escribe un comentario o @menciona..." : "Anade un comentario (opcional)...")"></textarea>
+                                    <textarea data-dictado data-dictado-contexto="Comentario del equipo sobre una tarea" class="tbc-chat-input" rows="1" @bind="_nuevoComentario" @bind:event="oninput" @bind:after="DetectarMencion" placeholder="@(_pendingFileName is null ? "Escribe un comentario o @menciona..." : "A\u00f1ade un comentario (opcional)...")"></textarea>
                                     <button class="tbc-chat-send" @onclick="EnviarMensaje" disabled="@(_busy || _subiendo || (_pendingFile is null && string.IsNullOrWhiteSpace(_nuevoComentario)))" title="Enviar">
                                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
                                     </button>
@@ -2148,7 +2150,7 @@ else
                 <input class="tb-nf-inp tb-subadd-inp" data-tbu="@_uid" data-subadd="@padre.Id" placeholder="+ Agregar subtarea..." @bind="sf.Titulo" @bind:event="oninput"
                        @onkeydown="e => SubfilaKeydown(e, padre)" />
             </div>
-            @if (_colDesc) { <div class="tb-row-desc"><textarea class="tb-nf-inp tb-nf-area" rows="1" placeholder="Descripcion" @oninput="@(e => sf.Descripcion = e.Value?.ToString() ?? string.Empty)" @onkeydown="@(e => SubfilaKeydown(e, padre))"></textarea></div> }
+            @if (_colDesc) { <div class="tb-row-desc"><textarea class="tb-nf-inp tb-nf-area" rows="1" placeholder="Descripción" @oninput="@(e => sf.Descripcion = e.Value?.ToString() ?? string.Empty)" @onkeydown="@(e => SubfilaKeydown(e, padre))"></textarea></div> }
             @if (_colCodigo) { <div class="tb-row-cod"><span class="tb-nf-mut">&mdash;</span></div> }
             <div class="tb-row-cell-est">
                 <ListaBuscable TriggerClass="tb-est-sel" TriggerStyle="@Chip(EstadoColorDe(sf.EstadoId))" OpcionesComoChip="true" Opciones="@OpcEstados" Valor="@sf.EstadoId.ToString()"
@@ -2248,7 +2250,7 @@ else
             new("torre", "Torre"),
             new("unidad", "Unidad privada"),
             new("relacionado", "Relacionado con"),
-            new("titulo", "Titulo"),
+            new("titulo", "T\u00edtulo"),
             new("vence", "Vencimiento"),
             new("valor", "Valor"),
             new("progreso", "Progreso"),
@@ -2388,7 +2390,7 @@ else
     private RenderFragment ChevCol(string clave, string label, bool dyn) =>@<button type="button" class="tb-lc-ed" title="Opciones de columna" @onclick:stopPropagation="true" @onclick="(e) => AbrirColMenu(e, clave, label, dyn)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6" /></svg></button>;
     private IEnumerable<(string Key, string Label)> OpcionesOrden()
     {
-        yield return ("titulo", "Titulo");
+        yield return ("titulo", "T\u00edtulo");
         yield return ("prioridad", "Prioridad");
         yield return ("vence", "Vencimiento");
         yield return ("valor", "Valor");
@@ -2430,6 +2432,20 @@ else
         decimal r = fn switch { "avg" => vals.Average(), "min" => vals.Min(), "max" => vals.Max(), _ => vals.Sum() };
         var num = Math.Round(r).ToString("N0", Es);
         return esMoneda ? "$ " + num : num;
+    }
+
+    // Total de una columna numerica de un grupo para la descarga (mismo calculo que AgregadoColumna, como numero).
+    // null = la columna no lleva total (no es Valor ni un campo Numero/Moneda, la funcion es "ninguno" o no hay datos).
+    private decimal? TotalGrupoExport(string col, IEnumerable<TareaListaDto> items)
+    {
+        var esNum = col == "valor" || (Guid.TryParse(col, out var g) && CamposDelTablero.FirstOrDefault(c => c.Id == g) is { } c && CampoEsNumerico(c));
+        if (!esNum) return null;
+        var fn = AggFn(col);
+        if (fn == "none") return null;
+        var vals = items.Select(t => ValorNumColumna(t, col)).Where(v => v.HasValue).Select(v => v!.Value).ToList();
+        if (fn == "count") return vals.Count;
+        if (vals.Count == 0) return null;
+        return Math.Round(fn switch { "avg" => vals.Average(), "min" => vals.Min(), "max" => vals.Max(), _ => vals.Sum() });
     }
 
     // Totales compactos para el TITULO del grupo (chips "Columna valor"). Solo columnas numericas
@@ -2723,10 +2739,10 @@ else
                 case "prog": return (decimal)t.Progreso;
                 case "etiq": return NoVacio(string.Join(", ", t.Etiquetas.Select(e => e.Nombre)));
                 case "prio": return PrioNombreOf(t);
-                case "due": return t.FechaVencimiento.HasValue ? FechaCorta(t.FechaVencimiento.Value) : null;
+                case "due": return t.FechaVencimiento.HasValue ? t.FechaVencimiento.Value : null;   // fecha real en Excel
                 case "valor": return t.Valor;
                 case "orig":
-                    var tipo = t.OrigenTipo switch { "inmueble" => "Inmueble", "zona" => "Zona comun", "equipo" => "Equipo/activo", _ => null };
+                    var tipo = t.OrigenTipo switch { "inmueble" => "Inmueble", "zona" => "Zona com\u00fan", "equipo" => "Equipo/activo", _ => null };
                     var rel = tipo is null ? null : (string.IsNullOrWhiteSpace(t.OrigenReferencia) ? tipo : $"{tipo}: {t.OrigenReferencia}");
                     var mod = string.IsNullOrEmpty(t.ModuloOrigenCodigo) ? null : OrigenModulo.Etiqueta(t.ModuloOrigenCodigo);
                     return NoVacio(string.Join(" - ", new[] { mod, rel }.Where(x => !string.IsNullOrWhiteSpace(x))));
@@ -2774,7 +2790,8 @@ else
                 var esUltimo = nivel + 1 >= _gruposT.Count;
                 foreach (var part in ParticionarLista(items, _gruposT[nivel]))
                 {
-                    filas.Add(ExportFila.DeGrupo(part.Titulo, nivel, part.Items.Count));
+                    // Totales del grupo bajo cada columna numerica, con la misma funcion que muestra la pantalla.
+                    filas.Add(ExportFila.DeGrupo(part.Titulo, nivel, part.Items.Count, cols.Select(k => (object?)TotalGrupoExport(k, part.Items)).ToList()));
                     var r = new List<string>(ruta) { part.Titulo };
                     if (esUltimo) { foreach (var t in AplicarSort(part.Items)) Arbol(t, 0, null, r); }
                     else Grupos(part.Items, nivel + 1, r);
@@ -2877,9 +2894,9 @@ else
     private static readonly TipoCampoTablero[] TipoFijo = Array.Empty<TipoCampoTablero>();
     private static readonly List<CampoSistemaDef> ColumnasSistemaCatalogo = new()
     {
-        new("titulo", "Titulo", TipoCampoTablero.Texto, VisibleDefault: true, Fija: true, TiposIntercambiables: TipoFijo, SinFormato: true, Ayuda: "Identifica la tarjeta"),
-        new("desc", "Descripcion", TipoCampoTablero.Texto, TiposIntercambiables: TipoFijo, SinFormato: true),
-        new("cod", "Codigo", TipoCampoTablero.Texto, TiposIntercambiables: TipoFijo, SinFormato: true, Ayuda: "Consecutivo de la tarea"),
+        new("titulo", "T\u00edtulo", TipoCampoTablero.Texto, VisibleDefault: true, Fija: true, TiposIntercambiables: TipoFijo, SinFormato: true, Ayuda: "Identifica la tarjeta"),
+        new("desc", "Descripci\u00f3n", TipoCampoTablero.Texto, TiposIntercambiables: TipoFijo, SinFormato: true),
+        new("cod", "C\u00f3digo", TipoCampoTablero.Texto, TiposIntercambiables: TipoFijo, SinFormato: true, Ayuda: "Consecutivo de la tarea"),
         new("est", "Etapa", TipoCampoTablero.Texto, VisibleDefault: true, Fija: true, TiposIntercambiables: TipoFijo, SinFormato: true, Ayuda: "Columnas del tablero; se editan en Configurar"),
         new("resp", "Asignado", TipoCampoTablero.Texto, TiposIntercambiables: TipoFijo, SinFormato: true),
         new("prog", "Progreso", TipoCampoTablero.Texto, VisibleDefault: true, TiposIntercambiables: TipoFijo, SinFormato: true, Ayuda: "Porcentaje calculado"),
@@ -2936,7 +2953,7 @@ else
     {
         var list = new List<TablaColumnasMenu.Col>
         {
-            new("titulo", MenuLabelT("titulo", "Titulo"), false, true, Movible: false, Ocultable: false)
+            new("titulo", MenuLabelT("titulo", "T\u00edtulo"), false, true, Movible: false, Ocultable: false)
         };
         foreach (var k in _colOrden)
         {
@@ -2956,7 +2973,7 @@ else
     }
     private static string DefaultLabelFija(string k) => k switch
     {
-        "titulo" => "Titulo", "desc" => "Descripcion", "cod" => "Codigo", "est" => "Etapa", "resp" => "Asignado",
+        "titulo" => "T\u00edtulo", "desc" => "Descripci\u00f3n", "cod" => "C\u00f3digo", "est" => "Etapa", "resp" => "Asignado",
         "prog" => "Progreso", "etiq" => "Etiquetas", "prio" => "Prioridad", "due" => "Vence", "valor" => "Valor",
         "orig" => "Origen", _ => k
     };
@@ -3812,7 +3829,8 @@ else
         try { await Js.InvokeVoidAsync("localStorage.setItem", TbLastKey, id.ToString()); } catch { }
         _expandidas.Clear();
         _nuevaFilas.Clear();
-        LimpiarFiltros();
+        // Los filtros NO se limpian aqui: RestaurarAggGroupAsync ya cargo los guardados de ESTE tablero. Antes se
+        // llamaba LimpiarFiltros() justo despues y borraba (y guardaba vacio) lo recien restaurado.
         if (_personas is null)
         {
             try { var raw = await Auth().GetFromJsonAsync<List<PersonaRaw>>("/api/directorio/personas") ?? new(); _personas = raw.Select(p => new PersonaMini(p.Id, ($"{p.Nombres} {p.Apellidos}").Trim())).ToList(); }
@@ -3900,9 +3918,18 @@ else
     private List<TareaListaDto> Hijos(Guid padreId) =>
         _tareas.Where(t => t.PadreId == padreId).ToList();
 
+    // Filtro "Asignado": cuenta TODOS los responsables de la tarea (principal + colaboradores), igual que la
+    // columna Asignado. Antes solo miraba el principal y una tarea con la persona como 2o responsable no salia.
     private IEnumerable<string> RespOptions() =>
-        _tareas.AsEnumerable().Where(t => !string.IsNullOrWhiteSpace(t.AsignadoNombre))
-            .Select(t => t.AsignadoNombre!).Distinct().OrderBy(x => x);
+        _tareas.SelectMany(NombresResponsables).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x);
+    private static List<string> NombresResponsables(TareaListaDto t)
+    {
+        var l = (t.Responsables ?? new List<ResponsableMiniDto>()).Select(r => r.Nombre)
+            .Where(n => !string.IsNullOrWhiteSpace(n)).ToList();
+        if (!string.IsNullOrWhiteSpace(t.AsignadoNombre) && !l.Contains(t.AsignadoNombre, StringComparer.OrdinalIgnoreCase))
+            l.Insert(0, t.AsignadoNombre);
+        return l;
+    }
 
     // ---- Constructor de filtros: reglas, operadores, edicion desde la UI y evaluacion ----
     // Boton "Filtros" + popover de reglas, compartido por las vistas Lista y Tablero
@@ -3973,7 +4000,7 @@ else
                 <div class="tb-filterpop" @onclick:stopPropagation="true">
                     @if (_reglas.Count == 0)
                     {
-                        <div class="tb-filterpop-empty">Sin filtros aplicados.<br />Agrega una condicion para acotar las tareas.</div>
+                        <div class="tb-filterpop-empty">Sin filtros aplicados.<br />Agrega una condición para acotar las tareas.</div>
                     }
                     else
                     {
@@ -4006,7 +4033,7 @@ else
                                 {
                                     @RenderValorFiltro(idx)
                                 }
-                                <button class="tb-frule-del" title="Quitar condicion" @onclick="() => QuitarRegla(idx)">
+                                <button class="tb-frule-del" title="Quitar condición" @onclick="() => QuitarRegla(idx)">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 6L6 18M6 6l12 12"/></svg>
                                 </button>
                             </div>
@@ -4055,8 +4082,8 @@ else
         yield return ("resp", "Asignado");
         yield return ("prio", "Prioridad");
         if (_etiquetasCat.Count > 0) yield return ("etiqueta", "Etiqueta");
-        yield return ("titulo", "Titulo");
-        yield return ("descripcion", "Descripcion");
+        yield return ("titulo", "T\u00edtulo");
+        yield return ("descripcion", "Descripci\u00f3n");
         yield return ("vence", "Vence");
         yield return ("valor", "Valor");
         foreach (var c in CamposDelTablero.Where(c => c.Tipo != TipoCampoTablero.Separador && c.Tipo != TipoCampoTablero.Total))
@@ -4077,12 +4104,17 @@ else
         "valor" => "num",
         _ => CampoDinamico(campo)?.Tipo switch
         {
-            TipoCampoTablero.Numero or TipoCampoTablero.Moneda => "num",
+            TipoCampoTablero.Numero or TipoCampoTablero.Moneda or TipoCampoTablero.Porcentaje => "num",
+            // Calculado: se filtra como numero (mayor que, menor que...) si todo lo que calcula es numerico.
+            TipoCampoTablero.Formula => FormulaEsNumerica(campo) ? "num" : "texto",
             TipoCampoTablero.Fecha => "fecha",
             TipoCampoTablero.Seleccion => "sel-din",
             _ => "texto"
         }
     };
+    private bool FormulaEsNumerica(string campo)
+        => Guid.TryParse(campo, out var g) && _tareas.Select(t => CampoDeTarea(t, g)).Where(v => !string.IsNullOrWhiteSpace(v))
+            .All(v => decimal.TryParse(v, NumberStyles.Any, CultureInfo.InvariantCulture, out _));
     private IEnumerable<(string Key, string Label)> OperadoresDe(string campo)
     {
         var kind = FiltroKind(campo);
@@ -4090,19 +4122,19 @@ else
         {
             case "num":
                 return new[] { ("=", "es igual a"), ("!=", "es distinto de"), (">", "mayor que"), (">=", "mayor o igual"),
-                               ("<", "menor que"), ("<=", "menor o igual"), ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") };
+                               ("<", "menor que"), ("<=", "menor o igual"), ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") };
             case "fecha":
-                return new[] { ("es", "es"), ("antes", "antes de"), ("despues", "despues de"), ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") };
+                return new[] { ("es", "es"), ("antes", "antes de"), ("despues", "despu\u00e9s de"), ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") };
             case "etiqueta":
                 return new[] { ("tiene", "tiene"), ("no_tiene", "no tiene") };
             case "sel-estado":
             case "sel-prio":
             case "sel-din":
             case "resp":
-                return new[] { ("es", "es"), ("no_es", "no es"), ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") };
+                return new[] { ("es", "es"), ("no_es", "no es"), ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") };
             default: // texto
                 return new[] { ("contiene", "contiene"), ("no_contiene", "no contiene"), ("es", "es"), ("no_es", "no es"),
-                               ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") };
+                               ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") };
         }
     }
     // Una regla influye en el resultado solo si aporta condicion (operador de vacio, o valor elegido).
@@ -4147,6 +4179,15 @@ else
         {
             var has = !string.IsNullOrEmpty(r.Valor) && t.Etiquetas.Any(e => e.Id.ToString() == r.Valor);
             return r.Op == "no_tiene" ? !has : has;
+        }
+        if (kind == "resp")
+        {
+            var noms = NombresResponsables(t);
+            if (r.Op == "vacio") return noms.Count == 0;
+            if (r.Op == "no_vacio") return noms.Count > 0;
+            if (string.IsNullOrEmpty(r.Valor)) return true;
+            var tiene = noms.Any(n => string.Equals(n, r.Valor, StringComparison.OrdinalIgnoreCase));
+            return r.Op == "no_es" ? !tiene : tiene;
         }
         if (kind == "num")
         {
@@ -4238,7 +4279,7 @@ else
                 Select(_etiquetasCat.Select(et => (et.Id.ToString(), et.Nombre)), "Elegir etiqueta...");
                 break;
             case "sel-din":
-                Select(CampoOpciones(CampoDinamico(r.Campo)!).Select(o => (o, o)), "Elegir opcion...");
+                Select(CampoOpciones(CampoDinamico(r.Campo)!).Select(o => (o, o)), "Elegir opci\u00f3n...");
                 break;
             case "num":
                 Input("number");
@@ -4699,7 +4740,7 @@ else
                     @if (campo.Tipo == TipoCampoTablero.Formula)
                     {
                         @* Campo calculado: solo lectura (se computa en el servidor desde otros campos). *@
-                        <div class="tb-editable" title="Campo calculado" style="cursor:default">@(string.IsNullOrWhiteSpace(CampoValor(t, campo.Id)) ? "-" : CampoValor(t, campo.Id))</div>
+                        <div class="tb-editable" title="Campo calculado" style="cursor:default">@FormulaTexto(CampoValor(t, campo.Id))</div>
                     }
                     else if (campo.Tipo == TipoCampoTablero.Directorio)
                     {
@@ -4819,6 +4860,17 @@ else
         }
     }
 
+    // Valor calculado para mostrar: numero con separador de miles (500000 -> 500.000); texto tal cual.
+    private string FormulaTexto(string? v)
+    {
+        if (string.IsNullOrWhiteSpace(v)) return "-";
+        if (!decimal.TryParse(v, NumberStyles.Any, CultureInfo.InvariantCulture, out var d)) return v;
+        return d == Math.Round(d) ? d.ToString("N0", Es) : d.ToString("N2", Es);
+    }
+    // Los campos Formula se calculan en el servidor al leer el tablero: tras editar en la celda un dato del que
+    // pueden depender (valor, vencimiento, progreso o un campo propio) se recarga para que no queden desfasados.
+    private bool HayFormulas => CamposDelTablero.Any(c => c.Tipo == TipoCampoTablero.Formula);
+
     private void PatchLocal(Guid id, Func<TareaListaDto, TareaListaDto> f)
     {
         var i = _tareas.FindIndex(x => x.Id == id);
@@ -4862,6 +4914,7 @@ else
             {
                 var resp = await Auth().PatchAsJsonAsync($"/api/tareas/{id}/inline", body);
                 if (!resp.IsSuccessStatusCode) { _msg = await ErrTxtAsync(resp); _msgClass = "alert-danger"; ColToast(_msg); await RecargarBoard(); }
+                else if (HayFormulas && campo is "valor" or "fechaVencimiento") await RecargarBoard();
             }
         }
         finally { _editBusy = false; }
@@ -4977,7 +5030,7 @@ else
         if (_selTareas.Count == 0) return;
         var n = _selTareas.Count;
         if (!await Modals.ConfirmAsync(
-            $"Eliminar {n} tarea(s) seleccionada(s)? Sus subtareas tambien se eliminan. Esta accion no se puede deshacer.",
+            $"\u00bfEliminar {n} tarea(s) seleccionada(s)? Sus subtareas tambi\u00e9n se eliminan. Esta acci\u00f3n no se puede deshacer.",
             "Eliminar tareas")) return;
         _selTareasBusy = true;
         int done = 0, fail = 0;
@@ -5200,7 +5253,7 @@ else
             <div class="tb-row-tit @(_pinTitulo ? "tb-pin" : "")">
                 <input class="tb-nf-inp tb-nf-tit" data-tbu="@_uid" data-nf-tit="@estadoId" placeholder="Nueva tarea..." @oninput="@(e => nf.Titulo = e.Value?.ToString() ?? string.Empty)" @onkeydown="@(e => AltaFlatKeydown(e, estadoId))" />
             </div>
-            @if (_colDesc) { <div class="tb-row-desc"><textarea class="tb-nf-inp tb-nf-area" rows="1" placeholder="Descripcion" @oninput="@(e => nf.Descripcion = e.Value?.ToString() ?? string.Empty)" @onkeydown="@(e => AltaFlatKeydown(e, estadoId))"></textarea></div> }
+            @if (_colDesc) { <div class="tb-row-desc"><textarea class="tb-nf-inp tb-nf-area" rows="1" placeholder="Descripción" @oninput="@(e => nf.Descripcion = e.Value?.ToString() ?? string.Empty)" @onkeydown="@(e => AltaFlatKeydown(e, estadoId))"></textarea></div> }
             @if (_colCodigo) { <div class="tb-row-cod"><span class="tb-nf-mut">&mdash;</span></div> }
             <div class="tb-row-cell-est">
                 <ListaBuscable TriggerClass="tb-est-sel" TriggerStyle="@Chip(EstadoColorDe(nf.EstadoId))" OpcionesComoChip="true" Opciones="@OpcEstados" Valor="@nf.EstadoId.ToString()"
@@ -5394,8 +5447,14 @@ else
         if (_cardDraft is null || !Guid.TryParse(e.Value?.ToString(), out var estadoId)) return;
         if (_cardDraft.Id is Guid tid && EstadoEsTerminal(estadoId))
         {
-            _cardDraft = null;   // cierra el modal de la tarjeta; el modal de cierre pide el motivo
-            await CambiarEstadoOCerrar(tid, estadoId);
+            // Primero se guarda lo editado en la ficha (antes se descartaba al cerrar el modal para pedir el motivo).
+            // GuardarCard cierra la ficha si guarda; si no (falta el titulo o un requerido) la deja con su aviso.
+            if (string.IsNullOrWhiteSpace(_cardDraft.Titulo)) { _cardMsg = "Escribe el t\u00edtulo antes de cerrar la tarea."; return; }
+            var retorno = _subtareaRetornoPadreId;
+            _subtareaRetornoPadreId = null;   // al cerrar no se vuelve a la ficha del padre
+            await GuardarCard();
+            if (_cardDraft is not null) { _subtareaRetornoPadreId = retorno; return; }
+            await CambiarEstadoOCerrar(tid, estadoId);   // el modal de cierre pide el motivo
             return;
         }
         _cardDraft.EstadoId = estadoId;
@@ -5490,7 +5549,8 @@ else
         try { await Js.InvokeVoidAsync("localStorage.setItem", TbLastKey, _board.Tablero.Id.ToString()); } catch { }
         _expandidas.Clear();
         _nuevaFilas.Clear();
-        LimpiarFiltros();
+        // Los filtros NO se limpian aqui: RestaurarAggGroupAsync ya cargo los guardados de ESTE tablero. Antes se
+        // llamaba LimpiarFiltros() justo despues y borraba (y guardaba vacio) lo recien restaurado.
     }
 
     private async Task CambiarEstadoCompartidoAsync(Guid tareaId, Guid estadoId)
@@ -5576,7 +5636,8 @@ else
         _boardMode = await LeerVistaGuardadaAsync();
         _expandidas.Clear();
         _nuevaFilas.Clear();
-        LimpiarFiltros();
+        // Los filtros NO se limpian aqui: RestaurarAggGroupAsync ya cargo los guardados de ESTE tablero. Antes se
+        // llamaba LimpiarFiltros() justo despues y borraba (y guardaba vacio) lo recien restaurado.
     }
 
     private async Task CambiarEstadoInvitadoAsync(Guid tareaId, Guid estadoId)
@@ -6567,7 +6628,7 @@ else
         "equipo" => (_equipos ?? new()).Select(x => x.Label),
         _ => Enumerable.Empty<string>()
     };
-    private static string OrigenTipoLabel(string? t) => t switch { "inmueble" => "Inmueble", "zona" => "Zona común", "equipo" => "Equipo", _ => "" };
+    private static string OrigenTipoLabel(string? t) => t switch { "inmueble" => "Inmueble", "zona" => "Zona com\u00fan", "equipo" => "Equipo", _ => "" };
 
     private void CardAddSub()
     {
@@ -6957,7 +7018,7 @@ else
     private static readonly IReadOnlyList<ListaBuscable.Opcion> OpcOrigenTipo = new[]
     {
         new ListaBuscable.Opcion("", "Sin relación"), new ListaBuscable.Opcion("inmueble", "Inmueble / unidad"),
-        new ListaBuscable.Opcion("zona", "Zona común"), new ListaBuscable.Opcion("equipo", "Equipo / activo"),
+        new ListaBuscable.Opcion("zona", "Zona com\u00fan"), new ListaBuscable.Opcion("equipo", "Equipo / activo"),
     };
     private string EstadoColorDe(Guid estadoId) =>
         _board?.Estados.FirstOrDefault(e => e.Id == estadoId)?.Color is { Length: > 0 } c ? c : "var(--propia-brand)";
@@ -6975,6 +7036,7 @@ else
         });
         var resp = await Auth().PutAsJsonAsync($"/api/tareas/{id}/campo-valor/{campoId}", new { Valor = val });
         if (!resp.IsSuccessStatusCode) { await AvisarFalloAsync(resp); await RecargarBoard(); }
+        else if (HayFormulas) await RecargarBoard();
     }
 
     // Buscador del dropdown de Asignados.
