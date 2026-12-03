@@ -4860,6 +4860,23 @@ else
         }
     }
 
+    // Formula de la fila de alta con el borrador: mismo resolver que el servidor (ComputarFormulaTarea): campos
+    // propios (cd:), "valor" y "due" (numero de dia). null = faltan datos (la celda muestra "(auto)").
+    private static string? FormulaAlta(NuevaFilaDraft d, TableroCampoDto c) =>
+        CampoFormulaConfig.ComputarTexto(c.Opciones, clave =>
+        {
+            if (clave.StartsWith("cd:", StringComparison.Ordinal))
+                return Guid.TryParse(clave[3..], out var g) && d.Campos.TryGetValue(g, out var v) ? CampoFormulaConfig.ParseFuente(v) : null;
+            return clave switch { "due" => d.FechaVencimiento?.DayNumber, "valor" => d.Valor, _ => (decimal?)null };
+        });
+    // Total de la fila de alta: suma de sus campos con lo escrito; null si ninguno tiene valor.
+    private static string? TotalAlta(NuevaFilaDraft d, TableroCampoDto c)
+    {
+        var vals = ParseCamposSuma(c.CamposSuma)
+            .Select(id => d.Campos.TryGetValue(id, out var v) ? CampoFormulaConfig.ParseFuente(v) : null)
+            .Where(x => x.HasValue).Select(x => x!.Value).ToList();
+        return vals.Count == 0 ? null : vals.Sum().ToString(CultureInfo.InvariantCulture);
+    }
     // Valor calculado para mostrar: numero con separador de miles (500000 -> 500.000); texto tal cual.
     private string FormulaTexto(string? v)
     {
@@ -6175,9 +6192,15 @@ else
         <div class="tb-row-campo tb-cc-@campo.Id @(CampoEsNumerico(campo) ? "tb-num" : "")">
             @switch (campo.Tipo)
             {
-                case TipoCampoTablero.Separador:
-                case TipoCampoTablero.Total:
                 case TipoCampoTablero.Formula:
+                case TipoCampoTablero.Total:
+                    @* Calculado EN VIVO con lo escrito en la fila, como Excel (Alex 2026-12-03): sin los datos que usa,
+                       "(auto)". Mismo motor que el servidor (CampoFormulaConfig) para que no cambie al guardar. *@
+                    var calc = campo.Tipo == TipoCampoTablero.Formula ? FormulaAlta(d, campo) : TotalAlta(d, campo);
+                    if (calc is null) { <span class="tb-nf-mut" title="Se calcula solo con los datos de la fila">(auto)</span> }
+                    else { <span class="tb-nf-calc" title="Calculado con los datos de la fila">@(campo.Tipo == TipoCampoTablero.Total ? "$ " : "")@FormulaTexto(calc)</span> }
+                    break;
+                case TipoCampoTablero.Separador:
                 case TipoCampoTablero.Usuario:
                     <span class="tb-nf-mut" title="Se diligencia en la ficha">&mdash;</span>
                     break;
