@@ -14,7 +14,8 @@
 @using Propia.Application.Directorio
 @inject IJSRuntime Js
 
-<span class="lbx-wrap cdir-wrap" @ref="_wrap" @onclick:stopPropagation="true">
+@* Abierto, su Esc (cerrar el mini modal) no sube a la fila de alta, que escucha Esc para cancelar (como ListaBuscable). *@
+<span class="lbx-wrap cdir-wrap" @ref="_wrap" @onclick:stopPropagation="true" @onkeydown:stopPropagation="_open">
     <button type="button" id="@_trgId" class="lbx-trg @TriggerClass cdir-trg @(_open ? "lbx-trg--open" : "")" @ref="_trg"
             @onclick="AlClic" @onfocus="AlEnfocar" @onkeydown="TrgKeyAsync" title="@(TieneValor ? NombreVisible + " - clic para cambiar" : "Vincular un tercero del Directorio")"
             aria-haspopup="dialog" aria-expanded="@(_open ? "true" : "false")">
