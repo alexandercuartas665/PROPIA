@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.345 (2026-12-03): Tareas - filtros persistentes, Asignado multi-responsable, buscador en Cerrados, formula filtrable + recalculada al editar, Excel con totales por grupo y fechas reales, reabrir deja avance en 0, cerrar desde ficha guarda antes, listas sin salto de pagina (commit 4eb9d867). Sin migracion ni config. `propia-ui.js?v=55`. Toca piezas compartidas (TablaExportacion.cs, ConfirmModal/ConfirmExtensions, TablaAgruparMenu, ListaBuscable).**
+
 > **v0.0.344 (2026-12-02): manual de Tareas + fix Editar campo formula/Directorio/Usuario con modal compartido + tildes (commits 276f1b60, 1f88ad06). Sin migracion ni config.**
 
 > **v0.0.343 (2026-12-01): PQRSD plazos con festivos + dias habiles + menciones + regenerar link (commit bdee2dfa). 1 MIGRACION DE DATOS, aditiva (`20261201204439_AddFestivoAsuncion`, 9 festivos Asuncion 2024-2032). API y Web. APLICAR MIGRACION ANTES de arrancar la API nueva (job PqrsdAlertaPlazo recalcula vencimientos al arrancar).**
