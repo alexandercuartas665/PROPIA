@@ -616,4 +616,14 @@ public partial class TareasService
         }
         if (changed) await _db.SaveChangesAsync(ct);
     }
+
+    /// <summary>Progreso de una tarea calculado desde sus subtareas (misma regla que RecomputarProgresoAncestrosAsync);
+    /// null si no tiene subtareas.</summary>
+    private async Task<int?> ProgresoDesdeSubtareasAsync(Guid tareaId, CancellationToken ct)
+    {
+        var hijos = await _db.Tareas.Where(x => x.PadreId == tareaId && !x.Eliminada)
+            .Select(x => new { x.Progreso, Nombre = x.Estado!.Nombre }).ToListAsync(ct);
+        if (hijos.Count == 0) return null;
+        return (int)Math.Round(hijos.Average(h => h.Nombre == EstadoTareaBase.Completada ? 100.0 : h.Progreso));
+    }
 }

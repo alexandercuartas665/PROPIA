@@ -38,7 +38,18 @@ const EXTRA_CSS = `.tb-list .tb-row-campo.tb-cc-tipo,.tb-list .tb-lc-campo.tb-cc
 .tb-list .tb-row-campo.tb-cc-iva,.tb-list .tb-lc-campo.tb-cc-iva{order:12 !important;}
 .tb-list .tb-row-campo.tb-cc-prov,.tb-list .tb-lc-campo.tb-cc-prov{order:13 !important;}
 html,body{overflow:hidden !important}
-*{scroll-behavior:auto !important}`;
+*{scroll-behavior:auto !important}
+.xlp{position:fixed;left:150px;top:70px;width:1140px;background:#fff;border:1px solid #BFC7CF;border-radius:6px;box-shadow:0 18px 50px rgba(16,24,40,.28);z-index:5000;overflow:hidden;font:13px Calibri,'Segoe UI',Arial,sans-serif;color:#1B2A3A}
+.xlp-bar{display:flex;align-items:center;gap:10px;height:34px;padding:0 12px;background:#1F7A45;color:#fff;font-weight:600;font-size:13px}
+.xlp-ico{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:3px;background:#fff;color:#1F7A45;font-weight:800;font-size:12px}
+.xlp-t{border-collapse:collapse;width:100%;table-layout:fixed}
+.xlp-t td{border:1px solid #E1E8EE;padding:4px 8px;height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xlp-t col.xlp-rn{width:34px}.xlp-n{background:#F3F4F6;color:#7C8796;text-align:center;font-size:11px;padding:0 !important}
+.xlp-tit{font-size:18px;font-weight:700;color:#6D4FE3;border-color:transparent !important}
+.xlp-sub{color:#7C98B6;border-color:transparent !important}.xlp-i{font-style:italic}
+.xlp-h{background:#6D4FE3;color:#fff;font-weight:700}
+.xlp-g{background:#EDE7FD;color:#6D4FE3;font-weight:700}
+.xlp-r{text-align:right}`;
 
 const IC = {
   chevr:'<path d="M9 6l6 6-6 6"/>', search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>', check:'<path d="M5 12l5 5L20 7"/>'
@@ -133,7 +144,11 @@ function boardPage(o = {}) {
   tb[0].className = 'tb-btab' + (o.cerrados ? '' : ' on'); tb[1].className = 'tb-btab' + (o.cerrados ? ' on' : '');
   tag(tb[0], 'tab-activos'); tag(tb[1], 'tab-cerrados');
   wrap.append(tabs);
-  if (o.cerrados) { const c = F('cerrWrap'); const bar = $('.tb-board-tabs', c); let n = bar.nextElementSibling; while (n) { const x = n.nextElementSibling; wrap.append(n); n = x; } fillCerrados(wrap); return wrap; }
+  if (o.cerrados) { const c = F('cerrWrap'); const bar = $('.tb-board-tabs', c); let n = bar.nextElementSibling; while (n) { const x = n.nextElementSibling; wrap.append(n); n = x; } fillCerrados(wrap);
+    // En Cerrados el buscador va en la barra de pestanas (como en la app): se toma de la captura de Cerrados.
+    const s = $('.tb-search', bar); const tbar = tabs.classList.contains('tb-board-tabs') ? tabs : $('.tb-board-tabs', tabs);
+    if (s && tbar) { if (!$('.tb-flex', tbar)) tbar.append(E('<div class="tb-flex"></div>')); tbar.append(s); tag(s, 'cerr-buscar'); }
+    return wrap; }
   const bar = F(view === 'tabla' ? 'filtT' : 'filtK');
   $$('.tvt-btn', bar).forEach(b => { const t = b.textContent.trim(); b.className = 'tvt-btn' + ((t === 'Tarjetas' && view === 'kanban') || (t === 'Tabla' && view === 'tabla') || (t === 'Calendario' && view === 'calendario') || (t === 'Gantt' && view === 'gantt') ? ' on' : ''); tag(b, 'vista-' + ({Tarjetas:'kanban',Tabla:'tabla',Calendario:'calendario',Gantt:'gantt'}[t])); });
   tag($('.tb-filter-btn', bar), 'tb-filtros'); tag($('.tord-btn', bar), 'tb-ordenar'); tag($('.tagr-btn', bar), 'tb-agrupar'); tag($('.tcol-btn', bar), 'tb-columnas');
@@ -242,7 +257,7 @@ function fila(t, o) {
   tag($('.tb-exp-fijo', r), 'exp-' + t.id);
   const ds = $('.tb-row-desc', r); ds.innerHTML = ''; ds.append(E(`<div class="tb-editable tb-row-desc-prev" title="Click para editar">${t.desc || '-'}</div>`));
   txt(r, '.tb-row-num', t.n);
-  const et = $('.tb-row-cell-est .lbx-trg', r); et.setAttribute('style', chip(EST[t.est][1])); txt(et, '.lbx-trg-tx', EST[t.est][0]);
+  const et = $('.tb-row-cell-est .lbx-trg', r); et.setAttribute('style', chip(EST[t.est][1])); txt(et, '.lbx-trg-tx', EST[t.est][0]); tag(et, 'est-' + t.id);
   respCell($('.tb-row-resp', r), t.resp);
   const eq = $('.tb-row-etiq', r); $$('.tb-tag', eq).forEach(x => x.remove());
   t.etq.slice().reverse().forEach(([n, c]) => eq.prepend(E(`<span class="tb-tag" style="${chip(c)}"><span class="tb-tag-tx" title="Click para renombrar la etiqueta">${n}</span></span>`)));
@@ -341,19 +356,20 @@ function tabla(o) {
 }
 
 /* ---------------- flotantes de la barra y de la tabla ---------------- */
-function lbxPop(key, items, hi) {
+function lbxPop(key, items, hi, sel) {
+  if (sel === undefined) sel = hi;   // sel = opcion actual (con el visto); hi = la resaltada al pasar el mouse
   const p = F(key);
   const list = $('.lbx-list', p);
   const tpl = $$('.lbx-it', list);
   list.innerHTML = '';
   items.forEach((it, i) => {
     const b = (key === 'lbxAsig' ? tpl[1] : tpl[0]).cloneNode(true);
-    b.className = 'lbx-it ' + (i === hi ? 'hi sel' : ' ');
+    b.className = 'lbx-it ' + (i === hi ? 'hi ' : '') + (i === sel ? 'sel' : '');
     const tx = $('.lbx-it-tx', b);
     if (key === 'lbxAsig') { tx.textContent = it[0]; const sub = $('.lbx-it-sub', b); if (it[1]) sub.textContent = it[1]; else if (sub) sub.remove(); }
     else { tx.innerHTML = `<span class="lbx-chip" style="${chip(it[1])}">${it[0]}</span>`; }
     $$('svg', b).forEach(x => x.remove());
-    if (i === hi) { const s = $$('.lbx-it svg', E(FR[key]))[0]; if (s) b.append(s.cloneNode(true)); }
+    if (i === sel) { const s = $$('.lbx-it svg', E(FR[key]))[0]; if (s) b.append(s.cloneNode(true)); }
     tag(b, 'opt-' + i);
     list.append(b);
   });
@@ -433,7 +449,7 @@ function ficha(k, t, o = {}) {
   const byLbl = l => flds.find(f => { const lb = $('label', f); return lb && lb.firstChild && lb.firstChild.textContent.trim().startsWith(l); });
   const fT = byLbl('Título'); if (fT) { const i = $('input', fT); setVal(i, v.tit || ''); tag(i, 'f-titulo'); if (o.foc === 'tit') i.setAttribute('autofocus', ''); }
   const fD = byLbl('Descripción'); if (fD) { const a = $('textarea', fD); setVal(a, v.desc || ''); tag(fD, 'f-desc'); }
-  const fE = byLbl('Etapa'); if (fE) { const b = $('.lbx-trg', fE); b.setAttribute('style', chip(EST[t.est || 'pend'][1])); b.innerHTML = ''; b.append(E(`<span class="lbx-trg-tx"><span class="lbx-chip" style="${chip(EST[t.est || 'pend'][1])}">${EST[t.est || 'pend'][0]}</span></span>`)); b.removeAttribute('style'); b.append(chevron()); }
+  const fE = byLbl('Etapa'); if (fE) { const b = $('.lbx-trg', fE); b.setAttribute('style', chip(EST[t.est || 'pend'][1])); b.innerHTML = ''; b.append(E(`<span class="lbx-trg-tx"><span class="lbx-chip" style="${chip(EST[t.est || 'pend'][1])}">${EST[t.est || 'pend'][0]}</span></span>`)); b.removeAttribute('style'); b.append(chevron()); tag(fE, 'f-etapa'); }
   const fP = byLbl('Prioridad'); if (fP) { const b = $('.lbx-trg', fP); b.innerHTML = ''; b.append(E(`<span class="lbx-trg-tx"><span class="lbx-chip" style="${chip(PRIO[v.prio || 'Normal'][2])}">${v.prio || 'Normal'}</span></span>`)); b.append(chevron()); tag(fP, 'f-prio'); }
   const fR = byLbl('Relacionado con'); if (fR) { const s = $('select', fR); [...s.options].forEach(op => { if (op.textContent.trim() === (v.rel || 'Sin relación')) op.setAttribute('selected', ''); else op.removeAttribute('selected'); }); tag(fR.parentElement, 'f-origen'); }
   const fO = byLbl('Origen'); if (fO) { const i = $('input', fO); if (i) setVal(i, v.origen || ''); }
@@ -535,11 +551,12 @@ function ficha(k, t, o = {}) {
 /* ---------------- cierre y cerrados ---------------- */
 function cierre(o = {}) {
   const m = F('cierre');
-  txt(m, '.tb-cierre-sub', 'Revisión del tanque de agua');
+  txt(m, '.tb-cierre-sub', o.tit || 'Revisión del tanque de agua');
   const s = $('.tb-cierre-sel', m);
   if (o.motivo != null) { [...s.options].forEach((op, i) => { if (i === o.motivo) op.setAttribute('selected', ''); else op.removeAttribute('selected'); }); }
   tag(s, 'cierre-motivo');
   const ok = $('.tb-btn-primary', m); if (o.motivo) ok.removeAttribute('disabled'); tag(ok, 'cierre-ok');
+  tag($('.tb-btn-ghost', m), 'cierre-cancelar');
   return m;
 }
 function fillCerrados(wrap) {
@@ -606,7 +623,7 @@ function copiaModal(t) {
   return m;
 }
 function editarCelda(id, v) { const c = $('.tb-row-due', filaDe(id)); c.innerHTML = `<input type="date" class="tb-cell-inp" value="${v}">`; tag(c.firstChild, 'celda-due'); c.firstChild.focus(); }
-function menuDescarga() { const w = $('.texp-wrap'); const m = F('texp'); tag(m, 'texp-menu'); tag($$('.texp-item', m)[0], 'texp-excel'); $('.texp-btn').classList.add('on'); w.append(m); }
+function menuDescarga() { const w = $('.texp-wrap'); const m = F('texp'); tag(m, 'texp-menu'); tag($$('.texp-item', m)[0], 'texp-excel'); tag($$('.texp-item', m)[1], 'texp-csv'); $('.texp-btn').classList.add('on'); w.append(m); }
 const CAMPOS_EJ = ['Tipo de trabajo', 'Valor con IVA', 'Proveedor'];
 function opcionesEjemplo(s) { [...s.options].forEach(o => { if (/^(poliza|seguro|ValorX2)$/.test(o.textContent.trim())) o.remove(); }); CAMPOS_EJ.forEach(n => s.append(new Option(n))); }
 function elegir(s, texto) { [...s.options].forEach(o => { if (o.textContent.trim() === texto) o.setAttribute('selected', ''); else o.removeAttribute('selected'); }); }
@@ -629,6 +646,58 @@ function agrupar2Menu() {
   $$('.tagr-sel', m).forEach((s, i) => { opcionesEjemplo(s); elegir(s, i === 0 ? 'Tipo de trabajo' : 'Prioridad'); });
   tag(m, 'tagr-menu'); tag($$('.tagr-row', m)[1], 'tagr-nivel2'); tag($('.tagr-add', m), 'tagr-add');
   w.append(m);
+}
+/* Filtro de UNA condicion: el campo, sus operadores segun el tipo (los mismos de la app) y el editor de valor. */
+const OPS = {
+  num: ['es igual a', 'es distinto de', 'mayor que', 'mayor o igual', 'menor que', 'menor o igual', 'está vacío', 'no está vacío'],
+  fecha: ['es', 'antes de', 'después de', 'está vacío', 'no está vacío'],
+  sel: ['es', 'no es', 'está vacío', 'no está vacío'],
+  texto: ['contiene', 'no contiene', 'es', 'no es', 'está vacío', 'no está vacío']
+};
+function filtroUno(campo, tipo, op, valor, opciones) {
+  const w = $('.tb-menuwrap'); const p = F('filterpop');
+  const f = $('select.tb-frule-f', p); opcionesEjemplo(f); elegir(f, campo);
+  const o = $('select.tb-frule-op', p); o.innerHTML = '';
+  OPS[tipo].forEach(x => { const n = new Option(x); if (x === op) n.setAttribute('selected', ''); o.append(n); });
+  const v = $('.tb-frule-v', p);
+  if (tipo === 'num' || tipo === 'fecha') {
+    const i = E(`<input class="tb-frule-v" type="${tipo === 'num' ? 'number' : 'date'}" placeholder="Valor">`); setVal(i, valor || ''); v.replaceWith(i); tag(i, 'filtro-valor');
+  } else {
+    v.innerHTML = ''; (opciones || []).forEach((x, k) => { const n = new Option(x); if (x === valor || (!valor && k === 0)) n.setAttribute('selected', ''); v.append(n); }); tag(v, 'filtro-valor');
+  }
+  tag(o, 'filtro-op'); tag(f, 'filtro-campo');
+  $('.tb-filter-btn').classList.add('on');
+  w.append(p);
+  return p;
+}
+function buscar(texto) { const s = $('.tb-search'); if (s) { setVal(s, texto); tag(s, 'tb-buscar'); s.focus(); } }
+
+/* Vista previa del archivo Excel que genera "Descargar" (TablaExportador): titulo, copropiedad + fecha, criterios,
+   cabecera violeta de la marca, grupos en violeta suave con conteo y total, y las filas. Datos del manual. */
+function excelPrevio() {
+  const filas = { Urgente: ['0041', '0036'], Alta: ['0040', '0033'], Normal: ['0038', '0035', '0031'] };
+  const fmt = n => n == null ? '' : '$ ' + Math.round(n).toLocaleString('es-CO');
+  const fec = d => d ? d.split('-').reverse().join('/') : '';
+  const cols = ['Título', 'Código', 'Etapa', 'Asignado', 'Prioridad', 'Vence', 'Valor'];
+  let h = `<div class="xlp" data-id="excel-previo"><div class="xlp-bar"><span class="xlp-ico">X</span>Tareas - General - Conjunto de ejemplo - 2026-12-03.xlsx</div><table class="xlp-t"><colgroup><col class="xlp-rn">${cols.map(() => '<col>').join('')}</colgroup>`;
+  let r = 1;
+  const fila = (cells, cls) => `<tr class="${cls || ''}"><td class="xlp-n">${r++}</td>${cells}</tr>`;
+  const vac = n => '<td></td>'.repeat(n);
+  h += fila(`<td colspan="7" class="xlp-tit">Tareas - General</td>`);
+  h += fila(`<td colspan="7" class="xlp-sub">Conjunto de ejemplo · Generado el 3 de diciembre de 2026, 9:15 a. m.</td>`);
+  h += fila(`<td colspan="7" class="xlp-sub xlp-i">Agrupado por: Prioridad</td>`);
+  h += fila(`<td colspan="7" class="xlp-sub xlp-i">7 tareas</td>`);
+  h += fila(vac(7));
+  h += fila(cols.map((c, i) => `<td class="xlp-h${i === 6 ? ' xlp-r' : ''}">${c}</td>`).join(''), 'xlp-hr');
+  Object.keys(filas).forEach(p => {
+    const ts = filas[p].map(id => T0.find(t => t.id === id));
+    const tot = ts.reduce((s, t) => s + (t.valor || 0), 0);
+    h += fila(`<td colspan="6" class="xlp-g">${p} (${ts.length})</td><td class="xlp-g xlp-r">${fmt(tot)}</td>`, p === 'Urgente' ? 'xlp-g1' : '');
+    ts.forEach(t => { h += fila(`<td>${t.tit}</td><td>${t.n}</td><td>${EST[t.est][0]}</td><td>${t.resp || ''}</td><td>${t.prio}</td><td class="xlp-r">${fec(t.due)}</td><td class="xlp-r">${fmt(t.valor)}</td>`); });
+  });
+  h += '</table></div>';
+  const m = E(h); tag($('.xlp-g1', m), 'excel-grupo'); tag($('.xlp-hr', m), 'excel-cabecera');
+  return m;
 }
 /* editores de configuracion */
 function etapaModal() { const m = F('ecsEtapa'); tag($('.ecs-cierre', m) || $$('.ecs-fld', m)[4], 'etapa-cierre'); tag($$('button', m).find(b => /Gestionar colores y orden/.test(b.textContent)), 'etapa-gestionar'); tag($$('.ecs-fld', m).find(f => /Motivos de cierre/.test(f.textContent)), 'etapa-motivos'); return m; }
@@ -825,17 +894,25 @@ const SC = [
 },
 {
   id:'columnas', t:'Trabajar la tabla: agrupar, filtrar, ordenar, descargar y acciones', roles:['Administrador','Equipo de la administración'],
-  obj:'Agrupar en uno y dos niveles, filtrar con varias condiciones, ordenar, descargar la vista, editar en la celda, seleccionar varias, usar el clic derecho y ajustar columnas, etiquetas y prioridades.',
-  learn:['La flecha de cada encabezado abre el menú de la columna: editar, duplicar, insertar, ordenar, filtrar, agrupar, ocultar o eliminar.','Agrupar admite varios niveles; cada grupo muestra su conteo y el total de las columnas de valor.','Filtros combina condiciones con Y / O; Ordenar admite varios criterios; la descarga sale tal como se ve.','Clic derecho en una fila: abrir, copiar o eliminar. Las casillas permiten eliminar varias a la vez.','Etiquetas y prioridades se crean, colorean y ordenan desde “Editar campo” de su columna.'],
+  obj:'Agrupar en uno y dos niveles, filtrar con varias condiciones por número, fecha, lista o responsable, buscar, ordenar, descargar la vista a Excel o CSV, editar en la celda, seleccionar varias, usar el clic derecho y ajustar columnas, etiquetas y prioridades.',
+  learn:['La flecha de cada encabezado abre el menú de la columna: editar, duplicar, insertar, ordenar, filtrar, agrupar, ocultar o eliminar.','Agrupar admite varios niveles; cada grupo muestra su conteo y el total de las columnas de valor.','Filtros combina condiciones con Y / O; cada tipo de campo trae sus condiciones (mayor que, antes de, es...). Los filtros y la agrupación se recuerdan; la búsqueda no.','Ordenar admite varios criterios; la descarga a Excel o CSV sale tal como se ve, con criterios, grupos, totales y fechas reales.','Clic derecho en una fila: abrir, copiar o eliminar. Las casillas permiten eliminar varias a la vez.','Etiquetas y prioridades se crean, colorean y ordenan desde “Editar campo” de su columna.'],
   steps:[
     { t:'Menú de la columna', d:'<p>Clic en la flecha del encabezado <b>Tipo de trabajo</b>. El menú trae: <b>Editar campo</b>, <b>Duplicar campo</b>, <b>Insertar a la izquierda / derecha</b>, <b>Ordenar A -> Z / Z -> A</b>, <b>Filtrar por este campo</b>, <b>Agrupar por este campo</b>, <b>Ocultar el campo</b> y <b>Eliminar campo</b>.</p><div class="step-note">Los campos del sistema (Etapa, Prioridad, Valor...) no se eliminan.</div>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => { scrollFin(); const m = E(FR.ctx); tag($$('.ctx-it', m).find(b => /Agrupar/.test(b.textContent)), 'cm-agrupar'); abrirEn(m, '[data-id="chev-tipo"]', { right:true }); }, hl:'[data-id="cm-agrupar"]', tip:'<b>Agrupar por este campo</b>.' },
     { t:'Tabla agrupada', d:'<p>La tabla se muestra por grupos (Eléctrico, Plomería, Pintura, Aseo), cada uno con su conteo y el <b>total</b> de las columnas de valor. El botón <b>Agrupar</b> queda violeta.</p>', s:() => vista({ view:'tabla', agrupado:true, ...C_TODOS }), hl:'[data-id="grp-Eléctrico"]', tip:'Grupo <b>Eléctrico</b>: 2 tareas.' },
-    { t:'Menú “Columnas”', d:'<p><b>Columnas</b> lista todos los campos, con buscador. Con <b>▲▼</b> cambias el orden y con el <b>ojo</b> los muestras u ocultas. <b>Titulo</b> es <b>fija</b>; los campos propios llevan la marca <b>DIN</b>.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => { const w = $('.tcol-wrap'); const m = E(FR.tcol); const list = $('.tcol-list', m); const tpl = $$('.tcol-it', list).find(x => /tcol-dyn/.test(x.innerHTML)); $$('.tcol-it', list).filter(x => /tcol-dyn/.test(x.innerHTML)).forEach(x => x.remove()); ['Tipo de trabajo','Valor con IVA','Proveedor'].forEach(n => { const it = tpl.cloneNode(true); $('.tcol-name', it).innerHTML = `${n}<span class="tcol-dyn" title="Campo personalizado">din</span>`; list.append(it); }); tag(m, 'columnas-pop'); w.append(m); }, hl:'[data-id="columnas-pop"]', tip:'Orden y visibilidad de columnas.' },
+    { t:'Menú “Columnas”', d:'<p><b>Columnas</b> lista todos los campos, con buscador. Con <b>▲▼</b> cambias el orden y con el <b>ojo</b> los muestras u ocultas. <b>Título</b> es <b>fija</b>; los campos propios llevan la marca <b>DIN</b>.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => { const w = $('.tcol-wrap'); const m = E(FR.tcol); const list = $('.tcol-list', m); const tpl = $$('.tcol-it', list).find(x => /tcol-dyn/.test(x.innerHTML)); $$('.tcol-it', list).filter(x => /tcol-dyn/.test(x.innerHTML)).forEach(x => x.remove()); ['Tipo de trabajo','Valor con IVA','Proveedor'].forEach(n => { const it = tpl.cloneNode(true); $('.tcol-name', it).innerHTML = `${n}<span class="tcol-dyn" title="Campo personalizado">din</span>`; list.append(it); }); tag(m, 'columnas-pop'); w.append(m); }, hl:'[data-id="columnas-pop"]', tip:'Orden y visibilidad de columnas.' },
     { t:'Agrupa en dos niveles', d:'<p>En <b>Agrupar</b> ves los niveles activos. <b>+ Agregar agrupacion</b> suma otro: aquí <b>Tipo de trabajo</b> y, dentro, <b>Prioridad</b>. La × quita un nivel.</p>', s:() => vista({ view:'tabla', agrupado:true, ...C_TODOS }), post:agrupar2Menu, hl:'[data-id="tagr-nivel2"]', tip:'Segundo nivel: <b>Prioridad</b>.' },
     { t:'Tabla con dos niveles', d:'<p>Cada tipo de trabajo se abre en sus prioridades, con el conteo y el total del valor de cada subgrupo.</p>', s:() => vista({ view:'tabla', agrupado:true, agrupado2:true, ...C_TODOS }), hl:'[data-id="grp2-Eléctrico-Urgente"]', tip:'Eléctrico › Urgente: 2 tareas.' },
     { t:'Filtros con varias condiciones', d:'<p>En <b>Filtros</b>, <b>Agregar filtro</b> suma condiciones. Entre ellas eliges <b>Y</b> (se cumplen todas) u <b>O</b> (basta una). Aquí: Prioridad es <b>Urgente</b> Y Etapa es <b>Pendiente</b>. <b>Limpiar todo</b> las quita.</p>', s:() => vista({ view:'tabla', ...C_TODOS, quitar:['0040','0038','0036','0035','0033','0031'] }), post:filtros2, hl:'[data-id="filtro-logica"]', tip:'<b>Y</b> u <b>O</b> entre condiciones.' },
+    { t:'Condiciones según el tipo', d:'<p>Las condiciones cambian según el campo. En los de <b>número o dinero</b> (Valor y los campos Número, Moneda o Fórmula) hay: es igual a, es distinto de, <b>mayor que</b>, mayor o igual, menor que, menor o igual, está vacío y no está vacío.</p><p>Aquí: Valor <b>mayor que 1.000.000</b> deja 2 tareas.</p>', s:() => vista({ view:'tabla', ...C_TODOS, quitar:['0041','0038','0036','0035','0033'] }), post:() => filtroUno('Valor', 'num', 'mayor que', '1000000'), hl:'[data-id="filtro-op"]', tip:'Números: <b>mayor que</b>, menor que...' },
+    { t:'Filtra por fechas', d:'<p>En las <b>fechas</b> (Vence y los campos Fecha) las condiciones son: es, <b>antes de</b>, después de, está vacío y no está vacío. El valor se elige en el calendario.</p><p>Aquí: Vence <b>antes del 5 de diciembre</b>.</p>', s:() => vista({ view:'tabla', ...C_TODOS, quitar:['0040','0038','0035','0031'] }), post:() => filtroUno('Vence', 'fecha', 'antes de', '2026-12-05'), hl:'[data-id="filtro-valor"]', tip:'Fecha límite del filtro.' },
+    { t:'Filtra por responsable', d:'<p>En <b>Asignado</b> eliges a la persona de la lista. La condición cuenta <b>todos</b> los responsables de la tarea, no solo el primero.</p><p>Las listas (Etapa, Prioridad, Etiqueta y los campos Lista) funcionan igual: es, no es, está vacío y no está vacío. Los textos (Título, Descripción...) usan contiene, no contiene, es y no es.</p>', s:() => vista({ view:'tabla', ...C_TODOS, quitar:['0040','0038','0035','0033','0031'] }), post:() => filtroUno('Asignado', 'sel', 'es', 'Jorge Pérez', ['Elegir responsable...', 'Jorge Pérez', 'Laura Méndez']), hl:'[data-id="filtro-valor"]', tip:'Asignado es <b>Jorge Pérez</b>.' },
+    { t:'Filtra desde la columna', d:'<p>Otra forma: en la flecha del encabezado elige <b>Filtrar por este campo</b>. Se abre Filtros con una condición nueva para esa columna.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => { const m = E(FR.ctx); tag($$('.ctx-it', m).find(b => /Filtrar/.test(b.textContent)), 'cm-filtrar'); abrirEn(m, '[data-id="chev-prio"]'); }, hl:'[data-id="cm-filtrar"]', tip:'<b>Filtrar por este campo</b>.' },
+    { t:'Elige el valor', d:'<p>La condición llega lista con el campo (<b>Prioridad</b>) y el operador <b>es</b>; solo falta elegir el valor. Mientras no elijas uno, la condición no filtra nada.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => filtroUno('Prioridad', 'sel', 'es', '', ['Elegir prioridad...', 'Urgente', 'Alta', 'Normal', 'Baja']), hl:'[data-id="filtro-valor"]', tip:'Elige la prioridad.' },
+    { t:'Busca por título o número', d:'<p>El buscador junto a Filtros encuentra por <b>título</b> o por <b>número</b> (T-2026-0040) mientras escribes, y se suma a los filtros que tengas.</p><p>Los filtros y la agrupación se recuerdan para la próxima vez que abras el tablero; la búsqueda no.</p>', s:() => vista({ view:'tabla', ...C_TODOS, quitar:['0041','0038','0036','0035','0033','0031'] }), post:() => buscar('bomba'), hl:'[data-id="tb-buscar"]', tip:'Busca <b>bomba</b>.' },
     { t:'Ordenar', d:'<p><b>Ordenar</b> abre la lista de criterios: elige el campo (aquí <b>Vencimiento</b>) y el sentido con <b>A -> Z</b> / <b>Z -> A</b>. <b>Agregar orden</b> suma un criterio de desempate. También puedes usar “Ordenar A -> Z” del menú de la columna.</p><p>Los filtros y la agrupación se recuerdan para la próxima vez que abras el tablero; el orden no.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:ordenarMenu, hl:'[data-id="tord-dir"]', tip:'Sentido del orden.' },
     { t:'Descarga la vista', d:'<p>El botón de <b>descarga</b> (junto a Columnas) baja la tabla a <b>Excel (.xlsx)</b> o <b>CSV (.csv)</b> “tal como se ve”: con las columnas, filtros, orden y grupos que tengas.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:menuDescarga, hl:'[data-id="texp-excel"]', tip:'<b>Excel (.xlsx)</b>.' },
+    { t:'Así queda el Excel', d:'<p>El archivo trae arriba el nombre del tablero, la copropiedad, la fecha y los <b>criterios</b> de la vista (búsqueda, filtros, orden y agrupación) y cuántas tareas hay.</p><p>La cabecera va en el color de la marca. Si agrupaste, cada grupo es una fila con su <b>conteo</b> y el <b>total</b> de las columnas de valor; las fechas quedan como fechas, para ordenar y filtrar en Excel.</p>', s:() => { vista({ view:'tabla', agrupado:true, ...C_TODOS }); ov(excelPrevio()); }, hl:'[data-id="excel-grupo"]', tip:'Grupo <b>Urgente</b>: 2 tareas y su total.' },
+    { t:'O en CSV', d:'<p><b>CSV (.csv)</b> baja los mismos datos en texto plano, separado por punto y coma, para abrir en Excel o en otro sistema. Si la vista está agrupada, el grupo va como primera columna.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:menuDescarga, hl:'[data-id="texp-csv"]', tip:'<b>CSV (.csv)</b>.' },
     { t:'Edita en la celda', d:'<p>Clic en una celda la edita ahí mismo: un texto, la fecha, el valor, la etapa o el responsable. Enter o salir de la celda guarda; Esc cancela.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => editarCelda('0040', '2026-12-10'), hl:'[data-id="celda-due"]', tip:'Cambia la fecha de vencimiento.' },
     { t:'Selecciona varias', d:'<p>Las <b>casillas</b> de la izquierda marcan tareas. Arriba aparece la barra “2 seleccionadas” con <b>Eliminar</b> (pide confirmación) y <b>Deseleccionar</b>. La casilla del encabezado marca todas.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => selMulti(['0035','0031']), hl:'[data-id="selbar"]', tip:'Acciones sobre las marcadas.' },
     { t:'Clic derecho en una fila', d:'<p>El <b>clic derecho</b> sobre una tarea abre su menú: <b>Abrir la tarea</b>, <b>Copiar</b> y <b>Eliminar</b>.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => ctxEn('0033'), hl:'[data-id="ctx-copiar"]', tip:'Clic en <b>Copiar</b>.' },
@@ -866,14 +943,19 @@ const SC = [
 },
 {
   id:'cerrar', t:'Mover por etapas, cerrar, reabrir y configurar etapas', roles:['Equipo de la administración','Administrador'],
-  obj:'Avanzar una tarea arrastrando su tarjeta, cerrarla con un motivo y consultarla o reabrirla desde “Cerrados”.',
-  learn:['Las tarjetas se arrastran entre columnas para cambiar de etapa (también desde la columna Etapa de la tabla).','Al llevarla a una etapa de cierre (Completada o Cancelada) se pide el motivo; la tarea sale del tablero activo.','En “Cerrados” se consultan las tareas cerradas con su motivo, y “Reabrir” las devuelve al tablero.','Las etapas, su color y orden, las etapas de cierre y los motivos se configuran en “Editar campo” de la columna Etapa.'],
+  obj:'Avanzar una tarea por etapas y cerrarla con su motivo (arrastrando la tarjeta, desde la tabla o desde la ficha), y consultarla o reabrirla desde “Cerrados”.',
+  learn:['Las tarjetas se arrastran entre columnas para cambiar de etapa; en la tabla y en la ficha se cambia con el campo Etapa.','Llevarla a una etapa de cierre (Completada o Cancelada) por cualquier camino pide el motivo; sin motivo no se cierra, y Cancelar la deja donde estaba.','En “Cerrados” se consultan y buscan las tareas cerradas con su motivo; “Reabrir” las devuelve a Pendiente.','Las etapas, su color y orden, las etapas de cierre y los motivos se configuran en “Editar campo” de la columna Etapa.'],
   steps:[
     { t:'Arrastra la tarjeta', d:'<p>Desplaza el tablero a la derecha y arrastra <b>Revisión del tanque de agua</b> desde <b>En revision</b> hasta <b>Completada</b>. La columna destino se resalta.</p>', s:() => vista({ desde:'prog', drop:'comp', ghost:'0033' }), hl:'[data-id="col-comp"]', tip:'Suelta en <b>Completada</b>.' },
-    { t:'Elige el motivo de cierre', d:'<p><b>Completada</b> es una etapa de cierre, así que la app pide el <b>Motivo de cierre</b>. Cada motivo trae su clasificación: cierre correcto, via interna agotada o perdida.</p>', s:() => { vista({ desde:'prog', drop:'comp', ghost:'0033' }); ov(cierre({})); }, hl:'[data-id="cierre-motivo"]', tip:'Elige <b>Resuelta satisfactoriamente</b>.' },
-    { t:'Cerrar tarea', d:'<p>Con el motivo elegido, pulsa <b>Cerrar tarea</b>. Si cancelas, la tarea vuelve a su etapa.</p>', s:() => { vista({ desde:'prog', drop:'comp', ghost:'0033' }); ov(cierre({ motivo:1 })); }, hl:'[data-id="cierre-ok"]', tip:'Clic en <b>Cerrar tarea</b>.' },
+    { t:'Elige el motivo de cierre', d:'<p><b>Completada</b> es una etapa de cierre, así que la app pide el <b>Motivo de cierre</b>. Los motivos de fábrica son: <b>Resuelta satisfactoriamente</b> y <b>Completada con observaciones</b> (cierre correcto), <b>Via interna agotada</b> (vía interna agotada) y <b>Descartada / no aplica</b> (perdida). Se pueden cambiar en la configuración de la etapa.</p>', s:() => { vista({ desde:'prog', drop:'comp', ghost:'0033' }); ov(cierre({})); }, hl:'[data-id="cierre-motivo"]', tip:'Elige <b>Resuelta satisfactoriamente</b>.' },
+    { t:'Si cancelas', d:'<p><b>Cancelar</b> deja la tarea donde estaba: no se cierra ni cambia de etapa. <b>Cerrar tarea</b> queda bloqueado hasta que eliges un motivo.</p>', s:() => { vista({ desde:'prog', drop:'comp', ghost:'0033' }); ov(cierre({})); }, hl:'[data-id="cierre-cancelar"]', tip:'<b>Cancelar</b>: la tarea no se mueve.' },
+    { t:'Cerrar tarea', d:'<p>Con el motivo elegido, pulsa <b>Cerrar tarea</b>. Queda en su historial: “Cerrada (Completada) - motivo: ...”.</p><p>Cerrar como <b>Completada</b> la deja al 100 % con fecha de completada; como <b>Cancelada</b> no se da por terminada.</p>', s:() => { vista({ desde:'prog', drop:'comp', ghost:'0033' }); ov(cierre({ motivo:1 })); }, hl:'[data-id="cierre-ok"]', tip:'Clic en <b>Cerrar tarea</b>.' },
     { t:'Sale del tablero activo', d:'<p>La tarea desaparece de <b>Activos</b>. Abre la pestaña <b>Cerrados</b> para verla.</p>', s:() => vista({ quitar:['0033'] }), hl:'[data-id="tab-cerrados"]', tip:'Clic en <b>Cerrados</b>.' },
-    { t:'Consulta y reabre', d:'<p><b>Cerrados</b> es una tabla de consulta: número, tarea, prioridad, <b>estado final</b>, <b>motivo de cierre</b> y fecha. Clic en una fila abre la ficha.</p><p><b>Reabrir</b> devuelve la tarea al tablero activo.</p>', s:() => vista({ cerrados:true }), hl:'[data-id="reabrir-0"]', tip:'<b>Reabrir</b>: vuelve al tablero activo.' },
+    { t:'También desde la tabla', d:'<p>En la vista <b>Tabla</b>, la columna <b>Etapa</b> abre la lista de etapas. Al elegir <b>Completada</b> o <b>Cancelada</b> pasa lo mismo: se pide el motivo antes de cerrar.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => abrirEn(lbxPop('lbxEtapa', Object.keys(EST).map(k => [EST[k][0], EST[k][1]]), 4, 0), '[data-id="est-0040"]'), hl:'[data-id="opt-4"]', tip:'Elige <b>Completada</b>.' },
+    { t:'Pide el mismo motivo', d:'<p>Aparece la misma ventana <b>Cerrar tarea</b> con el nombre de la tarea y la lista de motivos.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(cierre({ tit:'Revisar bomba de agua del tanque' })); }, hl:'[data-id="cierre-motivo"]', tip:'Elige el motivo.' },
+    { t:'O desde la ficha', d:'<p>En la ficha de la tarea, el campo <b>Etapa</b> hace lo mismo. Si cambiaste algo en la ficha (por ejemplo la descripción), la app lo <b>guarda primero</b> y luego pide el motivo, así no se pierde nada.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(ficha('detalle', T0[1], {})); }, hl:'[data-id="f-etapa"]', tip:'Etapa › <b>Completada</b>.' },
+    { t:'Consulta los cerrados', d:'<p><b>Cerrados</b> es una tabla de consulta: número, tarea, prioridad, <b>estado final</b>, <b>motivo de cierre</b> y fecha. Clic en una fila abre la ficha. El buscador de arriba encuentra por título o número.</p>', s:() => vista({ cerrados:true }), hl:'[data-id="cerr-buscar"]', tip:'Busca entre las cerradas.' },
+    { t:'Reabre', d:'<p><b>Reabrir</b> devuelve la tarea a la primera etapa activa (<b>Pendiente</b>) y borra el motivo y la fecha de cierre. Si se había completado, su avance vuelve a 0 % (o al promedio de sus subtareas, si las tiene).</p>', s:() => vista({ cerrados:true }), hl:'[data-id="reabrir-0"]', tip:'<b>Reabrir</b>: vuelve al tablero activo.' },
     { t:'Configura las etapas', d:'<p>Las etapas se configuran en la flecha de la columna <b>Etapa</b> › <b>Editar campo</b>. Ahí está la lista de etapas (se pueden <b>añadir</b>; las existentes no se quitan porque pueden estar en uso) y <b>Gestionar colores y orden</b>.</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(etapaModal()); }, hl:'[data-id="etapa-gestionar"]', tip:'<b>Gestionar colores y orden</b>.' },
     { t:'Colores y orden de las etapas', d:'<p>En <b>Etapas (columnas)</b>: clic en el nombre para renombrar, en el color para cambiarlo y las flechas para reordenar. Cada etapa dice cuántas tarjetas tiene. Las etapas son las columnas del tablero.</p>', s:() => vista({ view:'tabla', ...C_TODOS }), post:() => abrirEn(gestorEtapas(), '[data-id="chev-est"]'), hl:'[data-id="gestor-etapas"]', tip:'Renombrar, color y orden.' },
     { t:'Etapas de cierre y motivos', d:'<p>En el mismo <b>Editar campo</b> de Etapa, <b>Estado de cierre</b> marca cuál o cuáles etapas cierran la tarea (al llegar ahí se pide el motivo). Más abajo, <b>Motivos de cierre</b>: cada motivo con su clasificación (cierre correcto, via interna agotada o perdida).</p>', s:() => { vista({ view:'tabla', ...C_TODOS }); ov(etapaModal()); }, post:() => { const e = $('[data-id="etapa-motivos"]'); if (e) e.scrollIntoView({ block:'center' }); }, hl:'[data-id="etapa-motivos"]', tip:'Motivos de cierre.' }

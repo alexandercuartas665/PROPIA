@@ -262,6 +262,22 @@ FR['cerrWrap'] = c
 # calendario: eventos de la demo -> neutros (el manual pone los suyos)
 FR['calWrap'] = re.sub(r'(<button class="tcal-ev "[^>]*title=")[^"]*("[^>]*>)[^<]*', r'\1Tarea\2Tarea', FR['calWrap'])
 
+# Textos que la app corrigio despues de las capturas (tildes, 2026-12-03; verificados en la app). Se aplican a
+# todos los fragmentos para no recapturar estados que solo cambiaron de texto.
+TEXTOS = [
+    ('>TITULO<', '>TÍTULO<'), ('>DESCRIPCION<', '>DESCRIPCIÓN<'), ('>CODIGO<', '>CÓDIGO<'),
+    ('"TITULO"', '"TÍTULO"'), ('"DESCRIPCION"', '"DESCRIPCIÓN"'), ('"CODIGO"', '"CÓDIGO"'),
+    ('>Titulo<', '>Título<'), ('>Descripcion<', '>Descripción<'), ('>Codigo<', '>Código<'),
+    ('>esta vacio<', '>está vacío<'), ('>no esta vacio<', '>no está vacío<'), ('>despues de<', '>después de<'),
+    ('Sin agrupacion aplicada.', 'Sin agrupación aplicada.'), ('Agregar agrupacion', 'Agregar agrupación'),
+    ('Agrega una condicion', 'Agrega una condición'), ('Quitar condicion', 'Quitar condición'),
+    ('Anade un comentario', 'Añade un comentario'), ('Elegir opcion...', 'Elegir opción...'),
+    ('placeholder="Descripcion"', 'placeholder="Descripción"'),
+    ('Conjunto Altos del Bosque', 'Conjunto de ejemplo'),   # privacidad: nombre de la copropiedad demo
+]
+for k in FR:
+    for a, b in TEXTOS:
+        FR[k] = FR[k].replace(a, b)
 
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'capt', 'FR.json')
 io.open(out, 'w', encoding='utf-8').write(json.dumps(FR, ensure_ascii=False))

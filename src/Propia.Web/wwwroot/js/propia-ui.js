@@ -1298,7 +1298,9 @@ window.propiaUI.explorerSplits = function (rootSelector, storageKey) {
             var a = document.activeElement;
             if (a && a !== document.body && wrap && !wrap.contains(a)) return false;
             if (!el) return true;
-            el.focus();
+            // preventScroll: el buscador de una lista flotante (position:fixed) recien abierta aun no esta en su sitio;
+            // sin esto el navegador desplazaba la pagina para "mostrarlo" y la tabla saltaba (Etapa en filas bajas).
+            el.focus({ preventScroll: true });
             if (alFinal) { var n = (el.value || '').length; try { el.setSelectionRange(n, n); } catch (x) { } }
             return true;
         } catch (e) { return true; }

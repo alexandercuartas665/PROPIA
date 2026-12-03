@@ -1007,6 +1007,9 @@ public partial class TareasService
             t.CerradaAt = null;
             t.MotivoCierreId = null;
             t.MotivoCancelacion = null;
+            // El 100 % lo puso el cierre como Completada: al volver a trabajo abierto ya no aplica. Con subtareas
+            // se recalcula desde ellas (misma regla que el padre); sin subtareas vuelve a 0.
+            if (t.FechaCompletada is not null) t.Progreso = await ProgresoDesdeSubtareasAsync(t.Id, ct) ?? 0;
             t.FechaCompletada = null;
         }
 

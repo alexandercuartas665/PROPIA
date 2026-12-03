@@ -369,6 +369,49 @@ public class TareasFlowTests : IAsyncLifetime
         await CleanTenant(tenantId);
     }
 
+    /// <summary>
+    /// Reabrir una tarea cerrada como Completada no puede dejarla en 100 %: el cierre puso ese 100 % y la tarea
+    /// vuelve a trabajo abierto. Sin subtareas queda en 0; con subtareas, el promedio de ellas.
+    /// </summary>
+    [Fact]
+    public async Task Reabrir_tarea_completada_recalcula_el_progreso()
+    {
+        var tenantId = await SeedTenantAsync("Tareas Reabrir");
+        var (svc, db, _) = Build(tenantId);
+
+        var estados = await svc.ListarEstadosAsync(CancellationToken.None);
+        var completada = estados.First(e => e.EsTerminal && e.Nombre == "Completada");
+        var pendiente = estados.First(e => !e.EsTerminal && e.Nombre == "Pendiente");
+        var motivoId = await CrearMotivoTareasAsync(db);
+
+        // Sin subtareas: cerrar -> 100; reabrir -> 0 y sin rastro del cierre.
+        var t = await svc.CrearTareaAsync(new CrearTareaRequest(
+            "Tarea simple", null, PrioridadTarea.Normal, null, null, null, null, null, null), CancellationToken.None);
+        await svc.CambiarEstadoAsync(t.Id, new CambiarEstadoRequest(completada.Id, null, motivoId), CancellationToken.None);
+        Assert.Equal(100, (await db.Tareas.AsNoTracking().FirstAsync(x => x.Id == t.Id)).Progreso);
+        await svc.CambiarEstadoAsync(t.Id, new CambiarEstadoRequest(pendiente.Id, null), CancellationToken.None);
+        var reab = await db.Tareas.AsNoTracking().FirstAsync(x => x.Id == t.Id);
+        Assert.False(reab.Cerrada);
+        Assert.Null(reab.FechaCompletada);
+        Assert.Null(reab.MotivoCierreId);
+        Assert.Equal(0, reab.Progreso);
+
+        // Con subtareas: una completada (cuenta 100) y otra en 40 -> al reabrir el padre queda en 70.
+        var padre = await svc.CrearTareaAsync(new CrearTareaRequest(
+            "Tarea padre", null, PrioridadTarea.Normal, null, null, null, null, null, null), CancellationToken.None);
+        var h1 = await svc.CrearTareaAsync(new CrearTareaRequest(
+            "Hija 1", null, PrioridadTarea.Normal, null, null, null, null, padre.Id, null), CancellationToken.None);
+        var h2 = await svc.CrearTareaAsync(new CrearTareaRequest(
+            "Hija 2", null, PrioridadTarea.Normal, null, null, null, null, padre.Id, null), CancellationToken.None);
+        await svc.CambiarEstadoAsync(h1.Id, new CambiarEstadoRequest(completada.Id, null, motivoId), CancellationToken.None);
+        await svc.ActualizarProgresoAsync(h2.Id, 40, CancellationToken.None);
+        await svc.CambiarEstadoAsync(padre.Id, new CambiarEstadoRequest(completada.Id, null, motivoId), CancellationToken.None);
+        await svc.CambiarEstadoAsync(padre.Id, new CambiarEstadoRequest(pendiente.Id, null), CancellationToken.None);
+        Assert.Equal(70, (await db.Tareas.AsNoTracking().FirstAsync(x => x.Id == padre.Id)).Progreso);
+
+        await CleanTenant(tenantId);
+    }
+
     // ===================== Bulk actions (Fase 2) =====================
 
     /// <summary>
