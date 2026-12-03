@@ -14,7 +14,8 @@
    fila de alta ya tratan .lbx-pop como panel propio del disparador (Tab final, flechas, guardado al salir). *@
 @inject IJSRuntime Js
 
-<span class="lbx-wrap sora-wrap" @ref="_wrap">
+@* Abierto, su Esc (cerrar la caja) no sube a la fila de alta, que escucha Esc para cancelar (como ListaBuscable). *@
+<span class="lbx-wrap sora-wrap" @ref="_wrap" @onkeydown:stopPropagation="_open">
     <button type="button" id="@_trgId" class="lbx-trg tb-nf-inp sora-trg @(_open ? "lbx-trg--open" : "")" @ref="_trg"
             @onclick="AlClic" @onfocus="AlEnfocar" @onkeydown="TrgKeyAsync" title="Relacionar la tarea con un inmueble, zona o equipo"
             aria-haspopup="dialog" aria-expanded="@(_open ? "true" : "false")">

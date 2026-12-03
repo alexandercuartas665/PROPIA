@@ -5124,7 +5124,13 @@ else
             if (string.IsNullOrWhiteSpace(NuevaFilaDe(estadoId).Titulo)) return;
             await CerrarAltaTblAsync(guardar: true, focoCta: true);
         }
-        else if (e.Key == "Escape") { _nuevaFilas[estadoId] = new NuevaFilaDraft { EstadoId = estadoId }; _altaTblOpen = false; }
+    }
+    // Esc en la fila de alta (lo recibe la fila entera, ver NuevaFilaFlat): descarta lo escrito y la cierra.
+    private void AltaFilaEsc(KeyboardEventArgs e, Guid estadoId)
+    {
+        if (e.Key != "Escape" || !_altaTblOpen) return;
+        _nuevaFilas[estadoId] = new NuevaFilaDraft { EstadoId = estadoId };
+        _altaTblOpen = false;
     }
     // Tab desde el ULTIMO campo de la fila de alta (lo detecta propiaUI.altaAutoSave): guarda si hay titulo, cierra
     // la fila y pasa el foco a "Agregar tarea" en vez de dejarlo caer en el menu u otro control de la pagina.
@@ -5243,7 +5249,9 @@ else
         var nf = NuevaFilaDe(estadoId);
         @* .tb-newrow--alta: clase propia para que altaAutoSave observe SOLO esta fila de alta real.
            La base .tb-newrow la comparten la fila CTA (tb-cta-row) y la de subtarea (tb-subadd-row). *@
-        <div class="tb-newrow tb-newrow--alta" data-tbu="@_uid" @key="nf">
+        @* Esc cancela la fila desde CUALQUIER campo (Alex 2026-12-03: antes solo desde los de texto; en una lista
+           cerrada no hacia nada). Las cajas abiertas (ListaBuscable, Origen, Directorio) cortan su propio Esc. *@
+        <div class="tb-newrow tb-newrow--alta" data-tbu="@_uid" @key="nf" @onkeydown="@(e => AltaFilaEsc(e, estadoId))">
             <div class="tb-row-selc"></div>
             <div class="tb-row-exp">
                 <button type="button" class="tb-exp-fijo" tabindex="-1" title="Crear y abrir la tarea" @onclick="() => CrearDesdeNuevaFilaYAbrir(estadoId)">
