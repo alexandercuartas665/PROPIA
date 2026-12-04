@@ -954,7 +954,7 @@ else
                 <div class="tbc-detail">
                 @* ----- Columna 1: titulo, descripcion, origen, color, checklist ----- *@
                 <div class="tbc-col">
-                    <div class="tbc-fld"><label>Título *</label><input @bind="d.Titulo" placeholder="Ej. Cambio de luminarias piso 3" /></div>
+                    <div class="tbc-fld"><label>Título *</label><input @bind="d.Titulo" data-tbu="@_uid" data-card-tit placeholder="Ej. Cambio de luminarias piso 3" /></div>
                     <div class="tbc-fld"><label>Descripción</label><textarea data-dictado data-dictado-contexto="Descripcion de una tarea de la administracion de la copropiedad" rows="3" @bind="d.Descripcion" placeholder="Detalle de la tarea..."></textarea></div>
 
                     <div class="tbc-row2">
@@ -2230,6 +2230,7 @@ else
                 {
                     await AbrirCardDraft(t, null);
                     _tareaVaciaId = filaVacia ? t.Id : null;
+                    if (string.IsNullOrWhiteSpace(sf.Titulo)) TituloEnBlancoEnFicha(t.Id);
                 }
             }
             catch { }
@@ -3553,6 +3554,11 @@ else
         {
             _focoCtaPend = false;
             try { await Js.InvokeVoidAsync("propiaUI.focusBySelector", $".row-add--sm[data-tbu='{_uid}']"); } catch { }
+        }
+        if (_focoTituloCardPend && _cardDraft is not null)
+        {
+            _focoTituloCardPend = false;
+            try { await Js.InvokeVoidAsync("propiaUI.focusBySelector", $"[data-tbu='{_uid}'][data-card-tit]"); } catch { }
         }
         if (_focoSubfilaPend is Guid sfp)
         {
@@ -5252,6 +5258,7 @@ else
             {
                 await AbrirCardDraft(t, null);
                 _tareaVaciaId = filaVacia ? t.Id : null;
+                if (string.IsNullOrWhiteSpace(d.Titulo)) TituloEnBlancoEnFicha(t.Id);
             }
         }
         catch { }
@@ -7090,6 +7097,16 @@ else
     private const string TituloTareaVacia = "Nueva tarea";
     private const string TituloSubtareaVacia = "Nueva subtarea";
     private Guid? _tareaVaciaId;
+    // Expandir sin titulo (Alex 2026-12-04): el titulo provisional solo vive en el servidor (la API exige titulo);
+    // en la ficha el campo Titulo nace en blanco y con el foco, para escribir sin borrar nada.
+    private bool _focoTituloCardPend;
+    private void TituloEnBlancoEnFicha(Guid tareaId)
+    {
+        if (_cardDraft is null || _cardDraft.Id != tareaId) return;
+        if (_cardDraft.Titulo != TituloTareaVacia && _cardDraft.Titulo != TituloSubtareaVacia) return;
+        _cardDraft.Titulo = string.Empty;
+        _focoTituloCardPend = true;
+    }
     private static bool FilaAltaVacia(NuevaFilaDraft d) =>
         string.IsNullOrWhiteSpace(d.Titulo) && string.IsNullOrWhiteSpace(d.Descripcion) && d.FechaVencimiento is null
         && d.Valor is null && d.Asignados.Count == 0 && d.Etiquetas.Count == 0 && d.OrigenTipo is null
