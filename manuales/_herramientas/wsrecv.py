@@ -1,7 +1,8 @@
 # Receptor WebSocket minimo (stdlib): cada mensaje de texto "nombre\n<contenido>" se guarda en capt/<nombre>.
 import socket, threading, base64, hashlib, os, struct, sys
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'capt')
+# Carpeta destino: capt/ (Tareas) o la que se pase como argumento (ej. capt-contratos).
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), sys.argv[1] if len(sys.argv) > 1 else 'capt')
 os.makedirs(OUT, exist_ok=True)
 GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 

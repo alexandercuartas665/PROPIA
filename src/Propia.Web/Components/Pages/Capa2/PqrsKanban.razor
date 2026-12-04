@@ -1292,10 +1292,10 @@
         "PROM" => "Promedio del grupo",
         "MIN" => "Minimo del grupo",
         "MAX" => "Maximo del grupo",
-        "CONT" => "Conteo (no vacios)",
+        "CONT" => "Conteo (no vac\u00edos)",
         _ => "Suma del grupo"
     };
-    // Texto por columna SOLO para "Contar (no vacios)" en grupos. Dedicado al agregado (no lo usa el filtro):
+    // Texto por columna SOLO para "Contar (no vac\u00edos)" en grupos. Dedicado al agregado (no lo usa el filtro):
     // cubre "asunto" y "vence", que ValorTexto no mapea por clave de columna. "vence" siempre tiene dato.
     private string TextoAggP(PqrsdBandejaItemDto it, string colKey) => colKey switch
     {
@@ -1809,10 +1809,10 @@
         var k = FiltroKind(campo);
         return k switch
         {
-            "num" => new[] { ("=", "es igual a"), ("!=", "es distinto de"), (">", "mayor que"), (">=", "mayor o igual"), ("<", "menor que"), ("<=", "menor o igual"), ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") },
-            "fecha" => new[] { ("es", "es"), ("antes", "antes de"), ("despues", "despues de"), ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") },
-            "texto" => new[] { ("contiene", "contiene"), ("no_contiene", "no contiene"), ("es", "es"), ("no_es", "no es"), ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") },
-            _ => new[] { ("es", "es"), ("no_es", "no es"), ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") }
+            "num" => new[] { ("=", "es igual a"), ("!=", "es distinto de"), (">", "mayor que"), (">=", "mayor o igual"), ("<", "menor que"), ("<=", "menor o igual"), ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") },
+            "fecha" => new[] { ("es", "es"), ("antes", "antes de"), ("despues", "despu\u00e9s de"), ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") },
+            "texto" => new[] { ("contiene", "contiene"), ("no_contiene", "no contiene"), ("es", "es"), ("no_es", "no es"), ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") },
+            _ => new[] { ("es", "es"), ("no_es", "no es"), ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") }
         };
     }
     private static Guid GuidDe(string k) => Guid.TryParse(k, out var g) ? g : Guid.Empty;

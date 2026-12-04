@@ -78,42 +78,7 @@ public class ServiciosController : ControllerBase
     public async Task<IActionResult> EliminarAdjuntoServicio(Guid adjuntoId, CancellationToken ct)
         => await _svc.EliminarAdjuntoServicioAsync(adjuntoId, ct) ? NoContent() : NotFound();
 
-    // ----- Adjuntos de contrato (la carga de contratos) -----
-
-    [HttpGet("contratos/{contratoId:guid}/adjuntos")]
-    public async Task<IActionResult> ListarAdjuntosContrato(Guid contratoId, CancellationToken ct)
-        => Ok(await _svc.ListarAdjuntosContratoAsync(contratoId, ct));
-
-    [HttpPost("contratos/{contratoId:guid}/adjuntos")]
-    public async Task<IActionResult> SubirAdjuntoContrato(Guid contratoId, [FromBody] SubirAdjuntoRequest req,
-        [FromServices] Propia.Application.Documentos.IContratoExpedienteDocumentos expedientes, CancellationToken ct)
-    {
-        try
-        {
-            var dto = await _svc.SubirAdjuntoContratoAsync(contratoId, req, UsuarioId(), ct);
-            // El adjunto tambien queda en el expediente del contrato (best-effort: el adjunto ya quedo guardado).
-            try { await expedientes.SincronizarAsync(contratoId, ct); } catch { }
-            return Created("", dto);
-        }
-        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
-    }
-
-    [HttpDelete("contratos/adjuntos/{adjuntoId:guid}")]
-    public async Task<IActionResult> EliminarAdjuntoContrato(Guid adjuntoId, CancellationToken ct)
-        => await _svc.EliminarAdjuntoContratoAsync(adjuntoId, ct) ? NoContent() : NotFound();
-
-    // ----- Hilo de actividad (chat) por-contrato (espejo del de polizas) -----
-
-    [HttpGet("contratos/{contratoId:guid}/comentarios")]
-    public async Task<IActionResult> ListarComentariosContrato(Guid contratoId, CancellationToken ct)
-        => Ok(await _svc.ListarComentariosContratoAsync(contratoId, ct));
-
-    [HttpPost("contratos/{contratoId:guid}/comentarios")]
-    public async Task<IActionResult> AgregarComentarioContrato(Guid contratoId, [FromBody] AgregarComentarioContratoRequest req, CancellationToken ct)
-    {
-        try { return Created("", await _svc.AgregarComentarioContratoAsync(contratoId, req, ct)); }
-        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
-    }
+    // Adjuntos y chat de CONTRATO: viven en ContratoActividadController (mismas rutas, permisos de Contratos).
 
     // ----- Asociar contratos a un servicio -----
 

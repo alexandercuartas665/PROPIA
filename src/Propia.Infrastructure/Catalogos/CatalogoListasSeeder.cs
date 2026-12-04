@@ -63,14 +63,15 @@ public static class CatalogoListasSeeder
                 .ToList()));
 
         // Contratos (Ola 4): tipocontrato y categoria ya eran editables por tenant (patron Unidades);
-        // la clave ES el texto de la semilla (etiquetas de los enums TipoContrato / CategoriaContrato).
+        // la clave ES el texto de la semilla SIN tildes (estable: asi la sembraron las bases existentes;
+        // la migracion TildesListasContratos (2026-12-04) solo corrigio el label).
         reg.Add(("contrato.tipocontrato",
             ContratoCamposSistema.TiposContratoSemilla
-                .Select((s, i) => new SemillaOpcion(s, s, i))
+                .Select((s, i) => new SemillaOpcion(SinTildes(s), s, i))
                 .ToList()));
         reg.Add(("contrato.categoria",
             ContratoCamposSistema.CategoriasSemilla
-                .Select((s, i) => new SemillaOpcion(s, s, i))
+                .Select((s, i) => new SemillaOpcion(SinTildes(s), s, i))
                 .ToList()));
 
         // Contratos · Forma de pago (metodo): lista libre nueva (antes "Forma de pago" era el N de cuotas).
@@ -82,7 +83,7 @@ public static class CatalogoListasSeeder
             new("PSE", "PSE", 2),
             new("Cheque", "Cheque", 3),
             new("Tarjeta", "Tarjeta", 4),
-            new("Debito automatico", "Debito automatico", 5),
+            new("Debito automatico", "D\u00e9bito autom\u00e1tico", 5),
             new("Otro", "Otro", 6),
         }));
 
@@ -94,13 +95,13 @@ public static class CatalogoListasSeeder
             new("Aseo", "Aseo", 0),
             new("Seguridad", "Seguridad", 1),
             new("Mantenimiento", "Mantenimiento", 2),
-            new("Jardineria", "Jardineria", 3),
+            new("Jardineria", "Jardiner\u00eda", 3),
             new("Mantenimiento piscina", "Mantenimiento piscina", 4),
             new("Ascensores", "Ascensores", 5),
             new("Plagas", "Plagas", 6),
             new("Seguro PH", "Seguro PH", 7),
             new("Internet / WiFi", "Internet / WiFi", 8),
-            new("Energia", "Energia", 9),
+            new("Energia", "Energ\u00eda", 9),
             new("Agua", "Agua", 10),
             new("Gas", "Gas", 11),
             new("Otros", "Otros", 12),
@@ -366,6 +367,14 @@ public static class CatalogoListasSeeder
     }
 
     // Nombre de fabrica de un tipo PQRSD (paridad con PqrsdService.TipoNombreBase).
+    /// <summary>Texto sin tildes (para la CLAVE estable de las listas libres cuyo label ahora lleva tilde).</summary>
+    private static string SinTildes(string s)
+    {
+        var d = s.Normalize(System.Text.NormalizationForm.FormD);
+        return new string(d.Where(ch => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch)
+            != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray()).Normalize(System.Text.NormalizationForm.FormC);
+    }
+
     private static string TipoNombrePqrsd(Propia.Domain.Enums.TipoPqrsd t) => t switch
     {
         Propia.Domain.Enums.TipoPqrsd.Peticion => "Petición",

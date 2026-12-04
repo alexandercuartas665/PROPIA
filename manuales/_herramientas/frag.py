@@ -1,7 +1,8 @@
 # Extrae fragmentos (outerHTML) de las capturas por clase, con un recorrido de etiquetas balanceado.
 import io, os, re, sys, json
 
-CAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'capt')
+# Carpeta de capturas: capt/ (Tareas) o la de la variable MANUAL_CAPT (ej. capt-contratos).
+CAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.environ.get('MANUAL_CAPT', 'capt'))
 VOID = {'area','base','br','col','embed','hr','img','input','link','meta','source','track','wbr','path','circle','rect','line','polyline','polygon','ellipse'}
 
 def load(name):

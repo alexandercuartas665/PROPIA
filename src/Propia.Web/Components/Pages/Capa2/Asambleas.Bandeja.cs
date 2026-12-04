@@ -467,7 +467,7 @@ public partial class Asambleas
         "PROM" => "Promedio del grupo",
         "MIN" => "Minimo del grupo",
         "MAX" => "Maximo del grupo",
-        "CONT" => "Conteo (no vacios) del grupo",
+        "CONT" => "Conteo (no vac\u00edos) del grupo",
         _ => "Suma del grupo"
     };
     private (bool Hay, string Texto, string Tag) AggCelda(IReadOnlyList<SesionListaDto> miembros, string key)

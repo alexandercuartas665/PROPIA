@@ -69,6 +69,7 @@ public partial class MiCopropiedadService
     public async Task<IReadOnlyList<ContratoServicioDto>> ListContratosAsync(CancellationToken ct)
     {
         await AsegurarEtapasBaseAsync(ct);
+        await AnclarContratosSinEtapaAsync(ct);
         var contratos = await _db.ContratosServicio
             .AsNoTracking()
             .Include(x => x.Adjuntos)
@@ -93,9 +94,12 @@ public partial class MiCopropiedadService
                 var cd = (IReadOnlyDictionary<Guid, string?>)lista.ToDictionary(v => v.CampoId, v => v.Valor);
                 var sistema = (IReadOnlyDictionary<string, decimal?>)new Dictionary<string, decimal?>(StringComparer.Ordinal)
                 {
-                    ["inicio"] = c.FechaInicio.DayNumber, ["fin"] = c.FechaFin?.DayNumber,
-                    ["valortotal"] = c.ValorTotal, ["valor"] = c.ValorMensual,
-                    ["cuotas"] = c.FormaPagoCuotas, ["dias"] = c.DiasAnticipacionAlerta,
+                    ["inicio"] = c.FechaInicio.DayNumber,
+                    ["fin"] = c.FechaFin?.DayNumber,
+                    ["valortotal"] = c.ValorTotal,
+                    ["valor"] = c.ValorMensual,
+                    ["cuotas"] = c.FormaPagoCuotas,
+                    ["dias"] = c.DiasAnticipacionAlerta,
                 };
                 foreach (var fd in formulaDefsContrato)
                 {
@@ -116,7 +120,84 @@ public partial class MiCopropiedadService
             : c.AsociadoTipo == TipoActivoMantenimiento.ZonaComun ? zonaNombres.GetValueOrDefault(id)
             : null;
 
-        return contratos.Select(c => ToContratoDto(c, porContrato.GetValueOrDefault(c.Id), AsocNombre(c))).ToList();
+        // Contratista vivo (spec 2.3 secc. 5): si el contrato esta amarrado a un tercero del Directorio, nombre,
+        // NIT y contacto se leen de ahi (el snapshot solo queda para los contratos viejos cargados a mano).
+        var vivos = await TercerosVivosAsync(
+            contratos.Where(c => c.ProveedorPersonaId.HasValue).Select(c => c.ProveedorPersonaId!.Value),
+            contratos.Where(c => c.ProveedorEmpresaId.HasValue).Select(c => c.ProveedorEmpresaId!.Value), ct);
+
+        return contratos.Select(c => ToContratoDto(c, porContrato.GetValueOrDefault(c.Id), AsocNombre(c),
+            vivos.GetValueOrDefault(c.ProveedorEmpresaId ?? c.ProveedorPersonaId ?? Guid.Empty))).ToList();
+    }
+
+    // ---- Contratista vivo: datos del tercero del Directorio (solo si esta vinculado a ESTA copropiedad) ----
+    private sealed record TerceroVivo(string Nombre, string? Documento, string? Telefono, string? Correo, string? Direccion);
+
+    private async Task<Dictionary<Guid, TerceroVivo>> TercerosVivosAsync(
+        IEnumerable<Guid> personaIds, IEnumerable<Guid> empresaIds, CancellationToken ct)
+    {
+        var res = new Dictionary<Guid, TerceroVivo>();
+        var pids = personaIds.Distinct().ToList();
+        var eids = empresaIds.Distinct().ToList();
+        // Persona y Empresa son GLOBALES: el vinculo del Directorio (query filter de tenant) dice si el
+        // tercero pertenece a la copropiedad; sin vinculo no se exponen sus datos.
+        if (pids.Count > 0)
+        {
+            var ok = await _db.DirectorioVinculos.AsNoTracking()
+                .Where(v => v.EntidadTipo == EntidadDirectorio.Persona && pids.Contains(v.EntidadId))
+                .Select(v => v.EntidadId).Distinct().ToListAsync(ct);
+            var ps = await _db.Personas.AsNoTracking().Where(x => ok.Contains(x.Id))
+                .Select(x => new { x.Id, x.Nombres, x.Apellidos, x.Documento, x.Telefono, x.Email }).ToListAsync(ct);
+            foreach (var x in ps)
+                res[x.Id] = new TerceroVivo((x.Nombres + " " + x.Apellidos).Trim(), x.Documento, x.Telefono, x.Email, null);
+        }
+        if (eids.Count > 0)
+        {
+            var ok = await _db.DirectorioVinculos.AsNoTracking()
+                .Where(v => v.EntidadTipo == EntidadDirectorio.Empresa && eids.Contains(v.EntidadId))
+                .Select(v => v.EntidadId).Distinct().ToListAsync(ct);
+            var es = await _db.Empresas.AsNoTracking().Where(x => ok.Contains(x.Id))
+                .Select(x => new { x.Id, x.RazonSocial, x.Nit, x.DigitoVerificacion, x.Telefono, x.Email, x.Direccion }).ToListAsync(ct);
+            foreach (var x in es)
+                res[x.Id] = new TerceroVivo(x.RazonSocial,
+                    string.IsNullOrWhiteSpace(x.Nit) ? null : string.IsNullOrWhiteSpace(x.DigitoVerificacion) ? x.Nit : x.Nit + "-" + x.DigitoVerificacion,
+                    x.Telefono, x.Email, x.Direccion);
+        }
+        return res;
+    }
+
+    private async Task<TerceroVivo?> TerceroVivoAsync(Guid? personaId, Guid? empresaId, CancellationToken ct)
+    {
+        if (personaId is null && empresaId is null) return null;
+        var d = await TercerosVivosAsync(personaId is { } p ? new[] { p } : Array.Empty<Guid>(),
+            empresaId is { } e ? new[] { e } : Array.Empty<Guid>(), ct);
+        return d.GetValueOrDefault(empresaId ?? personaId!.Value);
+    }
+
+    // NIT que llega del cliente: el buscador del Directorio entrega el documento ENMASCARADO (****1234) por
+    // privacidad; eso no es un NIT, se trata como "no enviado" y se resuelve con el tercero.
+    private static bool NitEnmascarado(string? nit) => nit is not null && nit.Contains('*');
+
+    // Contratos sin etapa (creados antes de que el formulario y la IA la asignaran): a "Activo" si existe,
+    // si no a la primera etapa. Idempotente y barato (solo escribe si hay alguno).
+    private async Task AnclarContratosSinEtapaAsync(CancellationToken ct)
+    {
+        if (!await _db.ContratosServicio.AnyAsync(c => c.EtapaId == null, ct)) return;
+        var etapas = await _db.ContratoEtapas.AsNoTracking().OrderBy(e => e.Orden).Select(e => new { e.Id, e.Nombre }).ToListAsync(ct);
+        if (etapas.Count == 0) return;
+        var destino = (etapas.FirstOrDefault(e => e.Nombre == "Activo") ?? etapas[0]).Id;
+        await _db.ContratosServicio.Where(c => c.EtapaId == null)
+            .ExecuteUpdateAsync(x => x.SetProperty(c => c.EtapaId, destino), ct);
+    }
+
+    /// <summary>RN-15: el contrato entra en aviso cuando faltan <paramref name="diasAnticipacion"/> dias o menos
+    /// para la fecha de finalizacion, o ya vencio. 0 dias = el usuario apago el aviso anticipado (solo avisa al
+    /// vencer). Un contrato Cancelado nunca alerta. El semaforo (color) sigue por % de vigencia.</summary>
+    public static bool ContratoEnAviso(EstadoContrato estado, DateOnly? fin, int diasAnticipacion, DateOnly hoy)
+    {
+        if (estado == EstadoContrato.Cancelado || fin is not { } f) return false;
+        var dias = f.DayNumber - hoy.DayNumber;
+        return dias < 0 || (diasAnticipacion > 0 && dias <= diasAnticipacion);
     }
 
     // ----------------------------- K-01: validacion de contrato -----------------------------
@@ -153,12 +234,13 @@ public partial class MiCopropiedadService
         if (!pagoMensual && formaPagoCuotas is { } cuotas && cuotas < 1)
             throw new InvalidOperationException("El numero de cuotas debe ser al menos 1.");
 
-        if (diasAnticipacionAlerta < 1 || diasAnticipacionAlerta > 365)
+        // 0 = aviso anticipado apagado ("Avisar antes del vencimiento" sin marcar).
+        if (diasAnticipacionAlerta < 0 || diasAnticipacionAlerta > 365)
             throw new InvalidOperationException("Los dias de anticipacion de la alerta deben estar entre 1 y 365.");
 
         // Misma regla que el Directorio para el NIT de una empresa: se admiten puntos y guiones
         // como separadores, pero el resto tienen que ser digitos. Aqui es opcional.
-        if (!string.IsNullOrWhiteSpace(nitProveedor))
+        if (!string.IsNullOrWhiteSpace(nitProveedor) && !NitEnmascarado(nitProveedor))
         {
             var nitN = nitProveedor.Trim().Replace(".", "").Replace("-", "").Replace(" ", "");
             if (nitN.Length == 0 || !nitN.All(char.IsDigit))
@@ -180,30 +262,42 @@ public partial class MiCopropiedadService
 
     public async Task<ContratoServicioDto> CrearContratoAsync(CrearContratoServicioRequest req, CancellationToken ct)
     {
+        var diasAlta = req.AvisarVencimiento == false ? 0 : req.DiasAnticipacionAlerta <= 0 ? 30 : req.DiasAnticipacionAlerta;
+        // Contratista del Directorio: el NIT y el contacto salen del tercero (el buscador los trae enmascarados).
+        var vivo = await TerceroVivoAsync(req.ProveedorPersonaId, req.ProveedorEmpresaId, ct);
+        var nitAlta = NitEnmascarado(req.NitProveedor) || string.IsNullOrWhiteSpace(req.NitProveedor) ? vivo?.Documento : req.NitProveedor;
+        var provAlta = string.IsNullOrWhiteSpace(req.Proveedor) ? vivo?.Nombre ?? "" : req.Proveedor.Trim();
         await ValidarContratoAsync(
-            req.Proveedor, req.FechaInicio, req.FechaFin, req.ValorMensual, req.ValorTotal,
-            req.FormaPagoCuotas, req.PagoMensual, req.DiasAnticipacionAlerta <= 0 ? 30 : req.DiasAnticipacionAlerta,
-            req.NitProveedor, req.NumeroContrato, null, ct);
+            provAlta, req.FechaInicio, req.FechaFin, req.ValorMensual, req.ValorTotal,
+            req.FormaPagoCuotas, req.PagoMensual, diasAlta,
+            nitAlta, req.NumeroContrato, null, ct);
+        // Etapa: la pedida (si existe) o la primera activa; sin esto el contrato no aparecia en Tarjetas.
+        await AsegurarEtapasBaseAsync(ct);
+        Guid? etapaAlta = req.EtapaId is { } eid && await _db.ContratoEtapas.AnyAsync(e => e.Id == eid, ct) ? eid
+            : await _db.ContratoEtapas.Where(e => e.Activo).OrderBy(e => e.Orden).Select(e => (Guid?)e.Id).FirstOrDefaultAsync(ct);
+        var tipoTxt = string.IsNullOrWhiteSpace(req.TipoServicioTexto) ? null : req.TipoServicioTexto.Trim();
         var c = new ContratoServicio
         {
-            Tipo = req.Tipo,
+            // El enum sigue al texto elegido (antes el formulario mandaba "Seguridad" sin que nadie lo eligiera).
+            Tipo = tipoTxt is null ? req.Tipo : ContratoCamposSistema.TipoServicioDesdeTexto(tipoTxt),
+            EtapaId = etapaAlta,
             ProveedorPersonaId = req.ProveedorPersonaId,
             ProveedorEmpresaId = req.ProveedorEmpresaId,
-            Proveedor = req.Proveedor,
+            Proveedor = provAlta,
             // NIT siempre sin puntos ni espacios (a mano o desde el Agente Documental): "900.456.789-1" -> "900456789-1".
-            NitProveedor = Application.Documentos.NormalizadorDocumental.Nit(req.NitProveedor),
+            NitProveedor = Application.Documentos.NormalizadorDocumental.Nit(nitAlta),
             ContactoPersonaId = req.ContactoPersonaId,
             Contacto = req.Contacto,
-            TelefonoContratista = req.TelefonoContratista,
-            CorreoContratista = req.CorreoContratista,
-            DireccionContratista = req.DireccionContratista,
+            TelefonoContratista = string.IsNullOrWhiteSpace(req.TelefonoContratista) ? vivo?.Telefono : req.TelefonoContratista,
+            CorreoContratista = string.IsNullOrWhiteSpace(req.CorreoContratista) ? vivo?.Correo : req.CorreoContratista,
+            DireccionContratista = string.IsNullOrWhiteSpace(req.DireccionContratista) ? vivo?.Direccion : req.DireccionContratista,
             RepresentanteLegal = string.IsNullOrWhiteSpace(req.RepresentanteLegal) ? null : req.RepresentanteLegal.Trim(),
             Ciudad = string.IsNullOrWhiteSpace(req.Ciudad) ? null : req.Ciudad.Trim(),
             FechaInicio = req.FechaInicio,
             FechaFin = req.FechaFin,
             ValorMensual = req.ValorMensual,
             Observaciones = req.Observaciones,
-            DiasAnticipacionAlerta = req.DiasAnticipacionAlerta <= 0 ? 30 : req.DiasAnticipacionAlerta,
+            DiasAnticipacionAlerta = diasAlta,
             RenovacionAutomatica = req.RenovacionAutomatica,
             ServicioId = req.ServicioId,
             CuentaServicioPublicoId = await CuentaServicioPublicoValidaAsync(req.CuentaServicioPublicoId, ct),
@@ -217,18 +311,27 @@ public partial class MiCopropiedadService
             FormaPago = string.IsNullOrWhiteSpace(req.FormaPago) ? null : req.FormaPago.Trim(),
             FormaPagoCuotas = req.FormaPagoCuotas,
             PagoMensual = req.PagoMensual,
-            TipoServicioTexto = string.IsNullOrWhiteSpace(req.TipoServicioTexto) ? null : req.TipoServicioTexto.Trim(),
+            TipoServicioTexto = tipoTxt,
             AsociadoTipo = req.AsociadoTipo,
             AsociadoId = req.AsociadoId
         };
+        // Estado inicial declarado (Vigente por defecto; Vencido se deriva por fecha).
+        c.Estado = EstadoContrato.Vigente;
         _db.ContratosServicio.Add(c);
         await _db.SaveChangesAsync(ct);
+        // La columna tiene HasDefaultValue(30): en el INSERT EF no envia el 0 (es el valor CLR por defecto) y la
+        // base pone 30. Con el aviso apagado (0) se fija con un UPDATE (sin tocar el modelo ni migrar).
+        if (diasAlta == 0 && c.DiasAnticipacionAlerta != 0)
+        {
+            c.DiasAnticipacionAlerta = 0;
+            await _db.SaveChangesAsync(ct);
+        }
         // K-04: bitacora con los datos clave del alta, no solo "creado".
-        var altaNum = string.IsNullOrWhiteSpace(c.NumeroContrato) ? "" : $" (numero {c.NumeroContrato})";
+        var altaNum = string.IsNullOrWhiteSpace(c.NumeroContrato) ? "" : $" (n\u00famero {c.NumeroContrato})";
         var altaFin = c.FechaFin.HasValue ? $" a {FfFecha(c.FechaFin)}" : "";
         await RegistrarBitacoraAsync("Contrato",
             $"Contrato con '{c.Proveedor}'{altaNum} creado, vigencia {FfFecha(c.FechaInicio)}{altaFin}.", ct, c.Id);
-        return ToContratoDto(c);
+        return ToContratoDto(c, null, null, vivo);
     }
 
     public async Task<bool> ActualizarContratoAsync(Guid contratoId, ActualizarContratoRequest req, CancellationToken ct)
@@ -255,31 +358,62 @@ public partial class MiCopropiedadService
         var obsAntes = c.Observaciones;
         var asocTipoAntes = c.AsociadoTipo;
         var asocIdAntes = c.AsociadoId;
+        var diasAntes = c.DiasAnticipacionAlerta;
+        var tsTxtAntes = c.TipoServicioTexto;
+        var fpAntes = c.FormaPago;
+        var repAntes = c.RepresentanteLegal;
+        var ciudadAntes = c.Ciudad;
 
         // K-01: el PUT es un MERGE, asi que se valida el ESTADO RESULTANTE (lo que llega o, si no
         // llega, lo que ya estaba guardado). Validar solo el request dejaria pasar, por ejemplo,
         // una fecha fin suelta anterior a la fecha inicio que ya tiene el contrato.
-        var diasResultante = req.DiasAnticipacionAlerta <= 0 ? 30 : req.DiasAnticipacionAlerta;
+        // Aviso anticipado: false = apagado (0 dias); true/null con dias > 0 = esos dias; null con dias <= 0 =
+        // se conserva lo guardado (la tabla y la tool MCP reenvian el valor actual, que puede ser 0).
+        var diasResultante = req.AvisarVencimiento == false ? 0
+            : req.DiasAnticipacionAlerta > 0 ? req.DiasAnticipacionAlerta
+            : req.AvisarVencimiento == true ? 30
+            : c.DiasAnticipacionAlerta;
+        var limpiar = new HashSet<string>(req.Limpiar ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        // Cambio de contratista desde la tabla: nombre, NIT y contacto salen del tercero nuevo.
+        var vivoNuevo = req.ActualizarTercero ? await TerceroVivoAsync(req.ProveedorPersonaId, req.ProveedorEmpresaId, ct) : null;
+        var nitPedido = req.NitProveedor is null || NitEnmascarado(req.NitProveedor) ? null : req.NitProveedor;
+        var nitResultante = req.ActualizarTercero && vivoNuevo is not null ? vivoNuevo.Documento
+            : nitPedido ?? c.NitProveedor;
         await ValidarContratoAsync(
-            string.IsNullOrWhiteSpace(req.Proveedor) ? c.Proveedor : req.Proveedor,
+            req.ActualizarTercero && vivoNuevo is not null ? vivoNuevo.Nombre
+                : string.IsNullOrWhiteSpace(req.Proveedor) ? c.Proveedor : req.Proveedor,
             req.FechaInicio ?? c.FechaInicio,
-            req.FechaFin ?? c.FechaFin,
-            req.ValorMensual ?? c.ValorMensual,
-            req.ValorTotal ?? c.ValorTotal,
-            req.FormaPagoCuotas ?? c.FormaPagoCuotas,
+            limpiar.Contains("fin") ? null : req.FechaFin ?? c.FechaFin,
+            limpiar.Contains("valor") ? null : req.ValorMensual ?? c.ValorMensual,
+            limpiar.Contains("valortotal") ? null : req.ValorTotal ?? c.ValorTotal,
+            limpiar.Contains("cuotas") ? null : req.FormaPagoCuotas ?? c.FormaPagoCuotas,
             req.PagoMensual ?? c.PagoMensual,
             diasResultante,
-            req.NitProveedor is null ? c.NitProveedor : req.NitProveedor,
+            nitResultante,
             req.NumeroContrato is null ? c.NumeroContrato : req.NumeroContrato,
             c.Id, ct);
 
-        // "Vencido" se deriva por fecha; el admin solo declara Vigente o EnRenovacion.
+        // "Vencido" se deriva por fecha; el admin declara Vigente, En renovacion o Cancelado.
         c.Estado = req.Estado == EstadoContrato.Vencido ? EstadoContrato.Vigente : req.Estado;
-        c.DiasAnticipacionAlerta = req.DiasAnticipacionAlerta <= 0 ? 30 : req.DiasAnticipacionAlerta;
+        c.DiasAnticipacionAlerta = diasResultante;
         // MERGE de datos del contrato (solo lo provisto; conserva el resto). La tool MCP no manda estos.
         if (req.Tipo.HasValue) c.Tipo = req.Tipo.Value;
         if (!string.IsNullOrWhiteSpace(req.Proveedor)) c.Proveedor = req.Proveedor.Trim();
-        if (req.NitProveedor is not null) c.NitProveedor = Application.Documentos.NormalizadorDocumental.Nit(req.NitProveedor);
+        if (nitPedido is not null) c.NitProveedor = Application.Documentos.NormalizadorDocumental.Nit(nitPedido);
+        if (req.ActualizarTercero)
+        {
+            c.ProveedorPersonaId = req.ProveedorPersonaId;
+            c.ProveedorEmpresaId = req.ProveedorEmpresaId;
+            if (vivoNuevo is not null)
+            {
+                // Tercero nuevo: el snapshot se rehace con sus datos (antes quedaba el NIT del anterior).
+                c.Proveedor = vivoNuevo.Nombre;
+                c.NitProveedor = Application.Documentos.NormalizadorDocumental.Nit(vivoNuevo.Documento);
+                c.TelefonoContratista = vivoNuevo.Telefono;
+                c.CorreoContratista = vivoNuevo.Correo;
+                c.DireccionContratista = vivoNuevo.Direccion;
+            }
+        }
         if (req.RepresentanteLegal is not null) c.RepresentanteLegal = string.IsNullOrWhiteSpace(req.RepresentanteLegal) ? null : req.RepresentanteLegal.Trim();
         if (req.Ciudad is not null) c.Ciudad = string.IsNullOrWhiteSpace(req.Ciudad) ? null : req.Ciudad.Trim();
         if (req.Contacto is not null) c.Contacto = string.IsNullOrWhiteSpace(req.Contacto) ? null : req.Contacto.Trim();
@@ -288,17 +422,25 @@ public partial class MiCopropiedadService
         if (req.DireccionContratista is not null) c.DireccionContratista = string.IsNullOrWhiteSpace(req.DireccionContratista) ? null : req.DireccionContratista.Trim();
         if (req.FechaInicio.HasValue) c.FechaInicio = req.FechaInicio.Value;
         if (req.FechaFin.HasValue) c.FechaFin = req.FechaFin.Value;
+        if (limpiar.Contains("fin")) c.FechaFin = null;
         if (req.ValorMensual.HasValue) c.ValorMensual = req.ValorMensual.Value;
+        if (limpiar.Contains("valor")) c.ValorMensual = null;
         if (req.Observaciones is not null) c.Observaciones = string.IsNullOrWhiteSpace(req.Observaciones) ? null : req.Observaciones.Trim();
         // ----- Campos del pedido de Contratos (Ola 1). MERGE: se aplican si vienen. -----
         if (req.NumeroContrato is not null) c.NumeroContrato = string.IsNullOrWhiteSpace(req.NumeroContrato) ? null : req.NumeroContrato.Trim();
         if (req.TipoContrato is not null) c.TipoContrato = string.IsNullOrWhiteSpace(req.TipoContrato) ? null : req.TipoContrato.Trim();
         if (req.Categoria is not null) c.Categoria = string.IsNullOrWhiteSpace(req.Categoria) ? null : req.Categoria.Trim();
         if (req.ValorTotal.HasValue) c.ValorTotal = req.ValorTotal.Value;
+        if (limpiar.Contains("valortotal")) c.ValorTotal = null;
         if (req.FormaPago is not null) c.FormaPago = string.IsNullOrWhiteSpace(req.FormaPago) ? null : req.FormaPago.Trim();
         if (req.FormaPagoCuotas.HasValue) c.FormaPagoCuotas = req.FormaPagoCuotas.Value;
+        if (limpiar.Contains("cuotas")) c.FormaPagoCuotas = null;
         if (req.PagoMensual.HasValue) c.PagoMensual = req.PagoMensual.Value;
-        if (req.TipoServicioTexto is not null) c.TipoServicioTexto = string.IsNullOrWhiteSpace(req.TipoServicioTexto) ? null : req.TipoServicioTexto.Trim();
+        if (req.TipoServicioTexto is not null)
+        {
+            c.TipoServicioTexto = string.IsNullOrWhiteSpace(req.TipoServicioTexto) ? null : req.TipoServicioTexto.Trim();
+            if (c.TipoServicioTexto is not null) c.Tipo = ContratoCamposSistema.TipoServicioDesdeTexto(c.TipoServicioTexto);
+        }
         if (req.LimpiarAsociado) { c.AsociadoTipo = null; c.AsociadoId = null; }
         else if (req.AsociadoTipo.HasValue && req.AsociadoId.HasValue) { c.AsociadoTipo = req.AsociadoTipo.Value; c.AsociadoId = req.AsociadoId.Value; }
         // Vinculos: solo el editor de la pagina los toca (ActualizarVinculos=true). La tool MCP no.
@@ -313,17 +455,21 @@ public partial class MiCopropiedadService
             c.ProveedorPersonaId = req.ProveedorPersonaId;
             c.ProveedorEmpresaId = req.ProveedorEmpresaId;
             c.ContactoPersonaId = req.ContactoPersonaId;
+            // NIT vacio o enmascarado con tercero elegido: se toma el documento real del Directorio.
+            if ((nitPedido is null || string.IsNullOrWhiteSpace(c.NitProveedor) || NitEnmascarado(c.NitProveedor))
+                && await TerceroVivoAsync(c.ProveedorPersonaId, c.ProveedorEmpresaId, ct) is { Documento: { } docV })
+                c.NitProveedor = Application.Documentos.NormalizadorDocumental.Nit(docV);
         }
         // K-08: si cambia la vigencia, reinicia el control de alerta para que el job vuelva a evaluar.
         // Sin esto un contrato en rojo que se prorroga a amarillo nunca vuelve a avisar (el job solo
         // resetea el contador al pasar a verde). Las polizas ya lo hacian (SegurosService.cs).
-        if (c.FechaInicio != fechaInicioAntes || c.FechaFin != fechaFinAntes)
+        if (c.FechaInicio != fechaInicioAntes || c.FechaFin != fechaFinAntes || c.DiasAnticipacionAlerta != diasAntes)
             c.AlertaVencimientoPctNotificado = null;
 
         // K-04: diff campo -> antes -> despues comparando el estado post-MERGE con el snapshot.
         var cambios = new List<string>();
         if (c.Proveedor != provAntes) cambios.Add($"proveedor: '{provAntes}' -> '{c.Proveedor}'");
-        if (c.NumeroContrato != numAntes) cambios.Add($"numero: {FfTxt(numAntes)} -> {FfTxt(c.NumeroContrato)}");
+        if (c.NumeroContrato != numAntes) cambios.Add($"n\u00famero: {FfTxt(numAntes)} -> {FfTxt(c.NumeroContrato)}");
         if (c.NitProveedor != nitAntes) cambios.Add($"NIT: {FfTxt(nitAntes)} -> {FfTxt(c.NitProveedor)}");
         if (c.FechaInicio != fechaInicioAntes) cambios.Add($"inicio: {FfFecha(fechaInicioAntes)} -> {FfFecha(c.FechaInicio)}");
         if (c.FechaFin != fechaFinAntes) cambios.Add($"fin: {FfFecha(fechaFinAntes)} -> {FfFecha(c.FechaFin)}");
@@ -331,13 +477,18 @@ public partial class MiCopropiedadService
         if (c.ValorTotal != vtAntes) cambios.Add($"valor total: {FfVal(vtAntes)} -> {FfVal(c.ValorTotal)}");
         if (c.FormaPagoCuotas != cuotasAntes) cambios.Add($"cuotas: {FfEnum(cuotasAntes)} -> {FfEnum(c.FormaPagoCuotas)}");
         if (c.PagoMensual != pagoAntes) cambios.Add($"pago mensual: {FfBool(pagoAntes)} -> {FfBool(c.PagoMensual)}");
-        if (c.Estado != estadoAntes) cambios.Add($"estado: {estadoAntes} -> {c.Estado}");
-        if (!Equals(c.Categoria, catAntes)) cambios.Add($"categoria: {FfTxt(catAntes)} -> {FfTxt(c.Categoria)}");
+        if (c.Estado != estadoAntes) cambios.Add($"vigencia: {FfEstado(estadoAntes)} -> {FfEstado(c.Estado)}");
+        if (!Equals(c.Categoria, catAntes)) cambios.Add($"categor\u00eda: {FfTxt(catAntes)} -> {FfTxt(c.Categoria)}");
         if (!Equals(c.TipoContrato, tcAntes)) cambios.Add($"tipo de contrato: {FfTxt(tcAntes)} -> {FfTxt(c.TipoContrato)}");
-        if (c.Tipo != tipoAntes) cambios.Add($"tipo de servicio: {tipoAntes} -> {c.Tipo}");
-        if (c.RenovacionAutomatica != renovAntes) cambios.Add($"renovacion automatica: {FfBool(renovAntes)} -> {FfBool(c.RenovacionAutomatica)}");
+        if (c.Tipo != tipoAntes && Equals(c.TipoServicioTexto, tsTxtAntes)) cambios.Add($"tipo de servicio: {tipoAntes} -> {c.Tipo}");
+        if (c.RenovacionAutomatica != renovAntes) cambios.Add($"renovaci\u00f3n autom\u00e1tica: {FfBool(renovAntes)} -> {FfBool(c.RenovacionAutomatica)}");
         if (c.AsociadoTipo != asocTipoAntes || c.AsociadoId != asocIdAntes) cambios.Add("asociado actualizado");
         if (c.Observaciones != obsAntes) cambios.Add("observaciones actualizadas");
+        if (c.DiasAnticipacionAlerta != diasAntes) cambios.Add($"aviso de vencimiento: {FfDias(diasAntes)} -> {FfDias(c.DiasAnticipacionAlerta)}");
+        if (!Equals(c.TipoServicioTexto, tsTxtAntes)) cambios.Add($"tipo de servicio: {FfTxt(tsTxtAntes)} -> {FfTxt(c.TipoServicioTexto)}");
+        if (!Equals(c.FormaPago, fpAntes)) cambios.Add($"forma de pago: {FfTxt(fpAntes)} -> {FfTxt(c.FormaPago)}");
+        if (!Equals(c.RepresentanteLegal, repAntes)) cambios.Add($"representante legal: {FfTxt(repAntes)} -> {FfTxt(c.RepresentanteLegal)}");
+        if (!Equals(c.Ciudad, ciudadAntes)) cambios.Add($"ciudad: {FfTxt(ciudadAntes)} -> {FfTxt(c.Ciudad)}");
 
         await _db.SaveChangesAsync(ct);
         var detalle = cambios.Count == 0
@@ -366,18 +517,32 @@ public partial class MiCopropiedadService
     private static string FfFecha(DateOnly? d) => d.HasValue ? d.Value.ToString("dd/MM/yyyy") : "(sin fecha)";
     private static string FfVal(decimal? v) => v.HasValue ? v.Value.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture) : "(vacio)";
     private static string FfTxt(string? t) => string.IsNullOrWhiteSpace(t) ? "(vacio)" : t;
-    private static string FfBool(bool b) => b ? "si" : "no";
+    private static string FfBool(bool b) => b ? "s\u00ed" : "no";
     private static string FfEnum(object? e) => e?.ToString() ?? "(vacio)";
+    private static string FfDias(int d) => d <= 0 ? "sin aviso anticipado" : $"{d} d\u00edas antes";
+    // Vigencia en palabras para la bitacora (antes salia el nombre del enum: "EnRenovacion").
+    private static string FfEstado(EstadoContrato e) => e switch
+    {
+        EstadoContrato.EnRenovacion => "En renovaci\u00f3n",
+        EstadoContrato.Vencido => "Vencido",
+        EstadoContrato.Cancelado => "Cancelado",
+        _ => "Vigente"
+    };
 
-    private static ContratoServicioDto ToContratoDto(ContratoServicio c, IReadOnlyList<ContratoCampoValorDto>? valores = null, string? asociadoNombre = null)
+    private static ContratoServicioDto ToContratoDto(ContratoServicio c, IReadOnlyList<ContratoCampoValorDto>? valores = null,
+        string? asociadoNombre = null, TerceroVivo? vivo = null)
     {
         var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
         int? dias = c.FechaFin.HasValue ? c.FechaFin.Value.DayNumber - hoy.DayNumber : null;
-        var estado = (c.FechaFin.HasValue && c.FechaFin.Value < hoy) ? EstadoContrato.Vencido : c.Estado;
-        // Semaforo por % de dias totales del contrato (Ola 3): 20% -> amarillo, 10% o vencido -> rojo.
-        var semaforo = CalcularSemaforoContrato(c.FechaInicio, c.FechaFin, hoy);
-        var alerta = semaforo is SemaforoContrato.Amarillo or SemaforoContrato.Rojo;
-        return new ContratoServicioDto(c.Id, c.Tipo, c.Proveedor, c.NitProveedor, c.Contacto,
+        var cancelado = c.Estado == EstadoContrato.Cancelado;
+        var estado = !cancelado && c.FechaFin.HasValue && c.FechaFin.Value < hoy ? EstadoContrato.Vencido : c.Estado;
+        // Semaforo (color) por % de dias totales del contrato (Ola 3): 20% -> amarillo, 10% o vencido -> rojo.
+        // La ALERTA sigue los dias de anticipacion del contrato (RN-15). Un cancelado no tiene ninguno.
+        var semaforo = cancelado ? SemaforoContrato.Ninguno : CalcularSemaforoContrato(c.FechaInicio, c.FechaFin, hoy);
+        var alerta = ContratoEnAviso(c.Estado, c.FechaFin, c.DiasAnticipacionAlerta, hoy);
+        static string? Vivo(string? v, string? snap) => string.IsNullOrWhiteSpace(v) ? snap : v;
+        return new ContratoServicioDto(c.Id, c.Tipo, Vivo(vivo?.Nombre, c.Proveedor)!,
+            Vivo(Application.Documentos.NormalizadorDocumental.Nit(vivo?.Documento), c.NitProveedor), c.Contacto,
             c.FechaInicio, c.FechaFin, c.ValorMensual, c.Observaciones,
             estado, c.DiasAnticipacionAlerta, dias, alerta,
             c.RenovacionAutomatica, c.ServicioId, c.ExpedienteId, c.ProyectoTareaId,
@@ -385,7 +550,7 @@ public partial class MiCopropiedadService
             c.NumeroContrato, c.TipoContrato, c.Categoria, c.ValorTotal, c.FormaPagoCuotas, c.PagoMensual,
             c.AsociadoTipo, c.AsociadoId, asociadoNombre,
             c.ProveedorPersonaId, c.ProveedorEmpresaId, c.ContactoPersonaId, semaforo,
-            c.TelefonoContratista, c.CorreoContratista, c.DireccionContratista,
+            Vivo(vivo?.Telefono, c.TelefonoContratista), Vivo(vivo?.Correo, c.CorreoContratista), Vivo(vivo?.Direccion, c.DireccionContratista),
             c.FormaPago, c.TipoServicioTexto, c.RepresentanteLegal, c.Ciudad,
             c.CuentaServicioPublicoId);
     }
@@ -409,7 +574,7 @@ public partial class MiCopropiedadService
         _db.ContratosServicio.Remove(c);
         await _db.SaveChangesAsync(ct);
         // K-04: dejar rastro del borrado (antes no registraba nada).
-        var elimNum = string.IsNullOrWhiteSpace(numElim) ? "" : $" (numero {numElim})";
+        var elimNum = string.IsNullOrWhiteSpace(numElim) ? "" : $" (n\u00famero {numElim})";
         await RegistrarBitacoraAsync("Contrato", $"Contrato con '{provElim}'{elimNum} eliminado.", ct, idElim);
         return true;
     }
@@ -469,9 +634,12 @@ public partial class MiCopropiedadService
     private static readonly IReadOnlyDictionary<string, TipoCampoTablero> FuentesSistemaContrato =
         new Dictionary<string, TipoCampoTablero>(StringComparer.Ordinal)
         {
-            ["inicio"] = TipoCampoTablero.Fecha, ["fin"] = TipoCampoTablero.Fecha,
-            ["valortotal"] = TipoCampoTablero.Moneda, ["valor"] = TipoCampoTablero.Moneda,
-            ["cuotas"] = TipoCampoTablero.Numero, ["dias"] = TipoCampoTablero.Numero,
+            ["inicio"] = TipoCampoTablero.Fecha,
+            ["fin"] = TipoCampoTablero.Fecha,
+            ["valortotal"] = TipoCampoTablero.Moneda,
+            ["valor"] = TipoCampoTablero.Moneda,
+            ["cuotas"] = TipoCampoTablero.Numero,
+            ["dias"] = TipoCampoTablero.Numero,
         };
 
     // Opciones polimorfica: Formula (JSON validado contra campos propios cd: + sistema) o, para el resto, el
@@ -495,14 +663,25 @@ public partial class MiCopropiedadService
         var defs = await _db.ContratoCampos.AsNoTracking().Where(c => c.Activo).Select(d => new { d.Id, d.Tipo, d.Opciones }).ToListAsync(ct);
         if (defs.Any(d => d.Tipo == TipoCampoTablero.Formula))
         {
-            var cs = await _db.ContratosServicio.AsNoTracking().Select(c => new { c.Id, c.FechaInicio, c.FechaFin,
-                c.ValorTotal, c.ValorMensual, c.FormaPagoCuotas, c.DiasAnticipacionAlerta }).ToListAsync(ct);
+            var cs = await _db.ContratosServicio.AsNoTracking().Select(c => new
+            {
+                c.Id,
+                c.FechaInicio,
+                c.FechaFin,
+                c.ValorTotal,
+                c.ValorMensual,
+                c.FormaPagoCuotas,
+                c.DiasAnticipacionAlerta
+            }).ToListAsync(ct);
             var ids = cs.Select(c => c.Id).ToList();
             var sistema = cs.ToDictionary(c => c.Id, c => (IReadOnlyDictionary<string, decimal?>)new Dictionary<string, decimal?>(StringComparer.Ordinal)
             {
-                ["inicio"] = c.FechaInicio.DayNumber, ["fin"] = c.FechaFin?.DayNumber,
-                ["valortotal"] = c.ValorTotal, ["valor"] = c.ValorMensual,
-                ["cuotas"] = c.FormaPagoCuotas, ["dias"] = c.DiasAnticipacionAlerta,
+                ["inicio"] = c.FechaInicio.DayNumber,
+                ["fin"] = c.FechaFin?.DayNumber,
+                ["valortotal"] = c.ValorTotal,
+                ["valor"] = c.ValorMensual,
+                ["cuotas"] = c.FormaPagoCuotas,
+                ["dias"] = c.DiasAnticipacionAlerta,
             });
             var calc = ComputarFormulasPropiasFlat(
                 defs.Select(d => (d.Id, d.Tipo, d.Opciones)).ToList(),
@@ -523,9 +702,12 @@ public partial class MiCopropiedadService
             var c = await _db.ContratosServicio.AsNoTracking().FirstOrDefaultAsync(x => x.Id == contratoId, ct);
             if (c is not null) sistema = new Dictionary<string, decimal?>(StringComparer.Ordinal)
             {
-                ["inicio"] = c.FechaInicio.DayNumber, ["fin"] = c.FechaFin?.DayNumber,
-                ["valortotal"] = c.ValorTotal, ["valor"] = c.ValorMensual,
-                ["cuotas"] = c.FormaPagoCuotas, ["dias"] = c.DiasAnticipacionAlerta,
+                ["inicio"] = c.FechaInicio.DayNumber,
+                ["fin"] = c.FechaFin?.DayNumber,
+                ["valortotal"] = c.ValorTotal,
+                ["valor"] = c.ValorMensual,
+                ["cuotas"] = c.FormaPagoCuotas,
+                ["dias"] = c.DiasAnticipacionAlerta,
             };
         }
         return defs.Select(d => new ContratoCampoDinDto(d.Id, d.Label, d.Orden,
@@ -574,10 +756,11 @@ public partial class MiCopropiedadService
     {
         var campo = await _db.ContratoCampos.FirstOrDefaultAsync(c => c.Id == campoId, ct);
         if (campo is null) return false;
-        // Selector de Campos (Fase 1): soft-delete (Activo=false) como polizas, conservando los valores. El
-        // componente compartido llama DELETE igual; el borrado logico es mas seguro y consistente, y el GET
-        // del catalogo ya filtra Activo, asi que el campo desaparece de la lista.
-        campo.Activo = false;
+        // Borrado REAL (decision de Alex 2026-12-03): el aviso de doble confirmacion promete borrar la definicion
+        // y todos sus valores de forma irreversible; antes solo se ocultaba (Activo=false) y los valores quedaban.
+        var valores = await _db.ContratoCampoValores.Where(v => v.ContratoCampoId == campoId).ToListAsync(ct);
+        if (valores.Count > 0) _db.ContratoCampoValores.RemoveRange(valores);
+        _db.ContratoCampos.Remove(campo);
         await _db.SaveChangesAsync(ct);
         return true;
     }
@@ -615,8 +798,8 @@ public partial class MiCopropiedadService
         if (await _db.ContratoEtapas.AnyAsync(ct)) return;
         var baseEtapas = new (string Nombre, string Color)[]
         {
-            ("En tramite", "#3B82F6"),
-            ("Pendiente aprobacion asamblea", "#F59E0B"),
+            ("En tr\u00e1mite", "#3B82F6"),
+            ("Pendiente aprobaci\u00f3n asamblea", "#F59E0B"),
             ("Activo", "#22C55E"),
             ("Terminado", "#6B7280"),
         };

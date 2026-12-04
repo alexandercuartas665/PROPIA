@@ -94,7 +94,8 @@ public class ContratoBitacoraTests
         var c = await svc.CrearContratoAsync(Contrato(), CancellationToken.None);
         // ListContratos siembra las etapas base de la copropiedad.
         await svc.ListContratosAsync(CancellationToken.None);
-        var etapaId = await PrimeraEtapaIdAsync(tenantId);
+        // El alta ya deja el contrato en la primera etapa: se mueve a la segunda para que haya movimiento.
+        var etapaId = await SegundaEtapaIdAsync(tenantId);
 
         await svc.CambiarEtapaContratoAsync(c.Id, new CambiarEtapaContratoRequest(etapaId), CancellationToken.None);
 
@@ -141,11 +142,11 @@ public class ContratoBitacoraTests
         return new PropiaDbContext(options, new TenantContext());
     }
 
-    private async Task<Guid> PrimeraEtapaIdAsync(Guid tenantId)
+    private async Task<Guid> SegundaEtapaIdAsync(Guid tenantId)
     {
         await using var ctx = OwnerDb();
         return await ctx.ContratoEtapas.IgnoreQueryFilters().AsNoTracking()
-            .Where(e => e.TenantId == tenantId).OrderBy(e => e.Orden).Select(e => e.Id).FirstAsync();
+            .Where(e => e.TenantId == tenantId).OrderBy(e => e.Orden).Select(e => e.Id).Skip(1).FirstAsync();
     }
 
     private async Task<Guid> SeedTenantAsync(string nombre)

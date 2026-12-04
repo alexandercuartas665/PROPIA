@@ -38,7 +38,7 @@ public static class ConfirmExtensions
     /// </summary>
     public static Task<bool> ConfirmEliminarCampoAsync(this IModalService modals, string label) =>
         modals.ConfirmAsync(
-            $"Se elimina la definicion del campo y TODOS sus valores en todos los registros de la copropiedad. Esta accion no se puede deshacer.",
+            $"Se elimina la definici\u00f3n del campo y TODOS sus valores en todos los registros de la copropiedad. Esta acci\u00f3n no se puede deshacer.",
             titulo: $"Eliminar campo \"{label}\"",
             confirmar: "Eliminar campo",
             confirmacionCheck: "Entiendo que se borra el campo y todos sus valores, y que es irreversible.");

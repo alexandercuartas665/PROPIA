@@ -55,8 +55,17 @@ public sealed class ContratosPorVencerReporteService : IContratosPorVencerReport
                 var contratos = await _db.ContratosServicio.AsNoTracking()
                     .Select(c => new
                     {
-                        c.Id, c.NumeroContrato, c.Proveedor, c.Categoria, c.TipoContrato,
-                        c.FechaInicio, c.FechaFin, c.ValorTotal, c.ValorMensual
+                        c.Id,
+                        c.NumeroContrato,
+                        c.Proveedor,
+                        c.Categoria,
+                        c.TipoContrato,
+                        c.FechaInicio,
+                        c.FechaFin,
+                        c.ValorTotal,
+                        c.ValorMensual,
+                        c.Estado,
+                        c.DiasAnticipacionAlerta
                     })
                     .ToListAsync(ct);
 
@@ -65,11 +74,11 @@ public sealed class ContratosPorVencerReporteService : IContratosPorVencerReport
                     todos.Add((c.FechaInicio, c.FechaFin, c.ValorMensual, c.ValorTotal,
                         c.Categoria?.ToString() ?? "Sin categoria"));
 
-                    // Tabla "por vencer": requiere FechaFin y semaforo amarillo/rojo o vencido.
+                    // Tabla "por vencer": en aviso segun sus dias de anticipacion (RN-15) o vencido; cancelados fuera.
                     if (c.FechaFin is null) continue;
+                    if (!MiCopropiedadService.ContratoEnAviso(c.Estado, c.FechaFin, c.DiasAnticipacionAlerta, hoy)) continue;
                     var sem = MiCopropiedadService.CalcularSemaforoContrato(c.FechaInicio, c.FechaFin, hoy);
                     var vencido = c.FechaFin is { } f && f < hoy;
-                    if (!vencido && sem is not (SemaforoContrato.Amarillo or SemaforoContrato.Rojo)) continue;
 
                     var dias = c.FechaFin is { } ff ? ff.DayNumber - hoy.DayNumber : (int?)null;
                     var pct = CalcularPct(c.FechaInicio, c.FechaFin, hoy);
@@ -168,12 +177,12 @@ public sealed class ContratosPorVencerReporteService : IContratosPorVencerReport
         using var wb = new XLWorkbook();
         var ws = wb.AddWorksheet("Contratos por vencer");
 
-        var headers = new[] { "COPROPIEDAD", "CODIGO", "CONTRATO", "PROVEEDOR", "CATEGORIA", "TIPO",
-            "INICIO", "FIN", "% TRANSCURRIDO", "DIAS RESTANTES", "SEMAFORO", "VALOR" };
+        var headers = new[] { "COPROPIEDAD", "C\u00d3DIGO", "CONTRATO", "PROVEEDOR", "CATEGOR\u00cdA", "TIPO",
+            "INICIO", "FIN", "% TRANSCURRIDO", "D\u00cdAS RESTANTES", "SEM\u00c1FORO", "VALOR" };
 
         // Banner
         var banner = ws.Range(1, 1, 1, headers.Length).Merge();
-        banner.Value = "PROPIA   |   Contratos proximos a vencer";
+        banner.Value = "PROPIA   |   Contratos pr\u00f3ximos a vencer";
         banner.Style.Fill.BackgroundColor = Brand;
         banner.Style.Font.FontColor = XLColor.White;
         banner.Style.Font.Bold = true;
@@ -217,9 +226,9 @@ public sealed class ContratosPorVencerReporteService : IContratosPorVencerReport
 
         // ---- Hoja 2: Analisis de costos ----
         var a = data.Analitica;
-        var wa = wb.AddWorksheet("Analisis");
+        var wa = wb.AddWorksheet("An\u00e1lisis");
         var b2 = wa.Range(1, 1, 1, 4).Merge();
-        b2.Value = "PROPIA   |   Analisis de costos de contratos";
+        b2.Value = "PROPIA   |   An\u00e1lisis de costos de contratos";
         b2.Style.Fill.BackgroundColor = Brand; b2.Style.Font.FontColor = XLColor.White;
         b2.Style.Font.Bold = true; b2.Style.Font.FontSize = 13; wa.Row(1).Height = 24;
 
@@ -229,8 +238,8 @@ public sealed class ContratosPorVencerReporteService : IContratosPorVencerReport
         wa.Cell(6, 1).Value = "Valor contratado"; wa.Cell(6, 2).Value = a.ValorContratado;
         foreach (var rr in new[] { 3, 4, 5, 6 }) wa.Cell(rr, 1).Style.Font.Bold = true;
 
-        wa.Cell(8, 1).Value = "COSTO POR CATEGORIA"; wa.Cell(8, 1).Style.Font.Bold = true; wa.Cell(8, 1).Style.Font.FontColor = Brand;
-        wa.Cell(9, 1).Value = "Categoria"; wa.Cell(9, 2).Value = "Cantidad"; wa.Cell(9, 3).Value = "Valor mensual"; wa.Cell(9, 4).Value = "Valor anual";
+        wa.Cell(8, 1).Value = "COSTO POR CATEGOR\u00cdA"; wa.Cell(8, 1).Style.Font.Bold = true; wa.Cell(8, 1).Style.Font.FontColor = Brand;
+        wa.Cell(9, 1).Value = "Categor\u00eda"; wa.Cell(9, 2).Value = "Cantidad"; wa.Cell(9, 3).Value = "Valor mensual"; wa.Cell(9, 4).Value = "Valor anual";
         foreach (var c in new[] { 1, 2, 3, 4 }) { wa.Cell(9, c).Style.Font.Bold = true; wa.Cell(9, c).Style.Fill.BackgroundColor = Ink; wa.Cell(9, c).Style.Font.FontColor = XLColor.White; }
         var rc = 10;
         foreach (var cat in a.PorCategoria)
@@ -250,7 +259,7 @@ public sealed class ContratosPorVencerReporteService : IContratosPorVencerReport
         wa.Columns(1, 4).AdjustToContents();
 
         wb.Properties.Author = "PROPIA";
-        wb.Properties.Title = "Contratos proximos a vencer";
+        wb.Properties.Title = "Contratos pr\u00f3ximos a vencer";
 
         using var ms = new MemoryStream();
         wb.SaveAs(ms);

@@ -96,12 +96,14 @@ public class DashboardCopropiedadService : IDashboardCopropiedadService
             .Select(f => new ActividadFeedDto(f.Id, f.Tipo, f.ActorNombre, f.Descripcion, f.ModuloCodigo, f.UrlItem, f.OcurridoAt))
             .ToListAsync(ct);
 
-        // 6. Contratos proximos a vencer (Ola 3): semaforo amarillo/rojo por % de dias totales.
+        // 6. Contratos en aviso de vencimiento: faltan sus "dias de anticipacion" o ya vencieron (RN-15, misma
+        //    regla que el job). El color sigue el semaforo por % de dias totales. Cancelados fuera.
         var hoyC = DateOnly.FromDateTime(DateTime.UtcNow);
         var contratosPorVencer = (await _db.ContratosServicio.AsNoTracking()
-                .Where(c => c.FechaFin != null)
-                .Select(c => new { c.Id, c.Proveedor, c.FechaInicio, c.FechaFin })
+                .Where(c => c.FechaFin != null && c.Estado != EstadoContrato.Cancelado)
+                .Select(c => new { c.Id, c.Proveedor, c.FechaInicio, c.FechaFin, c.Estado, c.DiasAnticipacionAlerta })
                 .ToListAsync(ct))
+            .Where(c => MiCopropiedad.MiCopropiedadService.ContratoEnAviso(c.Estado, c.FechaFin, c.DiasAnticipacionAlerta, hoyC))
             .Select(c => new
             {
                 c.Id,
@@ -110,10 +112,10 @@ public class DashboardCopropiedadService : IDashboardCopropiedadService
                 Sem = MiCopropiedad.MiCopropiedadService.CalcularSemaforoContrato(c.FechaInicio, c.FechaFin, hoyC),
                 Dias = c.FechaFin!.Value.DayNumber - hoyC.DayNumber
             })
-            .Where(x => x.Sem is SemaforoContrato.Amarillo or SemaforoContrato.Rojo)
             .OrderBy(x => x.Dias)
             .Take(8)
-            .Select(x => new ContratoPorVencerDto(x.Id, x.Proveedor, x.FechaFin, x.Dias, x.Sem))
+            .Select(x => new ContratoPorVencerDto(x.Id, x.Proveedor, x.FechaFin, x.Dias,
+                x.Sem is SemaforoContrato.Verde or SemaforoContrato.Ninguno ? SemaforoContrato.Amarillo : x.Sem))
             .ToList();
 
         // Polizas proximas a vencer (Ola 4c).
@@ -137,9 +139,9 @@ public class DashboardCopropiedadService : IDashboardCopropiedadService
 
         // 6b. Auditoria UX D-03 (2026-11-25): contratos y polizas en dos bloques - Vencidos (fecha < hoy) y Proximos 60 dias
         //     (decision de Alex: 60, no 30), juntos y por fecha ascendente, max 5 por bloque + total real.
-        var venc = (await _db.ContratosServicio.AsNoTracking().Where(c => c.FechaFin != null)
+        var venc = (await _db.ContratosServicio.AsNoTracking().Where(c => c.FechaFin != null && c.Estado != EstadoContrato.Cancelado)
                 .Select(c => new { c.Id, Nombre = c.Proveedor, FechaFin = c.FechaFin!.Value }).ToListAsync(ct))
-            .Select(c => new VencimientoDto(c.Id, "Contrato", c.Nombre, c.FechaFin, c.FechaFin.DayNumber - hoyCo.DayNumber, "/contratos"))
+            .Select(c => new VencimientoDto(c.Id, "Contrato", c.Nombre, c.FechaFin, c.FechaFin.DayNumber - hoyCo.DayNumber, $"/contratos#contrato-{c.Id}"))   // abre la ficha
             .Concat((await _db.Polizas.AsNoTracking().Where(p => p.FechaFin != null)
                 .Select(p => new { p.Id, Nombre = p.Aseguradora, FechaFin = p.FechaFin!.Value }).ToListAsync(ct))
             .Select(p => new VencimientoDto(p.Id, "Poliza", p.Nombre, p.FechaFin, p.FechaFin.DayNumber - hoyCo.DayNumber, "/seguros")))

@@ -168,6 +168,159 @@ public class ContratoAlertaTests
         await CleanupTenantAsync(tenantId);
     }
 
+    // ----------------------------- RN-15: aviso por dias de anticipacion (2026-12-03) -----------------------------
+
+    [Fact]
+    public async Task El_job_avisa_segun_los_dias_de_anticipacion_y_no_por_porcentaje()
+    {
+        // Contrato de 1 ano que vence en 45 dias: por % (12%) antes avisaba; con 30 dias de anticipacion
+        // todavia NO debe avisar. Otro con 60 dias de anticipacion SI.
+        var tenantId = await SeedTenantAsync("[SELLO] CP dias anticipacion");
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var svc = BuildService(tenantId);
+        await svc.CrearContratoAsync(Contrato(hoy.AddDays(-320), hoy.AddDays(45)), CancellationToken.None);
+        await RunJobAsync();
+        Assert.Equal(0, await CountAlertasAsync(tenantId, TipoAlertaDashboard.ContratoPorVencer));
+
+        await BuildService(tenantId).CrearContratoAsync(Contrato(hoy.AddDays(-320), hoy.AddDays(45)) with { DiasAnticipacionAlerta = 60 },
+            CancellationToken.None);
+        await RunJobAsync();
+        Assert.Equal(1, await CountAlertasAsync(tenantId, TipoAlertaDashboard.ContratoPorVencer));
+        await CleanupTenantAsync(tenantId);
+    }
+
+    [Fact]
+    public async Task Tras_el_aviso_anticipado_el_job_avisa_otra_vez_al_vencer()
+    {
+        var tenantId = await SeedTenantAsync("[SELLO] CP aviso y vencido");
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var c = await BuildService(tenantId).CrearContratoAsync(Contrato(hoy.AddDays(-300), hoy.AddDays(-2)), CancellationToken.None);
+        await SetPctNotificadoAsync(c.Id, ContratosVencimientoJob.AvisoAnticipado);
+
+        await RunJobAsync();
+        await RunJobAsync();
+
+        Assert.Equal(1, await CountAlertasAsync(tenantId, TipoAlertaDashboard.ContratoPorVencer));
+        Assert.Equal(ContratosVencimientoJob.AvisoVencido, await GetPctNotificadoAsync(c.Id));
+        await CleanupTenantAsync(tenantId);
+    }
+
+    [Fact]
+    public async Task Un_contrato_viejo_ya_avisado_con_la_regla_anterior_no_genera_aviso_de_vencido()
+    {
+        // Al desplegar la regla por dias: los contratos vencidos hace tiempo con marca heredada (10/20) ya
+        // fueron avisados en rojo. No debe salir de golpe un "Contrato vencido" (alerta + tarea) por cada uno.
+        var tenantId = await SeedTenantAsync("[SELLO] CP marca heredada");
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var viejo = await BuildService(tenantId).CrearContratoAsync(Contrato(hoy.AddDays(-400), hoy.AddDays(-60)), CancellationToken.None);
+        await SetPctNotificadoAsync(viejo.Id, 10);
+
+        await RunJobAsync();
+
+        Assert.Equal(0, await CountAlertasAsync(tenantId, TipoAlertaDashboard.ContratoPorVencer));
+        Assert.Equal(0, await CountTareasOrigenAsync(tenantId, OrigenModulo.Contrato));
+        Assert.Equal(ContratosVencimientoJob.AvisoVencido, await GetPctNotificadoAsync(viejo.Id));
+        await CleanupTenantAsync(tenantId);
+    }
+
+    [Fact]
+    public async Task El_aviso_de_un_contrato_llega_a_la_campana_de_los_administradores()
+    {
+        // RN-15 / T.2 (decision de Alex 2026-12-03): el aviso sale por la campana (solo InApp) a los
+        // administradores activos, con el codigo de contratos para que "Ver" abra la ficha.
+        var tenantId = await SeedTenantAsync("[SELLO] CP campana");
+        var admin = await SeedUsuarioAsync(tenantId, "Administrador");
+        await SeedUsuarioAsync(tenantId, "Residente");
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var c = await BuildService(tenantId).CrearContratoAsync(Contrato(hoy.AddDays(-300), hoy.AddDays(5)), CancellationToken.None);
+        _notiJob = new FakeNotificacionDispatcher();
+
+        await RunJobAsync();
+
+        var n = Assert.Single(_notiJob.Enviadas.Where(x => x.TenantId == tenantId));
+        Assert.Equal(CanalNotificacion.InApp, n.Canal);
+        Assert.Equal(admin, n.PersonaDestinatariaId);
+        Assert.Equal(ContratosVencimientoJob.ModuloNotificacionContrato, n.ModuloOrigenCodigo);
+        Assert.Equal(c.Id, n.EntidadOrigenId);
+        Assert.StartsWith("Contrato por vencer", n.Asunto);
+
+        // Una segunda corrida no repite el aviso.
+        _notiJob = new FakeNotificacionDispatcher();
+        await RunJobAsync();
+        Assert.Empty(_notiJob.Enviadas.Where(x => x.TenantId == tenantId));
+        await CleanupTenantAsync(tenantId);
+    }
+
+    private async Task<Guid> SeedUsuarioAsync(Guid tenantId, string rol)
+    {
+        await using var ctx = OwnerDb();
+        var p = new Persona { TipoDocumento = TipoDocumento.CC, Documento = "D" + Guid.NewGuid().ToString("N")[..10], Nombres = "Aviso", Apellidos = rol };
+        ctx.Personas.Add(p);
+        ctx.UsuariosTenant.Add(new UsuarioTenant { TenantId = tenantId, PersonaId = p.Id, Rol = rol, Estado = EstadoUsuarioTenant.Activo });
+        await ctx.SaveChangesAsync();
+        return p.Id;
+    }
+
+    [Fact]
+    public async Task Un_contrato_cancelado_no_alerta_ni_queda_vencido()
+    {
+        var tenantId = await SeedTenantAsync("[SELLO] CP cancelado");
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var c = await BuildService(tenantId).CrearContratoAsync(Contrato(hoy.AddDays(-300), hoy.AddDays(-2)), CancellationToken.None);
+        await BuildService(tenantId).ActualizarContratoAsync(c.Id,
+            new ActualizarContratoRequest(EstadoContrato.Cancelado, 0), CancellationToken.None);
+
+        await RunJobAsync();
+
+        Assert.Equal(0, await CountAlertasAsync(tenantId, TipoAlertaDashboard.ContratoPorVencer));
+        Assert.Equal(0, await CountTareasOrigenAsync(tenantId, OrigenModulo.Contrato));
+        var dto = (await BuildService(tenantId).ListContratosAsync(CancellationToken.None)).Single();
+        Assert.Equal(EstadoContrato.Cancelado, dto.Estado);
+        Assert.False(dto.AlertaVencimiento);
+        Assert.Equal(30, dto.DiasAnticipacionAlerta);   // dias 0 en el PUT = conservar lo guardado
+        await CleanupTenantAsync(tenantId);
+    }
+
+    [Fact]
+    public async Task Con_el_aviso_apagado_solo_avisa_al_vencer()
+    {
+        var tenantId = await SeedTenantAsync("[SELLO] CP aviso apagado");
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var c = await BuildService(tenantId).CrearContratoAsync(
+            Contrato(hoy.AddDays(-300), hoy.AddDays(5)) with { AvisarVencimiento = false }, CancellationToken.None);
+        Assert.Equal(0, c.DiasAnticipacionAlerta);
+        Assert.False(c.AlertaVencimiento);
+
+        await RunJobAsync();
+        Assert.Equal(0, await CountAlertasAsync(tenantId, TipoAlertaDashboard.ContratoPorVencer));
+
+        // Vence: ahora si avisa.
+        await BuildService(tenantId).ActualizarContratoAsync(c.Id,
+            new ActualizarContratoRequest(EstadoContrato.Vigente, 0, FechaInicio: hoy.AddDays(-300), FechaFin: hoy.AddDays(-1)),
+            CancellationToken.None);
+        await RunJobAsync();
+        Assert.Equal(1, await CountAlertasAsync(tenantId, TipoAlertaDashboard.ContratoPorVencer));
+        await CleanupTenantAsync(tenantId);
+    }
+
+    [Fact]
+    public async Task Crear_asigna_etapa_y_tipo_de_servicio_y_permite_vaciar_la_fecha_fin()
+    {
+        var tenantId = await SeedTenantAsync("[SELLO] CP etapa y limpiar");
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var c = await BuildService(tenantId).CrearContratoAsync(
+            Contrato(hoy, hoy.AddDays(200)) with { TipoServicioTexto = "JARDINER\u00cdA" }, CancellationToken.None);
+        Assert.NotNull(c.EtapaId);                      // antes: sin etapa -> invisible en Tarjetas
+        Assert.Equal(TipoServicio.Jardineria, c.Tipo);  // el enum sigue al texto (antes "Seguridad" fijo)
+
+        await BuildService(tenantId).ActualizarContratoAsync(c.Id,
+            new ActualizarContratoRequest(EstadoContrato.Vigente, 0, Limpiar: new[] { "fin", "valor" }), CancellationToken.None);
+        var dto = (await BuildService(tenantId).ListContratosAsync(CancellationToken.None)).Single();
+        Assert.Null(dto.FechaFin);
+        Assert.Null(dto.ValorMensual);
+        await CleanupTenantAsync(tenantId);
+    }
+
     // ----------------------------- infraestructura -----------------------------
 
     private IMiCopropiedadService BuildService(Guid tenantId)
@@ -204,6 +357,8 @@ public class ContratoAlertaTests
 
     /// <summary>Corre el job completo. En Testcontainers la base solo tiene los tenants que sembro el
     /// test, asi que iterar "todos los tenants" es seguro.</summary>
+    private FakeNotificacionDispatcher _notiJob = new();
+
     private async Task RunJobAsync()
     {
         // El job fija el tenant por iteracion; se le pasa un contexto sin tenant fijado de entrada.
@@ -216,7 +371,7 @@ public class ContratoAlertaTests
         // El job emite tareas de seguimiento al tablero General via ITareasService; se le pasa uno real
         // sobre el mismo contexto/tenant (sin HttpContext -> creador vacio; dispatcher de notificaciones falso).
         var tareas = new TareasService(db, tenantCtx, new HttpContextAccessor(), new FakeNotificacionDispatcher());
-        var job = new ContratosVencimientoJob(db, tenantCtx, tareas, NullLogger<ContratosVencimientoJob>.Instance);
+        var job = new ContratosVencimientoJob(db, tenantCtx, tareas, NullLogger<ContratosVencimientoJob>.Instance, _notiJob);
         await job.EjecutarAsync(CancellationToken.None);
     }
 
@@ -306,6 +461,9 @@ public class ContratoAlertaTests
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM alertas_copropiedad WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM bitacora_mi_copropiedad WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM contratos_servicio WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM contrato_etapas WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM personas WHERE id IN (SELECT persona_id FROM usuarios_tenant WHERE tenant_id = {tenantId})");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM usuarios_tenant WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM tenants WHERE id = {tenantId}");
         await tx.CommitAsync();
     }

@@ -67,12 +67,15 @@ public enum CategoriaEquipo
     Otros = 8
 }
 
-/// <summary>Estado de un contrato de servicio (spec 2.3 seccion 5). Vencido se auto-deriva por fecha.</summary>
+/// <summary>Estado de un contrato de servicio (spec 2.3 seccion 5). Vencido se auto-deriva por fecha.
+/// Cancelado = terminado antes de tiempo (lo declara el admin): no alerta, no crea tareas y no se marca
+/// Vencido aunque pase la fecha de finalizacion.</summary>
 public enum EstadoContrato
 {
     Vigente = 1,
     EnRenovacion = 2,
-    Vencido = 3
+    Vencido = 3,
+    Cancelado = 4
 }
 
 /// <summary>Semaforo de vencimiento del contrato/poliza (Ola 3). Calculado por % de dias totales:
