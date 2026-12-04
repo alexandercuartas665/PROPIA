@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.349 (2026-12-04): Tareas - al expandir la fila de alta sin titulo, la ficha abre con el Titulo en blanco y el cursor puesto (tarea y subtarea) (commit 77342e08). Sin migracion ni config, sin CSS/JS. Archivos: TableroTareas.razor + manual-tareas.tpl.html/manual-tareas.html.**
+
 > **v0.0.348 (2026-12-04): Contratos - reparaciones (23 desajustes) + avisos a la campana + tildes en listas (commit 05eccbbf). 1 MIGRACION DE DATOS, aditiva (`20261204124002_TildesListasContratos`, solo UPDATE de textos). API y Web.**
 
 > **v0.0.347 (2026-12-03): Tareas - formula y total en vivo en la fila de alta ("(auto)" si faltan datos); Esc cancela desde cualquier campo (commit 6b4985b8). Sin migracion ni config, sin CSS/JS. Archivo tocado: TableroTareas.razor.**
