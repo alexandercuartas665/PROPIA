@@ -371,7 +371,11 @@ public record CrearContratoServicioRequest(
     string? TelefonoContratista = null, string? CorreoContratista = null, string? DireccionContratista = null,
     string? FormaPago = null, string? TipoServicioTexto = null,
     string? RepresentanteLegal = null, string? Ciudad = null,
-    Guid? CuentaServicioPublicoId = null);
+    Guid? CuentaServicioPublicoId = null,
+    // Etapa del flujo (columna de Tarjetas). Null = la primera etapa activa de la copropiedad.
+    Guid? EtapaId = null,
+    // false = no avisar antes del vencimiento (se guarda DiasAnticipacionAlerta = 0). Null = avisar.
+    bool? AvisarVencimiento = null);
 
 /// <summary>
 /// Actualiza un contrato. Estado + dias siempre se aplican. Los demas campos son opcionales:
@@ -396,7 +400,15 @@ public record ActualizarContratoRequest(
     string? FormaPago = null, string? TipoServicioTexto = null,
     string? RepresentanteLegal = null, string? Ciudad = null,
     // Vinculo: se aplica con ActualizarVinculos=true (como ServicioId).
-    Guid? CuentaServicioPublicoId = null);
+    Guid? CuentaServicioPublicoId = null,
+    // false = no avisar antes del vencimiento (DiasAnticipacionAlerta = 0); true = avisar con los dias
+    // enviados. Null = no se toca (DiasAnticipacionAlerta <= 0 conserva lo guardado).
+    bool? AvisarVencimiento = null,
+    // Cambio de contratista desde la tabla: aplica SOLO ProveedorPersonaId/ProveedorEmpresaId (y toma
+    // nombre, NIT y contacto del Directorio) sin tocar los demas vinculos.
+    bool ActualizarTercero = false,
+    // PUT es MERGE: para VACIAR un opcional hay que nombrarlo aqui. Claves: fin, valor, valortotal, cuotas.
+    IReadOnlyList<string>? Limpiar = null);
 
 // ----- Zonas Comunes (seccion 6) -----
 public record ZonaComunDto(

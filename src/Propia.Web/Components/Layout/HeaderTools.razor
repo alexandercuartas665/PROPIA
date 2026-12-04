@@ -29,7 +29,7 @@
             <div class="ht-panel">
                 <div class="ht-panel-head">
                     <span>Notificaciones</span>
-                    @if (_noLeidas > 0) { <button type="button" class="ht-mark-all" @onclick="MarcarTodasAsync">Marcar todas leidas</button> }
+                    @if (_noLeidas > 0) { <button type="button" class="ht-mark-all" @onclick="MarcarTodasAsync">Marcar todas leídas</button> }
                 </div>
                 <div class="ht-panel-list">
                     @if (_cargando) { <div class="ht-empty">Cargando...</div> }
@@ -136,6 +136,8 @@
     {
         var modulo = n.ModuloOrigenCodigo ?? "";
         var id = n.EntidadOrigenId;
+        // Contratos (aviso de vencimiento): abre la ficha del contrato.
+        if (modulo == "2.3.CTR") return id is null ? "/contratos" : $"/contratos#contrato-{id}";
         if (modulo.StartsWith("2.9")) return id is null ? "/pqrs" : $"/pqrs?abrir={id}";
         if (modulo.StartsWith("2.10")) return id is null ? "/tareas" : $"/tareas?abrir={id}";
         if (modulo.StartsWith("2.11")) return id is null ? "/mantenimiento" : $"/mantenimiento?abrir={id}";

@@ -667,7 +667,10 @@ public class SiniestrosService : ISiniestrosService
     {
         var c = await _db.SiniestroCampos.FirstOrDefaultAsync(x => x.Id == campoId, ct);
         if (c is null) return false;
-        c.Activo = false;   // soft-delete: conserva los valores
+        // Borrado REAL (2026-12-03): el aviso de doble confirmacion promete borrar el campo y todos sus valores;
+        // antes solo se ocultaba (Activo=false). Mismo criterio que Contratos, Tareas y PQRSD.
+        await _db.SiniestroCampoValores.Where(v => v.SiniestroCampoId == campoId).ExecuteDeleteAsync(ct);
+        _db.SiniestroCampos.Remove(c);
         await _db.SaveChangesAsync(ct);
         return true;
     }

@@ -54,8 +54,10 @@ public class SegurosService : ISegurosService
                 var cd = (IReadOnlyDictionary<Guid, string?>)lista.ToDictionary(v => v.CampoId, v => v.Valor);
                 var sistema = (IReadOnlyDictionary<string, decimal?>)new Dictionary<string, decimal?>(StringComparer.Ordinal)
                 {
-                    ["fechainicio"] = p.FechaInicio?.DayNumber, ["fechafin"] = p.FechaFin?.DayNumber,
-                    ["valorpoliza"] = p.ValorPoliza, ["formapagocuotas"] = p.FormaPagoCuotas,
+                    ["fechainicio"] = p.FechaInicio?.DayNumber,
+                    ["fechafin"] = p.FechaFin?.DayNumber,
+                    ["valorpoliza"] = p.ValorPoliza,
+                    ["formapagocuotas"] = p.FormaPagoCuotas,
                     ["reclamaciones"] = reclCount.GetValueOrDefault(p.Id),
                 };
                 foreach (var fd in formulaDefsPoliza)
@@ -276,8 +278,10 @@ public class SegurosService : ISegurosService
     private static readonly IReadOnlyDictionary<string, TipoCampoTablero> FuentesSistemaPoliza =
         new Dictionary<string, TipoCampoTablero>(StringComparer.Ordinal)
         {
-            ["fechainicio"] = TipoCampoTablero.Fecha, ["fechafin"] = TipoCampoTablero.Fecha,
-            ["valorpoliza"] = TipoCampoTablero.Moneda, ["formapagocuotas"] = TipoCampoTablero.Numero,
+            ["fechainicio"] = TipoCampoTablero.Fecha,
+            ["fechafin"] = TipoCampoTablero.Fecha,
+            ["valorpoliza"] = TipoCampoTablero.Moneda,
+            ["formapagocuotas"] = TipoCampoTablero.Numero,
             ["reclamaciones"] = TipoCampoTablero.Numero,   // conteo derivado (se resuelve con reclCount)
         };
 
@@ -344,7 +348,10 @@ public class SegurosService : ISegurosService
     {
         var c = await _db.PolizaCampos.FirstOrDefaultAsync(x => x.Id == campoId, ct);
         if (c is null) return false;
-        c.Activo = false;   // soft-delete: conserva los valores
+        // Borrado REAL (2026-12-03): el aviso de doble confirmacion promete borrar el campo y todos sus valores;
+        // antes solo se ocultaba (Activo=false). Mismo criterio que Contratos, Tareas y PQRSD.
+        await _db.PolizaCampoValores.Where(v => v.PolizaCampoId == campoId).ExecuteDeleteAsync(ct);
+        _db.PolizaCampos.Remove(c);
         await _db.SaveChangesAsync(ct);
         return true;
     }
@@ -393,8 +400,10 @@ public class SegurosService : ISegurosService
                 var cd = porReg.TryGetValue(p.Id, out var d0) ? d0 : vacio;
                 var sistema = (IReadOnlyDictionary<string, decimal?>)new Dictionary<string, decimal?>(StringComparer.Ordinal)
                 {
-                    ["fechainicio"] = p.FechaInicio?.DayNumber, ["fechafin"] = p.FechaFin?.DayNumber,
-                    ["valorpoliza"] = p.ValorPoliza, ["formapagocuotas"] = p.FormaPagoCuotas,
+                    ["fechainicio"] = p.FechaInicio?.DayNumber,
+                    ["fechafin"] = p.FechaFin?.DayNumber,
+                    ["valorpoliza"] = p.ValorPoliza,
+                    ["formapagocuotas"] = p.FormaPagoCuotas,
                 };
                 foreach (var fd in formulaDefs)
                 {
@@ -417,8 +426,10 @@ public class SegurosService : ISegurosService
             var p = await _db.Polizas.AsNoTracking().FirstOrDefaultAsync(x => x.Id == polizaId, ct);
             if (p is not null) sistema = new Dictionary<string, decimal?>(StringComparer.Ordinal)
             {
-                ["fechainicio"] = p.FechaInicio?.DayNumber, ["fechafin"] = p.FechaFin?.DayNumber,
-                ["valorpoliza"] = p.ValorPoliza, ["formapagocuotas"] = p.FormaPagoCuotas,
+                ["fechainicio"] = p.FechaInicio?.DayNumber,
+                ["fechafin"] = p.FechaFin?.DayNumber,
+                ["valorpoliza"] = p.ValorPoliza,
+                ["formapagocuotas"] = p.FormaPagoCuotas,
             };
         }
         return defs.Select(d => new PolizaCampoDinDto(d.Id, d.Label, d.Orden,

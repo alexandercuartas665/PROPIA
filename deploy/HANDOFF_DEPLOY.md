@@ -1,5 +1,22 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **CONTRATOS: REPARACIONES + AVISOS A LA CAMPANA + TILDES (2026-12-04): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
+> - Migracion `20261204124002_TildesListasContratos` (owner `propia`, `dotnet ef database update`): solo UPDATE de textos, sin
+>   esquema. Pone tilde en los textos de fabrica de Contratos: listas `contrato.tipocontrato/categoria/formapago/tiposervicio`
+>   (solo el LABEL en `catalogo_opciones` y en la copia por copropiedad `lista_opciones`; la CLAVE queda sin tilde), el valor
+>   identico guardado en `contratos_servicio`, las etapas base "En tramite" y "Pendiente aprobacion asamblea" y el nombre y
+>   descripcion de los 2 reportes de contratos en `reporte_catalogo`. Solo toca filas con el texto de fabrica (lo que una
+>   copropiedad renombro no cambia). Hace NO FORCE / FORCE RLS alrededor de cada UPDATE. Idempotente; Down revierte.
+> - Job `ContratosVencimiento`: el aviso de vencimiento ahora tambien llega a la CAMPANA (InApp, sin correo) de los
+>   administradores activos de la copropiedad, con enlace a la ficha (`/contratos#contrato-{id}`). Los contratos vencidos que
+>   ya se avisaron con la regla anterior (marca 10/20) NO generan un aviso nuevo al desplegar (se pasan a la marca 2 en silencio).
+> - Crear un contrato con el aviso apagado (0 dias) ya guarda 0 (antes quedaba en 30). Enum `EstadoContrato.Cancelado = 4`
+>   nuevo (sin migracion: la columna es int).
+> - Sin config nueva.
+> - Verificar en prod: (1) `select label from catalogo_opciones where lista='contrato.categoria' and clave='Administracion'`
+>   = "Administracion" con tilde; (2) /contratos -> Tarjetas muestra la etapa "En tramite" con tilde; (3) tras el primer tick
+>   del job NO aparecen tareas "Contrato vencido" nuevas en contratos vencidos hace meses.
+
 > **PQRSD: PLAZOS CON FESTIVOS + DIAS HABILES + ARREGLOS (2026-12-01): 1 MIGRACION NUEVA DE DATOS, ADITIVA. API y Web.**
 > - Migracion `20261201204439_AddFestivoAsuncion`: inserta en `festivos_colombianos` (tabla global, sin RLS) las 9 fechas de
 >   la Asuncion 2024-2032 que la siembra original omitio. Idempotente (NOT EXISTS). Down las borra.

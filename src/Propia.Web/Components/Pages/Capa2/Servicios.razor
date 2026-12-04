@@ -36,7 +36,7 @@ else
     <div class="srv-head">
         <div>
             <h1 class="srv-title">@(EsContratos ? "Contratos" : "Servicios")</h1>
-            <p class="srv-sub">@(EsContratos ? "Contratos estrategicos con proveedores de la copropiedad." : "Servicios contratados y servicios publicos de la copropiedad.")</p>
+            <p class="srv-sub">@(EsContratos ? "Contratos estratégicos con proveedores de la copropiedad." : "Servicios contratados y servicios públicos de la copropiedad.")</p>
         </div>
         @if (EsContratos)
         {
@@ -115,7 +115,7 @@ else
                     </div>
                 }
             </div>
-            <div class="ctr-search"><i class="fi fi-rr-search"></i><input placeholder="Buscar proveedor, NIT, tipo..." @bind="_cFiltroTexto" @bind:event="oninput" /></div>
+            <div class="ctr-search"><i class="fi fi-rr-search"></i><input placeholder="Buscar contratista, NIT, número, tipo..." @bind="_cFiltroTexto" @bind:event="oninput" /></div>
             </div>
             @* Fila de controles canon (= Tareas): Ordenar/Agrupar/Columnas solo en Tabla; el switcher de vista
                va al final y SIEMPRE visible (en Tarjetas es el unico control, para poder volver a Tabla). *@
@@ -135,8 +135,8 @@ else
                     @if (_crearCampoCAbierto)
                     {
                         <CrearCampoModal Prefijo="contratos" EntidadConfig="contrato" TituloSingular="contrato"
-                                         Ejemplo="Ej. Poliza de cumplimiento, Garantia"
-                                         Jwt="@_jwt" TiposAvanzados="false" OfreceFuncion="true"
+                                         Ejemplo="Ej. Póliza de cumplimiento, Garantía"
+                                         Jwt="@_jwt" TiposAvanzados="false" OfreceFuncion="true" Catalogo="@ContratoCatalogoFx"
                                          Guardado="RecargarCamposYConfigContratoAsync"
                                          Cerrado="() => _crearCampoCAbierto = false"
                                          AbrirGestorAvanzado="() => { _crearCampoCAbierto = false; _showColsMenu = true; }" />
@@ -174,7 +174,7 @@ else
                                                      Catalogo="@ContratoCatalogo"
                                                      TituloSingular="contrato"
                                                      TituloPlural="Contratos"
-                                                     Ejemplo="Ej. N de poliza, Responsable"
+                                                     Ejemplo="Ej. N.º de póliza, Responsable"
                                                      TiposAvanzados="true"
                                                      Jwt="@_jwt"
                                                      Cambiado="RecargarCamposYConfigContratoAsync" />
@@ -218,7 +218,7 @@ else
                MISMO modal canonico ("Gestionar colores y orden" -> AbrirEstadosEditorC). Igual que Tareas/PQRSD.
                Los estados NO son lista_opciones: entidad ContratoEtapa + API propia. *@
             <EditarCampoSistemaModal Clave="etapa" DefLabel="@_editSisLabel" Tipo="_editSisTipo" Requerido="false"
-                                     EntidadConfig="contrato" TituloSingular="servicio" Jwt="@_jwt"
+                                     EntidadConfig="contrato" TituloSingular="contrato" Jwt="@_jwt"
                                      OpcionesLista="EstadosVistaContrato()" PermiteAgregar="false"
                                      HintReadOnly="Gestiona los estados (crear, renombrar, color, orden, eliminar) con el boton de abajo."
                                      AbrirGestorAvanzado="EventCallback.Factory.Create(this, AbrirEstadosEditorC)"
@@ -230,7 +230,7 @@ else
                la copia POR TENANT (lista_opciones) via ListaTenant; el modal gestiona color/ocultar/agregar/reset.
                Las demas claves conservan el popup auto-servido. *@
             <EditarCampoSistemaModal Clave="@_editSisClave" DefLabel="@_editSisLabel" Tipo="_editSisTipo" Requerido="_editSisReq"
-                                     EntidadConfig="contrato" TituloSingular="servicio" Jwt="@_jwt"
+                                     EntidadConfig="contrato" TituloSingular="contrato" Jwt="@_jwt"
                                      ListaTenant="@ListaCatalogoDe(_editSisClave)"
                                      AutoServidoPopup="@(ListaCatalogoDe(_editSisClave) is null)"
                                      ColorPopupClasico="@(ListaCatalogoDe(_editSisClave) is not null)"
@@ -288,12 +288,13 @@ else
                                     <div class="ctr-kcard" draggable="true" @ondragstart="() => _dragContratoId = cc.Id" @onclick="() => AbrirModal(cc)">
                                         <div class="ctr-kcard-top">
                                             <span class="ctr-kcard-prov">@c.Proveedor</span>
-                                            @if (c.Estado == EstadoContrato.Vencido) { <span class="srv-badge vencido">Vencido</span> }
+                                            @if (c.Estado == EstadoContrato.Cancelado) { <span class="srv-badge muted">Cancelado</span> }
+                                            else if (c.Estado == EstadoContrato.Vencido) { <span class="srv-badge vencido">Vencido</span> }
                                             else if (c.AlertaVencimiento) { <span class="srv-badge danger">@c.DiasParaVencer d</span> }
                                             else if (c.Estado == EstadoContrato.EnRenovacion) { <span class="srv-badge warn">Renov.</span> }
                                             else { <span class="srv-badge ok">Vigente</span> }
                                         </div>
-                                        <div class="ctr-kcard-meta">@TipoLabel(c.Tipo)@(c.FechaFin is { } ff ? " - vence " + ff.ToString("dd MMM yyyy") : "")</div>
+                                        <div class="ctr-kcard-meta">@TipoServTxt(c)@(c.FechaFin is { } ff ? " - vence " + ff.ToString("dd MMM yyyy") : "")</div>
                                         @if (c.ValorMensual is { } v) { <div class="ctr-kcard-val">$@v.ToString("N0") /mes</div> }
                                     </div>
                                 }
@@ -452,13 +453,15 @@ else
                                                             <select class="ctr-inp" value="@_cEditVal" @onchange='(e) => CSelChange(cc, "estado", e)' @onblur="CancelarCEd">
                                                                 <option value="@((int)EstadoContrato.Vigente)">Vigente</option>
                                                                 <option value="@((int)EstadoContrato.EnRenovacion)">En renovación</option>
+                                                                <option value="@((int)EstadoContrato.Cancelado)">Cancelado</option>
                                                             </select>
                                                         }
                                                         else
                                                         {
-                                                            <span class="ctr-ed" @onclick='() => IniciarCEd(cc.Id, "estado", ((int)(cc.Estado == EstadoContrato.Vencido ? EstadoContrato.Vigente : cc.Estado)).ToString())' title="Cambiar estado">
-                                                                @if (c.Estado == EstadoContrato.Vencido) { <span class="srv-badge vencido">Vencido</span> }
-                                                                else if (c.AlertaVencimiento) { <span class="srv-badge danger">Vence en @c.DiasParaVencer dias</span> }
+                                                            <span class="ctr-ed" @onclick='() => IniciarCEd(cc.Id, "estado", ((int)(cc.Estado == EstadoContrato.Vencido ? EstadoContrato.Vigente : cc.Estado)).ToString())' title="Cambiar la vigencia">
+                                                                @if (c.Estado == EstadoContrato.Cancelado) { <span class="srv-badge muted">Cancelado</span> }
+                                                                else if (c.Estado == EstadoContrato.Vencido) { <span class="srv-badge vencido">Vencido</span> }
+                                                                else if (c.AlertaVencimiento) { <span class="srv-badge danger">Vence en @c.DiasParaVencer días</span> }
                                                                 else if (c.Estado == EstadoContrato.EnRenovacion) { <span class="srv-badge warn">En renovación</span> }
                                                                 else { <span class="srv-badge ok">Vigente</span> }
                                                             </span>
@@ -479,17 +482,28 @@ else
                                                         else { <span class="ctr-ed ctr-cval" @onclick='() => IniciarCEd(cc.Id, "contacto", cc.Contacto)'>@(string.IsNullOrWhiteSpace(c.Contacto) ? "-" : c.Contacto)</span> }
                                                         break;
                                                     case "renov":
-                                                        <span class="ctr-cval">@(c.RenovacionAutomatica ? "Si" : "No")</span>
+                                                        @if (CEnEd(c.Id, "renov"))
+                                                        {
+                                                            <select class="ctr-inp" value="@_cEditVal" @onchange='(e) => CSelChange(cc, "renov", e)' @onblur="CancelarCEd">
+                                                                <option value="Si">Sí</option>
+                                                                <option value="No">No</option>
+                                                            </select>
+                                                        }
+                                                        else { <span class="ctr-ed ctr-cval" @onclick='() => IniciarCEd(cc.Id, "renov", cc.RenovacionAutomatica ? "Si" : "No")'>@(c.RenovacionAutomatica ? "Sí" : "No")</span> }
                                                         break;
                                                     case "dias":
                                                         @if (CEnEd(c.Id, "dias"))
                                                         {
                                                             <input type="number" class="ctr-inp ctr-inp-r" @bind="_cEditVal" @bind:event="oninput" autofocus @onblur='() => GuardarCEd(cc, "dias")' @onkeydown='(e) => CEdKeydown(e, cc, "dias")' />
                                                         }
-                                                        else { <span class="ctr-ed" @onclick='() => IniciarCEd(cc.Id, "dias", cc.DiasAnticipacionAlerta.ToString())'>@c.DiasAnticipacionAlerta</span> }
+                                                        else { <span class="ctr-ed" @onclick='() => IniciarCEd(cc.Id, "dias", cc.DiasAnticipacionAlerta.ToString())' title="0 = sin aviso anticipado">@(c.DiasAnticipacionAlerta > 0 ? c.DiasAnticipacionAlerta.ToString() : "Sin aviso")</span> }
                                                         break;
                                                     case "obs":
-                                                        <span class="ctr-obs" title="@c.Observaciones">@(string.IsNullOrWhiteSpace(c.Observaciones) ? "-" : c.Observaciones)</span>
+                                                        @if (CEnEd(c.Id, "obs"))
+                                                        {
+                                                            <input class="ctr-inp" @bind="_cEditVal" @bind:event="oninput" autofocus @onblur='() => GuardarCEd(cc, "obs")' @onkeydown='(e) => CEdKeydown(e, cc, "obs")' />
+                                                        }
+                                                        else { <span class="ctr-ed ctr-obs" title="@c.Observaciones" @onclick='() => IniciarCEd(cc.Id, "obs", cc.Observaciones)'>@(string.IsNullOrWhiteSpace(c.Observaciones) ? "-" : c.Observaciones)</span> }
                                                         break;
                                                     case "numero":
                                                         @if (CEnEd(c.Id, "numero"))
@@ -563,11 +577,11 @@ else
                                                         @if (CEnEd(c.Id, "pagomensual"))
                                                         {
                                                             <select class="ctr-inp" value="@_cEditVal" @onchange='(e) => CSelChange(cc, "pagomensual", e)' @onblur="CancelarCEd">
-                                                                <option value="Si">Si</option>
+                                                                <option value="Si">Sí</option>
                                                                 <option value="No">No</option>
                                                             </select>
                                                         }
-                                                        else { <span class="ctr-ed" @onclick='() => IniciarCEd(cc.Id, "pagomensual", cc.PagoMensual ? "Si" : "No")'>@(c.PagoMensual ? "Si" : "No")</span> }
+                                                        else { <span class="ctr-ed" @onclick='() => IniciarCEd(cc.Id, "pagomensual", cc.PagoMensual ? "Si" : "No")'>@(c.PagoMensual ? "Sí" : "No")</span> }
                                                         break;
                                                     default:
                                                         @if (_cCampos.FirstOrDefault(x => x.Id.ToString() == col) is { } cpo)
@@ -585,7 +599,7 @@ else
                                                                     case TipoCampoTablero.Booleano:
                                                                         <select class="ctr-inp" value="@_cEditVal" @onchange='(e) => CCampoSelChange(cc, cpo, e)' @onblur="CancelarCEd">
                                                                             <option value="">-</option>
-                                                                            <option value="Si">Si</option>
+                                                                            <option value="Si">Sí</option>
                                                                             <option value="No">No</option>
                                                                         </select>
                                                                         break;
@@ -603,6 +617,11 @@ else
                                                                                @onblur='() => GuardarCVal(cc, cpo)' @onkeydown='(e) => CValKeydown(e, cc, cpo)' />
                                                                         break;
                                                                 }
+                                                            }
+                                                            else if (cpo.Tipo is TipoCampoTablero.Formula or TipoCampoTablero.Total)
+                                                            {
+                                                                @* Calculado: no se edita a mano; numero con separador de miles. *@
+                                                                <span class="ctr-cval" title="Campo calculado" style="cursor:default">@FormulaTextoC(ValorCampo(c, cpo.Id))</span>
                                                             }
                                                             else
                                                             {
@@ -652,7 +671,7 @@ else
                                                 </select>
                                                 break;
                                             case "numero":
-                                                <input class="ctr-inp" @bind="_ncNumero" placeholder="N contrato" />
+                                                <input class="ctr-inp" @bind="_ncNumero" placeholder="N.º contrato" />
                                                 break;
                                             case "categoria":
                                                 <select class="ctr-inp" @bind="_ncCategoria">
@@ -695,7 +714,7 @@ else
                                             case "pagomensual":
                                                 <select class="ctr-inp" @bind="_ncPagoMensual">
                                                     <option value="No">No</option>
-                                                    <option value="Si">Si</option>
+                                                    <option value="Si">Sí</option>
                                                 </select>
                                                 break;
                                             case "tipo":
@@ -716,17 +735,16 @@ else
                                             case "renov":
                                                 <select class="ctr-inp" @bind="_ncRenov">
                                                     <option value="No">No</option>
-                                                    <option value="Si">Si</option>
+                                                    <option value="Si">Sí</option>
                                                 </select>
                                                 break;
                                             case "etapa":
                                                 <select class="ctr-inp" @bind="_ncEtapa">
-                                                    <option value="">- Etapa -</option>
+                                                    <option value="">- Estado -</option>
                                                     @foreach (var et in _etapas.Where(x => x.Activo)) { <option value="@et.Id">@et.Nombre</option> }
                                                 </select>
                                                 break;
                                             case "estado": <span class="ctr-cval">Vigente</span> break;
-                                            case "vencimiento": <span class="ctr-cval">(auto)</span> break;
                                             default:
                                                 @* Campo propio (dinamico): editable en el alta segun su tipo; se guarda tras crear. *@
                                                 @if (_cCampos.FirstOrDefault(x => x.Id.ToString() == col) is { } cpoA)
@@ -797,7 +815,7 @@ else
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
                         Agregar registro
                     </button>
-                    <div class="tbl-foot"><strong>@filtrados.Count</strong>&nbsp;contratos</div>
+                    <div class="tbl-foot"><strong>@filtrados.Count</strong>&nbsp;@(filtrados.Count == 1 ? "contrato" : "contratos")</div>
                 }
                 </div>
                 @if (!string.IsNullOrEmpty(_msg)) { <div class="ctr-toast @(_msgEsError ? "ctr-toast--error" : "")" @onclick='() => { _msg = null; _msgEsError = false; }'>@_msg</div> }
@@ -814,7 +832,7 @@ else
 @* ===== Modal crear / detalle de contrato ===== *@
 @if (_showModal)
 {
-    <div class="srv-ov" @onclick="() => _showModal = false"></div>
+    <div class="srv-ov" @onclick="CerrarModalAsync"></div>
     <div class="srv-modal srv-modal-contrato" @ref="_modalCtrRef">
         <div class="srv-modal-head">
             <div class="srv-modal-ic"><i class="fi fi-rr-file-signature"></i></div>
@@ -826,7 +844,7 @@ else
                                 MostrarCancelar="false" Guardando="_busy"
                                 PuedeGuardar="@(!string.IsNullOrWhiteSpace(_f.Proveedor))"
                                 TituloGuardar="@(MultiC ? (HayPendienteDespuesC ? "Guardar y siguiente" : "Guardar y finalizar") : (_editId is null ? "Crear contrato" : "Guardar contrato"))"
-                                OnGuardar="GuardarModalContratoAsync" OnCerrar="@(() => _showModal = false)" />
+                                OnGuardar="GuardarModalContratoAsync" OnCerrar="CerrarModalAsync" />
         </div>
         <div class="srv-modal-body @(_editId is not null && _modalTab == "detalle" ? "srv-modal-body--2col" : "")">
             @if (_editId is not null)
@@ -877,7 +895,7 @@ else
                     <IaDrop Compacto="@(_draftsC.Count > 0)" Que="los contratos" OnChange="OnFilesSelectedC"
                             Sub="La IA lee cada PDF y llena el contrato por ti: contratista, NIT, número, valores y vigencia. Puedes subir varios: cada uno queda como borrador para revisar." />
                     <div class="srv-ia-ctrl">
-                        <label class="srv-ia-auto"><input type="checkbox" @bind="_iaAuto" /> Leer con IA automaticamente</label>
+                        <label class="srv-ia-auto"><input type="checkbox" @bind="_iaAuto" /> Leer con IA automáticamente</label>
                         @if (_draftsC.Any(d => d.Estado != DraftEstadoC.Listo && d.Ia.Estado is IaEstado.Ninguno or IaEstado.Pendiente)) { <button type="button" class="srv-ia-btn" @onclick="LeerTodosCAsync">Leer todos con IA</button> }
                         @if (_iaTokensC > 0) { <span class="srv-ia-tok">IA: @FmtTok(_iaTokensC)</span> }
                     </div>
@@ -897,6 +915,19 @@ else
                 }
                 <IaPanel Lectura="_ocrDocC" FileName="@_ocrDocCNombre" Doc="del contrato" />
             }
+            @if (_editId is null && !MultiC)
+            {
+                @* Plantillas base (spec 2.3 secc. 5): opciones rapidas que prellenan tipo, categoria, servicio y una guia
+                   de los datos propios del servicio en Observaciones. Opcional: se puede llenar todo a mano. *@
+                <div class="srv-sec">Plantilla rápida <span class="srv-sec-opt">(opcional)</span></div>
+                <div class="srv-plant-row">
+                    @foreach (var pl in PlantillasContrato)
+                    {
+                        var plc = pl;
+                        <button type="button" class="srv-plant @(_plantillaSel == plc.Nombre ? "on" : "")" data-plantilla="@plc.Nombre" @onclick="() => AplicarPlantilla(plc)">@plc.Nombre</button>
+                    }
+                </div>
+            }
             <div class="srv-sec">Contratista (de Terceros)</div>
             <div class="srv-grid">
                 <div class="srv-col-full">
@@ -907,7 +938,7 @@ else
                 </div>
                 <div>
                     <label class="srv-lbl">NIT o CC</label>
-                    <input class="srv-input @ClsDudosoC("nit")" data-iai="nit" @bind="_f.Nit" @bind:event="oninput" placeholder="NIT o documento del contratista" />
+                    <input class="srv-input @ClsDudosoC("nit")" data-iai="nit" @bind="_f.Nit" @bind:event="oninput" placeholder="@(_contratistaSel is not null ? "Se toma del Directorio" : "NIT o documento del contratista")" />
                 </div>
                 <div>
                     <label class="srv-lbl">Teléfono</label>
@@ -929,6 +960,21 @@ else
 
             <div class="srv-sec">Datos del contrato</div>
             <div class="srv-grid">
+                <div>
+                    <label class="srv-lbl">Estado</label>
+                    @* Etapa del flujo = columna de la vista Tarjetas. Antes el formulario no la pedia y el contrato
+                       quedaba sin etapa (invisible en Tarjetas). *@
+                    <select class="srv-input" data-campo="etapa" @bind="_f.EtapaId">
+                        @foreach (var et in _etapas.Where(x => x.Activo || x.Id.ToString() == _f.EtapaId)) { <option value="@et.Id">@et.Nombre</option> }
+                    </select>
+                </div>
+                <div>
+                    <label class="srv-lbl">Tipo de servicio</label>
+                    <select class="srv-input" data-campo="tiposervicio" @bind="_f.TipoServicioTexto">
+                        <option value="">- Sin especificar -</option>
+                        @foreach (var t in OpcionesSisC("tipo")) { <option value="@t">@t</option> }
+                    </select>
+                </div>
                 <div>
                     <label class="srv-lbl">Categoría</label>
                     <select class="srv-input" @bind="_f.Categoria">
@@ -986,15 +1032,24 @@ else
                 @if (_editId is not null)
                 {
                     <div>
-                        <label class="srv-lbl">Estado</label>
-                        <select class="srv-input" @bind="_f.Estado">
+                        <label class="srv-lbl">Vigencia</label>
+                        @* "Vencido" lo pone el sistema por fecha; Cancelado = terminado antes de tiempo (no alerta). *@
+                        <select class="srv-input" data-campo="vigencia" @bind="_f.Estado">
                             <option value="@EstadoContrato.Vigente">Vigente</option>
                             <option value="@EstadoContrato.EnRenovacion">En renovación</option>
+                            <option value="@EstadoContrato.Cancelado">Cancelado</option>
                         </select>
                     </div>
                 }
                 <div>
-                    <label class="srv-lbl">Forma de pago (cuotas)</label>
+                    <label class="srv-lbl">Forma de pago</label>
+                    <select class="srv-input" data-campo="formapago" @bind="_f.FormaPago">
+                        <option value="">- Sin especificar -</option>
+                        @foreach (var fp in OpcionesSisC("formapago")) { <option value="@fp">@fp</option> }
+                    </select>
+                </div>
+                <div>
+                    <label class="srv-lbl">N.º de cuotas</label>
                     <input class="srv-input @ClsDudosoC("forma_pago_cuotas")" data-iai="forma_pago_cuotas" type="number" min="1" @bind="_f.FormaPagoCuotas" placeholder="Cantidad de cuotas" />
                 </div>
                 <div>
@@ -1006,7 +1061,7 @@ else
                     <input class="srv-input @ClsDudosoC("fecha_inicio")" data-iai="fecha_inicio" type="date" @bind="_f.Inicio" />
                 </div>
                 <div>
-                    <label class="srv-lbl">Fecha de finalizacion</label>
+                    <label class="srv-lbl">Fecha de finalización</label>
                     <input class="srv-input @ClsDudosoC("fecha_fin")" data-iai="fecha_fin" type="date" @bind="_f.Fin" />
                 </div>
                 <div class="srv-col-full">
@@ -1019,22 +1074,30 @@ else
             </div>
 
             <div class="srv-sec">Configuración de alertas</div>
-            <label class="srv-check" style="margin-bottom:8px;"><input type="checkbox" @bind="_f.AvisarVencimiento" /> Avisar antes del vencimiento</label>
+            <label class="srv-check" style="margin-bottom:8px;"><input type="checkbox" data-campo="avisar" @bind="_f.AvisarVencimiento" /> Avisar antes del vencimiento</label>
             <div class="srv-grid">
                 <div>
                     <label class="srv-lbl">Días de anticipación</label>
-                    <input class="srv-input" type="number" @bind="_f.Dias" placeholder="30" />
+                    <input class="srv-input" type="number" min="1" max="365" data-campo="dias" @bind="_f.Dias" placeholder="30" disabled="@(!_f.AvisarVencimiento)" />
                 </div>
-                <div>
-                    <label class="srv-lbl">Canal de aviso</label>
-                    <select class="srv-input" disabled title="Valor por defecto del sistema">
-                        <option selected>Notificación + correo</option>
-                        <option>Solo notificación</option>
-                        <option>Solo correo</option>
-                    </select>
+                <div class="srv-note srv-note--full">
+                    @if (_f.AvisarVencimiento)
+                    {
+                        <text>Cuando falten @(_f.Dias > 0 ? _f.Dias : 30) días para la fecha de finalización, el sistema avisa en la campana de notificaciones a los administradores, deja una alerta en el Inicio y crea una tarea de seguimiento en el tablero General. Al vencer, avisa otra vez.</text>
+                    }
+                    else
+                    {
+                        <text>Sin aviso anticipado: el sistema solo avisa cuando el contrato vence.</text>
+                    }
                 </div>
-                <div class="srv-note">Valor por defecto del sistema; se ajusta en Configuración &gt; Alertas.</div>
             </div>
+            @if (_editId is not null)
+            {
+                <div class="srv-prog-row" style="margin-top:10px;">
+                    <span class="srv-prog-tx">¿Quieres un recordatorio propio (único o recurrente) en un tablero?</span>
+                    <button type="button" class="srv-btn-ghost" data-campo="programar" @onclick="AbrirProgramadorContrato"><i class="fi fi-rr-calendar-plus"></i> Programar tarea</button>
+                </div>
+            }
 
             <div class="srv-sec">Vínculos internos</div>
             <div class="srv-grid">
@@ -1057,8 +1120,50 @@ else
                     <label class="srv-lbl">Valor mensual (COP)</label>
                     <input class="srv-input @ClsDudosoC("valor_mensual")" data-iai="valor_mensual" type="number" step="any" @bind="_f.Valor" placeholder="0" />
                 </div>
-                <div class="srv-note">Estos 3 campos no estan en la maqueta; se conservan a peticion porque hoy solo se capturan aqui.</div>
             </div>
+            @if (CamposActivos.Any())
+            {
+                @* Campos propios de la copropiedad (los mismos de las columnas de la tabla). Se guardan al guardar el contrato. *@
+                <div class="srv-sec">Campos propios</div>
+                <div class="srv-grid">
+                    @foreach (var cp in CamposActivos)
+                    {
+                        var cpo = cp;
+                        <div>
+                            <label class="srv-lbl">@cpo.Label</label>
+                            @switch (cpo.Tipo)
+                            {
+                                case TipoCampoTablero.Seleccion:
+                                    <select class="srv-input" data-campo="@("cd-" + cpo.Id)" value="@FCampo(cpo.Id)" @onchange="e => SetFCampo(cpo.Id, e.Value?.ToString())">
+                                        <option value="">- Elegir -</option>
+                                        @foreach (var op in OpcionesDe(cpo)) { <option value="@op">@op</option> }
+                                    </select>
+                                    break;
+                                case TipoCampoTablero.Booleano:
+                                    <select class="srv-input" data-campo="@("cd-" + cpo.Id)" value="@FCampo(cpo.Id)" @onchange="e => SetFCampo(cpo.Id, e.Value?.ToString())">
+                                        <option value="">-</option><option value="Si">Sí</option><option value="No">No</option>
+                                    </select>
+                                    break;
+                                case TipoCampoTablero.Fecha:
+                                    <input class="srv-input" type="date" data-campo="@("cd-" + cpo.Id)" value="@FCampo(cpo.Id)" @oninput="e => SetFCampo(cpo.Id, e.Value?.ToString())" />
+                                    break;
+                                case TipoCampoTablero.Numero:
+                                case TipoCampoTablero.Moneda:
+                                case TipoCampoTablero.Porcentaje:
+                                    <input class="srv-input" type="number" step="any" data-campo="@("cd-" + cpo.Id)" value="@FCampo(cpo.Id)" @oninput="e => SetFCampo(cpo.Id, e.Value?.ToString())" />
+                                    break;
+                                case TipoCampoTablero.Formula:
+                                case TipoCampoTablero.Total:
+                                    <div class="srv-input srv-input--ro" title="Se calcula solo">@(_editId is { } eidF && _contratos.FirstOrDefault(x => x.Id == eidF) is { } cF && ValorCampo(cF, cpo.Id) is { Length: > 0 } fv ? FormulaTextoC(fv) : "(auto)")</div>
+                                    break;
+                                default:
+                                    <input class="srv-input" data-campo="@("cd-" + cpo.Id)" @bind:get="FCampo(cpo.Id)" @bind:set="v => SetFCampo(cpo.Id, v)" @bind:event="oninput" />
+                                    break;
+                            }
+                        </div>
+                    }
+                </div>
+            }
             </div>@* /.srv-ctr-main *@
             @if (_editId is not null)
             {
@@ -1115,14 +1220,6 @@ else
                         Titulo="@ExpTituloContrato(ExpDelContrato)" MostrarPermisos="false" OnAbrir="AbrirExpediente">
                         <Descripcion>Los documentos de este contrato viven en el módulo de Documentos, organizados en carpetas: contrato firmado, pólizas y garantías, actas, facturas y pagos.</Descripcion>
                     </Propia.Web.Components.Shared.Folders.ExpedienteResumen>
-                </div>
-
-                <div class="srv-attach">
-                    <div class="srv-attach-h"><i class="fi fi-rr-calendar-clock"></i> Programación de vencimiento</div>
-                    <div class="srv-prog-row">
-                        <span class="srv-prog-tx">Crea una tarea (única o recurrente) en un tablero para no olvidar la renovación.</span>
-                        <button class="srv-btn-ghost" @onclick="AbrirProgramadorContrato"><i class="fi fi-rr-calendar-plus"></i> Programar tarea</button>
-                    </div>
                 </div>
             }
 
@@ -1195,8 +1292,9 @@ else
     }
     private async Task CopiarEnlaceContrato(ContratoServicioDto c)
     {
-        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", $"{Nav.BaseUri}contratos#contrato-{c.Id}"); }
-        catch { }
+        // El enlace abre la ficha del contrato (OnAfterRender lee el #contrato-{id}).
+        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", $"{Nav.BaseUri}contratos#contrato-{c.Id}"); ColToast("Enlace copiado."); }
+        catch { ColToast("No se pudo copiar el enlace."); }
     }
 
     // ===== Seleccion multiple + acciones masivas (canon Unidades/Roles) =====
@@ -1210,16 +1308,24 @@ else
     {
         if (_selC.Count == 0) return;
         var n = _selC.Count;
-        if (!await Modals.ConfirmAsync($"Eliminar {n} contrato{(n == 1 ? "" : "s")}? Esta accion no se puede deshacer.", "Eliminar contratos")) return;
+        if (!await Modals.ConfirmAsync($"\u00bfEliminar {n} contrato{(n == 1 ? "" : "s")}? Esta acci\u00f3n no se puede deshacer.", "Eliminar contratos")) return;
         _busy = true;
         try
         {
+            int ok = 0; string? err = null;
             foreach (var id in _selC.ToList())
             {
-                try { await Auth().DeleteAsync($"/api/mi-copropiedad/contratos/{id}"); } catch { }
+                try
+                {
+                    var r = await Auth().DeleteAsync($"/api/mi-copropiedad/contratos/{id}");
+                    if (r.IsSuccessStatusCode) ok++; else err ??= await MensajeErrorAsync(r, "No se pudo eliminar el contrato.");
+                }
+                catch (Exception ex) { err ??= ex.Message; }
             }
             _selC.Clear();
             await CargarAsync();
+            if (err is null) ColToast(ok == 1 ? "1 contrato eliminado." : $"{ok} contratos eliminados.");
+            else ColToast(ok > 0 ? $"{ok} eliminados; {n - ok} no: {err}" : err);
         }
         finally { _busy = false; }
     }
@@ -1230,49 +1336,13 @@ else
 
     // Esta pagina solo atiende /contratos; /servicios (Servicios publicos 2.17) vive en ServiciosPublicosPagina.
     private bool EsContratos =>
-        Nav.ToBaseRelativePath(Nav.Uri).TrimEnd('/').Split('?')[0].Equals("contratos", StringComparison.OrdinalIgnoreCase);
+        Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].TrimEnd('/').Equals("contratos", StringComparison.OrdinalIgnoreCase);
     private List<ContratoServicioDto> _contratos = new();
 
     // ---- Filtros de la tabla de contratos: buscador + constructor de reglas (estilo Tareas) ----
     private string _cFiltroTexto = "";
     // Agrupar multi-nivel (menu compartido TablaAgruparMenu). Vacio = SIN agrupar (default, regla 3).
     private List<string> _gruposC = new();
-
-    // Indicadores tipo tarjeta (KPIs con degradado, estilo Tareas)
-    private record CtrKpi(string Label, string Valor, string Sub, string Acento, string Icon);
-    // Mapea el acento del KPI a la clase compartida .mod-stat--* (estandar del sistema).
-    private static string KpiAccClass(string acento) => acento switch
-    {
-        "ok" => "mod-stat--ok",
-        "warn" => "mod-stat--warn",
-        "err" => "mod-stat--danger",
-        _ => ""
-    };
-    private List<CtrKpi> ContratoKpis()
-    {
-        int total = _contratos.Count;
-        int vencidos = _contratos.Count(c => c.Estado == EstadoContrato.Vencido);
-        int porVencer = _contratos.Count(c => c.AlertaVencimiento && c.Estado != EstadoContrato.Vencido);
-        int vigentes = _contratos.Count(c => c.Estado == EstadoContrato.Vigente && !c.AlertaVencimiento);
-        decimal valorMes = _contratos.Where(c => c.Estado != EstadoContrato.Vencido).Sum(c => c.ValorMensual ?? 0);
-        // Acento por estado (icono con fondo pastel; tarjeta blanca estandar del sistema).
-        var vencAcc = vencidos > 0 ? "err" : "ok";
-        return new()
-        {
-            new("Total de contratos", total.ToString(), $"${valorMes.ToString("N0")}/mes vigente",
-                "brand",
-                "M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-3M9 7h6M9 11h6M9 15h4"),
-            new("Vigentes", vigentes.ToString(), "al dia",
-                "ok",
-                "M20 6 9 17l-5-5"),
-            new("Por vencer", porVencer.ToString(), porVencer > 0 ? "requieren renovacion" : "ninguno cerca",
-                "warn",
-                "M12 8v4l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"),
-            new("Vencidos", vencidos.ToString(), vencidos > 0 ? "requieren atencion" : "ninguno",
-                vencAcc,
-                "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"),
-        };
-    }
 
     // -- Constructor de reglas de filtro (Donde / Y-O / campo + operador + valor) --
     private sealed class ReglaC { public string Campo = "estado"; public string Op = "es"; public string Valor = ""; }
@@ -1284,9 +1354,9 @@ else
     private bool HayReglasActivas => _reglasC.Any(ReglaActivaC);
     private void ToggleFiltrosC() { _filtrosMenuC = !_filtrosMenuC; if (_filtrosMenuC && _reglasC.Count == 0) AgregarReglaC(); }
     private void AgregarReglaC() => _reglasC.Add(new ReglaC { Campo = "estado", Op = "es", Valor = "" });
-    private void QuitarReglaC(int idx) { if (idx >= 0 && idx < _reglasC.Count) _reglasC.RemoveAt(idx); }
-    private void LimpiarReglasC() { _reglasC.Clear(); _logicaC = "and"; }
-    private void SetLogicaC(ChangeEventArgs e) => _logicaC = e.Value?.ToString() == "or" ? "or" : "and";
+    private void QuitarReglaC(int idx) { if (idx >= 0 && idx < _reglasC.Count) _reglasC.RemoveAt(idx); _ = GuardarVistaC(); }
+    private void LimpiarReglasC() { _reglasC.Clear(); _logicaC = "and"; _ = GuardarVistaC(); }
+    private void SetLogicaC(ChangeEventArgs e) { _logicaC = e.Value?.ToString() == "or" ? "or" : "and"; _ = GuardarVistaC(); }
     private void SetReglaCampoC(int idx, ChangeEventArgs e)
     {
         if (idx < 0 || idx >= _reglasC.Count) return;
@@ -1295,32 +1365,32 @@ else
         if (!ops.Any(o => o.Key == _reglasC[idx].Op)) _reglasC[idx].Op = ops.First().Key;
         _reglasC[idx].Valor = "";
     }
-    private void SetReglaOpC(int idx, ChangeEventArgs e) { if (idx >= 0 && idx < _reglasC.Count) _reglasC[idx].Op = e.Value?.ToString() ?? "es"; }
-    private void SetReglaValorC(int idx, ChangeEventArgs e) { if (idx >= 0 && idx < _reglasC.Count) _reglasC[idx].Valor = e.Value?.ToString() ?? ""; }
+    private void SetReglaOpC(int idx, ChangeEventArgs e) { if (idx >= 0 && idx < _reglasC.Count) _reglasC[idx].Op = e.Value?.ToString() ?? "es"; _ = GuardarVistaC(); }
+    private void SetReglaValorC(int idx, ChangeEventArgs e) { if (idx >= 0 && idx < _reglasC.Count) _reglasC[idx].Valor = e.Value?.ToString() ?? ""; _ = GuardarVistaC(); }
 
     // Campos filtrables: fijos del contrato + campos personalizados activos
+    // Con el MISMO nombre que la columna (alias de la copropiedad incluido); NIT no es columna pero se filtra.
     private IEnumerable<(string Key, string Label)> CamposFiltroC()
     {
-        yield return ("tercero", "Proveedor");
+        foreach (var k in new[] { "tercero", "tipocontrato", "numero", "categoria", "tipo", "estado", "etapa", "inicio", "fin", "valortotal", "valor", "formapago", "asociado" })
+            yield return (k, ColLabel(k));
         yield return ("nit", "NIT");
-        yield return ("tipo", "Tipo");
-        yield return ("estado", "Estado");
-        yield return ("inicio", "Inicio");
-        yield return ("vence", "Vencimiento");
-        yield return ("valor", "$/mes");
         foreach (var c in CamposActivos) yield return (c.Id.ToString(), c.Label);
     }
     private ContratoCampoDto? CampoDinC(string campo) => Guid.TryParse(campo, out var g) ? _cCampos.FirstOrDefault(c => c.Id == g) : null;
     private string FiltroKindC(string campo) => campo switch
     {
-        "tipo" => "sel-tipo",
+        "tipo" or "tipocontrato" or "categoria" or "formapago" => "sel-lista",
+        "etapa" => "sel-etapa",
         "estado" => "sel-estado",
-        "inicio" or "vence" => "fecha",
-        "valor" => "num",
-        "tercero" or "nit" => "texto",
+        "inicio" or "fin" or "vence" => "fecha",
+        "valor" or "valortotal" => "num",
+        "tercero" or "nit" or "numero" or "asociado" => "texto",
         _ => CampoDinC(campo)?.Tipo switch
         {
-            TipoCampoTablero.Numero or TipoCampoTablero.Moneda => "num",
+            // Funcion/calculado y Total dan numero: se filtran como numero y se pueden sumar en los grupos.
+            TipoCampoTablero.Numero or TipoCampoTablero.Moneda or TipoCampoTablero.Porcentaje
+                or TipoCampoTablero.Formula or TipoCampoTablero.Total => "num",
             TipoCampoTablero.Fecha => "fecha",
             TipoCampoTablero.Seleccion => "sel-din",
             TipoCampoTablero.Booleano => "sel-bool",
@@ -1333,22 +1403,24 @@ else
         {
             case "num":
                 return new[] { ("=", "es igual a"), ("!=", "es distinto de"), (">", "mayor que"), (">=", "mayor o igual"),
-                               ("<", "menor que"), ("<=", "menor o igual"), ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") };
+                               ("<", "menor que"), ("<=", "menor o igual"), ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") };
             case "fecha":
-                return new[] { ("es", "es"), ("antes", "antes de"), ("despues", "despues de"), ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") };
-            case "sel-tipo":
+                return new[] { ("es", "es"), ("antes", "antes de"), ("despues", "despu\u00e9s de"), ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") };
+            case "sel-lista":
+            case "sel-etapa":
             case "sel-estado":
             case "sel-din":
             case "sel-bool":
-                return new[] { ("es", "es"), ("no_es", "no es"), ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") };
+                return new[] { ("es", "es"), ("no_es", "no es"), ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") };
             default:
                 return new[] { ("contiene", "contiene"), ("no_contiene", "no contiene"), ("es", "es"), ("no_es", "no es"),
-                               ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") };
+                               ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") };
         }
     }
 
     private static string EstadoSemantic(ContratoServicioDto c) =>
-        c.Estado == EstadoContrato.Vencido ? "vencido"
+        c.Estado == EstadoContrato.Cancelado ? "cancelado"
+        : c.Estado == EstadoContrato.Vencido ? "vencido"
         : c.AlertaVencimiento ? "por-vencer"
         : c.Estado == EstadoContrato.EnRenovacion ? "renovacion"
         : "vigente";
@@ -1357,22 +1429,31 @@ else
     {
         "tercero" => c.Proveedor ?? "",
         "nit" => c.NitProveedor ?? "",
-        "tipo" => ((int)c.Tipo).ToString(),
+        // Las listas se filtran por el TEXTO que muestra la columna (antes "tipo" comparaba el enum interno).
+        "tipo" => TipoServTxt(c),
+        "tipocontrato" => c.TipoContrato ?? "",
+        "categoria" => c.Categoria ?? "",
+        "formapago" => c.FormaPago ?? "",
+        "numero" => c.NumeroContrato ?? "",
+        "asociado" => c.AsociadoNombre ?? "",
+        "etapa" => c.EtapaId?.ToString() ?? "",
         "estado" => EstadoSemantic(c),
         "valor" => c.ValorMensual?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+        "valortotal" => c.ValorTotal?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
         "inicio" => c.FechaInicio.ToString("yyyy-MM-dd"),
-        "vence" => c.FechaFin?.ToString("yyyy-MM-dd") ?? "",
+        "fin" or "vence" => c.FechaFin?.ToString("yyyy-MM-dd") ?? "",
         _ => ValorCampo(c, Guid.TryParse(campo, out var g) ? g : Guid.Empty) ?? ""
     };
     private decimal? ValorNumC(ContratoServicioDto c, string campo)
     {
         if (campo == "valor") return c.ValorMensual;
+        if (campo == "valortotal") return c.ValorTotal;
         return decimal.TryParse(ValorCampo(c, Guid.TryParse(campo, out var g) ? g : Guid.Empty), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
     }
     private DateOnly? FechaC(ContratoServicioDto c, string campo)
     {
         if (campo == "inicio") return c.FechaInicio;
-        if (campo == "vence") return c.FechaFin;
+        if (campo is "fin" or "vence") return c.FechaFin;
         return DateOnly.TryParse(ValorCampo(c, Guid.TryParse(campo, out var g) ? g : Guid.Empty), out var d) ? d : null;
     }
 
@@ -1430,7 +1511,7 @@ else
         };
         return (true, FmtNumC(r, key), tag);
     }
-    // Texto por columna SOLO para "Contar (no vacios)" en grupos. Dedicado al agregado (no lo usa el filtro),
+    // Texto por columna SOLO para "Contar (no vac\u00edos)" en grupos. Dedicado al agregado (no lo usa el filtro),
     // asi cubre TODAS las columnas de sistema por su campo real del DTO sin tocar ValorTextoC. Las columnas
     // que siempre tienen dato (inicio, estado, dias) cuentan todas las filas; los si/no cuentan los "Si".
     private string TextoAggC(ContratoServicioDto c, string key) => key switch
@@ -1469,7 +1550,7 @@ else
         "PROM" => "Promedio del grupo",
         "MIN" => "Minimo del grupo",
         "MAX" => "Maximo del grupo",
-        "CONT" => "Conteo (no vacios) del grupo",
+        "CONT" => "Conteo (no vac\u00edos) del grupo",
         _ => "Suma del grupo"
     };
     private bool EvalReglaC(ContratoServicioDto c, ReglaC r)
@@ -1545,8 +1626,9 @@ else
         }
         switch (kind)
         {
-            case "sel-tipo": Sel(Enum.GetValues<TipoServicio>().Select(t => (((int)t).ToString(), TipoLabel(t))), "Elegir tipo..."); break;
-            case "sel-estado": Sel(new[] { ("vigente", "Vigente"), ("por-vencer", "Por vencer"), ("vencido", "Vencido"), ("renovacion", "En renovacion") }, "Elegir estado..."); break;
+            case "sel-lista": Sel(OpcionesSisC(r.Campo).Select(o => (o, o)), "Elegir opción..."); break;
+            case "sel-etapa": Sel(_etapas.Select(e => (e.Id.ToString(), e.Nombre)), "Elegir estado..."); break;
+            case "sel-estado": Sel(EstadosVigenciaC, "Elegir..."); break;
             case "sel-din": Sel(OpcionesDe(CampoDinC(r.Campo)!).Select(o => (o, o)), "Elegir opcion..."); break;
             case "sel-bool": Sel(new[] { ("Si", "Si"), ("No", "No") }, "Elegir..."); break;
             case "num": Inp("number"); break;
@@ -1555,6 +1637,38 @@ else
         }
     };
 
+    private static readonly (string Val, string Txt)[] EstadosVigenciaC =
+        { ("vigente", "Vigente"), ("por-vencer", "Por vencer"), ("vencido", "Vencido"), ("renovacion", "En renovación"), ("cancelado", "Cancelado") };
+
+    // ---- Orden, agrupacion y filtros se recuerdan por navegador (antes se perdian al recargar) ----
+    private const string VistaKeyC = "propia_contratos_vista";
+    private sealed record VistaGuardadaC(List<TablaOrdenarMenu.Sort>? Sorts, List<string>? Grupos, List<ReglaGuardadaC>? Reglas, string? Logica);
+    private sealed record ReglaGuardadaC(string Campo, string Op, string Valor);
+    private async Task GuardarVistaC()
+    {
+        try
+        {
+            var v = new VistaGuardadaC(_sortsC, _gruposC, _reglasC.Select(r => new ReglaGuardadaC(r.Campo, r.Op, r.Valor)).ToList(), _logicaC);
+            await Js.InvokeVoidAsync("localStorage.setItem", VistaKeyC, System.Text.Json.JsonSerializer.Serialize(v));
+        }
+        catch { }
+    }
+    private void CargarVistaC(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return;
+        try
+        {
+            var v = System.Text.Json.JsonSerializer.Deserialize<VistaGuardadaC>(json);
+            if (v is null) return;
+            _sortsC = v.Sorts ?? new();
+            _gruposC = v.Grupos ?? new();
+            _reglasC.Clear();
+            foreach (var r in v.Reglas ?? new()) _reglasC.Add(new ReglaC { Campo = r.Campo, Op = r.Op, Valor = r.Valor });
+            _logicaC = v.Logica == "or" ? "or" : "and";
+        }
+        catch { }
+    }
+
     private bool PasaFiltrosC(ContratoServicioDto c)
     {
         if (!string.IsNullOrWhiteSpace(_cFiltroTexto))
@@ -1562,8 +1676,11 @@ else
             var t = _cFiltroTexto.Trim();
             var ok = (c.Proveedor ?? "").Contains(t, StringComparison.OrdinalIgnoreCase)
                   || (c.NitProveedor ?? "").Contains(t, StringComparison.OrdinalIgnoreCase)
+                  || (c.NumeroContrato ?? "").Contains(t, StringComparison.OrdinalIgnoreCase)
                   || (c.Contacto ?? "").Contains(t, StringComparison.OrdinalIgnoreCase)
-                  || TipoLabel(c.Tipo).Contains(t, StringComparison.OrdinalIgnoreCase);
+                  || (c.TipoContrato ?? "").Contains(t, StringComparison.OrdinalIgnoreCase)
+                  || (c.Categoria ?? "").Contains(t, StringComparison.OrdinalIgnoreCase)
+                  || TipoServTxt(c).Contains(t, StringComparison.OrdinalIgnoreCase);
             if (!ok) return false;
         }
         var activas = _reglasC.Where(ReglaActivaC).ToList();
@@ -1576,7 +1693,7 @@ else
 
     // ===== Agrupar (multi-nivel; menu compartido TablaAgruparMenu + motor/aplanador TablaAgrupador).
     // _gruposC vacio = sin agrupar (pagina plana). Con niveles = arbol N-niveles aplanado a <tr>. =====
-    private void OnGruposCChanged() { StateHasChanged(); }
+    private void OnGruposCChanged() { _ = GuardarVistaC(); StateHasChanged(); }
     private void SetGroupC(string clave) { _gruposC = new() { clave }; OnGruposCChanged(); }
     // Agrupar ofrece los MISMOS campos que Ordenar/Columnas: todas las columnas visibles (fijas + dinamicas).
     private List<TablaAgruparMenu.Col> ColsAgrupablesC()
@@ -1685,8 +1802,8 @@ else
             if (r.Op is "vacio" or "no_vacio") return $"{campo} {op}";
             var val = FiltroKindC(r.Campo) switch
             {
-                "sel-tipo" => int.TryParse(r.Valor, out var t) ? TipoLabel((TipoServicio)t) : r.Valor,
-                "sel-estado" => r.Valor switch { "vigente" => "Vigente", "por-vencer" => "Por vencer", "vencido" => "Vencido", "renovacion" => "En renovacion", _ => r.Valor },
+                "sel-etapa" => Guid.TryParse(r.Valor, out var eg) ? EtapaNombreDe(eg) : r.Valor,
+                "sel-estado" => EstadosVigenciaC.FirstOrDefault(x => x.Val == r.Valor).Txt ?? r.Valor,
                 _ => r.Valor
             };
             return $"{campo} {op} {val}";
@@ -1718,14 +1835,15 @@ else
             case "valor": return c.ValorMensual;
             case "valortotal": return c.ValorTotal;
             case "estado":
-                return c.Estado == EstadoContrato.Vencido ? "Vencido"
-                    : c.AlertaVencimiento ? $"Vence en {c.DiasParaVencer} dias"
+                return c.Estado == EstadoContrato.Cancelado ? "Cancelado"
+                    : c.Estado == EstadoContrato.Vencido ? "Vencido"
+                    : c.AlertaVencimiento ? $"Vence en {c.DiasParaVencer} d\u00edas"
                     : c.Estado == EstadoContrato.EnRenovacion ? "En renovación"
                     : "Vigente";
             case "etapa": return T(_etapas.FirstOrDefault(x => x.Id == c.EtapaId)?.Nombre);
             case "contacto": return T(c.Contacto);
-            case "renov": return c.RenovacionAutomatica ? "Si" : "No";
-            case "dias": return c.DiasAnticipacionAlerta;
+            case "renov": return c.RenovacionAutomatica ? "S\u00ed" : "No";
+            case "dias": return c.DiasAnticipacionAlerta > 0 ? c.DiasAnticipacionAlerta : null;
             case "obs": return T(c.Observaciones);
             case "numero": return T(c.NumeroContrato);
             case "tipocontrato": return T(c.TipoContrato);
@@ -1733,7 +1851,7 @@ else
             case "asociado": return T(c.AsociadoNombre);
             case "formapago": return T(c.FormaPago);
             case "cuotas": return c.FormaPagoCuotas;
-            case "pagomensual": return c.PagoMensual ? "Si" : "No";
+            case "pagomensual": return c.PagoMensual ? "S\u00ed" : "No";
         }
         if (_cCampos.FirstOrDefault(x => x.Id.ToString() == k) is not { } cpo) return null;
         var raw = ValorCampo(c, cpo.Id);
@@ -1742,12 +1860,12 @@ else
     }
 
     private string EtapaNombreDe(Guid? id) => _etapas.FirstOrDefault(e => e.Id == id)?.Nombre ?? "(sin etapa)";
-    private int EtapaOrdenDe(string nombre) => _etapas.FirstOrDefault(e => e.Nombre == nombre)?.Orden ?? 999;
 
     private static string EstadoTextoContrato(ContratoServicioDto c) =>
-        c.Estado == EstadoContrato.Vencido ? "Vencido"
+        c.Estado == EstadoContrato.Cancelado ? "Cancelado"
+        : c.Estado == EstadoContrato.Vencido ? "Vencido"
         : c.AlertaVencimiento ? "Por vencer"
-        : c.Estado == EstadoContrato.EnRenovacion ? "En renovacion"
+        : c.Estado == EstadoContrato.EnRenovacion ? "En renovación"
         : "Vigente";
 
     private bool _showModal;
@@ -1760,7 +1878,6 @@ else
 
     // ===================== Vinculos del contrato (servicio publico, expediente, proyecto, asociado) =====================
     private List<CuentaServicioDto> _serviciosPublicos = new();
-    private List<ExpedienteLite> _expedientes = new();
     private List<ProyectoLite> _proyectos = new();
     // "Asociado a": equipos y zonas de la copropiedad para el selector del contrato.
     private List<EquipoActivoDto> _equiposAsoc = new();
@@ -1782,10 +1899,6 @@ else
         => _editId is Guid cid && _expContratoId == cid ? _expDocs : null;
     private List<BitacoraEntradaDto> _contratoBitacora = new();
 
-    private sealed record ExpedienteLite(Guid Id, string? Codigo, string Nombre, string? Ruta = null)
-    {
-        public string Etiqueta => string.IsNullOrEmpty(Codigo) ? (Ruta ?? Nombre) : Codigo + " - " + (Ruta ?? Nombre);
-    }
     private sealed record ProyectoLite(Guid Id, string Titulo, bool EsProyecto);
 
     private sealed class Form
@@ -1803,8 +1916,7 @@ else
         public DateTime? Fin { get; set; }
         public decimal? Valor { get; set; }
         public int Dias { get; set; } = 30;
-        // Visual (como la maqueta): "Avisar antes del vencimiento". El canal de aviso es un default del
-        // sistema (no por-contrato); no se persiste aparte de DiasAnticipacionAlerta.
+        // "Avisar antes del vencimiento": sin marcar se guarda DiasAnticipacionAlerta = 0 (solo avisa al vencer).
         public bool AvisarVencimiento { get; set; } = true;
         public string? Observaciones { get; set; }
         public EstadoContrato Estado { get; set; } = EstadoContrato.Vigente;
@@ -1825,6 +1937,12 @@ else
         // Contratista vinculado al Directorio (persona o empresa) + snapshot en Proveedor/Nit.
         public Guid? ProveedorPersonaId { get; set; }
         public Guid? ProveedorEmpresaId { get; set; }
+        // Etapa (columna de Tarjetas), forma de pago (metodo) y tipo de servicio: antes solo en la tabla.
+        public string? EtapaId { get; set; }
+        public string? FormaPago { get; set; }
+        public string? TipoServicioTexto { get; set; }
+        // Campos propios (valor por campo); se guardan con PUT campo-valor tras crear/guardar.
+        public Dictionary<Guid, string?> Campos { get; set; } = new();
     }
 
     protected override void OnInitialized()
@@ -1838,10 +1956,10 @@ else
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
         if (_jwt is null) return;
-        var rel = Nav.ToBaseRelativePath(e.Location).TrimEnd('/').Split('?')[0].ToLowerInvariant();
+        var rel = Nav.ToBaseRelativePath(e.Location).Split('?', '#')[0].TrimEnd('/').ToLowerInvariant();
         if (rel is "servicios" or "contratos")
         {
-            _ = InvokeAsync(async () => { await CargarAsync(); StateHasChanged(); });
+            _ = InvokeAsync(async () => { await CargarAsync(); await AbrirDesdeEnlaceAsync(e.Location); StateHasChanged(); });
         }
     }
 
@@ -1855,10 +1973,15 @@ else
             {
                 try { var v = await Js.InvokeAsync<string?>("localStorage.getItem", "propia_view_contratos"); if (v == "tarjetas" || v == "tabla") _vistaC = v; } catch { }
                 try { CargarAggC(await Js.InvokeAsync<string?>("localStorage.getItem", AggKeyC)); } catch { }
+                try { CargarVistaC(await Js.InvokeAsync<string?>("localStorage.getItem", VistaKeyC)); } catch { }
                 try { _copropiedadNombreC = await Js.InvokeAsync<string?>("localStorage.getItem", "propia_copropiedad_nombre"); } catch { }
                 var stored = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_jwt");
                 _authChecked = true;
-                if (!string.IsNullOrWhiteSpace(stored)) { _jwt = stored; await CargarAsync(); StateHasChanged(); }
+                if (!string.IsNullOrWhiteSpace(stored))
+                {
+                    _jwt = stored; await CargarAsync(); StateHasChanged();
+                    if (await AbrirDesdeEnlaceAsync(Nav.Uri)) StateHasChanged();
+                }
             }
             catch { }
         }
@@ -1990,6 +2113,14 @@ else
 
     private string? ValorCampo(ContratoServicioDto c, Guid campoId)
         => c.CamposValores?.FirstOrDefault(v => v.CampoId == campoId)?.Valor;
+    // Resultado de una Funcion/calculado para mostrar: numero con separador de miles (833000 -> 833.000), como Tareas.
+    private static string FormulaTextoC(string? v)
+    {
+        if (string.IsNullOrWhiteSpace(v)) return "-";
+        if (!decimal.TryParse(v, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var d)) return v;
+        var es = System.Globalization.CultureInfo.GetCultureInfo("es-CO");
+        return d == Math.Round(d) ? d.ToString("N0", es) : d.ToString("N2", es);
+    }
 
     // Guardar el valor de un campo dinamico de un contrato (inline).
     private async Task GuardarCVal(ContratoServicioDto c, ContratoCampoDto campo)
@@ -2023,7 +2154,6 @@ else
     // ---- Vista Tabla/Tarjetas (Kanban) + etapas de flujo ----
     private string _vistaC = "tabla";              // "tabla" | "tarjetas"
     private List<ContratoEtapaDto> _etapas = new();
-    private string _nuevaEtapaNombre = "";
     private Guid? _dragContratoId;                 // contrato que se esta arrastrando
     private Guid? _dragOverEtapa;                  // columna resaltada al arrastrar encima
 
@@ -2057,32 +2187,6 @@ else
         StateHasChanged();
     }
 
-    private async Task CrearEtapaAsync()
-    {
-        if (string.IsNullOrWhiteSpace(_nuevaEtapaNombre)) return;
-        _busy = true;
-        try
-        {
-            var resp = await Auth().PostAsJsonAsync("/api/mi-copropiedad/contratos/etapas",
-                new CrearContratoEtapaRequest(_nuevaEtapaNombre.Trim(), null));
-            if (resp.IsSuccessStatusCode) { _nuevaEtapaNombre = ""; await RecargarEtapasAsync(); }
-        }
-        finally { _busy = false; }
-    }
-
-    private async Task RenombrarEtapaAsync(ContratoEtapaDto et, ChangeEventArgs e)
-    {
-        var nombre = e.Value?.ToString()?.Trim();
-        if (string.IsNullOrWhiteSpace(nombre) || nombre == et.Nombre) return;
-        await Auth().PutAsJsonAsync($"/api/mi-copropiedad/contratos/etapas/{et.Id}", new ActualizarContratoEtapaRequest(nombre, et.Color));
-        await RecargarEtapasAsync();
-    }
-    private async Task CambiarColorEtapaAsync(ContratoEtapaDto et, ChangeEventArgs e)
-    {
-        var color = e.Value?.ToString();
-        await Auth().PutAsJsonAsync($"/api/mi-copropiedad/contratos/etapas/{et.Id}", new ActualizarContratoEtapaRequest(et.Nombre, color));
-        await RecargarEtapasAsync();
-    }
     private async Task EliminarEtapaAsync(Guid etapaId)
     {
         _estEditorErr = null;
@@ -2181,21 +2285,18 @@ else
             case TablaColMenu.Accion.OrdenarDesc:
                 _sortsC = new() { new TablaOrdenarMenu.Sort { Key = col.Key, Dir = -1 } }; break;
             case TablaColMenu.Accion.Agrupar:
-                {
-                    if (col.EsDinamico)
-                    {
-                        // En Contratos la clave de columna dinamica es el guid pelado; el grupo usa "cd:{guid}".
-                        var gk = col.Key.StartsWith("cd:", StringComparison.Ordinal) ? col.Key : "cd:" + col.Key;
-                        SetGroupC(gk);
-                        break;
-                    }
-                    var g = col.Key switch { "etapa" => "etapa", "tipo" => "tipo", "tercero" => "tercero", "estado" => "estado", _ => (string?)null };
-                    if (g is null) { ColToast("Agrupar por este campo aun no esta disponible."); break; }
-                    SetGroupC(g);
-                }
+                // Mismo motor que el boton Agrupar: cualquier columna (las propias por su guid).
+                SetGroupC(col.Key.StartsWith("cd:", StringComparison.Ordinal) ? col.Key[3..] : col.Key);
                 break;
             case TablaColMenu.Accion.Filtrar:
-                ColToast("Usa el boton Filtros para filtrar por este campo.");
+                {
+                    // Abre Filtros con una condicion sobre esta columna (si se puede filtrar por ella).
+                    var fk = col.Key.StartsWith("cd:", StringComparison.Ordinal) ? col.Key[3..] : col.Key;
+                    if (!CamposFiltroC().Any(x => x.Key == fk)) { ColToast("Esta columna no se puede filtrar."); break; }
+                    var ops = OperadoresC(fk).ToList();
+                    _reglasC.Add(new ReglaC { Campo = fk, Op = ops[0].Key, Valor = "" });
+                    _filtrosMenuC = true;
+                }
                 break;
             case TablaColMenu.Accion.AgregarSuma: await FijarAggC(col.Key, "suma"); break;
             case TablaColMenu.Accion.AgregarPromedio: await FijarAggC(col.Key, "prom"); break;
@@ -2250,8 +2351,8 @@ else
                 break;
             case TablaColMenu.Accion.InsertarIzq:
             case TablaColMenu.Accion.InsertarDer:
-                _showColsMenu = true;
-                ColToast("Crea el campo desde el panel de Campos.");
+                // Crea el campo nuevo (queda al final; se mueve con el menu Columnas).
+                _crearCampoCAbierto = true;
                 break;
             default:
                 ColToast("En construcción: " + accion + ".");
@@ -2287,8 +2388,6 @@ else
         "tipo" => "contrato.tiposervicio",
         _ => null
     };
-    private string[]? SemillaModalDe(string? clave)
-        => ListaCatalogoDe(clave) is null ? null : OpcionesFijasContrato(clave);
 
     // Opciones "de fabrica" por lista. tipocontrato/categoria/formapago/tiposervicio salen del catalogo
     // GLOBAL (editable por A&D) si cargo; si no, la semilla de codigo (fallback). estado sigue en codigo
@@ -2428,6 +2527,13 @@ else
     { foreach (var k in ColsOrdenadas()) await GuardarCfgC(FilaConfigC(k) with { Oculto = false, Orden = null }); await CargarConfigContratoAsync(); StateHasChanged(); }
     private ContratoCampoDto? _campoAEliminarCMenu;
     private bool _colBusyCMenu;
+    // Campos del SISTEMA que una Funcion/calculado puede usar (los mismos que calcula el servidor:
+    // FuentesSistemaContrato). Sin esto el editor decia "No hay campos Numero, Moneda o Fecha".
+    private static readonly HashSet<string> ClavesFxContrato = new(StringComparer.Ordinal) { "inicio", "fin", "valortotal", "valor", "cuotas", "dias" };
+    private IReadOnlyList<CampoSistemaDef> ContratoCatalogoFx => ContratoCamposSistema.Todos
+        .Where(c => ClavesFxContrato.Contains(c.Clave))
+        .Select(c => new CampoSistemaDef(c.Clave, ColLabel(c.Clave), c.Tipo, c.VisiblePorDefecto))
+        .ToList();
     private bool _crearCampoCAbierto;   // modal canonico CrearCampoModal (header "+")
     private void PedirEliminarColC(string k) { if (CampoDinC(k) is { } cd) _campoAEliminarCMenu = cd; }
     private async Task EliminarColCConfirm()
@@ -2517,7 +2623,7 @@ else
     private List<TablaOrdenarMenu.Sort> _sortsC = new();
     private List<TablaOrdenarMenu.Col> ColsOrdenablesC()
         => ColsVisibles().Select(k => new TablaOrdenarMenu.Col(k, ColLabel(k))).ToList();
-    private void OnSortsCChanged() { StateHasChanged(); }
+    private void OnSortsCChanged() { _ = GuardarVistaC(); StateHasChanged(); }
     // Valor de orden por clave de columna: dinamica (guid) via ValorCampo; fijas via el mismo
     // vocabulario que pinta el switch de la tabla.
     private string ValorOrdenC(ContratoServicioDto c, string key)
@@ -2588,6 +2694,11 @@ else
         try { _cCampos = await GetAuthAsync<List<ContratoCampoDto>>("/api/mi-copropiedad/contratos/campos") ?? new(); }
         catch (SesionRedirigidaException) { return; }
         catch { }
+        // Los valores de los campos (y el resultado de una Funcion/calculado) viajan con cada contrato: sin
+        // recargar la lista, un campo calculado recien creado salia "-" hasta refrescar la pagina.
+        try { _contratos = await GetAuthAsync<List<ContratoServicioDto>>("/api/mi-copropiedad/contratos") ?? _contratos; }
+        catch (SesionRedirigidaException) { return; }
+        catch { }
         await CargarConfigContratoAsync();
         StateHasChanged();
     }
@@ -2596,9 +2707,6 @@ else
     private async Task CargarDropdownsAsync()
     {
         if (_dropdownsLoaded) return;
-        try { _expedientes = await GetAuthAsync<List<ExpedienteLite>>("/api/folders/lista") ?? new(); }
-        catch (SesionRedirigidaException) { return; }
-        catch { _expedientes = new(); }
         try
         {
             var ps = await GetAuthAsync<List<ProyectoLite>>("/api/tareas?soloRaiz=true") ?? new();
@@ -2653,7 +2761,11 @@ else
     {
         _modalError = null;
         var nuevos = new List<ContratoDraft>();
-        foreach (var file in e.GetMultipleFiles(20))
+        // Maximo 20 por tanda: con mas, GetMultipleFiles lanzaba una excepcion sin control.
+        var libres = Math.Max(0, 20 - _draftsC.Count);
+        if (libres == 0) { _modalError = "Ya hay 20 documentos en revisión: guarda o descarta alguno antes de subir más."; return; }
+        var avisoLimite = e.FileCount > libres ? $"Se tomaron los primeros {libres} archivos (máximo 20 por tanda)." : null;
+        foreach (var file in e.GetMultipleFiles(e.FileCount).Take(libres))
         {
             try
             {
@@ -2679,6 +2791,8 @@ else
         var primero = _draftsC.Count;
         _draftsC.AddRange(nuevos);
         SeleccionarDraftC(primero);
+        // Despues de seleccionar (SeleccionarDraftC limpia el error del modal); antes el aviso no se llegaba a ver.
+        if (avisoLimite is not null) _modalError = avisoLimite;
         // Como la replica: todos quedan "En cola" (o "aun no se ha leido" con la IA apagada) DE INMEDIATO y la lectura
         // arranca ya; las miniaturas se generan en paralelo y no la retrasan.
         foreach (var d in nuevos) { if (_iaAuto) d.Ia.EnCola(); else d.Ia.Pendiente(); }
@@ -2797,7 +2911,7 @@ else
         TipoActivoMantenimiento? asocTipo = asocId.HasValue ? _f.AsociadoTipo : null;
         var resp = await Auth().PostAsJsonAsync("/api/mi-copropiedad/contratos",
             new CrearContratoServicioRequest(_f.Tipo, _f.Proveedor.Trim(), Limpio(_f.Nit), Limpio(_f.Contacto),
-                inicio, fin, _f.Valor, Limpio(_f.Observaciones), _f.Dias <= 0 ? 30 : _f.Dias,
+                inicio, fin, _f.Valor, Limpio(_f.Observaciones), _f.AvisarVencimiento ? (_f.Dias <= 0 ? 30 : _f.Dias) : 0,
                 _f.RenovacionAutomatica, ParseG(_f.ServicioId), ParseG(_f.ExpedienteId), ParseG(_f.ProyectoId),
                 ProveedorPersonaId: _f.ProveedorPersonaId, ProveedorEmpresaId: _f.ProveedorEmpresaId,
                 NumeroContrato: Limpio(_f.NumeroContrato), TipoContrato: _f.TipoContrato, Categoria: _f.Categoria,
@@ -2805,10 +2919,13 @@ else
                 AsociadoTipo: asocTipo, AsociadoId: asocId,
                 TelefonoContratista: Limpio(_f.TelefonoContratista), CorreoContratista: Limpio(_f.CorreoContratista), DireccionContratista: Limpio(_f.DireccionContratista),
                 RepresentanteLegal: Limpio(_f.RepresentanteLegal), Ciudad: Limpio(_f.Ciudad),
-                CuentaServicioPublicoId: ParseG(_f.CuentaServicioPublicoId)));
+                CuentaServicioPublicoId: ParseG(_f.CuentaServicioPublicoId),
+                FormaPago: Limpio(_f.FormaPago), TipoServicioTexto: Limpio(_f.TipoServicioTexto),
+                EtapaId: ParseG(_f.EtapaId), AvisarVencimiento: _f.AvisarVencimiento));
         if (!resp.IsSuccessStatusCode) return (null, await MensajeErrorAsync(resp));
         Guid? id = null;
         try { id = (await resp.Content.ReadFromJsonAsync<ContratoServicioDto>())?.Id; } catch { }
+        if (id is { } nid && await GuardarCamposFAsync(nid, new()) is { } errC) return (id, errC);
         return (id, null);
     }
 
@@ -2826,6 +2943,7 @@ else
             await AutoVincularContratistaAsync();
             var (id, err) = await CrearContratoActualAsync();
             if (id is null) { _modalError = err ?? "No se pudo crear el contrato."; d.Estado = DraftEstadoC.Error; d.Error = _modalError; return; }
+            _ctrRecienCreados.Add(id.Value);
             await AdjuntarAdjuntoDraftCAsync(id.Value, d);
             d.CreatedId = id; d.Estado = DraftEstadoC.Listo; d.Error = null;
             var next = _draftsC.FindIndex(x => x.Estado != DraftEstadoC.Listo);
@@ -2946,7 +3064,7 @@ else
     // Etiqueta de cada clave del perfil "contrato" (chips de la transicion y del resumen).
     private static string? EtiquetaCampoContrato(string clave) => clave switch
     {
-        "contratista" => "Contratista", "nit" => "NIT", "numero_contrato" => "N contrato",
+        "contratista" => "Contratista", "nit" => "NIT", "numero_contrato" => "N.\u00ba contrato",
         "objeto" => "Objeto", "valor_total" => "Valor total", "valor_mensual" => "Valor mensual",
         "contacto" => "Contacto", "fecha_inicio" => "Inicio", "fecha_fin" => "Fin",
         "representante_legal" => "Representante legal", "direccion_contratista" => "Dirección",
@@ -3018,7 +3136,8 @@ else
             decimal? valor = decimal.TryParse(_ncValor, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var vv) ? vv : null;
             decimal? valorTotal = decimal.TryParse(_ncValorTotal, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var vt) ? vt : null;
             int? cuotas = int.TryParse(_ncCuotas, out var cu) && cu >= 0 ? cu : null;
-            int dias = int.TryParse(_ncDias, out var dd) && dd > 0 ? dd : 30;
+            // 0 = sin aviso anticipado (como en el formulario).
+            int dias = int.TryParse(_ncDias, out var dd) ? Math.Max(0, dd) : 30;
 
             var req = new CrearContratoServicioRequest(TipoServicio.Otros, _ncProveedor.NombreCompleto, null,
                 string.IsNullOrWhiteSpace(_ncContacto) ? null : _ncContacto.Trim(),
@@ -3029,7 +3148,8 @@ else
                 TipoContrato: tc, Categoria: cat, AsociadoTipo: asocTipo, AsociadoId: asocId,
                 ValorTotal: valorTotal, FormaPagoCuotas: cuotas, PagoMensual: string.Equals(_ncPagoMensual, "Si", StringComparison.OrdinalIgnoreCase),
                 FormaPago: string.IsNullOrWhiteSpace(_ncFormaPago) ? null : _ncFormaPago.Trim(),
-                TipoServicioTexto: string.IsNullOrWhiteSpace(_ncTipo) ? null : _ncTipo.Trim());
+                TipoServicioTexto: string.IsNullOrWhiteSpace(_ncTipo) ? null : _ncTipo.Trim(),
+                EtapaId: Guid.TryParse(_ncEtapa, out var etAlta) ? etAlta : null, AvisarVencimiento: dias > 0);
             var resp = await Auth().PostAsJsonAsync("/api/mi-copropiedad/contratos", req);
             if (resp.IsSuccessStatusCode)
             {
@@ -3037,9 +3157,6 @@ else
                 try { creado = await resp.Content.ReadFromJsonAsync<ContratoServicioDto>(); if (creado is not null) { creadoId = creado.Id; _ctrRecienCreados.Add(creado.Id); } } catch { }
                 if (creadoId is { } cid)
                 {
-                    // Etapa (FK a ContratoEtapa): se setea tras crear (el create no la recibe).
-                    if (Guid.TryParse(_ncEtapa, out var etId))
-                        try { await Auth().PutAsJsonAsync($"/api/mi-copropiedad/contratos/{cid}/etapa", new CambiarEtapaContratoRequest(etId)); } catch { }
                     // Guardar los campos propios capturados en el alta (valor por campo).
                     foreach (var (campoId, cv) in _ncCampoVals)
                         if (!string.IsNullOrWhiteSpace(cv))
@@ -3067,6 +3184,8 @@ else
         var contacto = _ncContacto; var obs = _ncObs; var ini = _ncInicio; var fin = _ncFin;
         var valor = _ncValor; var vtotal = _ncValorTotal; var cuotas = _ncCuotas; var dias = _ncDias;
         var renov = _ncRenov; var pagoMensual = _ncPagoMensual;
+        var etapa = _ncEtapa; var forma = _ncFormaPago; var tipoServ = _ncTipo;
+        var campos = new Dictionary<Guid, string?>(_ncCampoVals);
         LimpiarAlta();
 
         await AbrirModal(null);
@@ -3094,7 +3213,19 @@ else
         if (int.TryParse(dias, out var dd) && dd > 0) _f.Dias = dd;
         _f.RenovacionAutomatica = string.Equals(renov, "Si", StringComparison.OrdinalIgnoreCase);
         _f.PagoMensual = string.Equals(pagoMensual, "Si", StringComparison.OrdinalIgnoreCase);
+        if (int.TryParse(dias, out var d0) && d0 == 0) _f.AvisarVencimiento = false;
+        if (Guid.TryParse(etapa, out _)) _f.EtapaId = etapa;
+        if (!string.IsNullOrWhiteSpace(forma)) _f.FormaPago = forma.Trim();
+        if (!string.IsNullOrWhiteSpace(tipoServ)) _f.TipoServicioTexto = tipoServ.Trim();
+        foreach (var (k, v) in campos) if (!string.IsNullOrWhiteSpace(v)) _f.Campos[k] = v;
     }
+
+    private bool AltaTieneDatosC()
+        => new[] { _ncTipoContrato, _ncNumero, _ncCategoria, _ncAsociado, _ncContacto, _ncObs, _ncFin, _ncValor,
+                   _ncValorTotal, _ncFormaPago, _ncTipo, _ncCuotas, _ncEtapa }.Any(x => !string.IsNullOrWhiteSpace(x))
+           || _ncPagoMensual == "Si" || _ncRenov == "Si" || _ncDias != "30"
+           || _ncInicio != DateTime.Today.ToString("yyyy-MM-dd")
+           || _ncCampoVals.Values.Any(v => !string.IsNullOrWhiteSpace(v));
 
     // Deja la fila de alta en blanco Y la cierra (canon clic-para-abrir): se invoca tras crear, al descartar
     // una fila vacia por blur y con Esc; en todos esos casos la vista vuelve a mostrar solo la CTA.
@@ -3114,7 +3245,15 @@ else
     [JSInvokable] public async Task AltaBlurGuardar()
     {
         if (_busy) return;
-        if (_ncProveedor is null) { LimpiarAlta(); StateHasChanged(); return; }
+        if (_ncProveedor is null)
+        {
+            // Sin contratista: si la fila esta vacia se cierra; si ya tiene datos NO se pierden en silencio
+            // (antes se borraba todo lo escrito): queda abierta y avisa. Esc la descarta.
+            if (AltaTieneDatosC()) { _msg = "Elige el contratista para crear el contrato (Esc descarta la fila)."; _msgEsError = true; }
+            else LimpiarAlta();
+            StateHasChanged();
+            return;
+        }
         await CrearDesdeAltaAsync();
         StateHasChanged();
     }
@@ -3124,7 +3263,11 @@ else
     // SelectorPersona flotante (el Enter es de la lista).
     private async Task OnAltaKeydownC(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
     {
-        if (e.Key == "Escape") { LimpiarAlta(); StateHasChanged(); }
+        if (e.Key == "Escape") { LimpiarAlta(); _msg = null; StateHasChanged(); }
+        else if (e.Key == "Enter" && !e.ShiftKey && !_busy && _ncProveedor is null && AltaTieneDatosC())
+        {
+            _msg = "Elige el contratista para crear el contrato (Esc descarta la fila)."; _msgEsError = true;
+        }
         else if (e.Key == "Enter" && !e.ShiftKey && !_busy && _ncProveedor is not null
                  && (DateTime.UtcNow - _proveedorElegidoEn).TotalMilliseconds > 400)
         {
@@ -3155,10 +3298,12 @@ else
         _miUsuarioId = UserIdFromJwt(_jwt);
         _modalTab = "detalle";
         await CargarDropdownsAsync();
+        _plantillaSel = null;
+        _camposOrigF = new();
         if (c is null)
         {
             _editId = null;
-            _f = new Form();
+            _f = new Form { EtapaId = EtapaPorDefectoC() };
             _contratistaSel = null;
         }
         else
@@ -3194,8 +3339,17 @@ else
                 AsociadoTipo = c.AsociadoTipo,
                 AsociadoId = c.AsociadoId?.ToString(),
                 ProveedorPersonaId = c.ProveedorPersonaId,
-                ProveedorEmpresaId = c.ProveedorEmpresaId
+                ProveedorEmpresaId = c.ProveedorEmpresaId,
+                EtapaId = c.EtapaId?.ToString() ?? EtapaPorDefectoC(),
+                FormaPago = c.FormaPago,
+                TipoServicioTexto = string.IsNullOrWhiteSpace(c.TipoServicioTexto) ? null : c.TipoServicioTexto,
+                AvisarVencimiento = c.DiasAnticipacionAlerta > 0,
+                Campos = (c.CamposValores ?? Array.Empty<ContratoCampoValorDto>())
+                    .Where(v => _cCampos.Any(d => d.Id == v.CampoId && d.Tipo is not (TipoCampoTablero.Formula or TipoCampoTablero.Total)))
+                    .GroupBy(v => v.CampoId).ToDictionary(g => g.Key, g => g.First().Valor)
             };
+            if (_f.Dias <= 0) _f.Dias = 30;
+            _camposOrigF = new Dictionary<Guid, string?>(_f.Campos);
             try { _contratoAdjuntos = await Auth().GetFromJsonAsync<List<AdjuntoDto>>($"/api/servicios/contratos/{c.Id}/adjuntos") ?? new(); }
             catch { _contratoAdjuntos = new(); }
             // Hilo de actividad por-contrato: se carga al abrir la ficha (vive en la pestana Contrato).
@@ -3264,7 +3418,9 @@ else
         if (sel.EntidadTipo == EntidadDirectorio.Empresa) { _f.ProveedorEmpresaId = sel.PersonaId; _f.ProveedorPersonaId = null; }
         else { _f.ProveedorPersonaId = sel.PersonaId; _f.ProveedorEmpresaId = null; }
         _f.Proveedor = sel.NombreCompleto;
-        if (string.IsNullOrWhiteSpace(_f.Nit)) _f.Nit = sel.DocumentoEnmascarado;
+        // El buscador trae el documento ENMASCARADO (****1234): no es un NIT. Se deja vacio y el servidor toma
+        // el real del Directorio (antes el ****1234 hacia fallar el guardado: "solo digitos").
+        if (string.IsNullOrWhiteSpace(_f.Nit) || _f.Nit.Contains('*')) _f.Nit = null;
     }
 
     private void OnAsociadoTipoChange(ChangeEventArgs e)
@@ -3283,6 +3439,11 @@ else
     /// K-01: el backend devuelve {"error":"..."} en los 400 de validacion. Sin esto la pantalla
     /// mostraba el JSON crudo al usuario.
     /// </summary>
+    private static async Task<string> MensajeErrorAsync(HttpResponseMessage resp, string porDefecto)
+    {
+        var m = await MensajeErrorAsync(resp);
+        return m == "No se pudo guardar el contrato." ? porDefecto : m;
+    }
     private static async Task<string> MensajeErrorAsync(HttpResponseMessage resp)
     {
         var cuerpo = await resp.Content.ReadAsStringAsync();
@@ -3307,25 +3468,30 @@ else
             // "Asociado a": solo se guarda el tipo si hay un elemento elegido.
             Guid? asocId = ParseG(_f.AsociadoId);
             TipoActivoMantenimiento? asocTipo = asocId.HasValue ? _f.AsociadoTipo : null;
-            HttpResponseMessage resp;
             if (_editId is null)
             {
+                // Alta: el MISMO camino que la carga multiple (antes este se saltaba Representante legal y Ciudad).
                 await AutoVincularContratistaAsync();
-                resp = await Auth().PostAsJsonAsync("/api/mi-copropiedad/contratos",
-                    new CrearContratoServicioRequest(_f.Tipo, _f.Proveedor.Trim(), Limpio(_f.Nit), Limpio(_f.Contacto),
-                        inicio, fin, _f.Valor, Limpio(_f.Observaciones), _f.Dias <= 0 ? 30 : _f.Dias,
-                        _f.RenovacionAutomatica, ParseG(_f.ServicioId), ParseG(_f.ExpedienteId), ParseG(_f.ProyectoId),
-                        ProveedorPersonaId: _f.ProveedorPersonaId, ProveedorEmpresaId: _f.ProveedorEmpresaId,
-                        NumeroContrato: Limpio(_f.NumeroContrato), TipoContrato: _f.TipoContrato, Categoria: _f.Categoria,
-                        ValorTotal: _f.ValorTotal, FormaPagoCuotas: _f.FormaPagoCuotas, PagoMensual: _f.PagoMensual,
-                        AsociadoTipo: asocTipo, AsociadoId: asocId,
-                        TelefonoContratista: Limpio(_f.TelefonoContratista), CorreoContratista: Limpio(_f.CorreoContratista), DireccionContratista: Limpio(_f.DireccionContratista),
-                        CuentaServicioPublicoId: ParseG(_f.CuentaServicioPublicoId)));
+                var (nuevoId, err) = await CrearContratoActualAsync();
+                if (nuevoId is null) { _modalError = err ?? "No se pudo crear el contrato."; return; }
+                // Alta con 1 solo PDF (sin columna): adjuntar ese documento al contrato recien creado.
+                if (ActiveDraftC is { } adc1 && adc1.Bytes.Length > 0) await AdjuntarAdjuntoDraftCAsync(nuevoId.Value, adc1);
+                _ctrRecienCreados.Add(nuevoId.Value);
+                _showModal = false;
+                LimpiarDraftsC();
+                ColToast(err is null ? "Contrato creado." : "Contrato creado, pero " + err);
+                await CargarAsync();
+                return;
             }
-            else
+            HttpResponseMessage resp;
             {
+                var limpiar = new List<string>();
+                if (fin is null) limpiar.Add("fin");
+                if (_f.Valor is null) limpiar.Add("valor");
+                if (_f.ValorTotal is null) limpiar.Add("valortotal");
+                if (_f.FormaPagoCuotas is null) limpiar.Add("cuotas");
                 resp = await Auth().PutAsJsonAsync($"/api/mi-copropiedad/contratos/{_editId}",
-                    new ActualizarContratoRequest(_f.Estado, _f.Dias <= 0 ? 30 : _f.Dias, _f.Tipo, _f.Proveedor.Trim(),
+                    new ActualizarContratoRequest(_f.Estado, _f.AvisarVencimiento ? (_f.Dias <= 0 ? 30 : _f.Dias) : 0, _f.Tipo, _f.Proveedor.Trim(),
                         Limpio(_f.Nit) ?? "", Limpio(_f.Contacto) ?? "", inicio, fin, _f.Valor, Limpio(_f.Observaciones) ?? "",
                         true, _f.RenovacionAutomatica, ParseG(_f.ServicioId), ParseG(_f.ExpedienteId), ParseG(_f.ProyectoId),
                         NumeroContrato: Limpio(_f.NumeroContrato) ?? "", TipoContrato: _f.TipoContrato, Categoria: _f.Categoria,
@@ -3334,33 +3500,23 @@ else
                         ProveedorPersonaId: _f.ProveedorPersonaId, ProveedorEmpresaId: _f.ProveedorEmpresaId,
                         TelefonoContratista: Limpio(_f.TelefonoContratista), CorreoContratista: Limpio(_f.CorreoContratista), DireccionContratista: Limpio(_f.DireccionContratista),
                         RepresentanteLegal: Limpio(_f.RepresentanteLegal) ?? "", Ciudad: Limpio(_f.Ciudad) ?? "",
-                        CuentaServicioPublicoId: ParseG(_f.CuentaServicioPublicoId)));
+                        CuentaServicioPublicoId: ParseG(_f.CuentaServicioPublicoId),
+                        FormaPago: _f.FormaPago ?? "", TipoServicioTexto: _f.TipoServicioTexto ?? "",
+                        AvisarVencimiento: _f.AvisarVencimiento, Limpiar: limpiar));
             }
             if (!resp.IsSuccessStatusCode) { _modalError = await MensajeErrorAsync(resp); return; }
-            // Alta con 1 solo PDF (sin columna): adjuntar ese documento al contrato recien creado.
-            if (_editId is null && ActiveDraftC is { } adc && adc.Bytes.Length > 0)
-            {
-                Guid? nuevoId = null;
-                try { nuevoId = (await resp.Content.ReadFromJsonAsync<ContratoServicioDto>())?.Id; } catch { }
-                if (nuevoId is { } cid2) await AdjuntarAdjuntoDraftCAsync(cid2, adc);
-            }
+            var editado = _editId!.Value;
+            // Etapa (columna de Tarjetas): endpoint propio (deja su rastro en el historial).
+            var etAntes = _contratos.FirstOrDefault(x => x.Id == editado)?.EtapaId;
+            if (Guid.TryParse(_f.EtapaId, out var etNueva) && etNueva != etAntes)
+                await Auth().PutAsJsonAsync($"/api/mi-copropiedad/contratos/{editado}/etapa", new CambiarEtapaContratoRequest(etNueva));
+            if (await GuardarCamposFAsync(editado, _camposOrigF) is { } errC) { _modalError = errC; return; }
             _showModal = false;
+            ColToast("Contrato guardado.");
             LimpiarDraftsC();
             await CargarAsync();
         }
         catch (Exception ex) { _modalError = ex.Message; }
-        finally { _busy = false; }
-    }
-
-    private async Task RenovarAsync(ContratoServicioDto c)
-    {
-        _busy = true;
-        try
-        {
-            await Auth().PutAsJsonAsync($"/api/mi-copropiedad/contratos/{c.Id}",
-                new ActualizarContratoRequest(EstadoContrato.EnRenovacion, c.DiasAnticipacionAlerta));
-            await CargarAsync();
-        }
         finally { _busy = false; }
     }
 
@@ -3370,9 +3526,15 @@ else
         var c = _contratos.FirstOrDefault(x => x.Id == id);
         var quien = c is null || string.IsNullOrWhiteSpace(c.Proveedor) ? "este contrato" : $"el contrato con {c.Proveedor}";
         var num = c is not null && !string.IsNullOrWhiteSpace(c.NumeroContrato) ? $" (N {c.NumeroContrato})" : "";
-        if (!await Modals.ConfirmAsync($"Eliminar {quien}{num}? Esta accion no se puede deshacer.", "Eliminar contrato")) return;
+        if (!await Modals.ConfirmAsync($"\u00bfEliminar {quien}{num}? Esta acci\u00f3n no se puede deshacer.", "Eliminar contrato")) return;
         _busy = true;
-        try { await Auth().DeleteAsync($"/api/mi-copropiedad/contratos/{id}"); await CargarAsync(); }
+        try
+        {
+            var r = await Auth().DeleteAsync($"/api/mi-copropiedad/contratos/{id}");
+            if (r.IsSuccessStatusCode) ColToast("Contrato eliminado.");
+            else ColToast(await MensajeErrorAsync(r, "No se pudo eliminar el contrato."));
+            await CargarAsync();
+        }
         finally { _busy = false; }
     }
 
@@ -3426,6 +3588,9 @@ else
             bool? pagoMensual = null;        // null => MERGE conserva
             string? tipoServTxt = null;      // null => MERGE conserva; "" limpia
             int? cuotas = null;              // null => MERGE conserva
+            bool? avisar = null;             // null => no se toca el aviso
+            bool? renov = null;              // null => no se toca la renovacion
+            var limpiar = new List<string>(); // vaciar opcionales (PUT es MERGE)
             var val = _cEditVal.Trim();
 
             switch (campo)
@@ -3442,16 +3607,24 @@ else
                 case "inicio":
                     if (DateOnly.TryParse(val, out var di)) ini = di; break;
                 case "fin":
-                    if (DateOnly.TryParse(val, out var dfn)) fin = dfn; break;   // vaciar no borra (limitacion MERGE)
+                    if (string.IsNullOrWhiteSpace(val)) { fin = null; limpiar.Add("fin"); }
+                    else if (DateOnly.TryParse(val, out var dfn)) fin = dfn;
+                    break;
                 case "valor":
-                    if (decimal.TryParse(val, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var dv)) valor = dv;
+                    if (string.IsNullOrWhiteSpace(val)) { valor = null; limpiar.Add("valor"); }
+                    else if (decimal.TryParse(val, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var dv)) valor = dv;
                     break;
                 case "estado":
                     if (Enum.TryParse<EstadoContrato>(val, out var es)) estado = es; break;
                 case "contacto":
                     contacto = string.IsNullOrWhiteSpace(val) ? "" : val; break;   // "" limpia
                 case "dias":
-                    if (int.TryParse(val, out var dd)) dias = dd < 0 ? 0 : dd; break;
+                    // 0 (o vacio) = sin aviso anticipado; 1..365 = avisar con esos dias.
+                    if (string.IsNullOrWhiteSpace(val) || (int.TryParse(val, out var dd0) && dd0 <= 0)) { avisar = false; dias = 0; }
+                    else if (int.TryParse(val, out var dd)) { avisar = true; dias = dd; }
+                    break;
+                case "renov":
+                    renov = string.Equals(val, "Si", StringComparison.OrdinalIgnoreCase); break;
                 case "obs":
                     obs = string.IsNullOrWhiteSpace(val) ? "" : val; break;   // "" limpia
                 case "numero":
@@ -3461,24 +3634,33 @@ else
                 case "categoria":
                     cat = string.IsNullOrWhiteSpace(val) ? "" : val; break;     // "" limpia
                 case "valortotal":
-                    if (decimal.TryParse(val, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var dvt)) valorTotal = dvt;
+                    if (string.IsNullOrWhiteSpace(val)) limpiar.Add("valortotal");
+                    else if (decimal.TryParse(val, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var dvt)) valorTotal = dvt;
                     break;
                 case "formapago":
                     formaPago = string.IsNullOrWhiteSpace(val) ? "" : val; break;   // "" limpia (metodo)
                 case "pagomensual":
                     pagoMensual = string.Equals(val, "Si", StringComparison.OrdinalIgnoreCase); break;
                 case "cuotas":
-                    if (int.TryParse(val, out var cu)) cuotas = cu < 0 ? 0 : cu; break;
+                    if (string.IsNullOrWhiteSpace(val)) limpiar.Add("cuotas");
+                    else if (int.TryParse(val, out var cu)) cuotas = cu < 0 ? 0 : cu;
+                    break;
             }
             CancelarCEd();
             var req = new ActualizarContratoRequest(
-                estado, dias <= 0 ? 30 : dias,
+                estado, dias,
                 Tipo: tipo, Proveedor: prov, NitProveedor: nit,
                 Contacto: contacto, FechaInicio: ini, FechaFin: fin,
                 ValorMensual: valor, Observaciones: obs,
                 NumeroContrato: numero, TipoContrato: tipoC, Categoria: cat,
                 ValorTotal: valorTotal, FormaPagoCuotas: cuotas, PagoMensual: pagoMensual,
-                FormaPago: formaPago, TipoServicioTexto: tipoServTxt);
+                FormaPago: formaPago, TipoServicioTexto: tipoServTxt,
+                AvisarVencimiento: avisar, Limpiar: limpiar.Count > 0 ? limpiar : null,
+                // Renovacion automatica vive con los vinculos: se reenvian los actuales para no tocarlos.
+                ActualizarVinculos: renov is not null, RenovacionAutomatica: renov ?? c.RenovacionAutomatica,
+                ServicioId: c.ServicioId, ExpedienteId: c.ExpedienteId, ProyectoTareaId: c.ProyectoTareaId,
+                ProveedorPersonaId: c.ProveedorPersonaId, ProveedorEmpresaId: c.ProveedorEmpresaId,
+                ContactoPersonaId: c.ContactoPersonaId, CuentaServicioPublicoId: c.CuentaServicioPublicoId);
             var resp = await Auth().PutAsJsonAsync($"/api/mi-copropiedad/contratos/{c.Id}", req);
             // K-01: antes se ignoraba la respuesta, asi que un 400 de validacion dejaba la celda
             // con el valor tecleado como si se hubiera guardado. Ahora avisa y la recarga lo revierte.
@@ -3516,11 +3698,12 @@ else
             CancelarCEd();
             var estado = c.Estado == EstadoContrato.Vencido ? EstadoContrato.Vigente : c.Estado;
             var req = new ActualizarContratoRequest(
-                estado, c.DiasAnticipacionAlerta <= 0 ? 30 : c.DiasAnticipacionAlerta,
+                estado, c.DiasAnticipacionAlerta,
                 Tipo: c.Tipo, Proveedor: c.Proveedor,
                 FechaInicio: c.FechaInicio, FechaFin: c.FechaFin, ValorMensual: c.ValorMensual,
                 AsociadoTipo: tipo, AsociadoId: id, LimpiarAsociado: id is null);
-            await Auth().PutAsJsonAsync($"/api/mi-copropiedad/contratos/{c.Id}", req);
+            var resp = await Auth().PutAsJsonAsync($"/api/mi-copropiedad/contratos/{c.Id}", req);
+            if (!resp.IsSuccessStatusCode) { _msg = await MensajeErrorAsync(resp); _msgEsError = true; }
             await CargarAsync();
             StateHasChanged();
         }
@@ -3535,12 +3718,15 @@ else
         Guid? peid = sel.EntidadTipo == EntidadDirectorio.Empresa ? sel.PersonaId : (Guid?)null;
         CancelarCEd();
         var estado = c.Estado == EstadoContrato.Vencido ? EstadoContrato.Vigente : c.Estado;
+        // ActualizarTercero: el servidor vincula el tercero nuevo y toma de el nombre, NIT y contacto (antes quedaba
+        // el NIT del contratista anterior y el contrato sin vinculo al Directorio).
         var req = new ActualizarContratoRequest(
-            estado, c.DiasAnticipacionAlerta <= 0 ? 30 : c.DiasAnticipacionAlerta,
-            Tipo: c.Tipo, Proveedor: sel.NombreCompleto, NitProveedor: c.NitProveedor,
+            estado, c.DiasAnticipacionAlerta,
+            Tipo: c.Tipo, Proveedor: sel.NombreCompleto,
             FechaInicio: c.FechaInicio, FechaFin: c.FechaFin, ValorMensual: c.ValorMensual,
-            ProveedorPersonaId: ppid, ProveedorEmpresaId: peid);
-        await Auth().PutAsJsonAsync($"/api/mi-copropiedad/contratos/{c.Id}", req);
+            ProveedorPersonaId: ppid, ProveedorEmpresaId: peid, ActualizarTercero: true);
+        var resp = await Auth().PutAsJsonAsync($"/api/mi-copropiedad/contratos/{c.Id}", req);
+        if (!resp.IsSuccessStatusCode) { _msg = await MensajeErrorAsync(resp); _msgEsError = true; }
         await CargarAsync();
         StateHasChanged();
     }
@@ -3555,25 +3741,6 @@ else
         _ => t.ToString()
     };
 
-    private static MarkupString TipoIcon(TipoServicio t)
-    {
-        var path = t switch
-        {
-            TipoServicio.Aseo => "<path d='M3 21l1.5-4.5L17 4l3 3L7.5 19.5 3 21z'/>",
-            TipoServicio.Seguridad => "<path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/>",
-            TipoServicio.Ascensores => "<path d='M6 2v20M18 2v20M9 7l3-3 3 3M9 17l3 3 3-3'/>",
-            TipoServicio.SeguroPH => "<path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4'/>",
-            TipoServicio.InternetWifi => "<path d='M5 12.55a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M2 8.82a15 15 0 0 1 20 0M12 20h.01'/>",
-            TipoServicio.Energia => "<path d='M13 2L3 14h9l-1 8 10-12h-9l1-8z'/>",
-            TipoServicio.Agua => "<path d='M12 3l7 10a7 7 0 1 1-14 0L12 3z'/>",
-            TipoServicio.Plagas => "<path d='M9 4h6v6H9zM4 11h16v6H4zM7 17v4M17 17v4'/>",
-            _ => "<path d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/>"
-        };
-        return new MarkupString($"<svg width='17' height='17' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2'>{path}</svg>");
-    }
-
-    // ----------------------------- Hilo de actividad (chat) por-contrato -----------------------------
-    // Coexiste con los adjuntos/bitacora: solo agrega/lee comentarios (espejo del chat de polizas).
     private List<ContratoComentarioDto> _comentarios = new();
     private string _nuevoComentario = "";
     private Guid? _miUsuarioId;   // para marcar "mios" los mensajes del panel de Actividad (.act-msg.mine)
@@ -3595,8 +3762,9 @@ else
                 if (dto is not null) _comentarios.Add(dto);
                 if (textoRapido is null) _nuevoComentario = "";
             }
+            else _modalError = await MensajeErrorAsync(resp, "No se pudo enviar el mensaje.");
         }
-        catch { }
+        catch (Exception ex) { _modalError = "No se pudo enviar el mensaje: " + ex.Message; }
         finally { _busy = false; }
     }
 
@@ -3634,13 +3802,72 @@ else
 
     // ----- Helpers -----
     private static Guid? ParseG(string? s) => Guid.TryParse(s, out var g) ? g : (Guid?)null;
-    private static string FmtBytes(long b) => b < 1024 ? $"{b} B" : b < 1024 * 1024 ? $"{b / 1024.0:0.#} KB" : $"{b / 1024.0 / 1024.0:0.#} MB";
 
-    private static async Task<string> ToBase64(IBrowserFile file)
+    // "Copiar enlace del registro": /contratos#contrato-{id} abre la ficha de ese contrato (al cargar la pagina o al
+    // pegar el enlace estando ya en ella).
+    private async Task<bool> AbrirDesdeEnlaceAsync(string uri)
     {
-        using var ms = new MemoryStream();
-        await file.OpenReadStream(20L * 1024 * 1024).CopyToAsync(ms);
-        return Convert.ToBase64String(ms.ToArray());
+        var frag = new Uri(uri).Fragment;
+        if (!frag.StartsWith("#contrato-", StringComparison.Ordinal) || !Guid.TryParse(frag["#contrato-".Length..], out var linkId)) return false;
+        if (_contratos.FirstOrDefault(x => x.Id == linkId) is not { } linkC) { ColToast("El contrato del enlace ya no existe."); return true; }
+        await AbrirModal(linkC);
+        return true;
+    }
+
+    // Etapa que toma un contrato nuevo: la primera activa (igual que el servidor).
+    private string? EtapaPorDefectoC() => _etapas.Where(e => e.Activo).OrderBy(e => e.Orden).FirstOrDefault()?.Id.ToString();
+
+    // ---- Campos propios dentro del formulario ----
+    private Dictionary<Guid, string?> _camposOrigF = new();
+    private string FCampo(Guid id) => _f.Campos.TryGetValue(id, out var v) ? (v ?? "") : "";
+    private void SetFCampo(Guid id, string? v) => _f.Campos[id] = v;
+    // Guarda los campos propios que cambiaron respecto de 'orig'. Devuelve el primer error o null.
+    private async Task<string?> GuardarCamposFAsync(Guid contratoId, Dictionary<Guid, string?> orig)
+    {
+        foreach (var (campoId, val) in _f.Campos)
+        {
+            var nuevo = string.IsNullOrWhiteSpace(val) ? null : val.Trim();
+            var antes = orig.TryGetValue(campoId, out var o) && !string.IsNullOrWhiteSpace(o) ? o.Trim() : null;
+            if (nuevo == antes) continue;
+            var r = await Auth().PutAsJsonAsync($"/api/mi-copropiedad/contratos/{contratoId}/campo-valor/{campoId}", new GuardarContratoCampoValorRequest(nuevo));
+            if (!r.IsSuccessStatusCode) return await MensajeErrorAsync(r, "No se pudo guardar un campo propio.");
+        }
+        return null;
+    }
+
+    // Cerrar el formulario: si quedan documentos cargados sin guardar, se pregunta (antes se perdian sin aviso).
+    private async Task CerrarModalAsync()
+    {
+        var pendientes = _editId is null ? _draftsC.Count(d => d.Estado != DraftEstadoC.Listo) : 0;
+        if (pendientes > 0 && !await Modals.ConfirmAsync(
+                pendientes == 1 ? "Hay 1 documento sin guardar. Si cierras, se descarta." : $"Hay {pendientes} documentos sin guardar. Si cierras, se descartan.",
+                "Cerrar sin guardar")) return;
+        _showModal = false;
+        LimpiarDraftsC();
+    }
+
+    // ---- Plantillas base (spec 2.3 secc. 5): prellenan tipo, categoria, servicio y una guia en Observaciones ----
+    private sealed record PlantillaContrato(string Nombre, string TipoContrato, string Categoria, string TipoServicio, bool PagoMensual, string Guia);
+    private static readonly PlantillaContrato[] PlantillasContrato =
+    {
+        new("Vigilancia", "Prestacion de servicios", "Seguridad", "Seguridad", true, "Supervisor: \nCelular: \nModelo de turno: \nN\u00famero de guardas: "),
+        new("Aseo y limpieza", "Prestacion de servicios", "Aseo", "Aseo", true, "Coordinador: \nN\u00famero de operarios: \nFrecuencia: "),
+        new("Mantenimiento de ascensores", "Mantenimiento", "Mantenimiento", "Ascensores", true, "T\u00e9cnico: \nN\u00famero de equipos: \n\u00daltimo mantenimiento: "),
+        new("Suministro de gas", "Prestacion de servicios", "Servicios publicos", "Gas", false, "Ejecutivo de cuenta: "),
+        new("Jardiner\u00eda", "Prestacion de servicios", "Jardineria", "Jardineria", true, "Frecuencia: \nZonas: "),
+        new("Mantenimiento de piscina", "Mantenimiento", "Mantenimiento", "Mantenimiento piscina", true, "Frecuencia: \nQu\u00edmicos incluidos: "),
+        new("Control de plagas", "Prestacion de servicios", "Mantenimiento", "Plagas", false, "Frecuencia de fumigaci\u00f3n: \n\u00c1reas: "),
+    };
+    private string? _plantillaSel;
+    private void AplicarPlantilla(PlantillaContrato p)
+    {
+        _plantillaSel = p.Nombre;
+        // Las listas son de la copropiedad: se elige la opcion que coincide (sin tildes ni mayusculas).
+        _f.TipoContrato = OpcionCoincidente(OpcionesSisC("tipocontrato"), p.TipoContrato) ?? _f.TipoContrato;
+        _f.Categoria = OpcionCoincidente(OpcionesSisC("categoria"), p.Categoria) ?? _f.Categoria;
+        _f.TipoServicioTexto = OpcionCoincidente(OpcionesSisC("tipo"), p.TipoServicio) ?? _f.TipoServicioTexto;
+        _f.PagoMensual = p.PagoMensual;
+        if (string.IsNullOrWhiteSpace(_f.Observaciones)) _f.Observaciones = p.Guia;
     }
 
     private static async Task<string> ReadErr(HttpResponseMessage resp)
@@ -3682,22 +3909,26 @@ else
         if (_editId is not { } cid) return;
         await CargarProgramadorDataAsync();
 
-        var dias = _f.Dias <= 0 ? 30 : _f.Dias;
+        var dias = _f.AvisarVencimiento && _f.Dias > 0 ? _f.Dias : 30;
         DateOnly fechaEjec;
         if (_f.Fin.HasValue) fechaEjec = DateOnly.FromDateTime(_f.Fin.Value).AddDays(-dias);
         else fechaEjec = DateOnly.FromDateTime(DateTime.Today);
         var prov = string.IsNullOrWhiteSpace(_f.Proveedor) ? "contrato" : _f.Proveedor.Trim();
 
         _showModal = false; // cerrar el modal de contrato para que el programador quede al frente
+        StateHasChanged();
 
         var pars = new ModalParameters()
             .Set("Tableros", _tablerosProg)
             .Set("Personas", _personasProg)
+            // Antes el selector "Contrato" salia vacio: se le pasan los contratos y queda elegido este.
+            .Set("Contratos", _contratos.Select(x => new ContratoOpcion { Id = x.Id, Nombre = string.IsNullOrWhiteSpace(x.NumeroContrato) ? x.Proveedor : $"{x.Proveedor} ({x.NumeroContrato})" }).ToList())
+            .Set("PrefillContratoId", (Guid?)cid)
             .Set("PrefillTitulo", $"Renovar contrato: {prov}")
             .Set("PrefillDescripcion", $"Vencimiento del contrato con {prov}. Revisar renovacion o nuevo proceso.")
             .Set("PrefillFecha", (DateOnly?)fechaEjec)
             .Set("PrefillPeriodicidad", PeriodicidadProgramacion.Unica)
-            .Set("ModuloOrigenCodigo", "contrato")
+            .Set("ModuloOrigenCodigo", OrigenModulo.Contrato)
             .Set("EntidadOrigenId", (Guid?)cid)
             .Set("OrigenReferencia", prov);
 
@@ -3706,12 +3937,13 @@ else
         try
         {
             var resp = await Auth().PostAsJsonAsync("/api/programaciones", req);
-            if (resp.IsSuccessStatusCode)
-                await Js.InvokeVoidAsync("alert", "Tarea programada para el vencimiento del contrato.");
-            else
-                await Js.InvokeVoidAsync("alert", "No se pudo programar la tarea: " + await ReadErr(resp));
+            if (resp.IsSuccessStatusCode) ColToast(req.Periodicidad == PeriodicidadProgramacion.Unica
+                ? "Tarea programada para el vencimiento del contrato."
+                : "Tarea recurrente programada.");
+            else ColToast("No se pudo programar la tarea: " + await ReadErr(resp));
         }
-        catch (Exception ex) { await Js.InvokeVoidAsync("alert", "Error programando la tarea: " + ex.Message); }
+        catch (Exception ex) { ColToast("No se pudo programar la tarea: " + ex.Message); }
+        StateHasChanged();
     }
 
     private HttpClient Auth()

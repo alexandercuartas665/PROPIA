@@ -446,7 +446,7 @@
                         <IaDrop Compacto="@(_drafts.Count > 0)" Que="las pólizas" OnChange="OnFilesSelected"
                                 Sub="La IA lee cada PDF y llena la póliza por ti: aseguradora, corredor, número, valor y vigencia. Puedes subir varias: cada una queda como borrador para revisar." />
                         <div class="seg-ia-ctrl">
-                            <label class="seg-ia-auto"><input type="checkbox" @bind="_iaAuto" /> Leer con IA automaticamente</label>
+                            <label class="seg-ia-auto"><input type="checkbox" @bind="_iaAuto" /> Leer con IA automáticamente</label>
                             @if (_drafts.Any(d => d.Estado != DraftEstado.Listo && d.Ia.Estado is IaEstado.Ninguno or IaEstado.Pendiente)) { <button type="button" class="seg-ia-btn" @onclick="LeerTodosAsync">Leer todos con IA</button> }
                             @if (_iaTokens > 0) { <span class="seg-ia-tok">IA: @FmtTok(_iaTokens)</span> }
                         </div>
@@ -1517,16 +1517,16 @@
         {
             case "num":
                 return new[] { ("=", "es igual a"), ("!=", "es distinto de"), (">", "mayor que"), (">=", "mayor o igual"),
-                               ("<", "menor que"), ("<=", "menor o igual"), ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") };
+                               ("<", "menor que"), ("<=", "menor o igual"), ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") };
             case "fecha":
-                return new[] { ("es", "es"), ("antes", "antes de"), ("despues", "despues de"), ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") };
+                return new[] { ("es", "es"), ("antes", "antes de"), ("despues", "despu\u00e9s de"), ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") };
             case "sel-estado":
             case "sel-din":
             case "sel-bool":
-                return new[] { ("es", "es"), ("no_es", "no es"), ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") };
+                return new[] { ("es", "es"), ("no_es", "no es"), ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") };
             default:
                 return new[] { ("contiene", "contiene"), ("no_contiene", "no contiene"), ("es", "es"), ("no_es", "no es"),
-                               ("vacio", "esta vacio"), ("no_vacio", "no esta vacio") };
+                               ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") };
         }
     }
     private static string EstadoSemanticS(PolizaDto p) => p.Semaforo switch
@@ -1838,7 +1838,7 @@
         "PROM" => "Promedio del grupo",
         "MIN" => "Minimo del grupo",
         "MAX" => "Maximo del grupo",
-        "CONT" => "Conteo (no vacios) del grupo",
+        "CONT" => "Conteo (no vac\u00edos) del grupo",
         _ => "Suma del grupo"
     };
 

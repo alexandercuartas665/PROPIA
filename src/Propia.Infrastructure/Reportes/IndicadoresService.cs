@@ -295,7 +295,8 @@ public class IndicadoresService : IIndicadoresService
 
         // ----- Contratos (2.5) -----
         var contratos = await _db.ContratosServicio.AsNoTracking()
-            .Select(c => new { c.Id, c.Proveedor, c.TipoContrato, c.FechaInicio, c.FechaFin, c.ValorTotal })
+            .Where(c => c.Estado != EstadoContrato.Cancelado)
+            .Select(c => new { c.Id, c.Proveedor, c.TipoContrato, c.FechaInicio, c.FechaFin, c.ValorTotal, c.Estado, c.DiasAnticipacionAlerta })
             .ToListAsync(ct);
 
         var contratosCalc = contratos.Select(c =>
@@ -311,16 +312,17 @@ public class IndicadoresService : IIndicadoresService
                 c.ValorTotal,
                 sem,
                 vencido,
+                aviso = MiCopropiedad.MiCopropiedadService.ContratoEnAviso(c.Estado, c.FechaFin, c.DiasAnticipacionAlerta, hoy),
                 dias = c.FechaFin is { } ff ? ff.DayNumber - hoy.DayNumber : (int?)null
             };
         }).ToList();
 
         var contratosActivos = contratosCalc.Count(c => !c.vencido);
         var contratosVencidos = contratosCalc.Count(c => c.vencido);
-        var contratosPorVencer = contratosCalc.Count(c => !c.vencido && c.sem is SemaforoContrato.Amarillo or SemaforoContrato.Rojo);
+        var contratosPorVencer = contratosCalc.Count(c => !c.vencido && c.aviso);
         var valorContratado = contratosCalc.Where(c => !c.vencido).Sum(c => c.ValorTotal ?? 0m);
         var contratosProximos = contratosCalc
-            .Where(c => c.sem is SemaforoContrato.Amarillo or SemaforoContrato.Rojo)
+            .Where(c => c.aviso)
             .OrderBy(c => c.dias ?? int.MaxValue)
             .Take(50)
             .Select(c => new ItemVencimientoDto(

@@ -13,8 +13,8 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18v18H3zM3 10h18M8 2v4M16 2v4"/><path d="M12 14v3M10.5 15.5h3" stroke-width="1.6"/></svg>
     </div>
     <div class="ptm-header-tx">
-        <div class="ptm-title">@(Existente is null ? "Programar tarea" : "Editar programacion")</div>
-        <div class="ptm-sub">Se crea automaticamente en el panel de Tareas según la periodicidad.</div>
+        <div class="ptm-title">@(Existente is null ? "Programar tarea" : "Editar programación")</div>
+        <div class="ptm-sub">Se crea automáticamente en el panel de Tareas según la periodicidad.</div>
     </div>
     <button class="ptm-close" @onclick="Cancel" type="button" aria-label="Cerrar">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -82,7 +82,7 @@
 
     <div class="ptm-row">
         <div class="ptm-field ptm-grow">
-            <label class="ptm-lbl">@(_periodicidad == PeriodicidadProgramacion.Unica ? "Fecha de ejecucion" : "Primera ejecucion") <span class="ptm-req">*</span></label>
+            <label class="ptm-lbl">@(_periodicidad == PeriodicidadProgramacion.Unica ? "Fecha de ejecución" : "Primera ejecución") <span class="ptm-req">*</span></label>
             <input class="ptm-input" type="date" @bind="_fecha" />
         </div>
         @if (_periodicidad != PeriodicidadProgramacion.Unica)
@@ -98,7 +98,7 @@
         <label class="ptm-lbl">Usuarios afectados (responsables)</label>
         @if (Personas.Count == 0)
         {
-            <div class="ptm-empty">No hay usuarios disponibles; la tarea quedara sin responsable (se puede asignar luego en el tablero).</div>
+            <div class="ptm-empty">No hay usuarios disponibles; la tarea quedará sin responsable (se puede asignar luego en el tablero).</div>
         }
         else
         {
@@ -122,7 +122,7 @@
     @if (_periodicidad != PeriodicidadProgramacion.Unica)
     {
         <div class="ptm-field">
-            <label class="ptm-lbl">Cuando se crean las tareas</label>
+            <label class="ptm-lbl">Cuándo se crean las tareas</label>
             <div class="ptm-chips">
                 @foreach (var h in Horizontes)
                 {
@@ -137,7 +137,7 @@
                 }
                 else
                 {
-                    <text>Se adelantan todas las ocurrencias de los proximos @_horizonteDias dias, para verlas en el calendario y repartirlas con tiempo.</text>
+                    <text>Se adelantan todas las ocurrencias de los próximos @_horizonteDias días, para verlas en el calendario y repartirlas con tiempo.</text>
                 }
             </div>
         </div>
@@ -161,11 +161,11 @@
         <div class="ptm-callout-tx">
             @if (_periodicidad == PeriodicidadProgramacion.Unica)
             {
-                <text>Se creara <b>una tarea</b> en la fecha indicada.</text>
+                <text>Se creará <b>una tarea</b> en la fecha indicada.</text>
             }
             else
             {
-                <text>Se creara una tarea <b>@(PeriodicidadLabel(_periodicidad).ToLower())</b> desde la fecha indicada@(_fechaFin.HasValue ? " hasta el tope." : ".")</text>
+                <text>Se creará una tarea <b>@(PeriodicidadLabel(_periodicidad).ToLower())</b> desde la fecha indicada@(_fechaFin.HasValue ? " hasta el tope." : ".")</text>
                 @if (_horizonteDias > 0)
                 {
                     <text> Las de los próximos <b>@HorizonteLabel()</b> se crean de una vez.</text>
@@ -192,6 +192,8 @@
     [Parameter] public string? PrefillDescripcion { get; set; }
     [Parameter] public DateOnly? PrefillFecha { get; set; }
     [Parameter] public Guid? PrefillTableroId { get; set; }
+    /// <summary>Contrato preseleccionado en el selector "Contrato" (p. ej. al programar desde la ficha del contrato).</summary>
+    [Parameter] public Guid? PrefillContratoId { get; set; }
     [Parameter] public PeriodicidadProgramacion PrefillPeriodicidad { get; set; } = PeriodicidadProgramacion.Unica;
     [Parameter] public string? ModuloOrigenCodigo { get; set; }
     [Parameter] public Guid? EntidadOrigenId { get; set; }
@@ -234,7 +236,7 @@
         (30,  "Un mes antes"),
         (90,  "Un trimestre"),
         (180, "Un semestre"),
-        (365, "Todo el anio")
+        (365, "Todo el a\u00f1o")
     };
 
     private string HorizonteLabel() =>
@@ -253,6 +255,7 @@
         if (!string.IsNullOrWhiteSpace(PrefillDescripcion)) _descripcion = PrefillDescripcion;
         if (PrefillFecha.HasValue) _fecha = PrefillFecha.Value.ToDateTime(TimeOnly.MinValue);
         if (PrefillTableroId.HasValue) _tableroId = PrefillTableroId.Value.ToString();
+        if (PrefillContratoId.HasValue) _contratoId = PrefillContratoId.Value.ToString();
         _periodicidad = PrefillPeriodicidad;
 
         // Edicion: la regla guardada manda sobre cualquier prefill del escenario que abrio el modal.
@@ -327,7 +330,7 @@
 
     private static string PeriodicidadLabel(PeriodicidadProgramacion p) => p switch
     {
-        PeriodicidadProgramacion.Unica => "Unica",
+        PeriodicidadProgramacion.Unica => "\u00danica",
         PeriodicidadProgramacion.Diaria => "Diaria",
         PeriodicidadProgramacion.Semanal => "Semanal",
         PeriodicidadProgramacion.Quincenal => "Quincenal",

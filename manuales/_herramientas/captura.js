@@ -61,8 +61,11 @@ window.__collect = (root) => {
       for (const r of list) {
         idx++; const key = si * 1e6 + idx;
         if (r.type === 4) { if (matchMedia(r.conditionText || r.media.mediaText).matches) walk(r.cssRules, '@media ' + (r.conditionText || r.media.mediaText)); continue; }
-        if (r.type === 5 || r.type === 7) { if (!__rules.has(key)) { __rules.set(key, r.cssText); added++; } continue; }
-        if (r.type !== 1 || __rules.has(key)) continue;
+        // La clave del mapa es el TEXTO de la regla (no la posicion): los <style> de los componentes Blazor
+        // aparecen y desaparecen y corren el indice de las hojas; con la posicion como clave unas reglas
+        // tapaban a otras. El valor es el orden (hoja*1e6 + indice) de la primera vez que se vio.
+        if (r.type === 5 || r.type === 7) { if (!__rules.has(r.cssText)) { __rules.set(r.cssText, key); added++; } continue; }
+        if (r.type !== 1) continue;
         let hit = false;
         for (const p of r.selectorText.split(',')) {
           const t = p.trim();
@@ -70,14 +73,16 @@ window.__collect = (root) => {
           let b = t.replace(/::?-?[a-z-]+(\((?:[^()]|\([^()]*\))*\))?/gi, '').trim(); if (!b) b = '*';
           try { if (H.matches(b) || B.matches(b) || root.matches(b) || root.querySelector(b)) { hit = true; break; } } catch (e) {}
         }
-        if (hit) { const tx = __ser(r); __rules.set(key, wrap ? wrap + '{' + tx + '}' : tx); added++; }
+        if (hit) { const tx = __ser(r); const txt = wrap ? wrap + '{' + tx + '}' : tx; if (!__rules.has(txt)) { __rules.set(txt, key); added++; } }
       }
     };
     walk(rules, null);
   });
   return added;
 };
-window.__exportCss = () => { const css = [...__rules.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]).join('\n'); __send('rules.css', css); return css.length; };
+window.__exportCss = () => { const css = [...__rules.entries()].sort((a, b) => a[1] - b[1]).map(e => e[0]).join('\n'); __send('rules.css', css); return css.length; };
+/* Exporta [orden, regla] para unir capturas de varias sesiones (build_manual_contratos.py las une por texto). */
+window.__exportRules = (n) => { __send(n, JSON.stringify([...__rules.entries()].map(e => [e[1], e[0]]))); return __rules.size; };
 
 /* Guarda el body actual (con los valores de inputs/selects) y acumula sus reglas. */
 window.__snap = async (name) => {
@@ -97,10 +102,10 @@ window.__snap = async (name) => {
 
 /* Pasa cada pantalla del manual por la app real para sumar las reglas de elementos que la demo no tenia.
    El manual exporta capt/screens.json (ver README). */
-window.__inyectarPantallas = async () => {
+window.__inyectarPantallas = async (wrapSel = '.tb-wrap') => {   // Contratos: '.srv-page' u otro contenedor de la pagina
   const data = await new Promise(r => { const prev = __ws.onmessage; __ws.onmessage = e => { __ws.onmessage = prev; r(e.data); }; __ws.send('GET screens.json'); });
   const screens = JSON.parse(data);
-  const wrap = document.querySelector('.tb-wrap');
+  const wrap = document.querySelector(wrapSel);
   const antes = __rules.size;
   for (const s of screens) {
     const p = document.createElement('div'); p.id = '__page'; p.innerHTML = s.page; wrap.after(p);

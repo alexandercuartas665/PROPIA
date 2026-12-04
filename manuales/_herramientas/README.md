@@ -40,3 +40,27 @@ python -m http.server 8790 --directory manuales  # servir para probar (el iframe
   original del `.css` fuente para esas reglas.
 - La app usa `scroll-behavior: smooth`; dentro del marco se fuerza `auto` para poder desplazar al instante.
 - El iframe del manual no se debe mover ni recrear (se recarga); solo se reemplazan `#__page` y `#__ov`.
+- Las reglas CSS se guardan por su TEXTO (no por la posicion de la hoja): los `<style>` de los componentes Blazor
+  aparecen y desaparecen y corren el indice de las hojas; con la posicion como clave unas reglas tapaban a otras
+  (paso con el fondo de los dialogos `propia-modal-backdrop`).
+- `rules-*.json` vive solo en la pagina: exportarlo (`__exportRules('rules-N.json')`) ANTES de recargar la app.
+
+## Manual de Contratos (`manuales/contratos/manual-contratos.html`)
+
+Mismo metodo, con sus propios archivos: capturas en `capt-contratos/` (no se versiona), `build_fr_contratos.py`,
+`manual-contratos.tpl.html` (35 escenarios, 166 pasos) y `build_manual_contratos.py`.
+
+```
+python manuales/_herramientas/wsrecv.py capt-contratos      # receptor (carpeta como argumento)
+# en la app (/contratos, 1440x860): pegar captura.js, __snap(...) de cada estado, __exportRules('rules-N.json')
+MANUAL_CAPT=capt-contratos python manuales/_herramientas/build_fr_contratos.py
+python manuales/_herramientas/build_manual_contratos.py      # une rules-*.json por texto
+```
+
+- PDF de ejemplo para la IA: `capt-contratos/pdf/contrato-ejemplo.html` impreso a PDF con el Chrome headless de las
+  pruebas; se carga en el `<input type=file>` con `DataTransfer` (base64 servido por `wsrecv`: `GET contrato-ejemplo.b64`).
+- Privacidad: `build_fr_contratos.py` deja un solo molde de cada lista y reemplaza todo nombre de dos o mas palabras,
+  codigo, numero de contrato y correo que exista en `capt-contratos/nombres-demo.txt` (sale de la base de desarrollo
+  con una consulta a personas, empresas, tenants, contratos, polizas, documentos, usuarios y PQRSD). Despues de armar,
+  buscar esos valores en el HTML final: debe dar 0.
+- Validar: en el manual, `start(i, j)` de cada paso y comprobar que el `hl` existe y queda dentro de 1440x860.
