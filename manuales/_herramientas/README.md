@@ -64,3 +64,15 @@ python manuales/_herramientas/build_manual_contratos.py      # une rules-*.json 
   con una consulta a personas, empresas, tenants, contratos, polizas, documentos, usuarios y PQRSD). Despues de armar,
   buscar esos valores en el HTML final: debe dar 0.
 - Validar: en el manual, `start(i, j)` de cada paso y comprobar que el `hl` existe y queda dentro de 1440x860.
+
+## Auditoría de capas (`capas.js`)
+
+Los manuales simulados no traen la barra superior real, así que no detectan cuando un desplegable de la barra
+(menú del usuario, campana) queda debajo del contenido. `capas.js` lo mide en la app: se pega en el navegador
+con sesión iniciada, `propiaCapasBarrido()` recorre los módulos del menú lateral (scroll arriba/mitad/final), abre
+los dos paneles y muestrea su área con `elementFromPoint`. Resultado en `window.__capas`: cada ruta debe decir
+`AHORA: OK`. La columna `CON Z9` repite la medición con la barra en el nivel viejo para probar que la prueba
+sí detecta el problema (Tareas falla ahí).
+
+Regla: lo fijo del contenido (cabeceras sticky, FAB) va por debajo de la barra (z < 100); modales, fondos y
+popovers flotantes van por encima (z >= 200).

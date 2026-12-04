@@ -192,6 +192,12 @@
         padding-left: var(--pnav-w) !important;
         transition: padding-left .3s ease;
     }
+    /* Capas (2026-12-04): la plantilla deja barra superior y menu lateral en z-index 9, y las cabeceras
+       STICKY de las tablas usan 9-81 (Tareas 10): el menu del usuario (nace dentro de la barra) quedaba
+       DEBAJO de la tabla. Barra y menu van a 100: encima de todo lo fijo del contenido (max 81) y debajo
+       de modales, fondos y popovers flotantes (200+). El selector de copropiedad (fixed, en la barra) va a 101. */
+    .app-header,
+    .app-menubar-tabs { z-index: 100 !important; }
 
     /* Movil/tablet: el sidebar es cajon off-canvas (.open); el contenido no reserva espacio. */
     @@media (max-width: 1199.98px) {

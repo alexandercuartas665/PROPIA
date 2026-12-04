@@ -69,6 +69,9 @@ La FUENTE UNICA del look vive en `wwwroot/css/modules/tabla-base.css` (frame `.t
 
 VALORES CANONICOS del header (medir computed, deben coincidir 1:1 con Unidades):
 - position:sticky; top:0; z-index:6; background:var(--propia-bg-table-head) (#FAFBFC / rgb(250,251,252)).
+  CAPAS (2026-12-04): la barra superior y el menu lateral estan en z-index 100. Todo lo sticky/fijo de una tabla
+  (header, columnas fijas, FAB) debe quedar por DEBAJO de 100 (si no, el menu del usuario y la campana se abren
+  debajo de la tabla); modales, fondos y popovers flotantes van en 200+. Auditar con manuales/_herramientas/capas.js.
 - font-size:11.5px; font-weight:700; letter-spacing:.4px; text-transform:uppercase; white-space:nowrap.
 - color:var(--propia-text-secondary) (#516F90 / rgb(81,111,144)).
 - border-bottom:1px solid var(--propia-border-card) (#E1E8EE / rgb(225,232,238)).
