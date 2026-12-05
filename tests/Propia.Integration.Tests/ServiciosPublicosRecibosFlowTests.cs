@@ -235,6 +235,39 @@ public class ServiciosPublicosRecibosFlowTests
     }
 
     [Fact]
+    public async Task Borrar_un_recibo_o_el_servicio_apaga_su_alerta_del_inicio()
+    {
+        var t = await SeedTenantAsync("[SPX] alertas huerfanas");
+        var svc = Build(t);
+        var c = await svc.CrearCuentaAsync(new CrearCuentaServicioRequest(TipoServicioPublico.EnergiaElectrica, "Energía", "EPM",
+            "5550101", null, "kWh", 25, PeriodicidadServicio.Mensual, 15, 3_000_000m, 4_000_000m, null, null), default);
+        await svc.ConfirmarReciboAsync(Recibo("5550101", 5_000_000m, 100m, 10) with { CuentaId = c.Id }, default);
+        var nov = await svc.ConfirmarReciboAsync(Recibo("5550101", 5_200_000m, 100m, 11) with { CuentaId = c.Id }, default);
+
+        async Task<List<AlertaCopropiedad>> Alertas()
+        {
+            await using var ctx = OwnerDb();
+            return await ctx.AlertasCopropiedad.IgnoreQueryFilters()
+                .Where(a => a.TenantId == t && a.ModuloOrigenCodigo == "servicios-publicos").ToListAsync();
+        }
+        var antes = await Alertas();
+        Assert.Equal(2, antes.Count(a => a.Activa));
+        Assert.All(antes, a => Assert.Equal(TipoAlertaDashboard.ServiciosPublicos, a.Tipo));
+
+        // Borrar noviembre apaga SOLO la alerta de noviembre.
+        Assert.True(await svc.EliminarRegistroAsync(nov.Id, default));
+        var tras = await Alertas();
+        Assert.False(tras.Single(a => a.Descripcion.Contains("nov 2026")).Activa);
+        Assert.True(tras.Single(a => a.Descripcion.Contains("oct 2026")).Activa);
+
+        // Borrar el servicio apaga las que queden.
+        Assert.True(await svc.EliminarCuentaAsync(c.Id, default));
+        Assert.DoesNotContain(await Alertas(), a => a.Activa);
+
+        await CleanupTenantAsync(t);
+    }
+
+    [Fact]
     public async Task Recibo_de_otro_tipo_se_avisa_y_el_consumo_sale_de_las_lecturas()
     {
         var t = await SeedTenantAsync("[SPX] coherencia");

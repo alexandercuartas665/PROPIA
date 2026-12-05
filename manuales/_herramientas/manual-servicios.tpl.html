@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Servicios públicos</title>
+<meta name="description" content="Simulador paso a paso del módulo Servicios públicos de PROPIA: configurar servicios y topes, cargar recibos con IA, alertas, historial y tabla.">
+<style>
+/*@@GUIDECSS@@*/
+#stage{background:#F5F8FA}
+#appf{position:absolute;left:0;top:0;width:1440px;height:860px;border:0;display:block;background:#F5F8FA}
+#ovl{position:absolute;left:0;top:0;width:1440px;height:860px;pointer-events:none}
+.app.sin-guia .viewer{grid-column:2}
+.g-grupo{margin:14px 0 4px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--sec)}
+.h-sec{margin:26px 0 8px;font-size:13px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--sec)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="guide">
+    <div class="g-brand"><div class="g-logo">P</div><div><b>Manual interactivo · Servicios públicos</b><span>PROPIA · Servicios de las zonas comunes y sus recibos</span></div></div>
+    <div class="g-body" id="gbody"></div>
+    <div class="g-nav" id="gnav"></div>
+  </aside>
+  <section class="viewer" id="viewer"></section>
+</div>
+
+<script>
+/* ================================================================
+   Manual interactivo del modulo Servicios publicos de PROPIA (copia fiel).
+   Cada pantalla es la app real: el area de trabajo capturada en un estado
+   real (FR.P) + sus reglas CSS reales (APPCSS), en un iframe de 1440x860.
+   Los datos son los de una prueba con servicios y facturas inventados.
+   ================================================================ */
+const FR = /*@@FR@@*/;
+const APPCSS = /*@@APPCSS@@*/;
+const EXTRA_CSS = `html,body{overflow:hidden !important}
+*{scroll-behavior:auto !important}
+.xlp{position:fixed;left:110px;top:90px;width:1220px;background:#fff;border:1px solid #BFC7CF;border-radius:6px;box-shadow:0 18px 50px rgba(16,24,40,.28);z-index:5000;overflow:hidden;font:13px Calibri,'Segoe UI',Arial,sans-serif;color:#1B2A3A}
+.xlp-bar{display:flex;align-items:center;gap:10px;height:34px;padding:0 12px;background:#1F7A45;color:#fff;font-weight:600;font-size:13px}
+.xlp-ico{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:3px;background:#fff;color:#1F7A45;font-weight:800;font-size:12px}
+.xlp-t{border-collapse:collapse;width:100%;table-layout:fixed}
+.xlp-t td{border:1px solid #E1E8EE;padding:4px 8px;height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xlp-n{background:#F3F4F6;color:#7C8796;text-align:center;font-size:11px;padding:0 !important;width:34px}
+.xlp-tit{font-size:18px;font-weight:700;color:#6D4FE3;border-color:transparent !important}
+.xlp-sub{color:#7C98B6;border-color:transparent !important}
+.xlp-h{background:#6D4FE3;color:#fff;font-weight:700}
+.xlp-r{text-align:right}
+.mt-pagina{padding:22px 28px}
+.dsh-alerta-link{color:inherit;text-decoration:none}
+.mt-pagina h1{font-size:22px;font-weight:800;color:var(--propia-text-h1);margin:0 0 4px}
+.mt-pagina .mt-sub{color:var(--propia-text-secondary);font-size:13px;margin-bottom:18px}`;
+
+const IC = {
+  chevr:'<path d="M9 6l6 6-6 6"/>', search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>', check:'<path d="M5 12l5 5L20 7"/>'
+};
+const ic = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
+
+/* ================================================================
+   MARCO: iframe con el shell real de la app
+   ================================================================ */
+let FD = null;
+function initFrame(onReady) {
+  const f = document.getElementById('appf');
+  const d = f.contentDocument;
+  d.open();
+  d.write(`<!doctype html><html lang="es" data-bs-theme="light" data-propia-auth="in" data-app-sidebar="full"><head><meta charset="utf-8">
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>${APPCSS}</style><style>${EXTRA_CSS}</style></head><body>${FR.shell}</body></html>`);
+  d.close();
+  FD = d;
+  d.addEventListener('click', frameClick, true);
+  d.addEventListener('keydown', e => { if (['ArrowRight','ArrowLeft','Escape'].includes(e.key)) { e.preventDefault(); keyNav(e.key); } }, true);
+  (d.fonts && d.fonts.ready ? d.fonts.ready : Promise.resolve()).then(onReady);
+}
+const $ = (s, r) => (r || FD).querySelector(s);
+const $$ = (s, r) => [...(r || FD).querySelectorAll(s)];
+function E(html) { const t = FD.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+const norm = s => (s || '').replace(/\s+/g, ' ').trim();
+
+/* ---------------- menu lateral: marcar la opcion activa ---------------- */
+let URL_ACT = '/servicios';
+function navActivo(href) {
+  URL_ACT = href;
+  $$('.app-menubar-tabs .active, a.active, a[aria-current]').forEach(a => { a.classList.remove('active'); a.removeAttribute('aria-current'); });
+  const a = $(`.app-menubar-tabs a[href="${href}"]`) || $(`a[href="${href}"]`);
+  if (a) { a.classList.add('active'); a.setAttribute('aria-current', 'page'); a.setAttribute('data-id', 'nav-' + href.replace('/', '')); }
+}
+
+/* ================================================================
+   PANTALLAS (capturas reales del area de trabajo)
+   ================================================================ */
+/* Pinta la pantalla capturada `nombre`. o.f: ajuste posterior; o.sin: selectores a quitar. */
+function pant(nombre, o = {}) {
+  const p = $('#__page');
+  p.innerHTML = FR.P[nombre] || `<div style="padding:40px">Falta la pantalla ${nombre}</div>`;
+  $('#__ov').innerHTML = '';
+  navActivo('/servicios');
+  (o.sin || []).forEach(s => $$(s).forEach(e => e.remove()));
+  FD.scrollingElement.scrollTop = o.y || 0;
+  $$('.tblscroll').forEach(t => t.scrollLeft = 0);
+  if (o.f) o.f();
+}
+const P = (nombre, o) => () => pant(nombre, o);
+
+/* buscar elementos */
+function porTexto(sel, texto, root) { return $$(sel, root).find(e => norm(e.textContent).includes(texto)) || null; }
+function filaDe(alias) { return $$('tr.dst-row--tr').find(r => { const i = r.querySelector('td:nth-child(3) input'); return i && i.value === alias; }) || null; }
+function celdaDe(alias, clave) {
+  const r = filaDe(alias); if (!r) return null;
+  const k = $$('.spx-bandeja thead th').findIndex(t => t.getAttribute('data-clave') === clave);
+  return k >= 0 ? r.children[k] : null;
+}
+function thDe(clave) { return $(`.spx-bandeja thead th[data-clave="${clave}"]`); }
+function cuentaDe(alias) { return $$('.sp-cuenta').find(b => norm(b.textContent).startsWith(alias)) || null; }
+function tarjetaCola(archivo) { return $$('.spx-cola > *').find(c => norm(c.textContent).includes(archivo)) || null; }
+function kpi(etiqueta) { return $$('.sp-kpi').find(k => norm(k.textContent).startsWith(etiqueta)) || null; }
+
+/* desplazamientos */
+function tablaA(clave) { const t = $('.tblscroll'); const th = thDe(clave); if (t && th) t.scrollLeft = Math.max(0, th.offsetLeft - 160); }
+function tablaFin() { const t = $('.tblscroll'); if (t) t.scrollLeft = t.scrollWidth; }
+function verArriba(el, y = 150) { if (!el) return; const r = el.getBoundingClientRect(); FD.scrollingElement.scrollTop += r.top - y; }
+/* menu flotante (position:fixed) junto a un elemento */
+function anclar(menuSel, el, dx = 0, dy = 6) {
+  const m = $(menuSel); if (!m || !el) return;
+  const r = el.getBoundingClientRect();
+  m.style.left = Math.min(1440 - 240, r.left + dx) + 'px'; m.style.top = Math.min(860 - m.offsetHeight - 8, r.bottom + dy) + 'px';
+}
+
+/* aviso (toast) de la pagina, donde lo pinta la app: al final de .srv-wrap */
+function aviso(texto, err) { const w = $('.srv-wrap'); if (w) w.insertAdjacentHTML('beforeend', `<div class="dst-toast ${err ? 'err' : ''}">${texto}</div>`); }
+
+/* Excel descargado (vista previa con los datos del archivo real) */
+const XL_COLS = ['SERVICIO','TIPO','PRESTADOR','REFERENCIA DEL CONTRATO','PERIODICIDAD','DÍA DE PAGO','PRÓXIMO PAGO','VALOR MÍNIMO','VALOR MÁXIMO','ÚLTIMO RECIBO'];
+const XL_FILAS = [
+  ['Energía portería','Energía eléctrica','ENERCOL S.A. E.S.P.','7700112233','Mensual','15','15 dic 2026','','','$63.186 · sep 2026'],
+  ['Acueducto zonas comunes','Acueducto y alcantarillado','EPM','5566778899','Bimestral','20','20 dic 2026','800000','1400000','$1.100.000 · nov 2026'],
+  ['Gas zonas comunes','Gas natural','GASES DEL VALLE S.A. E.S.P.','7788990011','Mensual','5','05 dic 2026','','','$520.000 · nov 2026'],
+  ['Energía zonas comunes','Energía eléctrica','EMPRESAS DE SERVICIOS DE LA CIUDAD S.A. E.S.P.','4433221100','Mensual','12','12 ene 2027','3000000','4000000','$5.200.000 · dic 2026'],
+  ['Aseo zonas comunes','Aseo / recolección','EMPRESAS DE SERVICIOS DE LA CIUDAD S.A. E.S.P.','4433221100','Mensual','12','12 dic 2026','','','$420.000 · nov 2026'],
+  ['Internet - 1122334455','Internet','REDNET TELECOMUNICACIONES S.A.S.','1122334455','Mensual','15','15 dic 2026','','','-']
+];
+function excelPrevio() {
+  const fila = (n, cells, cls = '') => `<tr><td class="xlp-n">${n}</td>${cells.map((c, i) => `<td class="${cls} ${/^\d+$/.test(c) && i >= 5 ? 'xlp-r' : ''}">${c}</td>`).join('')}</tr>`;
+  const vac = n => `<tr><td class="xlp-n">${n}</td>${XL_COLS.map(() => '<td></td>').join('')}</tr>`;
+  const x = E(`<div class="xlp"><div class="xlp-bar"><span class="xlp-ico">X</span>Servicios públicos - Conjunto Residencial Los Almendros - 2026-12-05.xlsx</div>
+    <table class="xlp-t"><colgroup><col style="width:34px"><col style="width:170px"><col style="width:150px"><col style="width:210px"><col><col><col style="width:70px"><col><col><col><col style="width:150px"></colgroup>
+    <tr><td class="xlp-n">1</td><td class="xlp-tit" colspan="10">Servicios públicos</td></tr>
+    <tr><td class="xlp-n">2</td><td class="xlp-sub" colspan="10">Conjunto Residencial Los Almendros · Generado el 5 de diciembre de 2026, 7:10 a. m.</td></tr>
+    <tr><td class="xlp-n">3</td><td class="xlp-sub" colspan="10">6 servicios</td></tr>${vac(4)}
+    ${fila(5, XL_COLS, 'xlp-h')}${XL_FILAS.map((f, i) => fila(6 + i, f)).join('')}${vac(12)}</table></div>`);
+  x.setAttribute('data-id', 'excel');
+  $('#__ov').append(x);
+}
+
+/* Inicio (Dashboard): la tarjeta de alertas real con la alerta del servicio */
+function vistaInicio() {
+  const p = $('#__page');
+  p.innerHTML = `<div class="mt-pagina"><h1>Inicio</h1><div class="mt-sub">Resumen de la copropiedad: alertas, tareas, PQRSD, vencimientos y novedades.</div></div>`;
+  p.firstElementChild.insertAdjacentHTML('beforeend', FR.dshAlertas);
+  $$('a, button, span', p).filter(e => /restantes/.test(e.textContent) && e.children.length === 0).forEach(e => e.remove());
+  $('#__ov').innerHTML = '';
+  navActivo('/dashboard-ph');
+  FD.scrollingElement.scrollTop = 0;
+}
+
+/* ================================================================
+   ESCENARIOS
+   ================================================================ */
+const ROL = ['Administrador', 'Equipo de la administración'];
+const TOAST = '.dst-toast';
+const SC = [
+/* ===================== 1. CONFIGURACION ===================== */
+{ id:'pantalla', g:'Configuración', t:'La pantalla de Servicios públicos', roles:ROL,
+  obj:'Ubicar el módulo y entender sus dos pestañas: Configuración (qué servicios tiene la copropiedad) y Recibos y consumo (cada mes, lo que cobra cada uno).',
+  learn:['Configuración es la lista de servicios: tipo, prestador, referencia del contrato, pago y topes.','La referencia del contrato es la llave: con ella la IA reconoce que un recibo es de la copropiedad.','Los topes (mínimo y máximo) disparan la alerta cuando un recibo se sale del rango.','Recibos y consumo guarda el histórico mes a mes de cada servicio.'],
+  steps:[
+    { t:'Entra al módulo', d:'<p>En el menú, dentro de <b>Gestión Operativa</b>, abre <b>Servicios Publicos</b>.</p>', s:P('page-config-6'), hl:'[data-id="nav-servicios"]', tip:'Clic en <b>Servicios Publicos</b>.' },
+    { t:'Dos pestañas', d:'<p><b>Configuración</b>: los servicios de la copropiedad. <b>Recibos y consumo (IA)</b>: los recibos de cada mes, leídos con IA.</p>', s:P('page-config-6'), hl:'.srv-tabs', tip:'Configuración y Recibos y consumo.' },
+    { t:'La referencia y los topes', d:'<p>El recuadro azul resume las dos ideas del módulo: la <b>referencia del contrato</b> (el número que trae el recibo) y los <b>topes</b> (mínimo y máximo) que disparan una alerta.</p>', s:P('page-config-6'), hl:'.spx-intro', tip:'Las dos llaves del módulo.' },
+    { t:'Los indicadores', d:'<p>Cuántos servicios hay configurados, el <b>próximo pago</b> (fecha y servicio), cuántos tienen el <b>último recibo fuera de tope</b> y cuántos están <b>sin topes</b> definidos.</p>', s:P('page-config-6'), hl:'.sp-kpis', tip:'Resumen de la copropiedad.' },
+    { t:'Crear servicios con IA', d:'<p>Si tienes las facturas a la mano, <b>Subir facturas</b> crea los servicios leyendo cada factura (escenario aparte).</p>', s:P('page-config-6'), hl:'.spx-crear-ia', tip:'La forma más rápida de empezar.' },
+    { t:'La tabla de servicios', d:'<p>Cada fila es un servicio: <b>nombre</b>, <b>tipo</b>, <b>prestador</b>, <b>referencia del contrato</b>, <b>periodicidad</b>, <b>día de pago</b> y el <b>próximo pago</b>, que calcula el sistema.</p>', s:P('page-config-6', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:() => celdaDe('Acueducto zonas comunes', 'alias'), tip:'Acueducto: pago bimestral, el día 20.' },
+    { t:'Topes en la tabla', d:'<p><b>Valor mínimo</b> y <b>valor máximo</b> son los topes en pesos. Se ven y se editan en la misma fila.</p>', s:P('page-config-6', { f:() => { verArriba($('.spx-bandeja'), 120); tablaA('valorMin'); } }), hl:() => celdaDe('Acueducto zonas comunes', 'valorMax'), tip:'Tope máximo: $1.400.000.' },
+    { t:'Último recibo', d:'<p>La última columna trae el valor y el mes del último recibo, con su estado frente a los topes: <b>En rango</b>, <b>Sobre el tope</b>, <b>Bajo el mínimo</b> o <b>Sin topes</b>.</p>', s:P('page-config-6', { f:() => { verArriba($('.spx-bandeja'), 120); tablaFin(); } }), hl:() => celdaDe('Energía zonas comunes', 'ultimo'), tip:'Diciembre quedó sobre el tope.' },
+    { t:'El pie de la tabla', d:'<p>Abajo, el conteo de servicios. La fila <b>Agregar servicio</b> crea uno en línea.</p>', s:P('page-config-6', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:'.tbl-foot', tip:'6 servicios.' }
+  ] },
+{ id:'alta', g:'Configuración', t:'Crear un servicio en la fila de la tabla', roles:ROL,
+  obj:'Caso: el conjunto tiene el acueducto de las zonas comunes con EPM y quiere registrarlo con sus topes, sin salir de la tabla.',
+  learn:['“Agregar servicio” abre una fila de alta al final de la tabla.','El tipo y la referencia del contrato son obligatorios: si falta alguno, la fila no se guarda y un aviso dice qué completar.','Tab o clic fuera guarda la fila; Esc la cancela.','La unidad de medida se pone sola según el tipo (m3 para acueducto).','El servicio nuevo queda resaltado en violeta.'],
+  steps:[
+    { t:'Agregar servicio', d:'<p>Al pie de la tabla, clic en <b>Agregar servicio</b>.</p>', s:P('page-config-inicial', { f:() => verArriba($('.spx-bandeja'), 160) }), hl:'.row-add--sm', tip:'Clic en <b>Agregar servicio</b>.' },
+    { t:'La fila de alta', d:'<p>Se abre una fila vacía al final. Abajo, la ayuda: <b>Tab</b> o clic fuera guarda la fila; <b>Esc</b> cancela.</p>', s:P('st-alta-vacia', { f:() => verArriba($('.spx-bandeja'), 160) }), hl:'tr:has(> td.nf-cell) td.nf-cell', tip:'Fila de alta abierta.' },
+    { t:'Nombre, tipo y prestador', d:'<p>Escribe el <b>nombre</b> (Acueducto zonas comunes), elige el <b>tipo</b> (Acueducto y alcantarillado) y el <b>prestador</b> (EPM).</p>', s:P('st-alta-llena', { f:() => verArriba($('.spx-bandeja'), 160) }), hl:'tr:has(> td.nf-cell) td.nf-cell:nth-child(4)', tip:'Tipo: Acueducto y alcantarillado.' },
+    { t:'La referencia del contrato', d:'<p>Copia del recibo el <b>número de contrato</b> (5566778899). Es lo que la IA compara para saber que un recibo es de la copropiedad, por eso es <b>obligatoria</b>, igual que el tipo.</p>', s:P('st-alta-llena', { f:() => verArriba($('.spx-bandeja'), 160) }), hl:'tr:has(> td.nf-cell) td.nf-cell:nth-child(6)', tip:'Referencia: 5566778899.' },
+    { t:'Si falta algo', d:'<p>Si intentas guardar sin <b>tipo</b> o sin <b>referencia</b>, la fila no se guarda: sigue abierta y un aviso rojo dice qué falta.</p>', s:P('st-alta-sin-ref', { f:() => verArriba($('.spx-bandeja'), 160) }), hl:TOAST, tip:'Falta la referencia del contrato.' },
+    { t:'Pago y topes', d:'<p><b>Periodicidad</b> Bimestral, <b>día de pago</b> 20 y los topes: <b>valor mínimo</b> 800.000 y <b>máximo</b> 1.400.000.</p>', s:P('st-alta-llena', { f:() => { verArriba($('.spx-bandeja'), 160); tablaA('diaPago'); } }), hl:'tr:has(> td.nf-cell) td.nf-cell:nth-child(11)', tip:'Tope máximo: 1.400.000.' },
+    { t:'Guardar con Tab', d:'<p>Desde el último campo presiona <b>Tab</b> o <b>Enter</b> (o haz clic fuera de la fila): el servicio se crea. <b>Próximo pago</b> y <b>Último recibo</b> dicen “(auto)”: los llena el sistema.</p>', s:P('st-alta-llena', { f:() => { verArriba($('.spx-bandeja'), 160); tablaA('diaPago'); } }), hl:'.dst-nf-hint-txt', tip:'<b>Tab</b> guarda; <b>Esc</b> cancela.' },
+    { t:'Servicio creado', d:'<p>El acueducto queda en la tabla, resaltado en violeta. El <b>próximo pago</b> (20 dic 2026) lo calcula el sistema y el indicador de servicios sube a 2.</p>', s:P('page-tabla-nuevo', { f:() => verArriba($('.spx-bandeja'), 160) }), hl:() => celdaDe('Acueducto zonas comunes', 'alias'), tip:'Nuevo servicio, en violeta.' }
+  ] },
+{ id:'ficha', g:'Configuración', t:'La ficha del servicio y sus topes', roles:ROL,
+  obj:'Completar los datos que no están en la tabla (método de pago, topes de consumo, unidad) desde la ficha del servicio.',
+  learn:['El ícono de expandir de la fila abre la ficha.','La ficha tiene Datos del servicio, Pago, Topes para alertas y Último recibo.','Si el mínimo es mayor que el máximo, la ficha no guarda y avisa arriba, debajo del título.','“Recibos y consumo” en la ficha lleva al histórico de ese servicio.'],
+  steps:[
+    { t:'Abre la ficha', d:'<p>Pasa el mouse por la fila y haz clic en el ícono de <b>expandir</b> (las dos flechas), a la izquierda del nombre.</p>', s:P('page-tabla-nuevo', { f:() => verArriba($('.spx-bandeja'), 160) }), hl:() => { const r = filaDe('Acueducto zonas comunes'); return r && r.querySelector('.tbl-exp-btn'); }, tip:'Clic en <b>expandir</b>.' },
+    { t:'Datos del servicio', d:'<p>Nombre, tipo, prestador y la <b>referencia del contrato</b> (obligatoria). Debajo, la nota recuerda que la IA compara esa referencia con la del recibo.</p>', s:P('m-ficha'), hl:'.spx-ficha .srv-modal-body .srv-grid', tip:'Datos del servicio.' },
+    { t:'Pago', d:'<p><b>Periodicidad</b>, <b>día de pago</b> (1 a 31) y <b>método de pago</b>. El <b>próximo pago</b> se calcula solo.</p>', s:P('m-ficha-llena'), hl:() => porTexto('.spx-ficha .srv-modal-body > div, .spx-ficha .srv-grid', 'Método de pago'), tip:'Método: Débito automático.' },
+    { t:'Topes para alertas', d:'<p>Además del valor, puedes poner topes de <b>consumo</b> (aquí en m3): mínimo 180 y máximo 320. Si un recibo se sale de cualquiera de los dos, se marca y se avisa.</p>', s:P('m-ficha-llena'), hl:() => { const l = porTexto('.spx-ficha label.srv-lbl', 'Consumo máximo'); return l && l.parentElement; }, tip:'Consumo máximo: 320 m3.' },
+    { t:'Si algo no cuadra', d:'<p>Si el <b>mínimo</b> queda mayor que el <b>máximo</b>, al pulsar Guardar la ficha no se cierra y muestra el aviso en rojo <b>arriba, debajo del título</b>.</p>', s:P('m-ficha-error'), hl:'.spx-ficha .srv-banner.err', tip:'El consumo mínimo no puede ser mayor que el máximo.' },
+    { t:'Guardar', d:'<p>Corrige y pulsa <b>Guardar</b>, arriba a la derecha. La ficha se cierra y la tabla se actualiza.</p>', s:P('m-ficha-llena'), hl:() => porTexto('.spx-ficha button', 'Guardar'), tip:'Clic en <b>Guardar</b>.' }
+  ] },
+{ id:'crearia', g:'Configuración', t:'Crear servicios con IA subiendo las facturas', roles:ROL,
+  obj:'Caso: la administración tiene a la mano la factura del gas y la factura única de energía y aseo. Subiéndolas, la IA crea los servicios y registra el mes.',
+  learn:['La IA lee cada factura: tipo, prestador, referencia, unidad, consumo, valor y desglose.','Una factura que cobra varios servicios con el mismo contrato crea un servicio por tipo (1 de 2, 2 de 2).','Cada servicio nace con el recibo de ese mes en su historial, con el documento.','Las facturas se procesan en cola, una tras otra.'],
+  steps:[
+    { t:'Subir facturas', d:'<p>En <b>Crear servicios con IA</b>, clic en <b>Subir facturas</b> y elige los PDF (o fotos). Puedes subir varios a la vez.</p>', s:P('page-tabla-nuevo'), hl:'.spx-crear-ia-btn', tip:'Clic en <b>Subir facturas</b>.' },
+    { t:'La IA lee en cola', d:'<p>Aparece la lista <b>Facturas</b>: la primera se está <b>leyendo con IA</b> (con su porcentaje) y la otra espera <b>en cola</b>.</p>', s:P('st-crear-ia-proceso'), hl:'.spx-crear-res', tip:'Leyendo con IA... 14%.' },
+    { t:'Servicio creado', d:'<p>La factura del gas creó el servicio <b>Gas natural - 7788990011</b> y registró el recibo de noviembre.</p>', s:P('st-crear-ia-listo'), hl:() => porTexto('.spx-crear-row', 'Factura_gas'), tip:'Gas creado con su recibo.' },
+    { t:'Factura combinada', d:'<p>La factura única de energía y aseo comparte el contrato 4433221100: la IA crea <b>dos servicios</b>, uno de energía (1 de 2) y otro de aseo (2 de 2), cada uno con su recibo.</p>', s:P('st-crear-ia-listo'), hl:() => porTexto('.spx-crear-row', '2 de 2'), tip:'Un servicio por tipo.' },
+    { t:'Ya están en la tabla', d:'<p>Los tres servicios nuevos quedan en la tabla, resaltados, con su prestador, referencia y día de pago leídos de la factura. El nombre se puede cambiar en la misma celda (escenario siguiente).</p>', s:P('st-crear-ia-listo', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:() => celdaDe('Aseo / recolección - 4433221100', 'alias'), tip:'Aseo, creado desde la factura combinada.' },
+    { t:'Limpiar la lista', d:'<p>Cuando termina, <b>Limpiar</b> quita la lista de facturas procesadas.</p>', s:P('st-crear-ia-listo'), hl:() => porTexto('.spx-crear-res button', 'Limpiar'), tip:'Clic en <b>Limpiar</b>.' }
+  ] },
+{ id:'editar', g:'Configuración', t:'Editar un servicio en la tabla', roles:ROL,
+  obj:'Cambiar el nombre (u otro dato) de un servicio directamente en su celda.',
+  learn:['Todas las celdas se editan en línea, salvo Próximo pago y Último recibo.','El cambio se guarda al salir de la celda (Tab o clic fuera).','Tipo y periodicidad son listas; los topes, números.'],
+  steps:[
+    { t:'Clic en la celda', d:'<p>El servicio que creó la IA se llama “Gas natural - 7788990011”. Haz clic en su nombre, borra y escribe <b>Gas zonas comunes</b>.</p>', s:P('st-editar-celda', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:() => celdaDe('Gas zonas comunes', 'alias'), tip:'Escribe el nombre nuevo.' },
+    { t:'Sal de la celda', d:'<p>Presiona <b>Tab</b> o haz clic fuera: se guarda. Así se renombraron también los de energía y aseo.</p>', s:P('page-config-5', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:() => celdaDe('Energía zonas comunes', 'alias'), tip:'Nombres claros para cada servicio.' },
+    { t:'Listas y números', d:'<p><b>Tipo</b> y <b>Periodicidad</b> se cambian desde su lista. <b>Día de pago</b> y los <b>topes</b> se escriben como número.</p>', s:P('page-config-5', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:() => celdaDe('Aseo zonas comunes', 'tipo'), tip:'Tipo: Aseo / recolección.' }
+  ] },
+{ id:'eliminar', g:'Configuración', t:'Eliminar uno o varios servicios', roles:ROL,
+  obj:'Quitar un servicio que ya no aplica (por ejemplo, un internet que se canceló).',
+  learn:['Marca la casilla de la fila; la barra morada muestra cuántos van.','Eliminar borra la configuración y el historial de recibos del servicio.','También se elimina desde el clic derecho de la fila.'],
+  steps:[
+    { t:'Selecciona', d:'<p>Marca la casilla a la izquierda de <b>Internet</b>. Aparece la barra: “1 servicio seleccionado”.</p>', s:P('st-selbar', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:'.dst-selbar', tip:'1 servicio seleccionado.' },
+    { t:'Eliminar', d:'<p>En la barra, clic en <b>Eliminar</b>.</p>', s:P('st-selbar', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:'.dst-selbar-del', tip:'Clic en <b>Eliminar</b>.' },
+    { t:'Confirma', d:'<p>El aviso explica lo que se pierde: la configuración y el <b>historial de recibos</b>; los recibos nuevos con esa referencia ya no se reconocerán. Confirma con <b>Si, eliminar</b>.</p>', s:P('m-eliminar-varios'), hl:'.dst-cfg', tip:'Eliminar 1 servicio.' }
+  ] },
+/* ===================== 2. RECIBOS Y CONSUMO ===================== */
+{ id:'recibos', g:'Recibos y consumo', t:'La pestaña Recibos y consumo', roles:ROL,
+  obj:'Leer la pestaña de recibos: indicadores, carga con IA, la lista de servicios y el histórico de cada uno.',
+  learn:['Los indicadores suman el gasto, los recibos leídos con IA, los servicios fuera de tope y los recibos por revisar.','Cada servicio tiene su gráfica con la banda de topes y su tabla de periodos.','La pestaña muestra un número cuando hay recibos por revisar.'],
+  steps:[
+    { t:'Abre la pestaña', d:'<p>Clic en <b>Recibos y consumo (IA)</b>.</p>', s:P('page-config-5'), hl:() => porTexto('.srv-tab', 'Recibos'), tip:'Clic en <b>Recibos y consumo (IA)</b>.' },
+    { t:'Los indicadores', d:'<p><b>Gasto del último periodo</b> (suma del último recibo de cada servicio), <b>recibos leídos con IA</b>, <b>servicios fuera de tope</b> y <b>por revisar</b>.</p>', s:P('page-recibos-energia-alto'), hl:'.sp-kpis', tip:'Un servicio fuera de tope.' },
+    { t:'Cargar recibos con IA', d:'<p>Arrastra los recibos al recuadro o haz clic para elegirlos (PDF o foto, hasta 20). Abajo hay <b>recibos de ejemplo</b> para practicar.</p>', s:P('page-recibos-energia-alto'), hl:'.spx-carga', tip:'Aquí se suben los recibos del mes.' },
+    { t:'Los servicios', d:'<p>A la izquierda, los servicios de la copropiedad con su prestador y referencia. Haz clic en uno para ver su consumo.</p>', s:P('page-recibos-energia-alto'), hl:'.sp-cuentas', tip:'Elige un servicio.' },
+    { t:'La gráfica', d:'<p>Cada barra es el valor de un periodo. La <b>banda punteada</b> son los topes (máximo arriba, mínimo abajo). La barra roja de diciembre se salió del máximo.</p>', s:P('page-recibos-energia-alto'), hl:'.sp-chart', tip:'Diciembre, sobre el tope.' },
+    { t:'El historial', d:'<p>Debajo, un renglón por periodo: <b>consumo</b>, <b>valor</b>, <b>rango</b>, <b>origen</b> (IA o Manual) y el <b>documento</b>.</p>', s:P('page-recibos-energia-alto'), hl:'.spx-hist-card', tip:'Noviembre en rango; diciembre sobre el tope.' }
+  ] },
+{ id:'cargar', g:'Recibos y consumo', t:'Cargar un recibo y registrarlo', roles:ROL,
+  obj:'Caso: llegó el recibo del acueducto de noviembre. La IA lo lee, lo compara con los topes y queda listo para confirmar.',
+  learn:['La IA valida que el recibo sea de la copropiedad por la referencia del contrato.','La tarjeta muestra periodo, fecha límite, lecturas, consumo, valor, topes y el desglose.','Nada se guarda hasta pulsar “Confirmar y registrar”.'],
+  steps:[
+    { t:'Sube el recibo', d:'<p>Arrastra el PDF al recuadro (o haz clic para elegirlo). Para practicar, el ejemplo <b>Acueducto (en rango)</b> hace lo mismo con un recibo de prueba.</p>', s:P('page-recibos-inicial'), hl:'.iai-drop', tip:'Arrastra el recibo aquí.' },
+    { t:'La IA lo lee', d:'<p>En <b>Recibos por revisar</b> se ven los pasos: subir el archivo, leer el recibo, encontrar los datos y validar contra tus servicios.</p>', s:P('st-recibo-leyendo2'), hl:'.spx-q-ia', tip:'La IA está leyendo.' },
+    { t:'Es de la copropiedad', d:'<p>La línea verde confirma que la referencia <b>5566778899</b> coincide con el servicio <b>Acueducto zonas comunes</b>. Arriba a la derecha, el estado frente a los topes: <b>En rango</b>.</p>', s:P('st-recibo-enrango'), hl:'.spx-cola .spx-val--ok', tip:'Referencia coincide.' },
+    { t:'Los datos leídos', d:'<p>Prestador, periodo (nov 2026), fecha límite de pago, <b>lecturas</b> (32.498 → 32.801), <b>consumo</b> (303 m3), valor a pagar y los topes del servicio.</p>', s:P('st-recibo-enrango'), hl:'.spx-cola .spx-datos', tip:'Consumo = lectura actual − anterior.' },
+    { t:'El desglose', d:'<p>A la derecha, los conceptos del recibo y el total. Si el desglose no cuadra con el total, la tarjeta lo advierte.</p>', s:P('st-recibo-enrango'), hl:() => { const s = porTexto('.spx-cola .spx-sec', 'Desglose'); return s && s.parentElement; }, tip:'Total a pagar: $1.100.000.' },
+    { t:'Confirmar y registrar', d:'<p>Si todo está bien, <b>Confirmar y registrar</b>. Con <b>Descartar</b> se quita sin guardar.</p>', s:P('st-recibo-enrango'), hl:() => porTexto('.spx-cola button', 'Confirmar y registrar'), tip:'Clic en <b>Confirmar y registrar</b>.' },
+    { t:'Registrado', d:'<p>Aparece el aviso “Recibo de Acueducto zonas comunes (nov 2026) registrado.” y el servicio ya tiene su primera barra y su renglón en el historial.</p>', s:P('page-recibos-registrado'), hl:'.sp-detalle', tip:'Primer recibo del acueducto.' }
+  ] },
+{ id:'topes', g:'Recibos y consumo', t:'Definir los topes desde Recibos', roles:ROL,
+  obj:'Caso: la energía de zonas comunes se creó desde la factura y no tiene topes. Se definen desde el detalle del servicio.',
+  learn:['El botón Topes del detalle abre la misma ficha del servicio.','Al final de la ficha se ve el último recibo con su estado.','Los topes se aplican a los recibos que se registren desde ahí.'],
+  steps:[
+    { t:'Elige el servicio', d:'<p>En la lista, clic en <b>Energía zonas comunes</b>.</p>', s:P('page-recibos-registrado'), hl:() => cuentaDe('Energía zonas comunes'), tip:'Clic en el servicio.' },
+    { t:'Topes', d:'<p>En el detalle del servicio, clic en <b>Topes</b>.</p>', s:P('page-recibos-registrado'), hl:() => porTexto('.sp-det-head button, .sp-detalle button', 'Topes'), tip:'Clic en <b>Topes</b>.' },
+    { t:'Escribe los topes', d:'<p>Valor mínimo <b>3.000.000</b> y máximo <b>4.000.000</b>; consumo mínimo <b>3.500</b> y máximo <b>4.500</b> kWh.</p>', s:P('m-ficha-topes-ultimo'), hl:() => { const l = porTexto('.spx-ficha label.srv-lbl', 'Valor máximo'); return l && l.parentElement; }, tip:'Tope máximo: $4.000.000.' },
+    { t:'Último recibo', d:'<p>Al final, la ficha muestra el último recibo (noviembre, $3.740.000, 4.200 kWh) y su estado: <b>En rango</b>.</p>', s:P('m-ficha-topes-ultimo'), hl:'.spx-ult-card', tip:'Noviembre quedó en rango.' },
+    { t:'Guardar', d:'<p>Clic en <b>Guardar</b>.</p>', s:P('m-ficha-topes-ultimo'), hl:() => porTexto('.spx-ficha button', 'Guardar'), tip:'Clic en <b>Guardar</b>.' }
+  ] },
+{ id:'varios', g:'Recibos y consumo', t:'Varios recibos a la vez: la bandeja por revisar', roles:ROL,
+  obj:'Caso: se suben juntos tres recibos de diciembre. Cada uno queda en la bandeja con su resultado y se revisa uno por uno.',
+  learn:['Los recibos se leen en cola; mientras tanto puedes revisar los que ya están listos.','La pestaña y el indicador “Por revisar” cuentan los pendientes.','Cada tarjeta dice si el recibo es de la copropiedad, si está en rango y si ya existía ese mes.'],
+  steps:[
+    { t:'Sube varios', d:'<p>Arrastra los tres PDF juntos al recuadro de carga.</p>', s:P('page-recibos-registrado'), hl:'.iai-drop', tip:'Puedes subir hasta 20.' },
+    { t:'Uno a la vez', d:'<p>La IA lee uno mientras los demás esperan <b>en cola</b>. Los que ya terminaron se pueden revisar.</p>', s:P('st-recibo-leyendo'), hl:'.spx-cola', tip:'En cola, leyendo y listos.' },
+    { t:'Por revisar', d:'<p>La pestaña muestra cuántos recibos esperan revisión y el indicador <b>Por revisar</b> dice lo mismo.</p>', s:P('st-cola-tres'), hl:() => kpi('Por revisar'), tip:'3 recibos por revisar.' },
+    { t:'Tres resultados', d:'<p>Gas: recibo repetido. Internet: <b>no es de la copropiedad</b>. Energía: <b>sobre el tope</b>. Los escenarios siguientes resuelven cada caso.</p>', s:P('st-cola-tres', { f:() => verArriba($('.spx-cola-h'), 90) }), hl:'.spx-cola-h', tip:'Cada tarjeta, un caso.' }
+  ] },
+{ id:'sobretope', g:'Recibos y consumo', t:'Un recibo sobre el tope: alerta', roles:ROL,
+  obj:'Caso: la energía de diciembre llegó por $5.200.000 y 5.600 kWh; el tope es $4.000.000 y 4.500 kWh.',
+  learn:['La tarjeta dice cuánto se pasó del tope, en valor y en consumo.','Al confirmar se registra igual y se crea una alerta para la administración (los avisos de la pantalla se ocultan solos).','El servicio queda “fuera de tope” en los indicadores y en la tabla.'],
+  steps:[
+    { t:'Sobre el tope', d:'<p>La tarjeta de la energía de diciembre está marcada en rojo: <b>Sobre el tope</b>.</p>', s:P('st-cola-tres'), hl:() => tarjetaCola('Recibo_energia_diciembre'), tip:'Energía de diciembre.' },
+    { t:'Los motivos', d:'<p>Explica cada exceso: el valor <b>supera el máximo en 30%</b> y el consumo <b>supera el tope en 24,4%</b>.</p>', s:P('st-cola-tres'), hl:() => { const c = tarjetaCola('Recibo_energia_diciembre'); return c && c.querySelector('.spx-motivo'); }, tip:'+30% sobre el valor máximo.' },
+    { t:'Confirmar', d:'<p>El recibo es real y hay que pagarlo: <b>Confirmar y registrar</b>.</p>', s:P('st-cola-tres'), hl:() => { const c = tarjetaCola('Recibo_energia_diciembre'); return c && porTexto('button', 'Confirmar y registrar', c); }, tip:'Clic en <b>Confirmar y registrar</b>.' },
+    { t:'La alerta', d:'<p>El aviso rojo: “Alerta: Energía zonas comunes (dic 2026) quedó sobre el tope.” Además se crea una alerta en el <b>Inicio</b> (escenario aparte).</p>', s:P('st-alerta-toast'), hl:TOAST, tip:'Alerta de tope.' },
+    { t:'En el histórico', d:'<p>La barra de diciembre sale en rojo por encima de la banda y el detalle repite los motivos. El indicador <b>Servicios fuera de tope</b> pasa a 1.</p>', s:P('page-recibos-energia-alto'), hl:'.sp-detalle', tip:'Diciembre fuera de tope.' }
+  ] },
+{ id:'esnuestro', g:'Recibos y consumo', t:'Un recibo de un servicio que aún no está configurado', roles:ROL,
+  obj:'Caso: llegó la factura del internet de la administración, que nadie había configurado. La IA dice que no es de la copropiedad, pero sí lo es.',
+  learn:['Si la referencia no coincide con ningún servicio, el recibo no se registra.','“Es nuestro: agregarlo como servicio” crea el servicio con esa referencia.','Después la tarjeta se vuelve a evaluar y ya se puede confirmar.'],
+  steps:[
+    { t:'No es de la copropiedad', d:'<p>La referencia <b>1122334455</b> no corresponde a ningún servicio configurado: el recibo <b>no se registra</b>.</p>', s:P('st-cola-tres'), hl:() => tarjetaCola('Factura_internet'), tip:'Referencia desconocida.' },
+    { t:'Es nuestro', d:'<p>Como el internet sí es de la copropiedad, clic en <b>Es nuestro: agregarlo como servicio</b>.</p>', s:P('st-cola-tres'), hl:() => porTexto('.spx-cola button', 'Es nuestro'), tip:'Clic en <b>Es nuestro</b>.' },
+    { t:'Servicio agregado', d:'<p>Se crea el servicio “Internet - 1122334455” con la referencia del recibo, y la tarjeta cambia: ahora la referencia <b>coincide</b>. El aviso recuerda definir sus topes.</p>', s:P('st-cola-es-nuestro'), hl:() => tarjetaCola('Factura_internet'), tip:'Ya es un servicio de la copropiedad.' },
+    { t:'Confirmar', d:'<p>Ahora sí: <b>Confirmar y registrar</b>.</p>', s:P('st-cola-es-nuestro'), hl:() => { const c = tarjetaCola('Factura_internet'); return c && porTexto('button', 'Confirmar y registrar', c); }, tip:'Clic en <b>Confirmar y registrar</b>.' }
+  ] },
+{ id:'ajeno', g:'Recibos y consumo', t:'Un recibo de otra copropiedad', roles:ROL,
+  obj:'Caso: entre los recibos se coló uno de otro conjunto. La IA lo detecta y no lo registra.',
+  learn:['El recibo ajeno se marca “No es de la copropiedad” con su referencia, prestador y titular.','Descartar lo quita de la bandeja sin guardar nada.','El ejemplo “Recibo de otra copropiedad” sirve para practicarlo.'],
+  steps:[
+    { t:'El ejemplo', d:'<p>Para practicar, clic en el ejemplo <b>Recibo de otra copropiedad</b>.</p>', s:P('page-recibos-reclamacion'), hl:() => porTexto('.spx-chip', 'otra copropiedad'), tip:'Clic en el ejemplo.' },
+    { t:'No es de la copropiedad', d:'<p>La tarjeta muestra la referencia (4455667788), el prestador y el <b>titular</b> (otro conjunto). No se registra.</p>', s:P('st-cola-ejemplos', { sin:['.spx-cola > .spx-q:not(.spx-q--ajeno)'] }), hl:() => tarjetaCola('otro_conjunto'), tip:'Titular: otro conjunto.' },
+    { t:'Descartar', d:'<p>Clic en <b>Descartar</b>: el recibo sale de la bandeja.</p>', s:P('st-cola-ejemplos', { sin:['.spx-cola > .spx-q:not(.spx-q--ajeno)'] }), hl:() => { const c = tarjetaCola('otro_conjunto'); return c && porTexto('button', 'Descartar', c); }, tip:'Clic en <b>Descartar</b>.' }
+  ] },
+{ id:'repetido', g:'Recibos y consumo', t:'Un recibo que ya estaba registrado', roles:ROL,
+  obj:'Caso: se subió otra vez la factura del gas de noviembre, que ya estaba en el historial.',
+  learn:['Si ya hay un recibo de ese mes para el servicio, la tarjeta lo advierte.','Confirmar reemplaza el registro anterior; Descartar deja el que estaba.'],
+  steps:[
+    { t:'Ya hay un recibo', d:'<p>La tarjeta del gas avisa: “Ya hay un recibo de nov 2026 para este servicio: al confirmar se reemplaza.”</p>', s:P('st-cola-tres'), hl:() => { const c = tarjetaCola('Factura_gas'); return c && c.querySelector('.spx-motivo--info'); }, tip:'Mismo mes ya registrado.' },
+    { t:'Decide', d:'<p>Si el nuevo corrige al anterior, <b>Confirmar y registrar</b> lo reemplaza. Si es el mismo, <b>Descartar</b>.</p>', s:P('st-cola-tres'), hl:() => { const c = tarjetaCola('Factura_gas'); return c && porTexto('button', 'Descartar', c); }, tip:'Clic en <b>Descartar</b>.' }
+  ] },
+{ id:'historial', g:'Recibos y consumo', t:'El historial: desglose y documento', roles:ROL,
+  obj:'Consultar qué cobró el prestador en un mes y abrir el recibo original.',
+  learn:['La flecha del periodo despliega el desglose en la misma tabla.','“Desglose” abre el detalle del recibo con sus motivos y el origen.','“Ver” abre el PDF original guardado.'],
+  steps:[
+    { t:'Despliega el mes', d:'<p>En el historial de la energía, clic en la flecha de <b>dic 2026</b>: se ven las lecturas y los conceptos.</p>', s:P('st-hist-desglose'), hl:'.spx-hist-exp', tip:'Desglose en línea.' },
+    { t:'Desglose', d:'<p>El botón <b>Desglose</b> abre el recibo completo.</p>', s:P('st-hist-desglose'), hl:() => porTexto('.spx-hist-acts button', 'Desglose'), tip:'Clic en <b>Desglose</b>.' },
+    { t:'El recibo', d:'<p>Periodo, fecha límite, consumo, lecturas, el <b>origen</b> (leído con IA, con el nombre del archivo), los motivos de alerta y los conceptos con el total.</p>', s:P('m-desglose'), hl:'.propia-modal-shell', tip:'Recibo de diciembre.' },
+    { t:'Ver documento', d:'<p><b>Ver documento</b> abre el PDF original. Desde aquí también se puede <b>eliminar este recibo</b> (escenario aparte).</p>', s:P('m-desglose'), hl:() => porTexto('.propia-modal-shell a, .propia-modal-shell button', 'Ver documento'), tip:'Abre el PDF.' }
+  ] },
+{ id:'borrarrecibo', g:'Recibos y consumo', t:'Eliminar un recibo cargado por error', roles:ROL,
+  obj:'Caso: un recibo se registró en el servicio equivocado. Se borra ese mes sin tocar el servicio.',
+  learn:['La caneca del renglón borra solo ese mes (consumo, valor, desglose y documento).','El servicio y sus otros meses no cambian.','El recibo se puede volver a cargar después.'],
+  steps:[
+    { t:'La caneca', d:'<p>En el renglón del mes, clic en la <b>caneca</b>.</p>', s:P('page-recibos-energia-alto'), hl:'.spx-hist-del', tip:'Eliminar este recibo.' },
+    { t:'Confirma', d:'<p>El aviso aclara qué se borra y que el servicio no cambia. Confirma con <b>Sí, eliminar</b>.</p>', s:P('m-eliminar-recibo'), hl:'.dst-cfg', tip:'Eliminar el recibo de nov 2026.' },
+    { t:'Listo', d:'<p>El aviso “Recibo de nov 2026 eliminado.” y el servicio queda <b>Sin recibos</b>, listo para cargar el correcto.</p>', s:P('page-recibos-sin-recibos'), hl:TOAST, tip:'Recibo eliminado.' }
+  ] },
+{ id:'mano', g:'Recibos y consumo', t:'Registrar un recibo a mano', roles:ROL,
+  obj:'Caso: el recibo de septiembre del acueducto está en papel y la IA no lo puede leer. Se registra a mano.',
+  learn:['“Registrar a mano” pide año, mes, consumo, valor y estado.','El estado puede ser Confirmado o Estimado.','El renglón queda con origen Manual y sin documento.'],
+  steps:[
+    { t:'Registrar a mano', d:'<p>Con el acueducto elegido, clic en <b>Registrar a mano</b>.</p>', s:P('page-recibos-registrado'), hl:() => porTexto('.sp-detalle button', 'Registrar a mano'), tip:'Clic en <b>Registrar a mano</b>.' },
+    { t:'El formulario', d:'<p><b>Año</b>, <b>Mes</b>, <b>consumo</b> (m3), <b>valor facturado</b>, <b>estado</b> (Confirmado o Estimado) y una nota opcional. Aquí: septiembre, 290 m3, $1.050.000.</p>', s:P('m-manual-lleno'), hl:'.srv-modal', tip:'Septiembre de 2026.' },
+    { t:'Confirmar registro', d:'<p>Clic en el <b>✓</b> de la cabecera (Confirmar registro).</p>', s:P('m-manual-lleno'), hl:'.srv-modal .cpe-head-acts button, .srv-modal-head button', tip:'Clic en <b>Confirmar registro</b>.' },
+    { t:'En el historial', d:'<p>El aviso confirma “Recibo de Acueducto zonas comunes (sep 2026) registrado a mano.” Septiembre aparece con origen <b>Manual</b> y sin documento; la gráfica ya tiene dos barras.</p>', s:P('page-recibos-acueducto-2'), hl:'.spx-hist-card', tip:'Origen: Manual.' }
+  ] },
+{ id:'reclamacion', g:'Recibos y consumo', t:'Radicar una reclamación ante el prestador', roles:ROL,
+  obj:'Caso: la energía de diciembre salió muy alta y la administración reclamó al prestador. Se deja constancia en el servicio.',
+  learn:['Cada servicio lleva su lista de reclamaciones.','Se registra el motivo (obligatorio), el radicado ante el prestador y una descripción.','La reclamación queda “Radicada” con su fecha.'],
+  steps:[
+    { t:'Reclamaciones', d:'<p>Al final del detalle de la energía, clic en <b>Reclamaciones (0)</b>.</p>', s:P('page-recibos-energia-alto'), hl:'.sp-recl-btn', tip:'Clic en <b>Reclamaciones</b>.' },
+    { t:'Nueva reclamación', d:'<p><b>Motivo</b> (obligatorio), <b>N. de radicado</b> que dio el prestador y la <b>descripción</b>.</p>', s:P('m-reclamacion-llena'), hl:'.srv-modal', tip:'Cobro excesivo de diciembre.' },
+    { t:'Radicar', d:'<p>Clic en el <b>✓</b> de la cabecera (Radicar reclamación).</p>', s:P('m-reclamacion-llena'), hl:'.srv-modal .cpe-head-acts button, .srv-modal-head button', tip:'Clic en <b>Radicar reclamación</b>.' },
+    { t:'Queda en el servicio', d:'<p>El aviso dice “Reclamación radicada.”; la reclamación aparece con su estado <b>Radicada</b>, el radicado y la fecha, y el botón pasa a <b>Reclamaciones (1)</b>.</p>', s:P('page-recibos-reclamacion', { f:() => aviso('Reclamación radicada.') }), hl:'.sp-recl-bar', tip:'Radicada el 05 dic 2026.' }
+  ] },
+/* ===================== 3. CONFIGURAR LA TABLA ===================== */
+{ id:'buscar', g:'Configurar la tabla', t:'Buscar y filtrar', roles:ROL,
+  obj:'Encontrar rápido un servicio por nombre, prestador o referencia, o filtrar por cualquier columna.',
+  learn:['El buscador mira nombre, prestador y referencia.','Filtros arma condiciones campo + operador + valor; se pueden sumar varias.','“Limpiar todo” quita los filtros.'],
+  steps:[
+    { t:'Buscar', d:'<p>Escribe en el buscador parte del nombre, del prestador o de la referencia. Con <b>4433</b> quedan los dos servicios de la factura combinada.</p>', s:P('st-buscar', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:'.dst-search', tip:'Busca por la referencia.' },
+    { t:'Filtros', d:'<p>Clic en <b>Filtros</b>: “Donde” <b>campo</b>, <b>operador</b> (contiene, es, está vacío…) y <b>valor</b>.</p>', s:P('st-filtros', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:'.fd-pop', tip:'Arma la condición.' },
+    { t:'Resultado', d:'<p>PRESTADOR contiene “empresas”: quedan energía y aseo de la empresa de servicios de la ciudad. El botón Filtros queda resaltado mientras haya filtros.</p>', s:P('st-filtros-1', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:() => celdaDe('Energía zonas comunes', 'alias'), tip:'2 servicios filtrados.' },
+    { t:'Agregar o limpiar', d:'<p><b>Agregar filtro</b> suma otra condición; <b>Limpiar todo</b> las quita. Los filtros se pierden al salir del módulo.</p>', s:P('st-filtros', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:() => porTexto('.fd-pop button', 'Agregar filtro'), tip:'Varias condiciones.' }
+  ] },
+{ id:'ordenar', g:'Configurar la tabla', t:'Ordenar y agrupar', roles:ROL,
+  obj:'Ver primero los pagos más próximos y juntar los servicios por prestador.',
+  learn:['Ordenar admite uno o varios criterios, A → Z o Z → A.','Agrupar junta las filas con un título y su conteo.','Clic en el título de una columna también ordena.'],
+  steps:[
+    { t:'Ordenar', d:'<p>Clic en <b>Ordenar</b> y luego en <b>Agregar orden</b>.</p>', s:P('st-ordenar', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:'.tord-menu', tip:'Sin orden aplicado.' },
+    { t:'Por próximo pago', d:'<p>Elige <b>PRÓXIMO PAGO</b>, A → Z: arriba el gas (05 dic), al final la energía (12 ene 2027).</p>', s:P('st-ordenar-2', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:'.tord-menu', tip:'Primero lo que se vence antes.' },
+    { t:'Agrupar', d:'<p>Clic en <b>Agrupar</b>, <b>Agregar agrupación</b> y elige <b>PRESTADOR</b>.</p>', s:P('st-agrupar-2', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:'.tagr-menu', tip:'Agrupar por prestador.' },
+    { t:'Los grupos', d:'<p>Cada prestador es un grupo con su conteo: la empresa de servicios de la ciudad tiene 2 (energía y aseo). Para quitarlo, la <b>×</b> del menú.</p>', s:P('st-agrupar-2', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:() => porTexto('tr.tgrt-hd .tgrt-tit', 'EMPRESAS DE SERVICIOS'), tip:'2 servicios del mismo prestador.' }
+  ] },
+{ id:'columnas', g:'Configurar la tabla', t:'Mostrar, ocultar y mover columnas', roles:ROL,
+  obj:'Ver los topes de consumo en la tabla y acomodar las columnas.',
+  learn:['Columnas lista todas: las flechas las mueven y el ojo las muestra u oculta.','Consumo mín., Consumo máx. y Unidad vienen ocultas.','Restablecer vuelve al orden original.'],
+  steps:[
+    { t:'Columnas', d:'<p>Clic en <b>Columnas</b>: la lista con flechas para mover y el ojo para mostrar u ocultar. <b>Servicio</b> es fija.</p>', s:P('st-columnas', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:'.dst-colmenu', tip:'Orden y visibilidad.' },
+    { t:'Mostrar Consumo mín.', d:'<p>Clic en el ojo de <b>CONSUMO MÍN.</b>: la columna aparece en la tabla.</p>', s:P('st-columnas-2', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:() => porTexto('.dst-col-it', 'CONSUMO MÍN.'), tip:'Ojo abierto = visible.' },
+    { t:'Restablecer', d:'<p><b>Restablecer</b> devuelve el orden y la visibilidad originales. <b>Ocultar todos</b> y <b>Mostrar todo</b> cambian todas de una vez.</p>', s:P('st-columnas-2', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:'.dst-col-reset', tip:'Clic en <b>Restablecer</b>.' }
+  ] },
+{ id:'descargar', g:'Configurar la tabla', t:'Descargar la tabla a Excel', roles:ROL,
+  obj:'Sacar la lista de servicios a Excel tal como se ve.',
+  learn:['Descargar ofrece Excel (.xlsx) o CSV.','El archivo respeta columnas visibles, filtros, orden y grupos.','Trae título, copropiedad, fecha y el conteo.'],
+  steps:[
+    { t:'Descargar', d:'<p>Clic en el botón de <b>descarga</b> (la flecha, a la derecha de Columnas).</p>', s:P('st-descargar', { f:() => verArriba($('.spx-bandeja'), 120) }), hl:'.texp-menu', tip:'Excel o CSV.' },
+    { t:'El archivo', d:'<p>El Excel trae el título, la copropiedad, la fecha, “6 servicios” y una fila por servicio con las 10 columnas visibles.</p>', s:() => { pant('page-config-6', { f:() => verArriba($('.spx-bandeja'), 120) }); excelPrevio(); }, hl:'[data-id="excel"]', tip:'6 servicios, 10 columnas.' }
+  ] },
+{ id:'campos', g:'Configurar la tabla', t:'Campos propios de la copropiedad', roles:ROL,
+  obj:'Caso: la administración quiere anotar el número del medidor de cada servicio.',
+  learn:['El “+” al final del encabezado crea una columna propia.','Hay campos de texto, número, moneda, fecha, lista, sí/no, correo, teléfono y enlace.','El valor se escribe en la misma fila.','El menú de la columna permite editar, duplicar u ocultar el campo, o eliminarlo con todo lo escrito.'],
+  steps:[
+    { t:'El +', d:'<p>Al final del encabezado de la tabla, clic en <b>+</b>.</p>', s:P('page-config-6', { f:() => { verArriba($('.spx-bandeja'), 120); tablaFin(); } }), hl:'.tbl-addcol-btn', tip:'Crear campo nuevo.' },
+    { t:'Nombre y tipo', d:'<p>Nombre: <b>Número de medidor</b>. Tipo: <b>Texto de una sola línea</b>. Clic en <b>Crear campo</b>.</p>', s:P('m-campo-nuevo-lleno'), hl:'.ccm-back .ccm, .ccm-back > div', tip:'Nombre del campo.' },
+    { t:'La columna nueva', d:'<p>Aparece la columna <b>NÚMERO DE MEDIDOR</b> al final. Escribe el valor en la fila: <b>MED-4471</b>.</p>', s:P('page-config-campo-propio', { f:() => { verArriba($('.spx-bandeja'), 120); tablaFin(); } }), hl:() => thDe([...$$('.spx-bandeja thead th')].map(t => t.getAttribute('data-clave')).filter(Boolean).pop()), tip:'Campo propio.' },
+    { t:'Menú del campo', d:'<p>La flecha del encabezado abre su menú: <b>Editar</b>, <b>Duplicar</b>, ordenar, filtrar, agrupar, <b>Ocultar</b> o <b>Eliminar</b>.</p>', s:P('st-colmenu-propio', { f:() => { verArriba($('.spx-bandeja'), 120); tablaFin(); const th = $$('.spx-bandeja thead th').filter(t => t.getAttribute('data-clave')).pop(); anclar('.ctx-menu', th && th.querySelector('.tbl-th-edit'), -200); } }), hl:'.ctx-menu', tip:'Opciones de la columna.' },
+    { t:'Eliminar el campo', d:'<p>Con <b>Eliminar campo</b> se borra la columna y lo escrito en todos los servicios. Confirma con <b>Si, eliminar</b>.</p>', s:P('m-eliminar-campo'), hl:'.dst-cfg', tip:'No se puede deshacer.' }
+  ] },
+{ id:'menus', g:'Configurar la tabla', t:'Menú de columna y clic derecho en la fila', roles:ROL,
+  obj:'Atajos: ordenar o agrupar desde la columna y abrir, ir a recibos o eliminar desde la fila.',
+  learn:['La flecha de cada encabezado ordena, filtra, agrupa u oculta esa columna.','Editar, duplicar y eliminar solo aplican a los campos propios.','El clic derecho de la fila abre el servicio, copia su enlace, va a sus recibos o lo elimina.'],
+  steps:[
+    { t:'Menú de columna', d:'<p>La flecha de <b>VALOR MÍNIMO</b>: ordenar A → Z o Z → A, filtrar, agrupar u ocultar. En las columnas del sistema, Editar, Duplicar y Eliminar solo muestran un aviso: aplican a los campos propios.</p>', s:P('st-colmenu-num', { f:() => { verArriba($('.spx-bandeja'), 120); tablaA('valorMin'); const th = thDe('valorMin'); anclar('.ctx-menu', th && th.querySelector('.tbl-th-edit'), -40); } }), hl:'.ctx-menu', tip:'Atajos de la columna.' },
+    { t:'Clic derecho', d:'<p>Clic derecho sobre una fila: <b>Abrir el servicio</b>, <b>Copiar enlace</b>, <b>Eliminar registro</b>, <b>Ver recibos y consumo</b> y <b>Cargar recibo con IA</b>.</p>', s:P('st-ctxrow', { f:() => { verArriba($('.spx-bandeja'), 120); anclar('.ctx-menu', celdaDe('Internet - 1122334455', 'numeroCuenta'), -60, -10); } }), hl:'.ctx-menu', tip:'Atajos de la fila.' },
+    { t:'Copiar enlace', d:'<p><b>Copiar enlace del registro</b> copia la dirección del servicio: quien la abra entra al módulo con la ficha de ese servicio abierta.</p>', s:P('st-ctxrow', { f:() => { verArriba($('.spx-bandeja'), 120); anclar('.ctx-menu', celdaDe('Internet - 1122334455', 'numeroCuenta'), -60, -10); } }), hl:() => porTexto('.ctx-menu .ctx-it', 'Copiar enlace'), tip:'Enlace directo a la ficha.' },
+    { t:'Ir a los recibos', d:'<p><b>Ver recibos y consumo</b> abre la pestaña de recibos con ese servicio elegido; <b>Cargar recibo con IA</b> además abre el selector de archivos.</p>', s:P('st-ctxrow', { f:() => { verArriba($('.spx-bandeja'), 120); anclar('.ctx-menu', celdaDe('Internet - 1122334455', 'numeroCuenta'), -60, -10); } }), hl:() => porTexto('.ctx-menu .ctx-it', 'Ver recibos'), tip:'Al histórico del servicio.' }
+  ] },
+/* ===================== 4. FUERA DEL MODULO ===================== */
+{ id:'inicio', g:'Fuera del módulo', t:'La alerta en el Inicio', roles:['Administrador'],
+  obj:'Ver dónde aparece la alerta de un recibo fuera de tope fuera del módulo.',
+  learn:['Cada recibo fuera de tope crea una alerta en el Inicio, con la etiqueta Servicios públicos.','La alerta dice el servicio, el mes y los motivos; su título lleva al módulo.','Si se borra el recibo o el servicio, la alerta se apaga sola.','“Marcar como atendida” la quita del tablero.'],
+  steps:[
+    { t:'Inicio', d:'<p>En el menú, <b>Inicio</b>.</p>', s:vistaInicio, hl:'[data-id="nav-dashboard-ph"]', tip:'Clic en <b>Inicio</b>.' },
+    { t:'Alertas', d:'<p>En la tarjeta de alertas aparece, con la etiqueta <b>Servicios públicos</b>, “<b>Recibo fuera de tope: Energía zonas comunes</b>” con el mes y los motivos (valor +30%, consumo +24,4%).</p>', s:vistaInicio, hl:'.dsh-alerta', tip:'Alerta del servicio.' },
+    { t:'Ir al módulo', d:'<p>Clic en el título de la alerta: lleva a <b>Servicios públicos</b>. Si después se borra ese recibo o el servicio, la alerta se apaga sola.</p>', s:vistaInicio, hl:'.dsh-alerta-link', tip:'Clic en el título.' },
+    { t:'Atendida', d:'<p>Cuando la administración la revisa, <b>Marcar como atendida</b> la quita del tablero.</p>', s:vistaInicio, hl:'.dsh-alerta-ok', tip:'Clic en <b>Marcar como atendida</b>.' }
+  ] }
+];
+
+/* portada */
+function home() {
+  cur = null; idx = 0;
+  document.querySelector('.app').classList.remove('sin-guia');
+  setHash('');
+  let ultimoG = '';
+  $g.innerHTML = `<div class="g-sc-num">Escenarios</div><p class="g-sc-obj" style="margin-top:4px">Elige un caso de uso. Cada uno se recorre paso a paso.</p>
+    <ul class="sc-list">${SC.map((s, i) => { const gh = s.g !== ultimoG ? `<li class="g-grupo">${s.g}</li>` : ''; ultimoG = s.g; return `${gh}<li><button class="sc-item ${done.has(s.id) ? 'done' : ''}" data-sc="${i}"><span class="step-n">${done.has(s.id) ? '✓' : i + 1}</span><span><b>${s.t}</b><small>${s.steps.length} pasos · ${s.roles.join(', ')}</small></span></button></li>`; }).join('')}</ul>`;
+  $n.innerHTML = `<div class="g-prog">${done.size} de ${SC.length} escenarios completados<div class="g-bar"><i style="width:${done.size * 100 / SC.length}%"></i></div></div><button class="btn pri" data-sc="0">Empezar</button>`;
+  $v.classList.add('en-home');
+  let g2 = '';
+  $home.innerHTML = `
+    <div class="g-sc-num">PROPIA · Gestión Operativa</div>
+    <h1>Manual interactivo del módulo Servicios públicos</h1>
+    <p class="lead">Servicios públicos lleva los servicios de las zonas comunes (energía, acueducto, gas, aseo, internet, telefonía): con qué prestador, qué número de contrato, cuándo se pagan y entre qué topes debe estar cada recibo. Cada mes se suben los recibos y la IA los lee, los compara con los topes y avisa si algo se sale. Las pantallas de este simulador son las de la aplicación (mismo diseño y estilos); los servicios y facturas son de ejemplo, al sábado 5 de diciembre de 2026.</p>
+    <div class="h-how"><div><b>1. Elige un escenario</b>Cada uno es un caso real de trabajo.</div><div><b>2. Sigue los pasos</b>La columna izquierda explica qué hacer y por qué.</div><div><b>3. Avanza</b>Con <span class="kbd">Siguiente</span>, la tecla <span class="kbd">→</span> o haciendo clic en el elemento resaltado.</div></div>
+    ${SC.map((s, i) => { const gh = s.g !== g2 ? `${g2 ? '</div>' : ''}<div class="h-sec">${s.g}</div><div class="h-grid">` : ''; g2 = s.g; return `${gh}<button class="h-card" data-sc="${i}"><span class="g-sc-num">Escenario ${i + 1}</span><b>${s.t}</b><p>${s.obj}</p><span class="meta">${s.steps.length} pasos · ${s.roles[0]}${done.has(s.id) ? ' · <span class="ok">✓ Completado</span>' : ''}</span></button>`; }).join('')}</div>
+    <div class="rules"><h2>Reglas clave del módulo</h2><div class="rules-grid">
+      <div><h3>La referencia del contrato</h3><ul><li>Es el número que trae el recibo; con él la IA sabe de qué servicio es.</li><li>Una factura que cobra varios servicios con el mismo contrato se registra en un servicio por tipo.</li><li>Un recibo cuya referencia no está configurada no se registra (“No es de la copropiedad”).</li></ul>
+        <h3 style="margin-top:14px">Estado del recibo frente a los topes</h3><table><tr><td>En rango</td><td>Valor y consumo dentro de los topes.</td></tr><tr><td>Sobre el tope</td><td>Supera el máximo: alerta en el Inicio.</td></tr><tr><td>Bajo el mínimo</td><td>Queda por debajo del mínimo: también alerta.</td></tr><tr><td>Sin topes</td><td>El servicio no tiene topes; se compara con el mes anterior.</td></tr></table></div>
+      <div><h3>Tres formas de crear un servicio</h3><table><tr><td>Fila de la tabla</td><td>“Agregar servicio”; tipo y referencia obligatorios; Tab guarda, Esc cancela.</td></tr><tr><td>Subir facturas</td><td>La IA crea el servicio y registra ese mes.</td></tr><tr><td>Es nuestro</td><td>Desde un recibo cuya referencia aún no estaba configurada.</td></tr></table>
+        <h3 style="margin-top:14px">Recibos</h3><ul><li>Nada se guarda hasta “Confirmar y registrar”.</li><li>Un recibo del mismo mes reemplaza al anterior.</li><li>“Registrar a mano” para recibos en papel; cada mes se puede borrar sin tocar el servicio.</li></ul></div>
+    </div></div>`;
+}
+
+/* ================================================================
+   MOTOR DEL SIMULADOR (pantalla = iframe 1440x860)
+   ================================================================ */
+const STAGE_W = 1440, STAGE_H = 860;
+let cur = null, idx = 0, scale = 1, listo = false;
+function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+const done = new Set(JSON.parse(safeGet('propia_manual_servicios_done') || '[]'));
+const vistaCfg = { zoom: null, guia: true };
+try { const v = JSON.parse(safeGet('propia_manual_vista') || '{}'); if (typeof v.zoom === 'boolean') vistaCfg.zoom = v.zoom; if (v.guia === false) vistaCfg.guia = false; } catch (e) {}
+const angosto = () => window.innerWidth <= 980;
+const zoomActivo = () => (vistaCfg.zoom === null ? angosto() : vistaCfg.zoom);
+let vistaZona = { x: 0, y: 0, w: STAGE_W, h: STAGE_H };
+function guardarVista() { safeSet('propia_manual_vista', JSON.stringify({ zoom: vistaCfg.zoom, guia: vistaCfg.guia })); }
+function setHash(h) { try { history.replaceState(null, '', h || location.href.split('#')[0]); } catch (e) {} }
+
+const $g = document.getElementById('gbody');
+const $n = document.getElementById('gnav');
+const $v = document.getElementById('viewer');
+$v.innerHTML = `<div class="home" id="home"></div><div id="sim" style="display:none;flex-direction:column;min-height:0;flex:1"><div class="v-top"><div class="v-title" id="vtitle"></div>
+    <div class="v-tools"><button class="vbtn v-guia" data-guia title="Mostrar u ocultar la columna de pasos"></button>
+    <button class="vbtn" data-zoom id="bzoom" title="Ampliar la zona resaltada o ver toda la pantalla"></button>
+    <button class="vbtn" data-prev title="Paso anterior (←)">‹</button><button class="vbtn pri" data-next title="Paso siguiente (→)">›</button></div></div>
+    <div class="frame-wrap" id="fw"><div class="frame" id="frame"><div class="frame-bar"><i></i><i></i><i></i><span class="frame-url" id="furl">app.propia-ad.com/servicios</span></div><div class="stage-box" id="sbox"><div id="stage"><iframe id="appf" title="Pantalla de la aplicación"></iframe><div id="ovl"></div></div></div></div></div></div>`;
+const $home = document.getElementById('home');
+const $sim = document.getElementById('sim');
+document.getElementById('stage').style.width = STAGE_W + 'px';
+document.getElementById('stage').style.height = STAGE_H + 'px';
+
+function start(i, step = 0) { cur = i; idx = step; render(); }
+function urlDe() { return 'app.propia-ad.com' + URL_ACT; }
+
+function render() {
+  if (!listo) return;
+  const sc = SC[cur], st = sc.steps[idx], last = idx === sc.steps.length - 1;
+  setHash('#' + sc.id + '-' + (idx + 1));
+  $home.style.display = 'none'; $sim.style.display = 'flex';
+  $g.innerHTML = `<button class="g-back" data-home>${ic('chevr',13).replace('M9 6l6 6-6 6', 'M15 6l-6 6 6 6')} Todos los escenarios</button>
+    <div class="g-sc-num">Escenario ${cur + 1} de ${SC.length} · ${sc.g}</div><div class="g-sc-t">${sc.t}</div><p class="g-sc-obj">${sc.obj}</p>
+    <div class="g-roles">${sc.roles.map(r => `<span class="g-role">${r}</span>`).join('')}</div>
+    <ol class="steps">${sc.steps.map((s, i) => `<li class="step ${i === idx ? 'cur' : ''} ${i < idx ? 'done' : ''}"><button class="step-h" data-step="${i}"><span class="step-n">${i < idx ? '✓' : i + 1}</span><span class="step-t">${s.t}</span></button>
+      <div class="step-d">${s.d}${i === idx && s.hl ? `<div class="step-do">${ic('chevr',14)}<span>${s.tip.replace(/<[^>]+>/g, '')}</span></div>` : ''}</div></li>`).join('')}</ol>`;
+  $n.innerHTML = `<button class="btn" data-prev ${idx === 0 ? 'disabled' : ''}>Anterior</button><div class="g-prog">Paso ${idx + 1} de ${sc.steps.length}<div class="g-bar"><i style="width:${(idx + 1) * 100 / sc.steps.length}%"></i></div></div><button class="btn pri" data-next>${last ? 'Terminar' : 'Siguiente'}</button>`;
+  document.querySelector('.app').classList.toggle('sin-guia', !vistaCfg.guia && !angosto());
+  document.getElementById('vtitle').textContent = `${idx + 1}. ${st.t}`;
+  $sim.querySelector('[data-guia]').textContent = vistaCfg.guia ? 'Ocultar pasos' : 'Mostrar pasos';
+  const z = zoomActivo(), bz = document.getElementById('bzoom');
+  bz.className = 'vbtn' + (z ? ' on' : ''); bz.innerHTML = `${ic('search',14)} ${z ? 'Ver pantalla completa' : 'Ampliar zona'}`;
+  $sim.querySelectorAll('[data-prev]').forEach(b => b.disabled = idx === 0);
+  document.querySelectorAll('.done-ov').forEach(x => x.remove());
+  st.s();
+  if (st.post) { try { st.post(); } catch (e) { console.warn(e); } }
+  asegurarVisible(hlEl());
+  document.getElementById('furl').textContent = urlDe();
+  const r = () => { fit(); placeHighlight(); };
+  r();
+  requestAnimationFrame(() => requestAnimationFrame(r));
+  setTimeout(r, 150);
+  const curStep = $g.querySelector('.step.cur');
+  if (curStep) curStep.scrollIntoView({ block:'nearest' });
+}
+function hlEl() {
+  const st = SC[cur].steps[idx]; if (!st.hl) return null;
+  try {
+    if (typeof st.hl === 'function') return st.hl() || null;
+    const p = st.hl.split('|');
+    if (p.length > 1) return porTexto(p[0], p[1]);
+    return FD.querySelector(st.hl);
+  } catch (e) { return null; }
+}
+/* Desplaza los contenedores con scroll (tabla, cuerpo del formulario, pagina) hasta dejar visible el resaltado. */
+function asegurarVisible(el) {
+  if (!el) return;
+  const win = FD.defaultView;
+  let p = el.parentElement;
+  while (p && p !== FD.body && p !== FD.documentElement) {
+    const cs = win.getComputedStyle(p);
+    const sy = /(auto|scroll)/.test(cs.overflowY) && p.scrollHeight > p.clientHeight + 2;
+    const sx = /(auto|scroll)/.test(cs.overflowX) && p.scrollWidth > p.clientWidth + 2;
+    if (sy || sx) {
+      const pr = p.getBoundingClientRect(), er = el.getBoundingClientRect();
+      if (sy && (er.bottom > pr.bottom - 8 || er.top < pr.top + 8)) p.scrollTop += er.top - pr.top - Math.min(140, Math.max(20, (pr.height - er.height) / 2));
+      if (sx && (er.right > pr.right - 8 || er.left < pr.left + 8)) p.scrollLeft += er.left - pr.left - Math.min(160, Math.max(20, (pr.width - er.width) / 2));
+    }
+    p = p.parentElement;
+  }
+  const er = el.getBoundingClientRect();
+  if (er.bottom > 850) FD.scrollingElement.scrollTop += er.bottom - 830;
+}
+
+function fit() {
+  const fw = document.getElementById('fw'), sbox = document.getElementById('sbox'), stage = document.getElementById('stage');
+  if (!fw || !stage) return;
+  const narrow = angosto();
+  const availW = fw.clientWidth;
+  const availH = narrow ? Math.max(300, Math.round(window.innerHeight * 0.62)) : Math.max(260, fw.clientHeight - 30);
+  if (!zoomActivo()) {
+    scale = Math.min(availW / STAGE_W, (narrow ? Infinity : availH) / STAGE_H, 1.15);
+    vistaZona = { x: 0, y: 0, w: STAGE_W, h: STAGE_H };
+    stage.style.transform = `scale(${scale})`;
+    sbox.style.width = STAGE_W * scale + 'px'; sbox.style.height = STAGE_H * scale + 'px';
+    document.getElementById('frame').style.width = STAGE_W * scale + 'px';
+    return;
+  }
+  stage.style.transform = 'none';
+  const el = hlEl();
+  let fx = STAGE_W / 2, fy = STAGE_H / 2, ew = 700, eh = 360;
+  if (el) { const r = el.getBoundingClientRect(); fx = r.left + r.width / 2; fy = r.top + r.height / 2; ew = r.width; eh = r.height; }
+  let vw = Math.min(STAGE_W, Math.max(ew + (narrow ? 40 : 300), narrow ? 380 : 780));
+  let sc = Math.min(availW / vw, 2.2);
+  vw = Math.min(STAGE_W, availW / sc);
+  let vh = Math.min(STAGE_H, availH / sc);
+  if (eh + 220 > vh && vh < STAGE_H) { vh = Math.min(STAGE_H, eh + 220); sc = Math.min(sc, availH / vh); vw = Math.min(STAGE_W, availW / sc); }
+  const x0 = Math.max(0, Math.min(STAGE_W - vw, fx - vw / 2));
+  const y0 = Math.max(0, Math.min(STAGE_H - vh, fy - vh / 2));
+  scale = sc;
+  vistaZona = { x: x0, y: y0, w: vw, h: vh };
+  stage.style.transform = `scale(${sc}) translate(${-x0}px, ${-y0}px)`;
+  sbox.style.width = vw * sc + 'px'; sbox.style.height = vh * sc + 'px';
+  document.getElementById('frame').style.width = vw * sc + 'px';
+}
+
+function placeHighlight() {
+  const ovl = document.getElementById('ovl');
+  ovl.innerHTML = '';
+  const st = SC[cur].steps[idx];
+  const el = hlEl();
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  const x = r.left, y = r.top, w = r.width, h = r.height, pad = 5;
+  const ring = document.createElement('div');
+  ring.className = 'hl-ring';
+  Object.assign(ring.style, { left:(x - pad) + 'px', top:(y - pad) + 'px', width:(w + pad * 2) + 'px', height:(h + pad * 2) + 'px' });
+  ovl.appendChild(ring);
+  const tip = document.createElement('div');
+  tip.className = 'hl-tip';
+  tip.innerHTML = st.tip;
+  ovl.appendChild(tip);
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  const X0 = vistaZona.x, Y0 = vistaZona.y, X1 = vistaZona.x + vistaZona.w, Y1 = vistaZona.y + vistaZona.h;
+  let tx = x + w / 2 - tw / 2, ty = y + h + pad + 12;
+  if (ty + th > Y1 - 8) ty = y - pad - 12 - th;
+  if (ty < Y0 + 8) { ty = Math.min(Y1 - th - 8, y + 8); tx = x + w + 16; if (tx + tw > X1 - 8) tx = x - tw - 16; }
+  tx = Math.max(X0 + 8, Math.min(X1 - tw - 8, tx));
+  tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
+}
+
+function next() {
+  const sc = SC[cur];
+  if (idx < sc.steps.length - 1) { idx++; render(); return; }
+  done.add(sc.id); safeSet('propia_manual_servicios_done', JSON.stringify([...done]));
+  const nxt = cur < SC.length - 1 ? SC[cur + 1] : null;
+  const ovd = document.createElement('div');
+  ovd.className = 'done-ov';
+  ovd.innerHTML = `<div class="done-card"><div class="done-ic">${ic('check',26)}</div><h3>Escenario completado</h3><div style="color:var(--sec)">${sc.t}</div>
+    <b style="display:block;margin-top:14px;color:var(--ink)">Lo que aprendiste</b><ul>${sc.learn.map(l => `<li>${l}</li>`).join('')}</ul>
+    <div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end"><button class="btn" data-home>Ver todos</button>${nxt ? `<button class="btn pri" data-sc="${cur + 1}">Siguiente escenario: ${nxt.t}</button>` : '<button class="btn pri" data-home>Terminar</button>'}</div></div>`;
+  document.getElementById('sbox').appendChild(ovd);
+  const b = $n.querySelector('[data-next]');
+  b.textContent = nxt ? 'Siguiente escenario' : 'Terminar';
+  b.setAttribute('data-sc', nxt ? cur + 1 : '');
+  if (!nxt) b.setAttribute('data-home', '');
+  b.removeAttribute('data-next');
+}
+function prev() { if (idx > 0) { idx--; render(); } }
+function keyNav(k) {
+  if (cur === null) return;
+  if (k === 'ArrowRight') { const b = $n.querySelector('.btn.pri'); if (b) b.click(); }
+  else if (k === 'ArrowLeft') prev();
+  else if (k === 'Escape') home();
+}
+function shake() { const tip = document.querySelector('#ovl .hl-tip'); if (tip) { tip.classList.remove('shake'); void tip.offsetWidth; tip.classList.add('shake'); } }
+function frameClick(e) {
+  e.preventDefault(); e.stopPropagation();
+  if (cur === null || document.querySelector('.done-ov')) return;
+  const el = hlEl();
+  if (el && el.contains(e.target)) return next();
+  shake();
+}
+function home2() { $sim.style.display = 'none'; $home.style.display = 'block'; }
+const _home = home;
+home = function () { _home(); home2(); };
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-sc],[data-home],[data-next],[data-prev],[data-step],[data-guia],[data-zoom]');
+  if (!t) return;
+  if (t.hasAttribute('data-guia')) { vistaCfg.guia = !vistaCfg.guia; guardarVista(); return render(); }
+  if (t.hasAttribute('data-zoom')) { vistaCfg.zoom = !zoomActivo(); guardarVista(); return render(); }
+  if (t.hasAttribute('data-home')) return home();
+  if (t.hasAttribute('data-sc') && t.dataset.sc !== '') return start(+t.dataset.sc);
+  if (t.hasAttribute('data-next')) return next();
+  if (t.hasAttribute('data-prev')) return prev();
+  if (t.hasAttribute('data-step')) { idx = +t.dataset.step; return render(); }
+});
+document.addEventListener('keydown', e => { if (['ArrowRight','ArrowLeft','Escape'].includes(e.key)) keyNav(e.key); });
+let rz;
+window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (cur !== null) { fit(); placeHighlight(); } }, 80); });
+
+initFrame(() => {
+  listo = true;
+  const m = location.hash.match(/^#([a-z]+)-(\d+)$/);
+  const i = m ? SC.findIndex(s => s.id === m[1]) : -1;
+  if (i >= 0) start(i, Math.min(SC[i].steps.length - 1, Math.max(0, +m[2] - 1)));
+  else home();
+});
+</script>
+</body>
+</html>

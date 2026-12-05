@@ -481,9 +481,14 @@ public partial class ServiciosPublicosPagina
         if (_creando) return;
         var alias = _nu.Alias.Trim();
         if (alias.Length == 0) { Mensaje("Escribe el nombre del servicio.", true); return; }
+        // Como la ficha: sin tipo ni referencia el servicio no reconoce sus recibos (antes se creaba como
+        // Energia y sin referencia en silencio).
+        var tipoSel = TiposServicioPublico.Todos.FirstOrDefault(x => x.Clave == _nu.Tipo);
+        if (tipoSel is null) { Mensaje("Elige el tipo del servicio.", true); return; }
         var refTxt = _nu.Referencia.Trim();
+        if (refTxt.Length == 0) { Mensaje("Escribe la referencia del contrato (el número que trae el recibo): sin ella la IA no reconoce los recibos.", true); return; }
         var norm = ReglasServicioPublico.NormalizarReferencia(refTxt);
-        var tipo = TiposServicioPublico.Todos.FirstOrDefault(x => x.Clave == _nu.Tipo) ?? TiposServicioPublico.Todos[0];
+        var tipo = tipoSel;
         // Un contrato puede cobrar varios servicios (factura combinada): la referencia es unica POR TIPO.
         if (norm is not null && _cuentas.Any(x => x.Tipo == tipo.Valor && ReglasServicioPublico.NormalizarReferencia(x.NumeroCuenta) == norm))
         { Mensaje($"Ya hay un servicio de {ReglasServicioPublico.NombreCorto(tipo.Valor)} con la referencia {refTxt}.", true); return; }
@@ -518,8 +523,7 @@ public partial class ServiciosPublicosPagina
         _ctxX = e.ClientX; _ctxY = e.ClientY;
         _ctxItems = new()
         {
-            new("Insertar registro arriba", "fi-rr-arrow-small-up", OnClick: () => { Mensaje("Accion aun no disponible en esta version.", false); StateHasChanged(); return Task.CompletedTask; }),
-            new("Insertar registro abajo", "fi-rr-arrow-small-down", OnClick: () => { Mensaje("Accion aun no disponible en esta version.", false); StateHasChanged(); return Task.CompletedTask; }),
+            // "Insertar registro arriba/abajo" salieron: solo respondian "aun no disponible" (la tabla no tiene orden manual).
             new("Abrir el servicio", "fi-rr-expand", OnClick: async () => { await AbrirFichaAsync(c); StateHasChanged(); }),
             new("Copiar enlace del registro", "fi-rr-link-alt", OnClick: async () => { await CopiarEnlaceAsync(c); StateHasChanged(); }),
             new(Sep: true),
@@ -548,7 +552,7 @@ public partial class ServiciosPublicosPagina
             case TablaColMenu.Accion.OrdenarDesc: _sorts = new() { new TablaOrdenarMenu.Sort { Key = col.Key, Dir = -1 } }; break;
             case TablaColMenu.Accion.Filtrar:
                 if (_fd is not null && CamposFiltro.Any(c => c.Key == col.Key)) await _fd.AgregarReglaCampo(col.Key);
-                else Mensaje("Filtrar por este campo aun no esta disponible; usa el boton Filtros.", false);
+                else Mensaje("Filtrar por este campo aún no está disponible; usa el botón Filtros.", false);
                 break;
             case TablaColMenu.Accion.Agrupar: _grupos = new() { col.Key }; await OnGruposChanged(); break;
             case TablaColMenu.Accion.Ocultar:
@@ -559,7 +563,9 @@ public partial class ServiciosPublicosPagina
             case TablaColMenu.Accion.Duplicar when CampoDe(col.Key) is { } dd: await DuplicarCampoAsync(dd); break;
             case TablaColMenu.Accion.Eliminar when CampoDe(col.Key) is { } dx: _campoEliminar = dx; break;
             case TablaColMenu.Accion.InsertarIzq or TablaColMenu.Accion.InsertarDer: AbrirCampo(null); break;
-            case TablaColMenu.Accion.Duplicar: Mensaje("Solo se pueden duplicar campos propios.", false); break;
+            case TablaColMenu.Accion.Duplicar: Mensaje("Solo se pueden duplicar los campos propios (los creados con +).", false); break;
+            case TablaColMenu.Accion.Eliminar: Mensaje("Esta columna es del sistema: no se puede eliminar, pero puedes ocultarla.", false); break;
+            case TablaColMenu.Accion.Editar: Mensaje("Esta columna es del sistema: su nombre y su tipo no se editan. Puedes ocultarla o moverla desde Columnas.", false); break;
             default: Mensaje("Esta opción solo aplica a los campos propios (los creados con +).", false); break;
         }
         StateHasChanged();
@@ -613,7 +619,21 @@ public partial class ServiciosPublicosPagina
         catch (Exception ex) { Mensaje(ex.Message, true); }
         _cargado = true;
     }
-    private void Mensaje(string m, bool err) { _toast = m; _toastErr = err; }
+    // El aviso se oculta solo (antes quedaba hasta hacerle clic y confundia con el siguiente paso).
+    private int _toastSeq;
+    private void Mensaje(string m, bool err)
+    {
+        _toast = m; _toastErr = err;
+        var seq = ++_toastSeq;
+        _ = OcultarToastAsync(seq, err ? 7000 : 4500);
+    }
+    private async Task OcultarToastAsync(int seq, int ms)
+    {
+        await Task.Delay(ms);
+        if (seq != _toastSeq || !_vivo) return;
+        _toast = null;
+        try { await InvokeAsync(StateHasChanged); } catch { }
+    }
     private async Task GuardarLocalAsync(string k, string v) { try { await Js.InvokeVoidAsync("localStorage.setItem", k, v); } catch { } }
     private async Task CargarPreferenciasAsync()
     {
@@ -638,6 +658,7 @@ public partial class ServiciosPublicosPagina
 
     // ===== Ciclo de vida: sesion, preferencias, ganchos JS de la tabla y del velo =====
     private string? _wiredSig;
+    private bool _enlacePend;
     private bool _ctaVisible = true;
     [JSInvokable] public Task CargarMas() => Task.CompletedTask;   // sin lotes: se pinta toda la lista
     [JSInvokable] public void SetCtaVisible(bool visible) { if (_ctaVisible != visible) { _ctaVisible = visible; StateHasChanged(); } }
@@ -656,7 +677,9 @@ public partial class ServiciosPublicosPagina
                     await CargarPreferenciasAsync();
                     await CargarAsync();
                     await CargarCamposAsync();
-                    await AbrirDesdeEnlaceAsync();
+                    // El enlace (#id) abre la ficha DESPUES de pintar la pagina: el ModalHost vive dentro de
+                    // ella y abrir la ficha aqui (esperando a que se cierre) dejaba la pagina en el spinner.
+                    _enlacePend = true;
                 }
                 StateHasChanged();
             }
@@ -689,6 +712,12 @@ public partial class ServiciosPublicosPagina
         }
 
         await DespuesDeRenderRecibosAsync();
+
+        if (_enlacePend && _cargado)
+        {
+            _enlacePend = false;
+            await AbrirDesdeEnlaceAsync();
+        }
     }
 
     // "Copiar enlace del registro" lleva #<id>: al abrir ese enlace se abre la ficha del servicio.

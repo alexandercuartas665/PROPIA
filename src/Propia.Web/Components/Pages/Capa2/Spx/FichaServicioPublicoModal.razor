@@ -13,6 +13,9 @@
     <button type="button" class="srv-btn-ghost sm" @onclick='() => Close("recibos")'><i class="fi fi-rr-chart-histogram"></i> Recibos y consumo</button>
     <button type="button" class="srv-btn-primary sm" disabled="@_busy" @onclick="GuardarAsync">Guardar</button>
     <button type="button" class="spx-x" aria-label="Cerrar" @onclick="Cancel"><i class="fi fi-rr-cross-small"></i></button></div>
+    @* El aviso va FUERA del cuerpo desplazable (entre cabecera y cuerpo): al final del formulario quedaba
+       oculto y Guardar parecia no hacer nada. *@
+    @if (_err is not null) { <div class="srv-banner err spx-ficha-err">@_err</div> }
     <div class="srv-modal-body">
         <div class="spx-sec">Datos del servicio</div><div class="srv-grid">
             <div><label class="srv-lbl">Nombre del servicio *</label><input class="srv-input" @bind="_alias" @bind:event="oninput" placeholder="Ej. Energía - Zonas comunes" /></div>
@@ -47,7 +50,6 @@
         {
             <div class="spx-muted">Aún no se ha cargado ningún recibo.</div>
         }
-        <div class="srv-banner err" hidden="@(_err is null)">@_err</div>
     </div>
 </div>
 

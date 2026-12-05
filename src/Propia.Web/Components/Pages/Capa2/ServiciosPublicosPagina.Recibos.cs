@@ -51,7 +51,7 @@ public partial class ServiciosPublicosPagina
     private sealed record EjemploDef(string Clave, string Icono, string Label);
     private static readonly EjemploDef[] Ejemplos =
     {
-        new("alto", "fi-rr-bolt", "Energía EPM (sobre el tope)"),
+        new("alto", "fi-rr-bolt", "Energía (sobre el tope)"),
         new("ok", "fi-rr-raindrops", "Acueducto (en rango)"),
         new("ajeno", "fi-rr-ban", "Recibo de otra copropiedad"),
     };
@@ -558,7 +558,17 @@ public partial class ServiciosPublicosPagina
             var r = await Auth().PostAsJsonAsync($"/api/servicios-publicos/cuentas/{c.Id}/registros",
                 new CrearRegistroConsumoRequest(_fm.Anio, _fm.Mes, _fm.Consumo, _fm.Valor, _fm.Estado, _fm.Nota));
             if (!r.IsSuccessStatusCode) { _modalErr = await SpxFormato.ErrorDeAsync(r, "No se pudo registrar el consumo."); return; }
+            RegistroConsumoDto? reg = null;
+            try { reg = await r.Content.ReadFromJsonAsync<RegistroConsumoDto>(); } catch { }
             _manualAbierto = false;
+            // Confirmacion (antes no decia nada y quedaba el aviso anterior en pantalla).
+            var per = ReglasServicioPublico.PeriodoLabel(_fm.Anio, _fm.Mes);
+            Mensaje(reg?.Rango switch
+            {
+                RangoRecibo.Alto => $"Alerta: {c.Alias} ({per}) quedó sobre el tope.",
+                RangoRecibo.Bajo => $"Alerta: {c.Alias} ({per}) quedó bajo el mínimo.",
+                _ => $"Recibo de {c.Alias} ({per}) registrado a mano."
+            }, reg?.Rango is RangoRecibo.Alto or RangoRecibo.Bajo);
             await CargarAsync();
             await CargarDetalleAsync(c.Id);
         }
@@ -580,6 +590,7 @@ public partial class ServiciosPublicosPagina
                 new CrearReclamacionRequest(_frc.Motivo ?? "", _frc.Radicado, _frc.Descripcion));
             if (!r.IsSuccessStatusCode) { _modalErr = await SpxFormato.ErrorDeAsync(r, "No se pudo radicar la reclamación."); return; }
             _reclAbierto = false;
+            Mensaje("Reclamación radicada.", false);
             await CargarDetalleAsync(c.Id);
         }
         catch (Exception ex) { _modalErr = ex.Message; }

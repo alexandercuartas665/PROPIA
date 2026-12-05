@@ -152,6 +152,7 @@ public class ServiciosPublicosService : IServiciosPublicosService
         if (c is null) return false;
         _db.CuentasServicioPublico.Remove(c);
         await _db.SaveChangesAsync(ct);
+        await ApagarAlertasAsync(id, null, ct);   // sin servicio, su alerta del Inicio ya no aplica
         return true;
     }
 
@@ -190,6 +191,7 @@ public class ServiciosPublicosService : IServiciosPublicosService
         var archivo = r.ArchivoKey;
         _db.RegistrosConsumoServicio.Remove(r);   // los conceptos del desglose se van en cascada
         await _db.SaveChangesAsync(ct);
+        await ApagarAlertasAsync(r.CuentaServicioId, ReglasServicioPublico.PeriodoLabel(r.Anio, r.Mes), ct);
         // El documento leido con IA se borra solo si ningun otro registro lo usa (una factura combinada sirve
         // de documento a varios servicios). Best-effort: si el storage falla, el registro ya quedo borrado.
         if (!string.IsNullOrWhiteSpace(archivo) && !await _db.RegistrosConsumoServicio.AnyAsync(x => x.ArchivoKey == archivo, ct))
@@ -347,6 +349,20 @@ public class ServiciosPublicosService : IServiciosPublicosService
     // ===================== Alertas =====================
 
     /// <summary>
+    /// Apaga (Activa = false) las alertas del Inicio de un servicio: todas (periodoTxt null, al borrar el servicio)
+    /// o solo las de un periodo (al borrar ese recibo). Las alertas se crean con el periodo en la descripcion.
+    /// </summary>
+    private async Task ApagarAlertasAsync(Guid cuentaId, string? periodoTxt, CancellationToken ct)
+    {
+        var q = _db.AlertasCopropiedad.Where(a => a.Activa && a.ModuloOrigenCodigo == "servicios-publicos" && a.EntidadId == cuentaId);
+        if (periodoTxt is not null) q = q.Where(a => a.Descripcion.Contains(periodoTxt));
+        var alertas = await q.ToListAsync(ct);
+        if (alertas.Count == 0) return;
+        foreach (var a in alertas) a.Activa = false;
+        await _db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
     /// Con topes manda la regla de topes ("Recibo fuera de tope: {Alias}", Critica si supera el maximo en 50% o mas);
     /// sin topes se mantiene la regla de variacion contra el periodo anterior (UmbralAlertaPct). Nunca duplica la
     /// alerta activa del mismo servicio y periodo.
@@ -379,7 +395,7 @@ public class ServiciosPublicosService : IServiciosPublicosService
         if (yaExiste) return;
         _db.AlertasCopropiedad.Add(new AlertaCopropiedad
         {
-            Tipo = TipoAlertaDashboard.Otro,
+            Tipo = TipoAlertaDashboard.ServiciosPublicos,
             Severidad = sev,
             Titulo = Recortar(titulo, 200),
             Descripcion = Recortar(descripcion, 1000),

@@ -10,6 +10,8 @@ public enum TipoAlertaDashboard
     TareaVencida = 3,
     PqrsdSinAtender = 4,
     AsambleaSinQuorum = 5,
+    /// <summary>Recibo de servicio publico fuera de sus topes (o consumo elevado).</summary>
+    ServiciosPublicos = 6,
     Otro = 99
 }
 
