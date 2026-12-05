@@ -390,10 +390,10 @@ public class SiniestrosService : ISiniestrosService
     {
         if (polizaId is not { } pid || pid == Guid.Empty) return null;
         var p = await _db.Polizas.AsNoTracking().FirstOrDefaultAsync(x => x.Id == pid, ct)
-            ?? throw new InvalidOperationException("La poliza indicada no existe en esta copropiedad.");
+            ?? throw new InvalidOperationException("La p\u00f3liza indicada no existe en esta copropiedad.");
         if ((p.FechaInicio is { } ini && fechaOcurrencia < ini) || (p.FechaFin is { } fin && fechaOcurrencia > fin))
             throw new InvalidOperationException(
-                $"El siniestro ocurrio el {fechaOcurrencia:dd/MM/yyyy}, fuera de la vigencia de la poliza " +
+                $"El siniestro ocurri\u00f3 el {fechaOcurrencia:dd/MM/yyyy}, fuera de la vigencia de la p\u00f3liza " +
                 $"{p.NumeroPoliza ?? p.Aseguradora} ({p.FechaInicio:dd/MM/yyyy} - {p.FechaFin:dd/MM/yyyy}).");
         return pid;
     }

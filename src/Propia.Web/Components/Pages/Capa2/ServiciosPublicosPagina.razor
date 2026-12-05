@@ -162,7 +162,7 @@ else
                         <div class="dst-cfg-sub">Se elimina la configuración y su historial de recibos. Los recibos nuevos con esa referencia ya no se reconocerán.</div>
                         <div class="dst-cfg-actions">
                             <button type="button" class="dst-fbtn" @onclick="() => _confirmDelSel = false" disabled="@_delBusy">Cancelar</button>
-                            <button type="button" class="dst-selbar-del" @onclick="EliminarSeleccionadasAsync" disabled="@_delBusy">Si, eliminar</button>
+                            <button type="button" class="dst-selbar-del" @onclick="EliminarSeleccionadasAsync" disabled="@_delBusy">Sí, eliminar</button>
                         </div>
                     </div>
                 </div>
@@ -449,7 +449,7 @@ else
             <div class="dst-cfg-sub">Se borra la columna y lo que tenga escrito en todos los servicios. Esta acción no se puede deshacer.</div>
             <div class="dst-cfg-actions">
                 <button type="button" class="dst-fbtn" @onclick="() => _campoEliminar = null" disabled="@_delBusy">Cancelar</button>
-                <button type="button" class="dst-selbar-del" @onclick="EliminarCampoAsync" disabled="@_delBusy">Si, eliminar</button>
+                <button type="button" class="dst-selbar-del" @onclick="EliminarCampoAsync" disabled="@_delBusy">Sí, eliminar</button>
             </div>
         </div>
     </div>
@@ -536,6 +536,8 @@ else
         "consumoMax" => @<td class="nf-cell"><input class="nf-in" type="number" step="any" placeholder="-" @bind="_nu.ConsumoMax" @bind:event="oninput" /></td>,
         "unidadMedida" => @<td class="nf-cell"><input class="nf-in" placeholder="UNIDAD" @bind="_nu.Unidad" @bind:event="oninput" /></td>,
         _ when EsCampoPropio(k) => @<td class="nf-mut" title="Se llena en la fila una vez creada">-</td>,
+        "proximo" => @<td class="nf-mut" title="Lo calcula el sistema con el día de pago">(auto)</td>,
+        "ultimo" => @<td class="nf-mut" title="Sale de los recibos cargados">(auto)</td>,
         _ => @<td class="nf-mut" title="Se define en la ficha">En la ficha</td>
     };
 

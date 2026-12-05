@@ -34,7 +34,7 @@ public class HistorialRelacionadoService : IHistorialRelacionadoService
 
             items.AddRange(mant.Select(i => new HistorialItemDto(
                 i.Id, OrigenHistorial.Mantenimiento, i.Titulo, i.Codigo, i.Estado.ToString(),
-                FechaDe(i.FechaCierre, i.FechaInicioReal, i.FechaProgramada, i.CreatedAt), "/mantenimiento")));
+                FechaDe(i.FechaCierre, i.FechaInicioReal, i.FechaProgramada, i.CreatedAt), $"/mantenimiento?abrir={i.Id}")));
         }
 
         // --- Tareas: por OrigenEntidadId (fiable) + fallback por nombre para tareas legado ---
@@ -57,7 +57,7 @@ public class HistorialRelacionadoService : IHistorialRelacionadoService
 
         items.AddRange(tareas.Select(t => new HistorialItemDto(
             t.Id, OrigenHistorial.Tarea, t.Titulo, t.NumeroTarea, t.Estado,
-            t.FechaCompletada ?? t.CreatedAt, "/tareas")));
+            t.FechaCompletada ?? t.CreatedAt, $"/tareas?abrir={t.Id}")));
 
         // --- PQRSD: por UnidadPrivadaId (solo unidad; no hay vinculo a zona/equipo) ---
         if (tipo == TipoEntidadHistorial.Unidad)
@@ -69,7 +69,7 @@ public class HistorialRelacionadoService : IHistorialRelacionadoService
 
             items.AddRange(pqrs.Select(p => new HistorialItemDto(
                 p.Id, OrigenHistorial.Pqrsd, Resumir(p.Descripcion), p.NumeroRadicado, p.Estado.ToString(),
-                p.FechaCierre ?? p.CreatedAt, "/pqrs")));
+                p.FechaCierre ?? p.CreatedAt, $"/pqrs?abrir={p.Id}")));
         }
 
         // --- Siniestros: vinculo fuerte por ElementoTipo + ElementoId (los tres tipos) ---

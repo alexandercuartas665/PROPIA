@@ -363,8 +363,8 @@
                 {
                     var aid = a.Id;
                     <div class="dsh-alerta">
-                        <span class="dsh-alerta-tag">@a.Tipo</span>
-                        <span class="dsh-alerta-tx"><strong>@a.Titulo</strong> — @a.Descripcion</span>
+                        <span class="dsh-alerta-tag">@TipoAlertaTexto(a.Tipo)</span>
+                        <span class="dsh-alerta-tx">@if (!string.IsNullOrWhiteSpace(a.UrlAccion)) { <a class="dsh-alerta-link" href="@a.UrlAccion" title="Ir al módulo"><strong>@a.Titulo</strong></a> } else { <strong>@a.Titulo</strong> } — @a.Descripcion</span>
                         <button class="dsh-alerta-ok" title="Quita la alerta del tablero" @onclick="() => Resolver(aid)">Marcar como atendida</button>
                     </div>
                 }
@@ -416,6 +416,18 @@
     private string? _msg; private string _msgClass = "alert-info";
     private DashboardResumenDto? _d;
     private bool _alertasExp;   // banda de alertas: colapsada (3 visibles) por defecto
+
+    // Etiqueta de la alerta (antes se pintaba el nombre del enum: "PqrsdSinAtender", "Otro").
+    private static string TipoAlertaTexto(TipoAlertaDashboard t) => t switch
+    {
+        TipoAlertaDashboard.MoraCritica => "Mora",
+        TipoAlertaDashboard.ContratoPorVencer => "Contratos",
+        TipoAlertaDashboard.TareaVencida => "Tareas",
+        TipoAlertaDashboard.PqrsdSinAtender => "PQRSD",
+        TipoAlertaDashboard.AsambleaSinQuorum => "Asambleas",
+        TipoAlertaDashboard.ServiciosPublicos => "Servicios públicos",
+        _ => "Otra"
+    };
 
     // D-02: bloque de tareas (Vencidas / Proximos 7 dias) con contador y "Ver todas".
     private RenderFragment BloqueTareas(string titulo, BloqueVencimientoDto<TareaResumenDto>? b) => __builder =>
@@ -608,6 +620,8 @@
     .dsh-alerta { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid #F8E3E3; font-size: .84rem; color: #513A3A; }
     .dsh-alerta-tag { flex: 0 0 auto; font-size: .68rem; font-weight: 800; background: var(--propia-error-strong); color: var(--propia-text-inverse); border-radius: 20px; padding: 2px 9px; }
     .dsh-alerta-tx { flex: 1; min-width: 0; }
+    .dsh-alerta-link { color: inherit; text-decoration: none; }
+    .dsh-alerta-link:hover { color: var(--propia-brand); text-decoration: underline; }
     .dsh-alerta-ok { flex: 0 0 auto; border: 1px solid #E1B4B4; background: var(--propia-bg-card); color: #A33; border-radius: 8px; font-size: .76rem; font-weight: 700; padding: 4px 12px; cursor: pointer; }
     .dsh-alerta-ok:hover { background: var(--propia-danger-soft); }
     .dsh-alertas-more { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; border: 0; background: transparent; color: var(--propia-error-strong); font-size: .78rem; font-weight: 800; cursor: pointer; padding: 4px 2px; }

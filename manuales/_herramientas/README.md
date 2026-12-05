@@ -76,3 +76,44 @@ sí detecta el problema (Tareas falla ahí).
 
 Regla: lo fijo del contenido (cabeceras sticky, FAB) va por debajo de la barra (z < 100); modales, fondos y
 popovers flotantes van por encima (z >= 200).
+
+## Manual de Servicios públicos (`manuales/servicios/manual-servicios.html`)
+
+25 escenarios / 109 pasos. Variante más simple que Contratos: cada pantalla es el **área de trabajo completa**
+(`.app-wrapper`) capturada en un estado real de la app, con los datos de una prueba en runtime (servicios y
+facturas inventados). No se rellenan datos por DOM; `build_fr_servicios.py` solo reemplaza lo que venga de la demo
+(copropiedad, el servicio de energía de la demo, rutas `/uploads/...`) y pasa el filtro de `nombres-demo.txt`.
+
+```
+python manuales/_herramientas/wsrecv.py capt-servicios
+# en la app (/servicios, 1440x860): pegar captura.js, __snap(...) de cada estado, __exportRules('rules-N.json')
+python manuales/_herramientas/build_fr_servicios.py
+python manuales/_herramientas/build_manual_servicios.py
+```
+
+- Facturas de prueba: HTML en `capt-servicios/pdf/` impresas a PDF con Chrome headless; se cargan en el
+  `<input type=file>` con `DataTransfer` (base64 servido por `wsrecv`).
+- Si la app se recarga se pierden `__rules`: re-inyectar `captura.js` y volver a recolectar desde las capturas ya
+  guardadas (inyectar cada body capturado en un `div` oculto y llamar `__collect`).
+- Los menús `position:fixed` (menú de columna, clic derecho) se re-anclan en la plantilla junto a su encabezado o
+  fila (`anclar(...)`), porque la posición capturada depende del scroll del momento.
+- Validar: `start(i, j)` de cada paso; el `hl` (selector, `selector|texto` o función) debe existir y caber en 1440x860.
+
+## Manual de Siniestros (`manuales/siniestros/manual-siniestros.html`)
+
+20 escenarios / 69 pasos, mismo método que Servicios (pantallas completas). `build_fr_siniestros.py` reemplaza los
+equipos, zonas y pólizas de la demo por nombres ficticios, quita los `<style>` repetidos de cada pantalla (ya están
+en las reglas recolectadas) y de Tareas deja solo la ficha de la tarea. El visor del PDF subido se reemplaza por la
+imagen `capt-siniestros/pdf/informe-ejemplo.png` (el archivo real no viaja al manual).
+
+```
+python manuales/_herramientas/wsrecv.py capt-siniestros
+python manuales/_herramientas/build_fr_siniestros.py
+python manuales/_herramientas/build_manual_siniestros.py
+```
+
+- Si una pantalla viene de OTRO módulo (aquí, la tarea en Tareas), exportar sus reglas ESTANDO en ese módulo
+  (`__recolectar` con la captura) antes de recargar; si no, sale sin estilos.
+- Las fechas de las filas de alta usan `value` + `@oninput`: escribirlas con teclas reales, no con un `change`.
+- Cambios de la app hechos DESPUÉS de capturar: textos en `TEXTOS` de `build_fr_siniestros.py` y CSS en el parche de
+  `build_manual_siniestros.py` (las reglas viejas siguen en `rules-*.json`; se corrigen al armar).

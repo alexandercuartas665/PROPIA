@@ -283,6 +283,9 @@ public class SiniestrosFlowTests
                 var item = Assert.Single(hist.Items, i => i.Origen == OrigenHistorial.Siniestro);
                 Assert.Equal(s.Numero, item.Codigo);
                 Assert.Equal($"/siniestros#siniestro-{s.Id}", item.Ruta);
+                // La tarea tambien trae su enlace directo (el panel del historial abre el registro).
+                var itemTarea = Assert.Single(hist.Items, i => i.Origen == OrigenHistorial.Tarea);
+                Assert.Equal($"/tareas?abrir={conTarea.TareaId}", itemTarea.Ruta);
                 // La fecha de ocurrencia se ve el mismo dia en hora de Colombia (no el anterior).
                 Assert.Equal(Ayer, DateOnly.FromDateTime(item.Fecha.ToOffset(TimeSpan.FromHours(-5)).DateTime));
                 // Otra zona no ve el siniestro.

@@ -55,8 +55,11 @@ public sealed class ReciboEjemploService
 
         CuentaServicioPublico? c = clase switch
         {
-            "alto" => activas.FirstOrDefault(x => x.Tipo == TipoServicioPublico.EnergiaElectrica && x.NumeroCuenta != null)
-                      ?? activas.FirstOrDefault(x => x.NumeroCuenta != null && (x.ValorMax != null || x.ConsumoMax != null)),
+            // "Sobre el tope" necesita topes: primero energia CON topes, luego cualquier servicio con topes y por
+            // ultimo la energia sin topes (antes tomaba la primera energia aunque no tuviera topes: "Sin topes").
+            "alto" => activas.FirstOrDefault(x => x.Tipo == TipoServicioPublico.EnergiaElectrica && x.NumeroCuenta != null && (x.ValorMax != null || x.ConsumoMax != null))
+                      ?? activas.FirstOrDefault(x => x.NumeroCuenta != null && (x.ValorMax != null || x.ConsumoMax != null))
+                      ?? activas.FirstOrDefault(x => x.Tipo == TipoServicioPublico.EnergiaElectrica && x.NumeroCuenta != null),
             "ok" => activas.FirstOrDefault(x => x.Tipo == TipoServicioPublico.Acueducto && x.NumeroCuenta != null)
                     ?? activas.FirstOrDefault(x => x.NumeroCuenta != null && x.Tipo != TipoServicioPublico.EnergiaElectrica)
                     ?? activas.FirstOrDefault(x => x.NumeroCuenta != null),
@@ -121,8 +124,8 @@ public sealed class ReciboEjemploService
         var pdf = await _pdf.RenderAsync(html, ct);
         var nombre = clase switch
         {
-            "alto" => "Factura_EPM_energia.pdf",
-            "ok" => "Factura_EPM_aguas.pdf",
+            "alto" => "Factura_ejemplo_sobre_tope.pdf",
+            "ok" => "Factura_ejemplo_en_rango.pdf",
             _ => "Recibo_energia_otro_conjunto.pdf"
         };
         return new Ejemplo(pdf, nombre);
