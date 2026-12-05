@@ -152,12 +152,12 @@ else
                 else if (tefe is TipoCampoTablero.Texto or TipoCampoTablero.AreaTexto or TipoCampoTablero.Telefono or TipoCampoTablero.Email or TipoCampoTablero.Url)
                 {
                     <div class="cga-fmt">
-                        <label class="cga-fmt-lbl">Max. caracteres</label>
-                        <input class="cga-inp cga-fmt-max" type="number" min="1" max="4000" placeholder="sin limite"
+                        <label class="cga-fmt-lbl">Máx. caracteres</label>
+                        <input class="cga-inp cga-fmt-max" type="number" min="1" max="4000" placeholder="sin límite"
                                value="@(fmt.Max?.ToString() ?? "")" @onchange="@(e => SetFormatoMaxAsync(clave, e.Value?.ToString()))" disabled="@_busy" />
                     </div>
                 }
-                else if (tefe == TipoCampoTablero.Booleano) { <span class="cga-cfg-hint">Si / No</span> }
+                else if (tefe == TipoCampoTablero.Booleano) { <span class="cga-cfg-hint">Sí / No</span> }
                 else if (tefe == TipoCampoTablero.Fecha) { <span class="cga-cfg-hint">dd/mm/aaaa</span> }
                 else if (!item.EsCustom && !string.IsNullOrWhiteSpace(item.Sis!.Ayuda)) { <span class="cga-cfg-hint">@item.Sis!.Ayuda</span> }
             </div>
@@ -165,7 +165,18 @@ else
                 @if (item.EsCustom)
                 {
                     var dd = item.Campo!;
-                    <button class="dst-btn-soft" type="button" @onclick="() => EliminarCustomAsync(dd)" disabled="@_busy">Eliminar</button>
+                    @* Borrar un campo propio se lleva lo escrito en todos los registros: pide confirmacion en la fila
+                       (antes borraba con un clic). En la fila y no en un modal: no todas las paginas tienen ModalHost. *@
+                    @if (_confirmDelId == dd.Id)
+                    {
+                        <span class="cga-del-q" title="Se borran el campo y lo escrito en todos los registros">¿Eliminar el campo y sus valores?</span>
+                        <button class="dst-btn-soft cga-del-si" type="button" @onclick="() => EliminarCustomAsync(dd)" disabled="@_busy">Sí, eliminar</button>
+                        <button class="dst-btn-soft" type="button" @onclick="() => _confirmDelId = null" disabled="@_busy">No</button>
+                    }
+                    else
+                    {
+                        <button class="dst-btn-soft" type="button" @onclick="() => _confirmDelId = dd.Id" disabled="@_busy">Eliminar</button>
+                    }
                 }
                 else { <span class="cga-cfg-hint">del sistema</span> }
             </div>
@@ -430,6 +441,7 @@ else
     private Dictionary<string, UnidadCampoConfigDto> _cfg = new(StringComparer.Ordinal);
     private bool _cargando = true;
     private bool _busy;
+    private Guid? _confirmDelId;   // campo propio con la confirmacion de borrado abierta
     private string? _msg;
     private string? _errorCarga;
     private string? _dragClave;
@@ -517,18 +529,18 @@ else
     private static string TipoLabel(TipoCampoTablero t) => t switch
     {
         TipoCampoTablero.AreaTexto => "Texto largo",
-        TipoCampoTablero.Numero => "Numero",
+        TipoCampoTablero.Numero => "N\u00famero",
         TipoCampoTablero.Moneda => "Moneda",
         TipoCampoTablero.Porcentaje => "Porcentaje",
         TipoCampoTablero.Fecha => "Fecha",
         TipoCampoTablero.FechaHora => "Fecha y hora",
         TipoCampoTablero.Hora => "Hora",
         TipoCampoTablero.Seleccion => "Lista",
-        TipoCampoTablero.Booleano => "Si / No",
-        TipoCampoTablero.Telefono => "Telefono",
+        TipoCampoTablero.Booleano => "S\u00ed / No",
+        TipoCampoTablero.Telefono => "Tel\u00e9fono",
         TipoCampoTablero.Email => "Correo",
         TipoCampoTablero.Url => "Enlace",
-        TipoCampoTablero.Formula => "Formula",
+        TipoCampoTablero.Formula => "F\u00f3rmula",
         TipoCampoTablero.Usuario => "Usuario",
         TipoCampoTablero.Directorio => "Directorio",
         TipoCampoTablero.ModuloContributivo => "Modulo contributivo",
@@ -538,18 +550,18 @@ else
     // 0.4: descripcion corta por tipo para el dropdown amigable (una linea, sin tecnicismos).
     private static string TipoDescripcion(TipoCampoTablero t) => t switch
     {
-        TipoCampoTablero.Texto => "Texto corto de una linea",
-        TipoCampoTablero.AreaTexto => "Texto largo de varias lineas",
-        TipoCampoTablero.Numero => "Cantidad numerica",
+        TipoCampoTablero.Texto => "Texto corto de una l\u00ednea",
+        TipoCampoTablero.AreaTexto => "Texto largo de varias l\u00edneas",
+        TipoCampoTablero.Numero => "Cantidad num\u00e9rica",
         TipoCampoTablero.Moneda => "Valor en pesos (COP)",
         TipoCampoTablero.Porcentaje => "Valor porcentual (%)",
         TipoCampoTablero.Fecha => "Fecha (dia/mes/ano)",
         TipoCampoTablero.FechaHora => "Fecha con hora",
-        TipoCampoTablero.Hora => "Hora del dia",
+        TipoCampoTablero.Hora => "Hora del d\u00eda",
         TipoCampoTablero.Seleccion => "Lista de opciones a elegir",
         TipoCampoTablero.Booleano => "Si o No",
-        TipoCampoTablero.Telefono => "Numero telefonico",
-        TipoCampoTablero.Email => "Direccion de correo",
+        TipoCampoTablero.Telefono => "N\u00famero telef\u00f3nico",
+        TipoCampoTablero.Email => "Direcci\u00f3n de correo",
         TipoCampoTablero.Url => "Direccion web (enlace)",
         TipoCampoTablero.Formula => "Se calcula desde otros campos",
         TipoCampoTablero.Usuario => "Un usuario de la copropiedad",

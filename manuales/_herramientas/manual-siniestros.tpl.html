@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Siniestros</title>
+<meta name="description" content="Simulador paso a paso del módulo Siniestros de PROPIA: reportar daños, trámite con la aseguradora, estados y montos, tarea de reparación, documentos y tabla.">
+<style>
+/*@@GUIDECSS@@*/
+#stage{background:#F5F8FA}
+#appf{position:absolute;left:0;top:0;width:1440px;height:860px;border:0;display:block;background:#F5F8FA}
+#ovl{position:absolute;left:0;top:0;width:1440px;height:860px;pointer-events:none}
+.app.sin-guia .viewer{grid-column:2}
+.g-grupo{margin:14px 0 4px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--sec)}
+.h-sec{margin:26px 0 8px;font-size:13px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--sec)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="guide">
+    <div class="g-brand"><div class="g-logo">P</div><div><b>Manual interactivo · Siniestros</b><span>PROPIA · Daños y pérdidas y su trámite con la aseguradora</span></div></div>
+    <div class="g-body" id="gbody"></div>
+    <div class="g-nav" id="gnav"></div>
+  </aside>
+  <section class="viewer" id="viewer"></section>
+</div>
+
+<script>
+/* ================================================================
+   Manual interactivo del modulo Siniestros de PROPIA (copia fiel).
+   Cada pantalla es la app real: el area de trabajo capturada en un estado
+   real (FR.P) + sus reglas CSS reales (APPCSS), en un iframe de 1440x860.
+   Los datos son los de una prueba con siniestros inventados.
+   ================================================================ */
+const FR = /*@@FR@@*/;
+const APPCSS = /*@@APPCSS@@*/;
+const EXTRA_CSS = `html,body{overflow:hidden !important}
+*{scroll-behavior:auto !important}
+.xlp{position:fixed;left:110px;top:90px;width:1220px;background:#fff;border:1px solid #BFC7CF;border-radius:6px;box-shadow:0 18px 50px rgba(16,24,40,.28);z-index:5000;overflow:hidden;font:13px Calibri,'Segoe UI',Arial,sans-serif;color:#1B2A3A}
+.xlp-bar{display:flex;align-items:center;gap:10px;height:34px;padding:0 12px;background:#1F7A45;color:#fff;font-weight:600;font-size:13px}
+.xlp-ico{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:3px;background:#fff;color:#1F7A45;font-weight:800;font-size:12px}
+.xlp-t{border-collapse:collapse;width:100%;table-layout:fixed}
+.xlp-t td{border:1px solid #E1E8EE;padding:4px 8px;height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xlp-n{background:#F3F4F6;color:#7C8796;text-align:center;font-size:11px;padding:0 !important;width:34px}
+.xlp-tit{font-size:18px;font-weight:700;color:#6D4FE3;border-color:transparent !important}
+.xlp-sub{color:#7C98B6;border-color:transparent !important}
+.xlp-h{background:#6D4FE3;color:#fff;font-weight:700}
+.xlp-r{text-align:right}
+.mt-pagina{padding:22px 28px}
+.dsh-alerta-link{color:inherit;text-decoration:none}
+.mt-pagina h1{font-size:22px;font-weight:800;color:var(--propia-text-h1);margin:0 0 4px}
+.mt-pagina .mt-sub{color:var(--propia-text-secondary);font-size:13px;margin-bottom:18px}`;
+
+const IC = {
+  chevr:'<path d="M9 6l6 6-6 6"/>', search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>', check:'<path d="M5 12l5 5L20 7"/>'
+};
+const ic = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ''}</svg>`;
+
+/* ================================================================
+   MARCO: iframe con el shell real de la app
+   ================================================================ */
+let FD = null;
+function initFrame(onReady) {
+  const f = document.getElementById('appf');
+  const d = f.contentDocument;
+  d.open();
+  d.write(`<!doctype html><html lang="es" data-bs-theme="light" data-propia-auth="in" data-app-sidebar="full"><head><meta charset="utf-8">
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>${APPCSS}</style><style>${EXTRA_CSS}</style></head><body>${FR.shell}</body></html>`);
+  d.close();
+  FD = d;
+  d.addEventListener('click', frameClick, true);
+  d.addEventListener('keydown', e => { if (['ArrowRight','ArrowLeft','Escape'].includes(e.key)) { e.preventDefault(); keyNav(e.key); } }, true);
+  (d.fonts && d.fonts.ready ? d.fonts.ready : Promise.resolve()).then(onReady);
+}
+const $ = (s, r) => (r || FD).querySelector(s);
+const $$ = (s, r) => [...(r || FD).querySelectorAll(s)];
+function E(html) { const t = FD.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+const norm = s => (s || '').replace(/\s+/g, ' ').trim();
+
+/* ---------------- menu lateral: marcar la opcion activa ---------------- */
+let URL_ACT = '/siniestros';
+function navActivo(href) {
+  URL_ACT = href;
+  $$('.app-menubar-tabs .active, a.active, a[aria-current]').forEach(a => { a.classList.remove('active'); a.removeAttribute('aria-current'); });
+  const a = $(`.app-menubar-tabs a[href="${href}"]`) || $(`a[href="${href}"]`);
+  if (a) { a.classList.add('active'); a.setAttribute('aria-current', 'page'); a.setAttribute('data-id', 'nav-' + href.replace('/', '')); }
+}
+
+/* ================================================================
+   PANTALLAS (capturas reales del area de trabajo)
+   ================================================================ */
+const RUTA = { 'page-tarea':'/tareas', 'page-equipo-historial':'/equipos-activos' };
+function pant(nombre, o = {}) {
+  const p = $('#__page');
+  p.innerHTML = FR.P[nombre] || `<div style="padding:40px">Falta la pantalla ${nombre}</div>`;
+  $('#__ov').innerHTML = '';
+  navActivo(RUTA[nombre] || '/siniestros');
+  (o.sin || []).forEach(s => $$(s).forEach(e => e.remove()));
+  FD.scrollingElement.scrollTop = o.y || 0;
+  if (o.f) o.f();
+}
+const P = (nombre, o) => () => pant(nombre, o);
+
+/* buscar elementos */
+function porTexto(sel, texto, root) { return $$(sel, root).find(e => norm(e.textContent).includes(texto)) || null; }
+function fila(num) { return $$('.seg-table .seg-row').find(r => !r.classList.contains('seg-newrow') && norm(r.textContent).includes(num)) || null; }
+function celda(num, clave) {
+  const r = fila(num); if (!r) return null;
+  const k = $$('.seg-head .seg-th').map(t => t.getAttribute('data-clave')).indexOf(clave);
+  return k >= 0 ? r.children[k + 2] : null;
+}
+function lab(texto) { const l = $$('.seg-modal label.seg-lbl').find(x => norm(x.textContent).startsWith(texto)); return l ? l.parentElement : null; }
+function abrirFicha(num) { const r = fila(num); return r && r.querySelector('[title="Abrir la ficha"]'); }
+function anclar(menuSel, el, dx = 0, dy = 6) {
+  const m = $(menuSel); if (!m || !el) return;
+  const r = el.getBoundingClientRect();
+  m.style.left = Math.min(1440 - 240, r.left + dx) + 'px'; m.style.top = Math.min(860 - m.offsetHeight - 8, r.bottom + dy) + 'px';
+}
+function cuerpoFicha(y) { const b = $('.seg-modal-body'); if (b) b.scrollTop = y; }
+
+/* Excel descargado (vista previa con los datos del archivo real) */
+const XL_COLS = ['N° siniestro','Título','Tipo','Elemento afectado','Ocurrencia','Estado','Póliza','Reclamado','Reconocido','Perito asignado'];
+const XL_FILAS = [
+  ['SIN-2026-0002','Vidrio roto en la puerta del salón social','Vandalismo','Zona común · Salón social','02 dic 2026','En trámite con aseguradora','','650000','',''],
+  ['SIN-2026-0003','Teja rota sobre el apartamento 302 por el vendaval','Fenómeno natural','Unidad · 1-0302','01 dic 2026','Objetado','','','',''],
+  ['SIN-2026-0001','Filtración de agua en el cuarto de bombas','Daño por agua','Equipo · Bomba de agua 2','28 nov 2026','Pagado','TR-2026-1001 · Aseguradora Andina','8000000','6800000','Ing. Perito de Ejemplo']
+];
+function excelPrevio() {
+  const fila = (n, cells, cls = '') => `<tr><td class="xlp-n">${n}</td>${cells.map(c => `<td class="${cls} ${/^\d+$/.test(c) ? 'xlp-r' : ''}">${c}</td>`).join('')}</tr>`;
+  const vac = n => `<tr><td class="xlp-n">${n}</td>${XL_COLS.map(() => '<td></td>').join('')}</tr>`;
+  const x = E(`<div class="xlp"><div class="xlp-bar"><span class="xlp-ico">X</span>Siniestros - Conjunto Residencial Los Almendros - 2026-12-05.xlsx</div>
+    <table class="xlp-t"><colgroup><col style="width:34px"><col style="width:110px"><col style="width:250px"><col><col style="width:170px"><col><col style="width:170px"><col style="width:200px"><col><col><col style="width:140px"></colgroup>
+    <tr><td class="xlp-n">1</td><td class="xlp-tit" colspan="10">Siniestros</td></tr>
+    <tr><td class="xlp-n">2</td><td class="xlp-sub" colspan="10">Conjunto Residencial Los Almendros · Generado el 5 de diciembre de 2026, 9:57 a. m.</td></tr>
+    <tr><td class="xlp-n">3</td><td class="xlp-sub" colspan="10">3 siniestros</td></tr>${vac(4)}
+    ${fila(5, XL_COLS, 'xlp-h')}${XL_FILAS.map((f, i) => fila(6 + i, f)).join('')}${vac(9)}</table></div>`);
+  x.setAttribute('data-id', 'excel');
+  $('#__ov').append(x);
+}
+
+/* ================================================================
+   ESCENARIOS
+   ================================================================ */
+const ROL = ['Administrador', 'Equipo de la administración'];
+const TOAST = '.seg-toast';
+const SC = [
+/* ===================== 1. LO BASICO ===================== */
+{ id:'pantalla', g:'Lo básico', t:'La pantalla de Siniestros', roles:ROL,
+  obj:'Ubicar el módulo y leer la tabla: qué pasó, qué se afectó, en qué va el trámite con la aseguradora y cuánto se reclamó y se reconoció.',
+  learn:['Cada fila es un siniestro con su consecutivo (SIN-AAAA-NNNN).','El elemento afectado puede ser un equipo, una zona común, una unidad u otro.','Estado es la etapa del trámite; la póliza y los montos muestran cómo va el reclamo.','La misma información se ve como Tabla o como Tarjetas.'],
+  steps:[
+    { t:'Entra al módulo', d:'<p>En el menú, dentro de <b>Gestión Operativa</b>, abre <b>Siniestros</b>.</p>', s:P('page-tres-final'), hl:'[data-id="nav-siniestros"]', tip:'Clic en <b>Siniestros</b>.' },
+    { t:'Nuevo siniestro', d:'<p>Arriba a la derecha, <b>Nuevo siniestro</b> abre el formulario completo.</p>', s:P('page-tres-final'), hl:'button|Nuevo siniestro', tip:'Reporta un daño o pérdida.' },
+    { t:'La barra de herramientas', d:'<p><b>Filtros</b>, el buscador, <b>Ordenar</b>, <b>Agrupar</b>, <b>Columnas</b>, <b>Campos</b>, la descarga y el selector <b>Tarjetas / Tabla</b>.</p>', s:P('page-tres-final'), hl:'.seg-search-inp', tip:'Busca por número, título, elemento o póliza.' },
+    { t:'Un siniestro por fila', d:'<p>El <b>número</b>, <b>qué pasó</b>, el <b>tipo</b> y el <b>elemento afectado</b>: aquí la bomba de agua 2 del cuarto de bombas.</p>', s:P('page-tres-final'), hl:() => celda('SIN-2026-0001', 'elemento'), tip:'Equipo · Bomba de agua 2.' },
+    { t:'Estado del trámite', d:'<p>La columna <b>Estado</b> dice en qué va: Reportado, En trámite con aseguradora, Aprobado, Objetado, Pagado o Cerrado.</p>', s:P('page-tres-final'), hl:() => celda('SIN-2026-0001', 'estado'), tip:'Pagado.' },
+    { t:'Póliza y montos', d:'<p>La <b>póliza</b> con la que se reclama y los montos <b>reclamado</b> y <b>reconocido</b> por la aseguradora.</p>', s:P('page-tres-final'), hl:() => celda('SIN-2026-0001', 'montoreconocido'), tip:'Reconocido: $6.800.000.' },
+    { t:'El pie', d:'<p>Abajo, el total de siniestros. La fila <b>Agregar siniestro</b> crea uno en la tabla.</p>', s:P('page-tres-final'), hl:'button|Agregar siniestro', tip:'3 siniestros.' }
+  ] },
+{ id:'nuevo', g:'Lo básico', t:'Reportar un siniestro con el formulario completo', roles:ROL,
+  obj:'Caso: se filtró agua en el cuarto de bombas y llegó al tablero eléctrico. Se reporta con todo su trámite ante la aseguradora.',
+  learn:['El siniestro nace en estado Reportado con el siguiente consecutivo.','Qué pasó y la fecha de ocurrencia son obligatorios.','El elemento afectado se elige de los equipos, zonas o unidades de la copropiedad.','La póliza debe cubrir la fecha de ocurrencia; si no, el sistema no deja guardar.'],
+  steps:[
+    { t:'Nuevo siniestro', d:'<p>Clic en <b>Nuevo siniestro</b>.</p>', s:P('page-vacia'), hl:'button|Nuevo siniestro', tip:'Clic en <b>Nuevo siniestro</b>.' },
+    { t:'Consecutivo y estado', d:'<p>La nota recuerda que el siniestro se crea en estado <b>Reportado</b> con el siguiente consecutivo.</p>', s:P('m-nuevo-vacio'), hl:'.sin-nota', tip:'Nace Reportado.' },
+    { t:'Qué pasó y cuándo', d:'<p><b>Qué pasó</b>: Filtración de agua en el cuarto de bombas. <b>Tipo</b>: Daño por agua. <b>Fecha de ocurrencia</b>: 28/11/2026.</p>', s:P('m-nuevo-lleno', { f:() => cuerpoFicha(0) }), hl:() => lab('Fecha de ocurrencia'), tip:'Fecha de ocurrencia *.' },
+    { t:'Elemento afectado', d:'<p>Elige el tipo (<b>Equipo</b>, Zona común, Unidad u Otro) y luego cuál: <b>Bomba de agua 2</b>. El siniestro aparecerá en el historial de ese equipo.</p>', s:P('m-nuevo-lleno', { f:() => cuerpoFicha(0) }), hl:() => lab('Elemento afectado'), tip:'Equipo · Bomba de agua 2.' },
+    { t:'Descripción', d:'<p>Cuenta qué pasó y cómo se detectó. El micrófono permite <b>dictar</b> el texto.</p>', s:P('m-nuevo-lleno', { f:() => cuerpoFicha(0) }), hl:() => lab('Descripción'), tip:'Qué daños hay.' },
+    { t:'La póliza', d:'<p>En <b>Trámite con la aseguradora</b>, elige la póliza que cubre el daño: <b>TR-2026-1001</b>, todo riesgo de Aseguradora Andina. La lista muestra cuándo vence cada una.</p>', s:P('m-nuevo-lleno'), hl:() => lab('Póliza'), tip:'Debe cubrir la fecha de ocurrencia.' },
+    { t:'Reporte y reclamación', d:'<p><b>Fecha de reporte</b> a la aseguradora, el <b>N° de reclamación</b> que ella da y, si se quiere, el <b>responsable</b> del trámite (del Directorio).</p>', s:P('m-nuevo-lleno'), hl:() => lab('N° de reclamación'), tip:'SIN-2026-0412.' },
+    { t:'Montos', d:'<p><b>Estimado</b> (8.500.000), <b>reclamado</b> (8.000.000) y <b>deducible</b> (1.200.000). El <b>reconocido</b> se llena cuando la aseguradora responde.</p>', s:P('m-nuevo-lleno'), hl:() => lab('Monto reclamado'), tip:'Reclamado: 8.000.000.' },
+    { t:'Crear', d:'<p>Clic en <b>Crear siniestro</b>.</p>', s:P('m-nuevo-lleno'), hl:'.seg-modal-foot button|Crear siniestro', tip:'Clic en <b>Crear siniestro</b>.' },
+    { t:'Creado', d:'<p>Aparece <b>SIN-2026-0001</b> en la tabla, en estado Reportado, con el aviso “Siniestro creado.”.</p>', s:P('page-uno'), hl:() => celda('SIN-2026-0001', 'numero'), tip:'Primer siniestro.' }
+  ] },
+{ id:'poliza', g:'Lo básico', t:'Una póliza que no cubre la fecha', roles:ROL,
+  obj:'Qué pasa si se elige una póliza que ya estaba vencida cuando ocurrió el siniestro.',
+  learn:['El sistema compara la fecha de ocurrencia con la vigencia de la póliza.','Si no la cubre, no guarda y dice la vigencia de esa póliza.','La póliza es opcional: se puede dejar “Sin póliza”.'],
+  steps:[
+    { t:'Póliza vencida', d:'<p>Si eliges una póliza cuya vigencia terminó antes de la fecha del siniestro (aquí RC-2026-2002, que venció el 20 de septiembre) y pulsas <b>Crear siniestro</b>, el formulario no se guarda.</p>', s:P('m-nuevo-error-poliza'), hl:() => lab('Póliza'), tip:'Vence el 20 sept 2026.' },
+    { t:'El aviso', d:'<p>El aviso rojo explica que el siniestro ocurrió fuera de la vigencia de esa póliza y muestra sus fechas. Elige otra póliza o deja “Sin póliza”.</p>', s:P('m-nuevo-error-poliza'), hl:'.seg-banner.err', tip:'Fuera de la vigencia.' }
+  ] },
+{ id:'alta', g:'Lo básico', t:'Reportar en la fila de la tabla', roles:ROL,
+  obj:'Caso: apareció roto el vidrio de la puerta del salón social. Se registra rápido en la tabla y luego se completa en la ficha.',
+  learn:['“Agregar siniestro” abre una fila de alta al final de la tabla.','Qué pasó y la fecha son obligatorios; la fecha viene con la de hoy.','El elemento se elige en una sola lista agrupada: equipos, zonas comunes y unidades.','Enter (o clic fuera) guarda; Esc cancela.'],
+  steps:[
+    { t:'Agregar siniestro', d:'<p>Al pie de la tabla, clic en <b>Agregar siniestro</b>.</p>', s:P('page-uno'), hl:'button|Agregar siniestro', tip:'Clic en <b>Agregar siniestro</b>.' },
+    { t:'La fila de alta', d:'<p>Se abre una fila con <b>Qué pasó</b>, <b>Tipo</b>, <b>Elemento afectado</b>, la <b>fecha</b> (viene con la de hoy), la <b>póliza</b> y el monto <b>reclamado</b>.</p>', s:P('st-alta-vacia'), hl:'.seg-newrow--edit input', tip:'Fila de alta.' },
+    { t:'Llénala', d:'<p>Vidrio roto en la puerta del salón social, <b>Vandalismo</b>, elemento <b>Salón social</b> (en el grupo Zonas comunes), reclamado 650.000.</p>', s:P('st-alta-llena'), hl:() => $$('.seg-newrow--edit select')[1], tip:'Elemento: Salón social.' },
+    { t:'Guardar', d:'<p>Presiona <b>Enter</b>: el siniestro se crea como SIN-2026-0002, en estado Reportado.</p>', s:P('page-dos'), hl:() => celda('SIN-2026-0002', 'numero'), tip:'Creado desde la fila.' }
+  ] },
+{ id:'editar', g:'Lo básico', t:'Editar un siniestro', roles:ROL,
+  obj:'Corregir la fecha y completar la descripción del vidrio roto.',
+  learn:['La tabla no se edita en la celda: los cambios se hacen en la ficha.','La ficha se abre con el ícono de expandir de la fila.','Guardar siniestro aplica los cambios.'],
+  steps:[
+    { t:'Abre la ficha', d:'<p>Pasa el mouse por la fila y clic en el ícono de <b>expandir</b>, junto al número.</p>', s:P('page-tres-b'), hl:() => abrirFicha('SIN-2026-0002'), tip:'Clic en <b>expandir</b>.' },
+    { t:'Corrige y guarda', d:'<p>Cambia la <b>fecha de ocurrencia</b> al 02/12/2026, completa la <b>descripción</b> y pulsa <b>Guardar siniestro</b>.</p>', s:P('m-ficha-montos', { f:() => cuerpoFicha(0) }), hl:'.seg-modal-foot button|Guardar siniestro', tip:'Clic en <b>Guardar siniestro</b>.' },
+    { t:'Actualizado', d:'<p>La fila ya muestra la ocurrencia del <b>02 dic 2026</b>.</p>', s:P('page-tres-c'), hl:() => celda('SIN-2026-0002', 'fechaocurrencia'), tip:'02 dic 2026.' }
+  ] },
+{ id:'eliminar', g:'Lo básico', t:'Eliminar uno o varios siniestros', roles:ROL,
+  obj:'Quitar siniestros registrados por error.',
+  learn:['Desde la ficha: Eliminar y confirmar.','Desde la tabla: marcar las casillas y “Eliminar (N)”; un diálogo pide confirmar y al terminar un aviso dice cuántos se eliminaron.','Se borran con sus documentos, actividad y valores.'],
+  steps:[
+    { t:'Desde la ficha', d:'<p>En la ficha, abajo a la izquierda, <b>Eliminar</b>. El aviso dice que se borran sus documentos, actividad y valores. Confirma con <b>Sí, eliminar</b>.</p>', s:P('m-eliminar'), hl:'.seg-confirm', tip:'No se puede deshacer.' },
+    { t:'Varios a la vez', d:'<p>Marca las casillas de las filas: la barra dice cuántos van. Clic en <b>Eliminar (2)</b>.</p>', s:P('st-selbar'), hl:'.seg-selbar', tip:'2 seleccionados.' },
+    { t:'Confirma', d:'<p>Un diálogo pide confirmar: se eliminan con sus documentos, actividad y valores. Clic en <b>Sí, eliminar</b>; al terminar, un aviso dice cuántos se eliminaron.</p>', s:P('m-eliminar-varios-v2'), hl:'.propia-modal-shell', tip:'Eliminar 2 siniestros.' }
+  ] },
+/* ===================== 2. CICLO DEL SINIESTRO ===================== */
+{ id:'estados', g:'Ciclo del siniestro', t:'Cambiar el estado del trámite', roles:ROL,
+  obj:'Caso: se reportó a la aseguradora y el siniestro pasa a “En trámite con aseguradora”.',
+  learn:['El estado se cambia en la barra superior de la ficha.','Cada cambio queda escrito en la Actividad con la hora.','La etiqueta de la cabecera muestra el estado actual.'],
+  steps:[
+    { t:'La ficha', d:'<p>Abre la ficha del siniestro. Arriba, la barra de <b>Estado</b> y el botón <b>Crear tarea de reparación</b>; a la derecha, la <b>Actividad</b>.</p>', s:P('m-ficha'), hl:'.sin-estbar', tip:'Estado: Reportado.' },
+    { t:'Elige el estado', d:'<p>En la lista de <b>Estado</b> elige <b>En trámite con aseguradora</b>. Se guarda de una vez.</p>', s:P('m-ficha-tramite'), hl:'.sin-estsel', tip:'En trámite con aseguradora.' },
+    { t:'Queda en la actividad', d:'<p>La Actividad registra “Estado: Reportado -> En trámite con aseguradora.” y la cabecera cambia de etiqueta.</p>', s:P('m-ficha-tramite'), hl:'.act-chat', tip:'Historial del trámite.' }
+  ] },
+{ id:'pagado', g:'Ciclo del siniestro', t:'Pagado: el monto reconocido', roles:ROL,
+  obj:'Caso: la aseguradora aprobó y pagó $6.800.000. El siniestro pasa a Pagado con el monto y la fecha de pago.',
+  learn:['Pagado y Cerrado exigen el monto reconocido por la aseguradora.','Al elegir Pagado aparece una línea con el monto (viene con el reclamado) y la fecha de pago (viene con hoy).','Los montos se pueden ajustar después en la ficha.'],
+  steps:[
+    { t:'Elige Pagado', d:'<p>Desde <b>Aprobado</b>, elige <b>Pagado</b>. Aparece una línea que pide el <b>monto reconocido</b> y la <b>fecha de pago</b>; vienen llenos con el monto reclamado y la fecha de hoy.</p>', s:P('m-ficha-pide-monto'), hl:'.sin-pidemonto', tip:'Monto reconocido *.' },
+    { t:'Cambiar estado', d:'<p>Ajusta el monto y la fecha y pulsa <b>Cambiar estado</b>. Con <b>Cancelar</b> vuelve al estado anterior.</p>', s:P('m-ficha-pide-monto'), hl:'.sin-pidemonto button|Cambiar estado', tip:'Clic en <b>Cambiar estado</b>.' },
+    { t:'Los montos', d:'<p>Más abajo en la ficha quedan los cuatro montos: <b>estimado</b>, <b>reclamado</b>, <b>deducible</b> y <b>reconocido</b> (6.800.000), y la <b>fecha de pago</b>.</p>', s:P('m-ficha-montos'), hl:() => lab('Monto reconocido'), tip:'Reconocido: 6.800.000.' },
+    { t:'Guardar', d:'<p>Si cambias un monto en la ficha, pulsa <b>Guardar siniestro</b>.</p>', s:P('m-ficha-montos'), hl:'.seg-modal-foot button|Guardar siniestro', tip:'Clic en <b>Guardar siniestro</b>.' }
+  ] },
+{ id:'tarjetas', g:'Ciclo del siniestro', t:'La vista de tarjetas', roles:ROL,
+  obj:'Ver los siniestros como tarjetas con su estado.',
+  learn:['Tarjetas muestra cada siniestro con su estado, número, tipo, fecha, elemento y monto reclamado.','Clic en la tarjeta abre la ficha.'],
+  steps:[
+    { t:'Tarjetas', d:'<p>Arriba a la derecha, <b>Tarjetas</b>.</p>', s:P('page-tres-final'), hl:'button|Tarjetas', tip:'Clic en <b>Tarjetas</b>.' },
+    { t:'Cada tarjeta', d:'<p>Qué pasó, el estado (si el título es largo, baja a la línea siguiente), el número y el tipo, la fecha, el elemento afectado y el monto reclamado.</p>', s:P('page-tarjetas-v2'), hl:'.seg-card|SIN-2026-0001', tip:'Filtración, Pagado.' }
+  ] },
+{ id:'estadospropios', g:'Ciclo del siniestro', t:'Los estados de la copropiedad', roles:['Administrador'],
+  obj:'Agregar un paso propio al trámite, como “En peritaje”.',
+  learn:['Los estados se gestionan desde la flecha de la columna Estado > Editar campo > Gestionar colores y orden.','Se pueden renombrar, cambiar de color, reordenar e inactivar.','Los estados base no se eliminan; los propios sí.'],
+  steps:[
+    { t:'La columna Estado', d:'<p>Clic en la flecha del encabezado <b>ESTADO</b> y luego <b>Editar campo</b>.</p>', s:P('st-colmenu-estado'), hl:'.ctx-menu .ctx-it|Editar campo', tip:'Clic en <b>Editar campo</b>.' },
+    { t:'Gestionar', d:'<p>El editor muestra las opciones de la lista. Clic en <b>Gestionar colores y orden</b>.</p>', s:P('m-editar-estado'), hl:'button|Gestionar colores y orden', tip:'Abre el gestor de estados.' },
+    { t:'Los estados', d:'<p>Cada estado tiene su color, su nombre (clic para renombrar), flechas para ordenar y cuántos siniestros lo usan. Los <b>BASE</b> no se eliminan.</p>', s:P('st-gestionar-estados-v2', { f:() => { const g = $('.gec-pop'); const th = $('.seg-th[data-clave="estado"]'); if (g && th) { const r = th.getBoundingClientRect(); g.style.right = 'auto'; g.style.left = Math.min(1440 - 548, Math.max(8, r.left - 200)) + 'px'; g.style.top = (r.bottom + 6) + 'px'; } } }), hl:'.gec-list', tip:'Seis estados base.' },
+    { t:'Uno nuevo', d:'<p>Escribe <b>En peritaje</b> abajo y pulsa <b>Agregar</b>: aparece al final de la lista y ya se puede elegir en las fichas.</p>', s:P('st-gestionar-estados-nuevo'), hl:() => $$('.gec-row').pop(), tip:'Estado propio.' }
+  ] },
+/* ===================== 3. FICHA A FONDO ===================== */
+{ id:'actividad', g:'Ficha a fondo', t:'La actividad del siniestro', roles:ROL,
+  obj:'Dejar constancia de lo que pasa con el trámite: llamadas, visitas, respuestas.',
+  learn:['La Actividad guarda los mensajes del equipo y los cambios del sistema.','Las respuestas rápidas escriben un mensaje con un clic.','Enter envía el mensaje.'],
+  steps:[
+    { t:'Respuesta rápida', d:'<p>Clic en <b>Esperando perito</b>: queda escrito como mensaje.</p>', s:P('m-ficha-chat'), hl:'.act-qr-row', tip:'Un clic.' },
+    { t:'Un mensaje', d:'<p>Escribe abajo, por ejemplo “El perito de la aseguradora viene el lunes 7 a las 9 a. m.”, y presiona <b>Enter</b>.</p>', s:P('m-ficha-chat'), hl:'.act-composer', tip:'Escribe un mensaje.' },
+    { t:'La conversación', d:'<p>Los mensajes salen con su autor y su hora, entre los cambios de estado del sistema.</p>', s:P('m-ficha-chat'), hl:'.act-chat', tip:'Todo el trámite en un lugar.' }
+  ] },
+{ id:'tarea', g:'Ficha a fondo', t:'Crear la tarea de reparación', roles:ROL,
+  obj:'Caso: hay que cambiar el sello de la bomba. Se crea la tarea para el equipo de mantenimiento desde el siniestro.',
+  learn:['“Crear tarea de reparación” crea la tarea en el tablero General, ligada al elemento afectado.','La ficha muestra el número de la tarea y su etapa, con enlace a Tareas.','Si se elimina la tarea, el botón vuelve a aparecer.'],
+  steps:[
+    { t:'Crear tarea de reparación', d:'<p>En la barra de estado de la ficha, clic en <b>Crear tarea de reparación</b>.</p>', s:P('m-ficha-tramite'), hl:'.sin-tarea', tip:'Clic en el botón.' },
+    { t:'La tarea', d:'<p>El botón cambia por el enlace <b>Tarea de reparación T-2026-0098 · Pendiente</b> y la Actividad lo registra.</p>', s:P('m-ficha-tarea'), hl:'.sin-tarea-link', tip:'Clic para abrirla.' },
+    { t:'En Tareas', d:'<p>El enlace abre la tarea en <b>Tareas</b>: “Reparación: Filtración de agua en el cuarto de bombas”, con la descripción del siniestro y relacionada con el equipo.</p>', s:P('page-tarea'), hl:'[data-card-tit]', tip:'Tarea ligada a la bomba.' }
+  ] },
+{ id:'documentos', g:'Ficha a fondo', t:'Documentos del siniestro', roles:ROL,
+  obj:'Guardar fotos del daño, cotizaciones, el informe del perito y la respuesta de la aseguradora.',
+  learn:['La pestaña Documentos muestra cuántos hay.','Subir archivo agrega uno; se ve en el visor de la derecha.','“Abrir en pestaña” lo abre completo.'],
+  steps:[
+    { t:'Pestaña Documentos', d:'<p>En la ficha, pestaña <b>Documentos</b>. Vacía, sugiere qué subir.</p>', s:P('m-docs-vacio'), hl:'.seg-tabs', tip:'Documentos (0).' },
+    { t:'Subir archivo', d:'<p>Clic en <b>Subir archivo</b> y elige el PDF o la foto.</p>', s:P('m-docs-vacio'), hl:'.dap-thumb-up', tip:'Clic en <b>Subir archivo</b>.' },
+    { t:'El visor', d:'<p>El informe técnico queda en la lista y se ve a la derecha. La pestaña dice <b>Documentos 1</b>.</p>', s:P('m-docs'), hl:'.dap-viewer', tip:'Informe técnico de la bomba.' }
+  ] },
+{ id:'historial', g:'Ficha a fondo', t:'El historial del equipo afectado', roles:ROL,
+  obj:'Ver, desde la ficha del equipo, todo lo que le ha pasado: tareas, PQRSD, mantenimientos y siniestros.',
+  learn:['El siniestro aparece en el Historial del equipo, la zona o la unidad afectada.','También aparece la tarea de reparación.','Clic en un elemento del historial abre ese registro.'],
+  steps:[
+    { t:'La ficha del equipo', d:'<p>En <b>Equipos y Activos</b>, abre la ficha de la <b>Bomba de agua 2</b> y ve a la pestaña <b>Historial</b>.</p>', s:P('page-equipo-historial'), hl:'.hrp-stats', tip:'1 tarea · 1 siniestro.' },
+    { t:'El siniestro', d:'<p>Ahí están el siniestro SIN-2026-0001 (Pagado) y su tarea de reparación T-2026-0098. Lo mismo pasa en la ficha de la unidad o de la zona común afectada.</p>', s:P('page-equipo-historial'), hl:'.hrp-item|SIN-2026-0001', tip:'Siniestro del equipo.' },
+    { t:'Abrir desde el historial', d:'<p>Clic en el siniestro: se cierra la ficha del equipo y se abre la ficha del siniestro en su módulo. Con la tarea pasa lo mismo: abre la tarea en Tareas.</p>', s:P('page-equipo-historial'), hl:'.hrp-item|SIN-2026-0001', tip:'Clic para abrirlo.' }
+  ] },
+{ id:'enlace', g:'Ficha a fondo', t:'Compartir el enlace de un siniestro', roles:ROL,
+  obj:'Mandar a otra persona del equipo el acceso directo a un siniestro.',
+  learn:['Clic derecho en la fila: Abrir ficha o Copiar enlace del registro.','Quien abre el enlace entra al módulo con la ficha de ese siniestro abierta.'],
+  steps:[
+    { t:'Clic derecho', d:'<p>Clic derecho sobre la fila: <b>Abrir ficha</b> y <b>Copiar enlace del registro</b>.</p>', s:P('st-ctxrow', { f:() => anclar('.ctx-menu', celda('SIN-2026-0002', 'tipo'), 0, -10) }), hl:'.ctx-menu', tip:'Atajos de la fila.' },
+    { t:'Copiar enlace', d:'<p><b>Copiar enlace del registro</b> copia la dirección: al abrirla se ve la ficha de ese siniestro.</p>', s:P('st-ctxrow', { f:() => anclar('.ctx-menu', celda('SIN-2026-0002', 'tipo'), 0, -10) }), hl:'.ctx-menu .ctx-it|Copiar enlace', tip:'Enlace directo.' }
+  ] },
+/* ===================== 4. CONFIGURAR LA TABLA ===================== */
+{ id:'buscar', g:'Configurar la tabla', t:'Buscar y filtrar', roles:ROL,
+  obj:'Encontrar un siniestro por palabra o filtrar por estado, tipo, póliza o montos.',
+  learn:['El buscador mira número, título, elemento y póliza.','Filtros arma condiciones campo + operador + valor, unidas con Y u O.','Limpiar todo quita los filtros.'],
+  steps:[
+    { t:'Buscar', d:'<p>Escribe <b>bomba</b> en el buscador: queda solo la filtración del cuarto de bombas.</p>', s:P('st-buscar'), hl:'.seg-search-inp', tip:'Busca en número, título, elemento y póliza.' },
+    { t:'Filtros', d:'<p>Clic en <b>Filtros</b> y <b>Agregar filtro</b>: elige el campo (por ejemplo <b>Estado</b>), el operador (<b>es</b>) y el valor (<b>Pagado</b>).</p>', s:P('st-filtros-1'), hl:'.seg-fpop', tip:'Estado es Pagado.' },
+    { t:'Resultado', d:'<p>Queda solo el siniestro pagado. Con <b>Limpiar todo</b> vuelven todos.</p>', s:P('st-filtros-1'), hl:() => celda('SIN-2026-0001', 'estado'), tip:'1 siniestro.' }
+  ] },
+{ id:'agrupar', g:'Configurar la tabla', t:'Ordenar y agrupar con totales', roles:ROL,
+  obj:'Ver los siniestros por estado con el total reclamado de cada grupo.',
+  learn:['Ordenar admite uno o varios criterios.','Agrupar junta las filas por un campo y muestra el conteo.','En los grupos se ven los totales de las columnas de dinero.'],
+  steps:[
+    { t:'Ordenar', d:'<p><b>Ordenar</b> y <b>Agregar orden</b>: elige el campo y la dirección.</p>', s:P('st-ordenar'), hl:'.tord-menu', tip:'Sin orden aplicado.' },
+    { t:'Agrupar por estado', d:'<p><b>Agrupar</b> → <b>Agregar agrupación</b> → <b>Estado</b>.</p>', s:P('st-agrupar-2'), hl:'.tagr-menu', tip:'Agrupar por Estado.' },
+    { t:'Los grupos', d:'<p>Un grupo por estado con su conteo; a la derecha, el total del monto reclamado del grupo.</p>', s:P('st-agrupar-2'), hl:'.seg-group-t|En trámite', tip:'En trámite: $650.000.' }
+  ] },
+{ id:'campos', g:'Configurar la tabla', t:'Columnas, campos y un campo propio', roles:['Administrador'],
+  obj:'Acomodar la tabla y agregar un campo propio: el perito asignado.',
+  learn:['Columnas muestra u oculta y reordena las columnas de la tabla.','Campos permite además renombrar los campos y crear campos propios.','El campo propio aparece como columna y se llena en la ficha.','Eliminar un campo propio pide confirmación en la misma fila: se borra con lo escrito en todos los siniestros.'],
+  steps:[
+    { t:'Columnas', d:'<p><b>Columnas</b>: subir, bajar, mostrar u ocultar cada columna, o todas de una vez.</p>', s:P('st-columnas'), hl:'.tcol-menu', tip:'Orden y visibilidad.' },
+    { t:'Campos', d:'<p><b>Campos</b> lista todos los campos del siniestro con su tipo. El nombre se puede cambiar para esta copropiedad (por ejemplo “Reclamado” → “Valor reclamado”).</p>', s:P('st-campos-renombrar'), hl:'.seg-campospop', tip:'Renombrar un campo.' },
+    { t:'Un campo propio', d:'<p>Al final de Campos, en <b>Nuevo campo de siniestro</b>: nombre <b>Perito asignado</b>, tipo <b>Texto</b>, y <b>Crear campo</b>.</p>', s:P('st-campos-nuevo', { f:() => { const p = $('.seg-campospop'); if (p) p.scrollTop = p.scrollHeight; } }), hl:'.seg-campospop button|Crear campo', tip:'Clic en <b>Crear campo</b>.' },
+    { t:'Llénalo en la ficha', d:'<p>El campo aparece al final de la ficha (y como columna en la tabla). Escribe el nombre del perito y guarda.</p>', s:P('m-ficha-campo-propio'), hl:() => lab('Perito asignado'), tip:'Ing. Perito de Ejemplo.' },
+    { t:'Eliminar un campo propio', d:'<p>En <b>Campos</b>, el botón <b>Eliminar</b> del campo propio pide confirmación en la misma fila: “¿Eliminar el campo y sus valores?”. Con <b>Sí, eliminar</b> se borra con lo escrito en todos los siniestros; con <b>No</b> queda igual.</p>', s:P('st-campos-eliminar', { f:() => { const q = $('.cga-del-q'); const p = $('.seg-campospop'); if (q && p) p.scrollTop += q.getBoundingClientRect().top - p.getBoundingClientRect().top - 200; } }), hl:'.cga-row-act:has(.cga-del-q)', tip:'Pide confirmación.' }
+  ] },
+{ id:'descargar', g:'Configurar la tabla', t:'Descargar la tabla a Excel', roles:ROL,
+  obj:'Sacar la lista de siniestros a Excel para el informe al consejo.',
+  learn:['Descargar ofrece Excel (.xlsx) o CSV.','El archivo respeta columnas, filtros, orden y grupos.','Incluye los campos propios visibles.'],
+  steps:[
+    { t:'Descargar', d:'<p>Clic en el botón de <b>descarga</b> (la flecha) y elige <b>Excel</b>.</p>', s:P('st-descargar'), hl:'.texp-menu', tip:'Excel o CSV.' },
+    { t:'El archivo', d:'<p>Título, copropiedad, fecha, “3 siniestros” y una fila por siniestro con las 10 columnas visibles, incluido el perito asignado.</p>', s:() => { pant('page-tres-final'); excelPrevio(); }, hl:'[data-id="excel"]', tip:'3 siniestros, 10 columnas.' }
+  ] }
+];
+
+/* portada */
+function home() {
+  cur = null; idx = 0;
+  document.querySelector('.app').classList.remove('sin-guia');
+  setHash('');
+  let ultimoG = '';
+  $g.innerHTML = `<div class="g-sc-num">Escenarios</div><p class="g-sc-obj" style="margin-top:4px">Elige un caso de uso. Cada uno se recorre paso a paso.</p>
+    <ul class="sc-list">${SC.map((s, i) => { const gh = s.g !== ultimoG ? `<li class="g-grupo">${s.g}</li>` : ''; ultimoG = s.g; return `${gh}<li><button class="sc-item ${done.has(s.id) ? 'done' : ''}" data-sc="${i}"><span class="step-n">${done.has(s.id) ? '✓' : i + 1}</span><span><b>${s.t}</b><small>${s.steps.length} pasos · ${s.roles.join(', ')}</small></span></button></li>`; }).join('')}</ul>`;
+  $n.innerHTML = `<div class="g-prog">${done.size} de ${SC.length} escenarios completados<div class="g-bar"><i style="width:${done.size * 100 / SC.length}%"></i></div></div><button class="btn pri" data-sc="0">Empezar</button>`;
+  $v.classList.add('en-home');
+  let g2 = '';
+  $home.innerHTML = `
+    <div class="g-sc-num">PROPIA · Gestión Operativa</div>
+    <h1>Manual interactivo del módulo Siniestros</h1>
+    <p class="lead">Siniestros registra los daños y pérdidas de la copropiedad (una filtración, un vidrio roto, un vendaval) y su trámite con la aseguradora: qué pasó, qué se afectó, con qué póliza se reclama, cuánto se reclamó y cuánto reconoció la aseguradora. Desde cada siniestro se crea la tarea de reparación, se guardan los documentos y se deja la conversación del trámite. Las pantallas de este simulador son las de la aplicación (mismo diseño y estilos); los datos son de ejemplo, al sábado 5 de diciembre de 2026.</p>
+    <div class="h-how"><div><b>1. Elige un escenario</b>Cada uno es un caso real de trabajo.</div><div><b>2. Sigue los pasos</b>La columna izquierda explica qué hacer y por qué.</div><div><b>3. Avanza</b>Con <span class="kbd">Siguiente</span>, la tecla <span class="kbd">→</span> o haciendo clic en el elemento resaltado.</div></div>
+    ${SC.map((s, i) => { const gh = s.g !== g2 ? `${g2 ? '</div>' : ''}<div class="h-sec">${s.g}</div><div class="h-grid">` : ''; g2 = s.g; return `${gh}<button class="h-card" data-sc="${i}"><span class="g-sc-num">Escenario ${i + 1}</span><b>${s.t}</b><p>${s.obj}</p><span class="meta">${s.steps.length} pasos · ${s.roles[0]}${done.has(s.id) ? ' · <span class="ok">✓ Completado</span>' : ''}</span></button>`; }).join('')}</div>
+    <div class="rules"><h2>Reglas clave del módulo</h2><div class="rules-grid">
+      <div><h3>Estados del trámite</h3><table><tr><td>Reportado</td><td>Así nace todo siniestro.</td></tr><tr><td>En trámite con aseguradora</td><td>Ya se reclamó a la aseguradora.</td></tr><tr><td>Aprobado / Objetado</td><td>Respuesta de la aseguradora.</td></tr><tr><td>Pagado / Cerrado</td><td>Exigen el monto reconocido; Pagado pide la fecha de pago.</td></tr></table>
+        <h3 style="margin-top:14px">Póliza</h3><ul><li>Es opcional.</li><li>Debe cubrir la fecha de ocurrencia; si no, no se guarda.</li></ul></div>
+      <div><h3>Lo que se liga al siniestro</h3><table><tr><td>Elemento afectado</td><td>Equipo, zona común, unidad u otro; el siniestro sale en su historial.</td></tr><tr><td>Tarea de reparación</td><td>En el tablero General, ligada al elemento.</td></tr><tr><td>Documentos y actividad</td><td>Archivos del trámite y la conversación del equipo.</td></tr></table>
+        <h3 style="margin-top:14px">Dos formas de reportar</h3><ul><li>“Nuevo siniestro”: formulario completo.</li><li>“Agregar siniestro”: fila rápida en la tabla (qué pasó y fecha obligatorios).</li></ul></div>
+    </div></div>`;
+}
+
+/* ================================================================
+   MOTOR DEL SIMULADOR (pantalla = iframe 1440x860)
+   ================================================================ */
+const STAGE_W = 1440, STAGE_H = 860;
+let cur = null, idx = 0, scale = 1, listo = false;
+function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+const done = new Set(JSON.parse(safeGet('propia_manual_siniestros_done') || '[]'));
+const vistaCfg = { zoom: null, guia: true };
+try { const v = JSON.parse(safeGet('propia_manual_vista') || '{}'); if (typeof v.zoom === 'boolean') vistaCfg.zoom = v.zoom; if (v.guia === false) vistaCfg.guia = false; } catch (e) {}
+const angosto = () => window.innerWidth <= 980;
+const zoomActivo = () => (vistaCfg.zoom === null ? angosto() : vistaCfg.zoom);
+let vistaZona = { x: 0, y: 0, w: STAGE_W, h: STAGE_H };
+function guardarVista() { safeSet('propia_manual_vista', JSON.stringify({ zoom: vistaCfg.zoom, guia: vistaCfg.guia })); }
+function setHash(h) { try { history.replaceState(null, '', h || location.href.split('#')[0]); } catch (e) {} }
+
+const $g = document.getElementById('gbody');
+const $n = document.getElementById('gnav');
+const $v = document.getElementById('viewer');
+$v.innerHTML = `<div class="home" id="home"></div><div id="sim" style="display:none;flex-direction:column;min-height:0;flex:1"><div class="v-top"><div class="v-title" id="vtitle"></div>
+    <div class="v-tools"><button class="vbtn v-guia" data-guia title="Mostrar u ocultar la columna de pasos"></button>
+    <button class="vbtn" data-zoom id="bzoom" title="Ampliar la zona resaltada o ver toda la pantalla"></button>
+    <button class="vbtn" data-prev title="Paso anterior (←)">‹</button><button class="vbtn pri" data-next title="Paso siguiente (→)">›</button></div></div>
+    <div class="frame-wrap" id="fw"><div class="frame" id="frame"><div class="frame-bar"><i></i><i></i><i></i><span class="frame-url" id="furl">app.propia-ad.com/siniestros</span></div><div class="stage-box" id="sbox"><div id="stage"><iframe id="appf" title="Pantalla de la aplicación"></iframe><div id="ovl"></div></div></div></div></div></div>`;
+const $home = document.getElementById('home');
+const $sim = document.getElementById('sim');
+document.getElementById('stage').style.width = STAGE_W + 'px';
+document.getElementById('stage').style.height = STAGE_H + 'px';
+
+function start(i, step = 0) { cur = i; idx = step; render(); }
+function urlDe() { return 'app.propia-ad.com' + URL_ACT; }
+
+function render() {
+  if (!listo) return;
+  const sc = SC[cur], st = sc.steps[idx], last = idx === sc.steps.length - 1;
+  setHash('#' + sc.id + '-' + (idx + 1));
+  $home.style.display = 'none'; $sim.style.display = 'flex';
+  $g.innerHTML = `<button class="g-back" data-home>${ic('chevr',13).replace('M9 6l6 6-6 6', 'M15 6l-6 6 6 6')} Todos los escenarios</button>
+    <div class="g-sc-num">Escenario ${cur + 1} de ${SC.length} · ${sc.g}</div><div class="g-sc-t">${sc.t}</div><p class="g-sc-obj">${sc.obj}</p>
+    <div class="g-roles">${sc.roles.map(r => `<span class="g-role">${r}</span>`).join('')}</div>
+    <ol class="steps">${sc.steps.map((s, i) => `<li class="step ${i === idx ? 'cur' : ''} ${i < idx ? 'done' : ''}"><button class="step-h" data-step="${i}"><span class="step-n">${i < idx ? '✓' : i + 1}</span><span class="step-t">${s.t}</span></button>
+      <div class="step-d">${s.d}${i === idx && s.hl ? `<div class="step-do">${ic('chevr',14)}<span>${s.tip.replace(/<[^>]+>/g, '')}</span></div>` : ''}</div></li>`).join('')}</ol>`;
+  $n.innerHTML = `<button class="btn" data-prev ${idx === 0 ? 'disabled' : ''}>Anterior</button><div class="g-prog">Paso ${idx + 1} de ${sc.steps.length}<div class="g-bar"><i style="width:${(idx + 1) * 100 / sc.steps.length}%"></i></div></div><button class="btn pri" data-next>${last ? 'Terminar' : 'Siguiente'}</button>`;
+  document.querySelector('.app').classList.toggle('sin-guia', !vistaCfg.guia && !angosto());
+  document.getElementById('vtitle').textContent = `${idx + 1}. ${st.t}`;
+  $sim.querySelector('[data-guia]').textContent = vistaCfg.guia ? 'Ocultar pasos' : 'Mostrar pasos';
+  const z = zoomActivo(), bz = document.getElementById('bzoom');
+  bz.className = 'vbtn' + (z ? ' on' : ''); bz.innerHTML = `${ic('search',14)} ${z ? 'Ver pantalla completa' : 'Ampliar zona'}`;
+  $sim.querySelectorAll('[data-prev]').forEach(b => b.disabled = idx === 0);
+  document.querySelectorAll('.done-ov').forEach(x => x.remove());
+  st.s();
+  if (st.post) { try { st.post(); } catch (e) { console.warn(e); } }
+  asegurarVisible(hlEl());
+  document.getElementById('furl').textContent = urlDe();
+  const r = () => { fit(); placeHighlight(); };
+  r();
+  requestAnimationFrame(() => requestAnimationFrame(r));
+  setTimeout(r, 150);
+  const curStep = $g.querySelector('.step.cur');
+  if (curStep) curStep.scrollIntoView({ block:'nearest' });
+}
+function hlEl() {
+  const st = SC[cur].steps[idx]; if (!st.hl) return null;
+  try {
+    if (typeof st.hl === 'function') return st.hl() || null;
+    const p = st.hl.split('|');
+    if (p.length > 1) return porTexto(p[0], p[1]);
+    return FD.querySelector(st.hl);
+  } catch (e) { return null; }
+}
+/* Desplaza los contenedores con scroll (tabla, cuerpo del formulario, pagina) hasta dejar visible el resaltado. */
+function asegurarVisible(el) {
+  if (!el) return;
+  const win = FD.defaultView;
+  let p = el.parentElement;
+  while (p && p !== FD.body && p !== FD.documentElement) {
+    const cs = win.getComputedStyle(p);
+    const sy = /(auto|scroll)/.test(cs.overflowY) && p.scrollHeight > p.clientHeight + 2;
+    const sx = /(auto|scroll)/.test(cs.overflowX) && p.scrollWidth > p.clientWidth + 2;
+    if (sy || sx) {
+      const pr = p.getBoundingClientRect(), er = el.getBoundingClientRect();
+      if (sy && (er.bottom > pr.bottom - 8 || er.top < pr.top + 8)) p.scrollTop += er.top - pr.top - Math.min(140, Math.max(20, (pr.height - er.height) / 2));
+      if (sx && (er.right > pr.right - 8 || er.left < pr.left + 8)) p.scrollLeft += er.left - pr.left - Math.min(160, Math.max(20, (pr.width - er.width) / 2));
+    }
+    p = p.parentElement;
+  }
+  const er = el.getBoundingClientRect();
+  if (er.bottom > 850) FD.scrollingElement.scrollTop += er.bottom - 830;
+}
+
+function fit() {
+  const fw = document.getElementById('fw'), sbox = document.getElementById('sbox'), stage = document.getElementById('stage');
+  if (!fw || !stage) return;
+  const narrow = angosto();
+  const availW = fw.clientWidth;
+  const availH = narrow ? Math.max(300, Math.round(window.innerHeight * 0.62)) : Math.max(260, fw.clientHeight - 30);
+  if (!zoomActivo()) {
+    scale = Math.min(availW / STAGE_W, (narrow ? Infinity : availH) / STAGE_H, 1.15);
+    vistaZona = { x: 0, y: 0, w: STAGE_W, h: STAGE_H };
+    stage.style.transform = `scale(${scale})`;
+    sbox.style.width = STAGE_W * scale + 'px'; sbox.style.height = STAGE_H * scale + 'px';
+    document.getElementById('frame').style.width = STAGE_W * scale + 'px';
+    return;
+  }
+  stage.style.transform = 'none';
+  const el = hlEl();
+  let fx = STAGE_W / 2, fy = STAGE_H / 2, ew = 700, eh = 360;
+  if (el) { const r = el.getBoundingClientRect(); fx = r.left + r.width / 2; fy = r.top + r.height / 2; ew = r.width; eh = r.height; }
+  let vw = Math.min(STAGE_W, Math.max(ew + (narrow ? 40 : 300), narrow ? 380 : 780));
+  let sc = Math.min(availW / vw, 2.2);
+  vw = Math.min(STAGE_W, availW / sc);
+  let vh = Math.min(STAGE_H, availH / sc);
+  if (eh + 220 > vh && vh < STAGE_H) { vh = Math.min(STAGE_H, eh + 220); sc = Math.min(sc, availH / vh); vw = Math.min(STAGE_W, availW / sc); }
+  const x0 = Math.max(0, Math.min(STAGE_W - vw, fx - vw / 2));
+  const y0 = Math.max(0, Math.min(STAGE_H - vh, fy - vh / 2));
+  scale = sc;
+  vistaZona = { x: x0, y: y0, w: vw, h: vh };
+  stage.style.transform = `scale(${sc}) translate(${-x0}px, ${-y0}px)`;
+  sbox.style.width = vw * sc + 'px'; sbox.style.height = vh * sc + 'px';
+  document.getElementById('frame').style.width = vw * sc + 'px';
+}
+
+function placeHighlight() {
+  const ovl = document.getElementById('ovl');
+  ovl.innerHTML = '';
+  const st = SC[cur].steps[idx];
+  const el = hlEl();
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  const x = r.left, y = r.top, w = r.width, h = r.height, pad = 5;
+  const ring = document.createElement('div');
+  ring.className = 'hl-ring';
+  Object.assign(ring.style, { left:(x - pad) + 'px', top:(y - pad) + 'px', width:(w + pad * 2) + 'px', height:(h + pad * 2) + 'px' });
+  ovl.appendChild(ring);
+  const tip = document.createElement('div');
+  tip.className = 'hl-tip';
+  tip.innerHTML = st.tip;
+  ovl.appendChild(tip);
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  const X0 = vistaZona.x, Y0 = vistaZona.y, X1 = vistaZona.x + vistaZona.w, Y1 = vistaZona.y + vistaZona.h;
+  let tx = x + w / 2 - tw / 2, ty = y + h + pad + 12;
+  if (ty + th > Y1 - 8) ty = y - pad - 12 - th;
+  if (ty < Y0 + 8) { ty = Math.min(Y1 - th - 8, y + 8); tx = x + w + 16; if (tx + tw > X1 - 8) tx = x - tw - 16; }
+  tx = Math.max(X0 + 8, Math.min(X1 - tw - 8, tx));
+  tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
+}
+
+function next() {
+  const sc = SC[cur];
+  if (idx < sc.steps.length - 1) { idx++; render(); return; }
+  done.add(sc.id); safeSet('propia_manual_siniestros_done', JSON.stringify([...done]));
+  const nxt = cur < SC.length - 1 ? SC[cur + 1] : null;
+  const ovd = document.createElement('div');
+  ovd.className = 'done-ov';
+  ovd.innerHTML = `<div class="done-card"><div class="done-ic">${ic('check',26)}</div><h3>Escenario completado</h3><div style="color:var(--sec)">${sc.t}</div>
+    <b style="display:block;margin-top:14px;color:var(--ink)">Lo que aprendiste</b><ul>${sc.learn.map(l => `<li>${l}</li>`).join('')}</ul>
+    <div style="display:flex;gap:8px;margin-top:18px;justify-content:flex-end"><button class="btn" data-home>Ver todos</button>${nxt ? `<button class="btn pri" data-sc="${cur + 1}">Siguiente escenario: ${nxt.t}</button>` : '<button class="btn pri" data-home>Terminar</button>'}</div></div>`;
+  document.getElementById('sbox').appendChild(ovd);
+  const b = $n.querySelector('[data-next]');
+  b.textContent = nxt ? 'Siguiente escenario' : 'Terminar';
+  b.setAttribute('data-sc', nxt ? cur + 1 : '');
+  if (!nxt) b.setAttribute('data-home', '');
+  b.removeAttribute('data-next');
+}
+function prev() { if (idx > 0) { idx--; render(); } }
+function keyNav(k) {
+  if (cur === null) return;
+  if (k === 'ArrowRight') { const b = $n.querySelector('.btn.pri'); if (b) b.click(); }
+  else if (k === 'ArrowLeft') prev();
+  else if (k === 'Escape') home();
+}
+function shake() { const tip = document.querySelector('#ovl .hl-tip'); if (tip) { tip.classList.remove('shake'); void tip.offsetWidth; tip.classList.add('shake'); } }
+function frameClick(e) {
+  e.preventDefault(); e.stopPropagation();
+  if (cur === null || document.querySelector('.done-ov')) return;
+  const el = hlEl();
+  if (el && el.contains(e.target)) return next();
+  shake();
+}
+function home2() { $sim.style.display = 'none'; $home.style.display = 'block'; }
+const _home = home;
+home = function () { _home(); home2(); };
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-sc],[data-home],[data-next],[data-prev],[data-step],[data-guia],[data-zoom]');
+  if (!t) return;
+  if (t.hasAttribute('data-guia')) { vistaCfg.guia = !vistaCfg.guia; guardarVista(); return render(); }
+  if (t.hasAttribute('data-zoom')) { vistaCfg.zoom = !zoomActivo(); guardarVista(); return render(); }
+  if (t.hasAttribute('data-home')) return home();
+  if (t.hasAttribute('data-sc') && t.dataset.sc !== '') return start(+t.dataset.sc);
+  if (t.hasAttribute('data-next')) return next();
+  if (t.hasAttribute('data-prev')) return prev();
+  if (t.hasAttribute('data-step')) { idx = +t.dataset.step; return render(); }
+});
+document.addEventListener('keydown', e => { if (['ArrowRight','ArrowLeft','Escape'].includes(e.key)) keyNav(e.key); });
+let rz;
+window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (cur !== null) { fit(); placeHighlight(); } }, 80); });
+
+initFrame(() => {
+  listo = true;
+  const m = location.hash.match(/^#([a-z]+)-(\d+)$/);
+  const i = m ? SC.findIndex(s => s.id === m[1]) : -1;
+  if (i >= 0) start(i, Math.min(SC[i].steps.length - 1, Math.max(0, +m[2] - 1)));
+  else home();
+});
+</script>
+</body>
+</html>

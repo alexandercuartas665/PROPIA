@@ -125,7 +125,7 @@
                completo (editar/renombrar/config) sigue en el boton "Campos". *@
             @if (_crearCampoSAbierto)
             {
-                <CrearCampoModal Prefijo="polizas" RutaCatalogo="/api/seguros/polizas-campos" EntidadConfig="poliza" TituloSingular="poliza"
+                <CrearCampoModal Prefijo="polizas" RutaCatalogo="/api/seguros/polizas-campos" EntidadConfig="poliza" TituloSingular="póliza"
                                  Ejemplo="Ej. Deducible, Numero de siniestros"
                                  Jwt="@_jwt" TiposAvanzados="false" OfreceFuncion="true"
                                  Guardado="RecargarCamposYConfigAsync"
@@ -162,7 +162,7 @@
                                              RutaCatalogo="/api/seguros/polizas-campos"
                                              EntidadConfig="poliza"
                                              Catalogo="@PolizaCatalogo"
-                                             TituloSingular="poliza"
+                                             TituloSingular="póliza"
                                              TituloPlural="Polizas"
                                              Ejemplo="Ej. Deducible, Renovada el"
                                              TiposAvanzados="true"
@@ -189,7 +189,7 @@
         @if (_editSisClave is not null)
         {
             <EditarCampoSistemaModal Clave="@_editSisClave" DefLabel="@_editSisLabel" Tipo="_editSisTipo" Requerido="_editSisReq"
-                                     EntidadConfig="poliza" TituloSingular="poliza" Jwt="@_jwt"
+                                     EntidadConfig="poliza" TituloSingular="póliza" Jwt="@_jwt"
                                      Guardado="RecargarCamposYConfigAsync" Cerrado="() => _editSisClave = null" />
         }
         @if (_colToast is not null)
@@ -336,7 +336,7 @@
                             <div class="seg-nf-ctacell" style="grid-column: 3 / -1;">
                                 <button type="button" class="row-add--sm" @ref="_ctaAlta" @onclick="FabNuevaPoliza">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-                                    Agregar poliza
+                                    Agregar póliza
                                 </button>
                             </div>
                         </div>
@@ -346,7 +346,7 @@
                 @* FAB flotante + footer de conteo (canon Unidades/Roles). Con agrupacion no van ni FAB ni footer. *@
                 @if (_gruposS.Count == 0)
                 {
-                    <button type="button" class="tbl-fab" hidden="@_ctaVisible" @onclick="FabNuevaPoliza" title="Agregar poliza">
+                    <button type="button" class="tbl-fab" hidden="@_ctaVisible" @onclick="FabNuevaPoliza" title="Agregar póliza">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
                         Agregar registro
                     </button>
@@ -737,19 +737,22 @@
     {
         if (_selS.Count == 0) return;
         var n = _selS.Count;
-        bool ok;
-        try { ok = await Js.InvokeAsync<bool>("confirm", $"Eliminar {n} poliza{(n == 1 ? "" : "s")}? Esta accion no se puede deshacer."); }
-        catch { ok = false; }
-        if (!ok) return;
+        // Dialogo de la app (antes el confirm() nativo del navegador, que en vistas embebidas se queda colgado).
+        if (!await Modals.ConfirmAsync($"Se eliminarán {n} póliza{(n == 1 ? "" : "s")}. Esta acción no se puede deshacer.",
+                $"Eliminar {n} póliza{(n == 1 ? "" : "s")}", "Sí, eliminar")) return;
         _eliminandoP = true;
         try
         {
+            var borrados = 0;
             foreach (var id in _selS.ToList())
             {
-                try { await Auth().DeleteAsync($"/api/seguros/polizas/{id}"); } catch { }
+                try { if ((await Auth().DeleteAsync($"/api/seguros/polizas/{id}")).IsSuccessStatusCode) borrados++; } catch { }
             }
             _selS.Clear();
             await CargarAsync();
+            _inlineMsgEsError = borrados < n;
+            _inlineMsg = borrados == n ? (n == 1 ? "1 póliza eliminada." : $"{n} pólizas eliminadas.")
+                                       : $"Se eliminaron {borrados} de {n} pólizas.";
         }
         finally { _eliminandoP = false; }
     }
@@ -1052,7 +1055,7 @@
                 var n = _drafts.Count(x => x.Estado == DraftEstado.Listo);
                 _modal = false;
                 LimpiarDrafts();
-                _inlineMsg = n == 1 ? "1 poliza creada." : $"{n} polizas creadas."; _inlineMsgEsError = false;
+                _inlineMsg = n == 1 ? "1 póliza creada." : $"{n} pólizas creadas."; _inlineMsgEsError = false;
                 await CargarAsync();
             }
         }
@@ -2067,7 +2070,20 @@
     // ---- Alta inline (crear poliza desde la tabla) ----
     private string _npNumero = "", _npAseguradora = "", _npCorredor = "", _npValor = "", _npInicio = "", _npFin = "";
     private bool _creandoInline;
-    private string? _inlineMsg;
+    // El aviso (toast) se oculta solo; antes quedaba hasta hacerle clic y se confundia con el paso siguiente.
+    private string? _inlineMsgV;
+    private int _inlineMsgSeq;
+    private string? _inlineMsg
+    {
+        get => _inlineMsgV;
+        set
+        {
+            _inlineMsgV = value;
+            if (value is null) return;
+            var seq = ++_inlineMsgSeq;
+            _ = Task.Delay(6000).ContinueWith(_ => InvokeAsync(() => { if (seq == _inlineMsgSeq) { _inlineMsgV = null; StateHasChanged(); } }));
+        }
+    }
     // K-09: el mismo toast avisa de exito y de error; en verde un error se lee como confirmacion.
     private bool _inlineMsgEsError;
     private readonly List<Guid> _segRecienCreados = new();
@@ -2093,7 +2109,7 @@
 
     private async Task CrearPolizaDesdeAltaAsync(bool abrir = false)
     {
-        if (string.IsNullOrWhiteSpace(_npAseguradora)) { _inlineMsg = "Indica la aseguradora para crear la poliza."; _inlineMsgEsError = true; return; }
+        if (string.IsNullOrWhiteSpace(_npAseguradora)) { _inlineMsg = "Indica la aseguradora para crear la póliza."; _inlineMsgEsError = true; return; }
         _creandoInline = true;
         PolizaDto? creada = null;
         try
@@ -2111,7 +2127,7 @@
                 try { creada = await resp.Content.ReadFromJsonAsync<PolizaDto>(); if (creada is not null) _segRecienCreados.Add(creada.Id); } catch { }
                 _npNumero = ""; _npAseguradora = ""; _npCorredor = ""; _npValor = ""; _npInicio = ""; _npFin = "";
                 _altaAbierta = false;   // tras crear, la fila se cierra y reaparece la CTA (canon)
-                _inlineMsg = "Poliza creada."; _inlineMsgEsError = false;
+                _inlineMsg = "Póliza creada."; _inlineMsgEsError = false;
                 await CargarAsync();
             }
             else { _inlineMsg = await MensajeErrorAsync(resp); _inlineMsgEsError = true; }
@@ -2295,7 +2311,7 @@
             {
                 _confirmEliminarP = false;
                 _modal = false;
-                _inlineMsg = "Poliza eliminada."; _inlineMsgEsError = false;
+                _inlineMsg = "Póliza eliminada."; _inlineMsgEsError = false;
                 await CargarAsync();
             }
             else { _modalError = await MensajeErrorAsync(resp); _confirmEliminarP = false; }

@@ -4,6 +4,8 @@
 @using Propia.Application.Historial
 @using Propia.Domain.Enums
 @inject IHttpClientFactory HttpFactory
+@inject Propia.Web.Components.Shared.Modals.IModalService Modals
+@inject NavigationManager Nav
 
 <div class="hrp">
     @if (_data is null && _error is null)
@@ -27,7 +29,7 @@
         {
             <div class="hrp-empty">
                 <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                <span>Sin historial todavia.</span>
+                <span>Sin historial todavía.</span>
                 <small>Las tareas, PQRSD, mantenimientos y siniestros vinculados a este elemento aparecerán aquí.</small>
             </div>
         }
@@ -36,7 +38,9 @@
             <div class="hrp-timeline">
                 @foreach (var it in _data.Items)
                 {
-                    <div class="hrp-item">
+                    @* Cada elemento abre su registro (la API trae la ruta directa); antes no era clicable. *@
+                    var ruta = it.Ruta;
+                    <a class="hrp-item" href="@ruta" title="Abrir" @onclick="() => Ir(ruta)" @onclick:preventDefault="true">
                         <span class="hrp-badge hrp-badge--@Cls(it.Origen)">@OrigenTxt(it.Origen)</span>
                         <div class="hrp-item-body">
                             <div class="hrp-item-title">@it.Titulo</div>
@@ -46,7 +50,7 @@
                             </div>
                         </div>
                         <span class="hrp-fecha">@it.Fecha.ToCo().ToString("dd MMM yyyy")</span>
-                    </div>
+                    </a>
                 }
             </div>
         }
@@ -54,6 +58,15 @@
 </div>
 
 @code {
+    // El panel vive dentro de una ficha modal (equipo, zona, unidad): al abrir un registro se cierran los modales
+    // abiertos antes de navegar; si no, la ficha queda encima de la pagina destino. El href queda para abrir en
+    // otra pestana (clic medio).
+    private void Ir(string ruta)
+    {
+        foreach (var m in Modals.Active.ToList()) Modals.Close(m.Id);
+        Nav.NavigateTo(ruta);
+    }
+
     [Parameter] public string? Jwt { get; set; }
     [Parameter] public TipoEntidadHistorial Tipo { get; set; }
     [Parameter] public Guid EntidadId { get; set; }
@@ -111,7 +124,8 @@
     .hrp-empty small { font-size: 11.5px; color: var(--propia-text-faint); max-width: 320px; }
 
     .hrp-timeline { display: flex; flex-direction: column; gap: 7px; }
-    .hrp-item { display: flex; align-items: center; gap: 10px; border: 1px solid var(--propia-border-card); border-radius: 10px; padding: 10px 13px; background: var(--propia-bg-card); }
+    .hrp-item { display: flex; align-items: center; gap: 10px; border: 1px solid var(--propia-border-card); border-radius: 10px; padding: 10px 13px; background: var(--propia-bg-card); color: inherit; text-decoration: none; transition: border-color .12s, background .12s; }
+    .hrp-item:hover { border-color: var(--propia-brand-border); background: var(--propia-brand-soft-2); }
     .hrp-badge { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .3px; padding: 4px 8px; border-radius: 6px; flex-shrink: 0; min-width: 74px; text-align: center; }
     .hrp-badge--tarea { color: var(--propia-brand); background: var(--propia-brand-soft); }
     .hrp-badge--pqrsd { color: #B45309; background: var(--propia-warn-soft); }

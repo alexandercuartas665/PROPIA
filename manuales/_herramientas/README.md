@@ -98,3 +98,22 @@ python manuales/_herramientas/build_manual_servicios.py
 - Los menús `position:fixed` (menú de columna, clic derecho) se re-anclan en la plantilla junto a su encabezado o
   fila (`anclar(...)`), porque la posición capturada depende del scroll del momento.
 - Validar: `start(i, j)` de cada paso; el `hl` (selector, `selector|texto` o función) debe existir y caber en 1440x860.
+
+## Manual de Siniestros (`manuales/siniestros/manual-siniestros.html`)
+
+20 escenarios / 69 pasos, mismo método que Servicios (pantallas completas). `build_fr_siniestros.py` reemplaza los
+equipos, zonas y pólizas de la demo por nombres ficticios, quita los `<style>` repetidos de cada pantalla (ya están
+en las reglas recolectadas) y de Tareas deja solo la ficha de la tarea. El visor del PDF subido se reemplaza por la
+imagen `capt-siniestros/pdf/informe-ejemplo.png` (el archivo real no viaja al manual).
+
+```
+python manuales/_herramientas/wsrecv.py capt-siniestros
+python manuales/_herramientas/build_fr_siniestros.py
+python manuales/_herramientas/build_manual_siniestros.py
+```
+
+- Si una pantalla viene de OTRO módulo (aquí, la tarea en Tareas), exportar sus reglas ESTANDO en ese módulo
+  (`__recolectar` con la captura) antes de recargar; si no, sale sin estilos.
+- Las fechas de las filas de alta usan `value` + `@oninput`: escribirlas con teclas reales, no con un `change`.
+- Cambios de la app hechos DESPUÉS de capturar: textos en `TEXTOS` de `build_fr_siniestros.py` y CSS en el parche de
+  `build_manual_siniestros.py` (las reglas viejas siguen en `rules-*.json`; se corrigen al armar).

@@ -701,6 +701,9 @@
     /* Extras de Siniestros sobre el canon seg-* (solo tokens). */
     .sin-est { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--propia-text-body); background: var(--propia-bg-card-soft); border: 1px solid var(--propia-border-card); border-radius: 999px; padding: 3px 10px 3px 8px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     .sin-est i { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+    .seg-card-top { flex-wrap: wrap; }   /* si el titulo no deja espacio, la etiqueta baja de linea */
+    .seg-card-top .seg-card-aseg { min-width: 0; flex: 1 1 150px; }
+    .seg-card-top .sin-est { flex-shrink: 0; }   /* la etiqueta del estado no se corta ("Obje", "Paga") */
     .sin-gdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; flex: 0 0 auto; }
     .sin-estbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 12px; background: var(--propia-bg-card-soft); border: 1px solid var(--propia-border-card); border-radius: 10px; }
     .sin-estsel { width: auto; min-width: 220px; }
@@ -773,16 +776,19 @@
     {
         if (_sel.Count == 0) return;
         var n = _sel.Count;
-        bool ok;
-        try { ok = await Js.InvokeAsync<bool>("confirm", $"¿Eliminar {n} siniestro{(n == 1 ? "" : "s")}? Esta acción no se puede deshacer."); }
-        catch { ok = false; }
-        if (!ok) return;
+        // Dialogo de la app (antes el confirm() nativo del navegador, que en vistas embebidas se queda colgado).
+        if (!await Modals.ConfirmAsync($"Se eliminarán {n} siniestro{(n == 1 ? "" : "s")} con sus documentos, actividad y valores. Esta acción no se puede deshacer.",
+                $"Eliminar {n} siniestro{(n == 1 ? "" : "s")}", "Sí, eliminar")) return;
         _eliminando = true;
         try
         {
-            foreach (var id in _sel.ToList()) { try { await Auth().DeleteAsync($"/api/siniestros/{id}"); } catch { } }
+            var borrados = 0;
+            foreach (var id in _sel.ToList()) { try { if ((await Auth().DeleteAsync($"/api/siniestros/{id}")).IsSuccessStatusCode) borrados++; } catch { } }
             _sel.Clear();
             await CargarAsync();
+            _inlineMsgEsError = borrados < n;
+            _inlineMsg = borrados == n ? (n == 1 ? "1 siniestro eliminado." : $"{n} siniestros eliminados.")
+                                       : $"Se eliminaron {borrados} de {n} siniestros.";
         }
         finally { _eliminando = false; }
     }
@@ -803,7 +809,20 @@
         _nEstimado = "", _nReclamado = "", _nDeducible = "", _nDescripcion = "";
     private PersonaCandidatoDto? _nResponsable;
     private bool _creandoInline;
-    private string? _inlineMsg;
+    // El aviso (toast) se oculta solo; antes quedaba hasta hacerle clic y se confundia con el paso siguiente.
+    private string? _inlineMsgV;
+    private int _inlineMsgSeq;
+    private string? _inlineMsg
+    {
+        get => _inlineMsgV;
+        set
+        {
+            _inlineMsgV = value;
+            if (value is null) return;
+            var seq = ++_inlineMsgSeq;
+            _ = Task.Delay(6000).ContinueWith(_ => InvokeAsync(() => { if (seq == _inlineMsgSeq) { _inlineMsgV = null; StateHasChanged(); } }));
+        }
+    }
     private bool _inlineMsgEsError;
     private readonly List<Guid> _recienCreados = new();
     private void LimpiarAlta()
