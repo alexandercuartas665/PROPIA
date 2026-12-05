@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.351 (2026-12-05): Servicios + Siniestros - manuales simulados (25+20 escenarios) y reparacion de desajustes hallados al probarlos; incluye Siniestros > Eliminar varios (dialogo de app), click en siniestro desde Historial del equipo abre su ficha, aviso de Seguros se autooculta (commits 4c464e57, 7f9a11ac). Sin migracion ni config. Archivos: Servicios + Siniestros + servicios.css + config-campos.css + manuales nuevos.**
+
 > **v0.0.350 (2026-12-04): Layout - barra superior y menu lateral a z-index 100, para que el menu del usuario y la campana no se abran debajo de las tablas (commit 96eeee7a). Sin migracion ni config. Archivos: MainLayout.razor + App.razor + CopropiedadSwitcher.razor + IaLineas/IaPlantillas + porteria.css + manuales/_herramientas/capas.js.**
 
 > **v0.0.349 (2026-12-04): Tareas - al expandir la fila de alta sin titulo, la ficha abre con el Titulo en blanco y el cursor puesto (tarea y subtarea) (commit 77342e08). Sin migracion ni config, sin CSS/JS. Archivos: TableroTareas.razor + manual-tareas.tpl.html/manual-tareas.html.**
