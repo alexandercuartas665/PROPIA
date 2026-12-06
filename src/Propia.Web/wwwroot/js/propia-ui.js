@@ -936,6 +936,10 @@ window.propiaUI.altaAutoSaveOff = function () {
 window.propiaUI.scrollTopSel = function (selector) {
     try { var el = document.querySelector(selector); if (el) el.scrollTop = 0; } catch (e) { }
 };
+// Copia un texto al portapapeles (Canales: enlace personal). Devuelve true si se pudo.
+window.propiaUI.copiarTexto = async function (texto) {
+    try { await navigator.clipboard.writeText(texto || ''); return true; } catch (e) { return false; }
+};
 // Selecciona el texto del input/textarea con el foco (clic en un enlace para copiarlo).
 window.propiaUI.seleccionarActivo = function () {
     try { var el = document.activeElement; if (el && el.select) el.select(); } catch (e) { }

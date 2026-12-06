@@ -1,5 +1,29 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **CANALES - FASE 4 (puente a residentes y proveedores: WhatsApp + enlace) (2026-12-06): 1 MIGRACION NUEVA, ADITIVA. API, Web y JOB nuevo.**
+> - Migracion `20261206194050_AddCanalPuente` (owner `propia`, `dotnet ef database update`): en `canal_miembros` las columnas
+>   `entidad_tipo`, `telefono`, `ultimo_entrante_at` (+ indice por telefono); en `canal_mensajes` `autor_miembro_id`,
+>   `visible_externos`, `external_id` (unico por copropiedad), `estado_envio`, `envio_error`, `envio_intentos`. Sin datos.
+> - ENTRADA: `ChatIngestService` (Evolution, Meta y YCloud) consulta primero el puente: si el telefono es de un residente o
+>   proveedor de un canal abierto, el mensaje va AL CANAL (no a Conversaciones ni al agente IA). Si el puente falla, sigue
+>   el camino de siempre.
+> - SALIDA: lo que escribe el equipo y los cambios de ESTADO del registro salen por la primera linea de WhatsApp conectada
+>   de la copropiedad: texto libre en Evolution o dentro de 24 h del ultimo mensaje del externo; fuera de la ventana, con la
+>   plantilla **`propia_canal_mensaje`** (3 variables: canal, autor, texto). **Pendiente de crear y aprobar en Meta por cada
+>   linea Cloud/YCloud**; sin ella el mensaje queda "No llego por WhatsApp" con el motivo. JOB nuevo `CanalesPuenteSalida`
+>   (cada 2 min, solo donde `Jobs:Enabled`) envia los cambios de estado y reintenta (3 intentos).
+> - Enlace personal: `/publico/canal/{tenantId}/{token}` (token DataProtection, 30 dias, sin tabla). API anonima
+>   `GET/POST api/publico/canales/{tenantId}/{token}[/mensajes]` (20 mensajes / 10 min por enlace).
+> - API nueva (sesion): `GET /api/canales/{id}/externos`, `POST /api/canales/{id}/externos` y
+>   `POST /api/canales/{id}/miembros/{miembroId}/enlace` y `DELETE /api/canales/{id}/miembros/{miembroId}` (quitar a un
+>   externo: corta su WhatsApp y su enlace) (CANALES Editar). Web: pestana Externo del modal Invitar, modal del
+>   enlace, modal del externo (enlace nuevo / quitar), estado de envio bajo cada mensaje. `canales.css?v=12`, `propia-ui.js?v=57` (`propiaUI.copiarTexto`).
+> - Regla de privacidad (servidor): un externo solo entra a un canal de Caso o Inteligente ligado a SU registro (radicador del
+>   PQRSD; proveedor del contrato, de las intervenciones/facturas/programaciones del equipo) y solo ve el hilo de su registro.
+> - Verificar en prod: (1) crear la plantilla `propia_canal_mensaje` en la linea; (2) invitar por WhatsApp al radicador de un
+>   PQRSD con telefono y escribirle: llega; su respuesta entra al canal (no a Conversaciones); (3) invitar por enlace y abrirlo
+>   en un celular sin sesion.
+
 > **CANALES - FASE 3 (canal Inteligente + resumen diario) (2026-12-06): 1 MIGRACION NUEVA, ADITIVA. API, Web y JOB nuevo.**
 > - Migracion `20261206153444_AddCanalHilos` (owner `propia`, `dotnet ef database update`): columna `canales.ultimo_resumen_at`
 >   y tabla `canal_lecturas_hilo` (lectura por hilo de cada miembro; TenantEntity con RLS ENABLE + FORCE + policy

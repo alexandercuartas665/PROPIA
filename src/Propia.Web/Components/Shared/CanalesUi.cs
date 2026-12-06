@@ -77,3 +77,6 @@ public static class CanalesUi
         return (m.AutorClase is null or ClaseMiembroCanal.Interno ? "" : m.AutorNombre + ": ") + m.Texto;
     }
 }
+
+/// <summary>Resultado del modal Invitar: equipo interno (varios) o un externo (Fase 4).</summary>
+public sealed record CanalInvitarResultado(Propia.Application.Canales.InvitarCanalRequest? Internos, Propia.Application.Canales.InvitarExternoRequest? Externo);

@@ -102,19 +102,39 @@ else
                             <div class="cnx-head-sub">@c.Miembros.Count @(c.Miembros.Count == 1 ? "miembro" : "miembros")@(c.Puente == PuenteCanal.Ninguno ? "" : " · puente " + (c.Puente == PuenteCanal.WhatsApp ? "WhatsApp" : "enlace"))</div>
                         </div>
                         <div class="cnx-members">
-                            @foreach (var m in c.Miembros.Take(4))
+                            @foreach (var m in c.Miembros.OrderBy(x => x.Clase == ClaseMiembroCanal.Interno ? 1 : 0).Take(4))
                             {
-                                <span class="cnx-mem-av" style="@CanalesUi.AvatarStyle(m.Nombre, m.Clase)" title="@(m.Nombre + (string.IsNullOrEmpty(m.Rol) ? "" : " · " + m.Rol))">
-                                    @CanalesUi.Iniciales(m.Nombre)
-                                    @if (m.Via == ViaCanal.WhatsApp)
-                                    {
-                                        <span class="cnx-mem-wa">@((MarkupString)CanalesUi.SvgWhatsApp())</span>
-                                    }
-                                    else if (m.Clase == ClaseMiembroCanal.Residente)
-                                    {
-                                        <span class="cnx-mem-res">R</span>
-                                    }
-                                </span>
+                                var miembro = m;
+                                var titulo = m.Nombre + (string.IsNullOrEmpty(m.Rol) ? "" : " · " + m.Rol);
+                                if (m.Clase != ClaseMiembroCanal.Interno)
+                                {
+                                    @* Externo (Fase 4): clic = como entra, enlace nuevo o quitarlo del canal. *@
+                                    <button type="button" class="cnx-mem-av" style="@CanalesUi.AvatarStyle(m.Nombre, m.Clase)" title="@(titulo + " · clic para ver opciones")" @onclick="() => ExternoMiembroAsync(miembro)">
+                                        @CanalesUi.Iniciales(m.Nombre)
+                                        @if (m.Via == ViaCanal.WhatsApp)
+                                        {
+                                            <span class="cnx-mem-wa">@((MarkupString)CanalesUi.SvgWhatsApp())</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="cnx-mem-res"><i class="fi fi-rr-link"></i></span>
+                                        }
+                                    </button>
+                                }
+                                else
+                                {
+                                    <span class="cnx-mem-av" style="@CanalesUi.AvatarStyle(m.Nombre, m.Clase)" title="@titulo">
+                                        @CanalesUi.Iniciales(m.Nombre)
+                                        @if (m.Via == ViaCanal.WhatsApp)
+                                        {
+                                            <span class="cnx-mem-wa">@((MarkupString)CanalesUi.SvgWhatsApp())</span>
+                                        }
+                                        else if (m.Clase == ClaseMiembroCanal.Residente)
+                                        {
+                                            <span class="cnx-mem-res">R</span>
+                                        }
+                                    </span>
+                                }
                             }
                             @if (c.Miembros.Count > 4)
                             {
@@ -242,6 +262,18 @@ else
                                         }
                                         <div class="cnx-msg-tx">@m.Texto</div>
                                         <div class="cnx-msg-hora">@CanalesUi.Hora(m.CreatedAt)</div>
+                                        @if (m.EstadoEnvio == "enviado")
+                                        {
+                                            <div class="cnx-envio">@((MarkupString)CanalesUi.SvgWhatsApp(clase: "cnx-wa")) Enviado por WhatsApp</div>
+                                        }
+                                        else if (m.EstadoEnvio == "pendiente")
+                                        {
+                                            <div class="cnx-envio">@((MarkupString)CanalesUi.SvgWhatsApp(clase: "cnx-wa")) Enviando por WhatsApp...</div>
+                                        }
+                                        else if (m.EstadoEnvio == "fallido")
+                                        {
+                                            <div class="cnx-envio fallido" title="@m.EnvioError"><i class="fi fi-rr-exclamation"></i> No llegó por WhatsApp: @m.EnvioError</div>
+                                        }
                                     </div>
                                 </div>
                             }
@@ -550,15 +582,17 @@ else
         if (cands is null) return;
         var ya = _detalle.Miembros.Where(m => m.PersonaId is not null).Select(m => m.PersonaId!.Value).ToHashSet();
         var fuente = _detalle.Fuentes.FirstOrDefault();
-        var req = await Modals.OpenAsync<CanalInvitarModal, InvitarCanalRequest>(
+        var id = _detalle.Id;
+        var res = await Modals.OpenAsync<CanalInvitarModal, CanalInvitarResultado>(
             new ModalParameters()
                 .Set(nameof(CanalInvitarModal.CanalNombre), _detalle.Nombre)
                 .Set(nameof(CanalInvitarModal.Tipo), _detalle.Tipo)
                 .Set(nameof(CanalInvitarModal.FuenteEtiqueta), fuente?.Etiqueta ?? fuente?.Modulo)
-                .Set(nameof(CanalInvitarModal.Candidatos), cands.Where(c => !ya.Contains(c.PersonaId)).ToList()),
-            new ModalOptions { Width = "470px" });
-        if (req is null) return;
-        var id = _detalle.Id;
+                .Set(nameof(CanalInvitarModal.Candidatos), cands.Where(c => !ya.Contains(c.PersonaId)).ToList())
+                .Set(nameof(CanalInvitarModal.CargarExternos), (Func<Task<IReadOnlyList<CanalCandidatoExternoDto>>>)(() => ExternosAsync(id))),
+            new ModalOptions { Width = "520px" });
+        if (res?.Externo is { } ext) { await InvitarExternoAsync(id, ext); return; }
+        if (res?.Internos is not { } req) return;
         var resp = await SendAsync(h => h.PostAsJsonAsync($"/api/canales/{id}/miembros", req));
         if (resp is { IsSuccessStatusCode: true })
         {
@@ -568,6 +602,71 @@ else
         }
         else if (resp is not null) Toast(await MensajeErrorAsync(resp, "No se pudo invitar."));
         StateHasChanged();
+    }
+
+    // ----------------------------- externos (Fase 4) -----------------------------
+
+    private async Task<IReadOnlyList<CanalCandidatoExternoDto>> ExternosAsync(Guid canalId)
+    {
+        var resp = await SendAsync(h => h.GetAsync($"/api/canales/{canalId}/externos"));
+        if (resp is { IsSuccessStatusCode: true })
+            return await resp.Content.ReadFromJsonAsync<List<CanalCandidatoExternoDto>>() ?? new();
+        return Array.Empty<CanalCandidatoExternoDto>();
+    }
+
+    private async Task InvitarExternoAsync(Guid canalId, InvitarExternoRequest req)
+    {
+        var resp = await SendAsync(h => h.PostAsJsonAsync($"/api/canales/{canalId}/externos", req));
+        if (resp is not { IsSuccessStatusCode: true })
+        {
+            if (resp is not null) Toast(await MensajeErrorAsync(resp, "No se pudo invitar."));
+            return;
+        }
+        var inv = await resp.Content.ReadFromJsonAsync<CanalInvitacionExternaDto>();
+        await SeleccionarAsync(canalId);
+        await CargarListaAsync();
+        if (inv?.Enlace is { } enlace) await MostrarEnlaceAsync(inv.Miembro.Nombre, enlace);
+        else Toast($"{inv?.Miembro.Nombre} entra al canal por WhatsApp.");
+        StateHasChanged();
+    }
+
+    /// <summary>Opciones de un residente o proveedor (clic en su avatar): enlace nuevo o sacarlo del canal.</summary>
+    private async Task ExternoMiembroAsync(CanalMiembroDto m)
+    {
+        if (_detalle is null) return;
+        var id = _detalle.Id;
+        var accion = await Modals.OpenAsync<CanalExternoModal, string>(
+            new ModalParameters().Set(nameof(CanalExternoModal.Miembro), m), new ModalOptions { Width = "460px" });
+        if (accion == "enlace") { await EnlaceMiembroAsync(m); return; }
+        if (accion != "quitar") return;
+        var resp = await SendAsync(h => h.DeleteAsync($"/api/canales/{id}/miembros/{m.Id}"));
+        if (resp is { IsSuccessStatusCode: true })
+        {
+            await SeleccionarAsync(id);
+            await CargarListaAsync();
+            Toast($"{m.Nombre} salió del canal.");
+        }
+        else if (resp is not null) Toast(await MensajeErrorAsync(resp, "No se pudo quitar del canal."));
+        StateHasChanged();
+    }
+
+    /// <summary>Enlace personal nuevo (30 dias) de un externo que entra por enlace.</summary>
+    private async Task EnlaceMiembroAsync(CanalMiembroDto m)
+    {
+        if (_detalle is null) return;
+        var id = _detalle.Id;
+        var resp = await SendAsync(h => h.PostAsync($"/api/canales/{id}/miembros/{m.Id}/enlace", null));
+        if (resp is not { IsSuccessStatusCode: true }) { Toast(resp is null ? "No se pudo generar el enlace." : await MensajeErrorAsync(resp, "No se pudo generar el enlace.")); return; }
+        using var doc = System.Text.Json.JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        if (doc.RootElement.TryGetProperty("enlace", out var e) && e.GetString() is { } enlace) await MostrarEnlaceAsync(m.Nombre, enlace);
+    }
+
+    private async Task MostrarEnlaceAsync(string nombre, string enlace)
+    {
+        var url = Nav.BaseUri.TrimEnd('/') + enlace;
+        await Modals.OpenAsync<CanalEnlaceModal, bool>(
+            new ModalParameters().Set(nameof(CanalEnlaceModal.Url), url).Set(nameof(CanalEnlaceModal.Nombre), nombre),
+            new ModalOptions { Width = "480px" });
     }
 
     private async Task<List<CanalCandidatoDto>?> CandidatosAsync()

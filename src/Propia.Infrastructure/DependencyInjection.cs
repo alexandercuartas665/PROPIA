@@ -292,6 +292,9 @@ public static class DependencyInjection
         services.AddScoped<Application.Canales.ICanalesService, Canales.CanalesService>();
         services.AddScoped<Application.Canales.ICanalAccionesService, Canales.CanalAccionesService>();
         services.AddScoped<Application.Canales.ICanalesResumenService, Canales.CanalesService>();
+        services.AddScoped<Application.Canales.ICanalPuenteService, Canales.CanalPuenteService>();
+        services.AddScoped<Application.Canales.ICanalEnlaceService, Canales.CanalEnlaceService>();
+        services.AddScoped<Application.Canales.ICanalPublicoService, Canales.CanalPublicoService>();
 
         // Modulo 2.14 Comunicaciones
         services.AddScoped<Application.Comunicaciones.IComunicacionesService, Comunicaciones.ComunicacionesService>();
@@ -361,6 +364,7 @@ public static class DependencyInjection
         services.AddScoped<Jobs.IBackgroundJob, Jobs.PlantillasWhatsAppSyncJob>();  // plantillas WA: caen solas cada 30 min
         services.AddScoped<Jobs.IBackgroundJob, Jobs.CorreoEntranteJob>();  // lector de buzon: cada 10 min
         services.AddScoped<Jobs.IBackgroundJob, Jobs.CanalesResumenDiarioJob>();  // Canales: resumen diario sin IA (7:00)
+        services.AddScoped<Jobs.IBackgroundJob, Jobs.CanalesPuenteSalidaJob>();  // Canales: salida por WhatsApp (2 min)
 
         // Storage de blobs (logos, fachadas, portadas, futuros adjuntos).
         // Provider seleccionado por config: "R2" en produccion, cualquier otro valor (o ausente)

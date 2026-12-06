@@ -16,7 +16,7 @@ namespace Propia.Infrastructure.Persistence;
 public partial class PropiaDbContext
 {
     /// <summary>Hito pendiente. Modulo = modulo del registro (para los canales Inteligentes); null = solo canales de Caso.</summary>
-    private sealed record HitoPendiente(Guid RegistroId, Func<Task<string?>> Texto, string Icono, string? Modulo = null);
+    private sealed record HitoPendiente(Guid RegistroId, Func<Task<string?>> Texto, string Icono, string? Modulo = null, bool Estado = false);
 
     private async Task PublicarHitosCanalAsync(DateTimeOffset now, CancellationToken ct)
     {
@@ -44,13 +44,13 @@ public partial class PropiaDbContext
             if (e.State != EntityState.Modified || e.Entity is not PqrsdExpediente x) continue;
             if (Cambio(e, nameof(PqrsdExpediente.Estado), out var a, out var b))
                 pend.Add(new(x.Id, () => Task.FromResult<string?>(
-                    $"Estado del PQRSD: {EtqPqrsd((EstadoPqrsd)a!)} \u2192 {EtqPqrsd((EstadoPqrsd)b!)}"), "fi-rr-refresh", "pqrsd"));
+                    $"Estado del PQRSD: {EtqPqrsd((EstadoPqrsd)a!)} \u2192 {EtqPqrsd((EstadoPqrsd)b!)}"), "fi-rr-refresh", "pqrsd", Estado: true));
             else if (Cambio(e, nameof(PqrsdExpediente.EstadoId), out _, out var col) && col is Guid colId)
                 pend.Add(new(x.Id, async () =>
                 {
                     var n = await PqrsdEstados.AsNoTracking().Where(s => s.Id == colId).Select(s => s.Nombre).FirstOrDefaultAsync(ct);
                     return n is null ? null : $"PQRSD movido a la columna \u00ab{n}\u00bb";
-                }, "fi-rr-refresh", "pqrsd"));
+                }, "fi-rr-refresh", "pqrsd", Estado: true));
             if (Cambio(e, nameof(PqrsdExpediente.AsignadoPersonaId), out _, out var asig))
                 pend.Add(new(x.Id, () => TextoAsignacion("Responsable del PQRSD: ", "El PQRSD qued\u00f3 sin responsable", asig as Guid?, ct), "fi-rr-user-add", "pqrsd"));
             if (Cambio(e, nameof(PqrsdExpediente.Archivado), out _, out var arch) && arch is true)
@@ -81,7 +81,7 @@ public partial class PropiaDbContext
                     var na = nombres.FirstOrDefault(s => s.Id == ea)?.Nombre;
                     var nb = nombres.FirstOrDefault(s => s.Id == eb)?.Nombre;
                     return nb is null ? null : na is null ? $"Estado de la tarea: {nb}" : $"Estado de la tarea: {na} \u2192 {nb}";
-                }, "fi-rr-refresh", "tarea"));
+                }, "fi-rr-refresh", "tarea", Estado: true));
             if (Cambio(e, nameof(Tarea.AsignadoPersonaId), out _, out var asig))
                 pend.Add(new(t.Id, () => TextoAsignacion("Tarea asignada a ", "La tarea qued\u00f3 sin responsable", asig as Guid?, ct), "fi-rr-user-add", "tarea"));
         }
@@ -90,7 +90,7 @@ public partial class PropiaDbContext
         {
             if (e.Entity is EquipoActivo eq && e.State == EntityState.Modified && Cambio(e, nameof(EquipoActivo.Estado), out var a, out var b))
                 pend.Add(new(eq.Id, () => Task.FromResult<string?>(
-                    $"Estado del equipo: {EtqEquipo((EstadoEquipoActivo)a!)} \u2192 {EtqEquipo((EstadoEquipoActivo)b!)}"), "fi-rr-screwdriver", "equipo"));
+                    $"Estado del equipo: {EtqEquipo((EstadoEquipoActivo)a!)} \u2192 {EtqEquipo((EstadoEquipoActivo)b!)}"), "fi-rr-screwdriver", "equipo", Estado: true));
         }
 
         foreach (var e in entries)
@@ -118,13 +118,13 @@ public partial class PropiaDbContext
             if (e.State != EntityState.Modified || e.Entity is not ContratoServicio c) continue;
             if (Cambio(e, nameof(ContratoServicio.Estado), out var a, out var b))
                 pend.Add(new(c.Id, () => Task.FromResult<string?>(
-                    $"Estado del contrato: {EtqContrato((EstadoContrato)a!)} \u2192 {EtqContrato((EstadoContrato)b!)}"), "fi-rr-refresh", "contrato"));
+                    $"Estado del contrato: {EtqContrato((EstadoContrato)a!)} \u2192 {EtqContrato((EstadoContrato)b!)}"), "fi-rr-refresh", "contrato", Estado: true));
             if (Cambio(e, nameof(ContratoServicio.EtapaId), out _, out var et) && et is Guid etId)
                 pend.Add(new(c.Id, async () =>
                 {
                     var n = await ContratoEtapas.AsNoTracking().Where(s => s.Id == etId).Select(s => s.Nombre).FirstOrDefaultAsync(ct);
                     return n is null ? null : $"Contrato movido a la etapa \u00ab{n}\u00bb";
-                }, "fi-rr-refresh", "contrato"));
+                }, "fi-rr-refresh", "contrato", Estado: true));
         }
 
         if (pend.Count == 0) return;
@@ -158,7 +158,7 @@ public partial class PropiaDbContext
             if (string.IsNullOrWhiteSpace(texto)) continue;
             foreach (var (c, hilo) in destino)
             {
-                CanalMensajes.Add(new CanalMensaje
+                var msg = new CanalMensaje
                 {
                     TenantId = c.TenantId,
                     CanalId = c.Id,
@@ -167,7 +167,12 @@ public partial class PropiaDbContext
                     Texto = Recortar(texto, 3900),
                     Icono = p.Icono,
                     Via = ViaCanal.App,
-                });
+                    // Fase 4 (decision de Alex): los cambios de ESTADO del registro tambien les llegan a los externos.
+                    VisibleExternos = p.Estado,
+                };
+                if (p.Estado && await Propia.Infrastructure.Canales.CanalesService.HayExternosWhatsAppAsync(this, c, hilo, ct))
+                    msg.EstadoEnvio = "pendiente";
+                CanalMensajes.Add(msg);
                 c.UltimoMensajeAt = now;
             }
         }

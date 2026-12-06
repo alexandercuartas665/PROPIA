@@ -73,6 +73,30 @@ public class CanalesController : ControllerBase
     public Task<IActionResult> Invitar(Guid id, [FromBody] InvitarCanalRequest req, CancellationToken ct)
         => Validar(async () => await _svc.InvitarAsync(id, req, ct) is { } l ? Ok(l) : NotFound());
 
+    // ===================== Externos (Fase 4) =====================
+
+    /// <summary>Residentes y proveedores invitables (regla de privacidad: ligados a un registro de la fuente).</summary>
+    [HttpGet("{id:guid}/externos")]
+    public async Task<IActionResult> CandidatosExternos(Guid id, CancellationToken ct)
+        => await _svc.CandidatosExternosAsync(id, ct) is { } l ? Ok(l) : NotFound();
+
+    [HttpPost("{id:guid}/externos")]
+    [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Editar)]
+    public Task<IActionResult> InvitarExterno(Guid id, [FromBody] InvitarExternoRequest req, CancellationToken ct)
+        => Validar(async () => await _svc.InvitarExternoAsync(id, req, ct) is { } r ? Ok(r) : NotFound());
+
+    /// <summary>Enlace personal nuevo (30 dias) de un miembro externo.</summary>
+    [HttpPost("{id:guid}/miembros/{miembroId:guid}/enlace")]
+    [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Editar)]
+    public async Task<IActionResult> EnlaceExterno(Guid id, Guid miembroId, CancellationToken ct)
+        => await _svc.EnlaceExternoAsync(id, miembroId, ct) is { } e ? Ok(new { enlace = e }) : NotFound();
+
+    /// <summary>Saca a un residente o proveedor del canal (corta su WhatsApp y su enlace).</summary>
+    [HttpDelete("{id:guid}/miembros/{miembroId:guid}")]
+    [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Editar)]
+    public Task<IActionResult> QuitarExterno(Guid id, Guid miembroId, CancellationToken ct)
+        => Validar(async () => await _svc.QuitarExternoAsync(id, miembroId, ct) ? NoContent() : NotFound());
+
     // ===================== De chat a accion (Fase 2) =====================
 
     [HttpPost("{id:guid}/acciones/tarea")]

@@ -49,6 +49,20 @@ public interface ICanalesService
 
     /// <summary>Marca leido un hilo (general = todo el canal en Tema/Caso). False = no es miembro.</summary>
     Task<bool> MarcarLeidoHiloAsync(Guid canalId, string? hilo, CancellationToken ct);
+
+    // ------------------------- Fase 4: externos -------------------------
+
+    /// <summary>Externos invitables (regla de privacidad: ligados a un registro de la fuente). Null = no es miembro.</summary>
+    Task<IReadOnlyList<CanalCandidatoExternoDto>?> CandidatosExternosAsync(Guid canalId, CancellationToken ct);
+
+    /// <summary>Invita un externo acotado a su registro (WhatsApp o enlace). Null = no es miembro.</summary>
+    Task<CanalInvitacionExternaDto?> InvitarExternoAsync(Guid canalId, InvitarExternoRequest req, CancellationToken ct);
+
+    /// <summary>Enlace personal (nuevo, 30 dias) de un miembro externo. Null = no es miembro o no es externo.</summary>
+    Task<string?> EnlaceExternoAsync(Guid canalId, Guid miembroId, CancellationToken ct);
+
+    /// <summary>Saca a un externo del canal (corta su WhatsApp y su enlace). False = no es miembro o no existe.</summary>
+    Task<bool> QuitarExternoAsync(Guid canalId, Guid miembroId, CancellationToken ct);
 }
 
 /// <summary>

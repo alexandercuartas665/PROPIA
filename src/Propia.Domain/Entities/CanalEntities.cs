@@ -70,6 +70,15 @@ public class CanalMiembro : TenantEntity
 
     /// <summary>Hasta cuando leyo el miembro (los mensajes posteriores de otros cuentan como no leidos).</summary>
     public DateTimeOffset? UltimaLecturaAt { get; set; }
+
+    /// <summary>Fase 4: externo = "persona" (PersonaId) o "empresa" (TerceroId = Empresa.Id del Directorio).</summary>
+    public string? EntidadTipo { get; set; }
+
+    /// <summary>Fase 4: telefono del externo (solo digitos) para el puente de WhatsApp.</summary>
+    public string? Telefono { get; set; }
+
+    /// <summary>Fase 4: ultimo mensaje que el externo escribio por WhatsApp (ventana de 24 h para texto libre).</summary>
+    public DateTimeOffset? UltimoEntranteAt { get; set; }
 }
 
 /// <summary>Mensaje de un canal: escrito por un miembro, o hito/resumen del sistema.</summary>
@@ -96,6 +105,26 @@ public class CanalMensaje : TenantEntity
 
     /// <summary>Icono del hito (fi-rr-*).</summary>
     public string? Icono { get; set; }
+
+    /// <summary>Fase 4: miembro autor (los externos de empresa no tienen persona).</summary>
+    public Guid? AutorMiembroId { get; set; }
+
+    /// <summary>
+    /// Fase 4: lo ven los externos (WhatsApp / enlace): mensajes del equipo, cambios de ESTADO del registro y sus propios
+    /// mensajes. Los demas hitos internos (tareas, expediente...) y lo que escriben otros externos no les llega.
+    /// </summary>
+    public bool VisibleExternos { get; set; }
+
+    /// <summary>Fase 4: id del mensaje de WhatsApp que lo origino (idempotencia del puente de entrada).</summary>
+    public string? ExternalId { get; set; }
+
+    /// <summary>Fase 4: salida a los externos por WhatsApp: null (no aplica), pendiente, enviado, fallido.</summary>
+    public string? EstadoEnvio { get; set; }
+
+    /// <summary>Fase 4: motivo del fallo de la salida (sin ventana y sin plantilla, linea caida...).</summary>
+    public string? EnvioError { get; set; }
+
+    public int EnvioIntentos { get; set; }
 }
 
 /// <summary>

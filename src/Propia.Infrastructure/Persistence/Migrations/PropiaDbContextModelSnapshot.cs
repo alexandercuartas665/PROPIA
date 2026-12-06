@@ -2593,6 +2593,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("autor_clase");
 
+                    b.Property<Guid?>("AutorMiembroId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("autor_miembro_id");
+
                     b.Property<string>("AutorNombre")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
@@ -2617,6 +2621,25 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
+
+                    b.Property<string>("EnvioError")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("envio_error");
+
+                    b.Property<int>("EnvioIntentos")
+                        .HasColumnType("integer")
+                        .HasColumnName("envio_intentos");
+
+                    b.Property<string>("EstadoEnvio")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado_envio");
+
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("external_id");
 
                     b.Property<string>("Hilo")
                         .IsRequired()
@@ -2655,9 +2678,20 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("via");
 
+                    b.Property<bool>("VisibleExternos")
+                        .HasColumnType("boolean")
+                        .HasColumnName("visible_externos");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CanalId");
+
+                    b.HasIndex("TenantId", "EstadoEnvio")
+                        .HasFilter("estado_envio = 'pendiente'");
+
+                    b.HasIndex("TenantId", "ExternalId")
+                        .IsUnique()
+                        .HasFilter("external_id IS NOT NULL");
 
                     b.HasIndex("TenantId", "CanalId", "Hilo", "CreatedAt");
 
@@ -2687,6 +2721,11 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("EntidadTipo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("entidad_tipo");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -2707,6 +2746,11 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("rol");
 
+                    b.Property<string>("Telefono")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("telefono");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -2718,6 +2762,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("UltimaLecturaAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ultima_lectura_at");
+
+                    b.Property<DateTimeOffset?>("UltimoEntranteAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ultimo_entrante_at");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2738,6 +2786,9 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasFilter("persona_id IS NOT NULL");
 
                     b.HasIndex("TenantId", "PersonaId");
+
+                    b.HasIndex("TenantId", "Telefono")
+                        .HasFilter("telefono IS NOT NULL");
 
                     b.ToTable("canal_miembros", (string)null);
                 });

@@ -29,6 +29,9 @@ public partial class PropiaDbContext
             b.Property(x => x.Nombre).IsRequired().HasMaxLength(200);
             b.Property(x => x.Rol).HasMaxLength(120);
             b.Property(x => x.RegistroScope).HasMaxLength(200);
+            b.Property(x => x.EntidadTipo).HasMaxLength(20);
+            b.Property(x => x.Telefono).HasMaxLength(30);
+            b.HasIndex(x => new { x.TenantId, x.Telefono }).HasFilter("telefono IS NOT NULL");
             b.HasIndex(x => new { x.TenantId, x.PersonaId });
             b.HasIndex(x => new { x.CanalId, x.PersonaId }).IsUnique().HasFilter("persona_id IS NOT NULL");
             b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
@@ -51,6 +54,11 @@ public partial class PropiaDbContext
             b.Property(x => x.Texto).IsRequired().HasMaxLength(4000);
             b.Property(x => x.AutorNombre).HasMaxLength(200);
             b.Property(x => x.Icono).HasMaxLength(60);
+            b.Property(x => x.ExternalId).HasMaxLength(120);
+            b.Property(x => x.EstadoEnvio).HasMaxLength(20);
+            b.Property(x => x.EnvioError).HasMaxLength(300);
+            b.HasIndex(x => new { x.TenantId, x.ExternalId }).IsUnique().HasFilter("external_id IS NOT NULL");
+            b.HasIndex(x => new { x.TenantId, x.EstadoEnvio }).HasFilter("estado_envio = 'pendiente'");
             b.HasOne(x => x.Canal).WithMany().HasForeignKey(x => x.CanalId).OnDelete(DeleteBehavior.Cascade);
             b.HasIndex(x => new { x.TenantId, x.CanalId, x.Hilo, x.CreatedAt });
             b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);

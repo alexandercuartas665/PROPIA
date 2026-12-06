@@ -16,7 +16,8 @@ public record CanalMiembroDto(
     Guid? PersonaId,
     string Nombre,
     string? Rol,
-    ViaCanal Via);
+    ViaCanal Via,
+    string? RegistroScope = null);
 
 public record CanalMensajeDto(
     Guid Id,
@@ -28,7 +29,9 @@ public record CanalMensajeDto(
     ViaCanal Via,
     string Texto,
     string? Icono,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string? EstadoEnvio = null,
+    string? EnvioError = null);
 
 /// <summary>Fila de la lista (rail) de canales del usuario.</summary>
 public record CanalResumenDto(

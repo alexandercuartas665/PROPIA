@@ -22,8 +22,13 @@ public partial class CanalesService : ICanalesService
 
     private readonly PropiaDbContext _db;
     private readonly IHttpContextAccessor _http;
+    private readonly ICanalPuenteService? _puente;
+    private readonly ICanalEnlaceService? _enlace;
 
-    public CanalesService(PropiaDbContext db, IHttpContextAccessor http) { _db = db; _http = http; }
+    public CanalesService(PropiaDbContext db, IHttpContextAccessor http, ICanalPuenteService? puente = null, ICanalEnlaceService? enlace = null)
+    {
+        _db = db; _http = http; _puente = puente; _enlace = enlace;
+    }
 
     // =============================== Actor ===============================
 
@@ -249,7 +254,7 @@ public partial class CanalesService : ICanalesService
         if (req.Puente != PuenteCanal.Ninguno && req.Tipo == TipoCanal.Tema)
             throw new InvalidOperationException("El puente a externos requiere un canal de Caso o Inteligente (regla de privacidad).");
         if (req.Puente != PuenteCanal.Ninguno)
-            throw new InvalidOperationException("El puente de WhatsApp para residentes y proveedores llega en la Fase 4 del m\u00f3dulo.");
+            throw new InvalidOperationException("El puente se activa al invitar a un residente o proveedor por WhatsApp (Invitar > Externo).");
 
         // Caso: el registro ancla se valida en el servidor (existe en esta copropiedad) y de el sale la fuente.
         CanalRegistroDto? ancla = null;
@@ -357,15 +362,28 @@ public partial class CanalesService : ICanalesService
             AutorUsuarioId = a.UsuarioId,
             AutorNombre = yo.Nombre,
             AutorClase = yo.Clase,
+            AutorMiembroId = yo.Id,
             Via = ViaCanal.App,
             Texto = texto,
+            VisibleExternos = true,
         };
+        // Fase 4: lo que escribe el equipo sale por WhatsApp a los externos del hilo.
+        if (yo.Clase == ClaseMiembroCanal.Interno && await HayExternosWhatsAppAsync(_db, canal, hilo, ct))
+            m.EstadoEnvio = "pendiente";
         _db.CanalMensajes.Add(m);
         await _db.SaveChangesAsync(ct);
         // Fechas alineadas con la del mensaje (la pone SaveChanges): orden del rail y "leido hasta aqui".
         canal.UltimoMensajeAt = m.CreatedAt;
         await MarcarLecturaAsync(yo, hilo, m.CreatedAt, ct);
         await _db.SaveChangesAsync(ct);
+        if (m.EstadoEnvio == "pendiente" && _puente is not null)
+        {
+            // La salida no rompe el envio: si falla queda pendiente/fallido y el job la reintenta.
+            try { await _puente.EnviarPendientesAsync(canalId, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException) { }
+            var est = await _db.CanalMensajes.AsNoTracking().Where(x => x.Id == m.Id).Select(x => new { x.EstadoEnvio, x.EnvioError }).FirstAsync(ct);
+            m.EstadoEnvio = est.EstadoEnvio; m.EnvioError = est.EnvioError;
+        }
         return Map(m);
     }
 
@@ -392,7 +410,7 @@ public partial class CanalesService : ICanalesService
             // Regla de privacidad FIJA: un externo solo entra a canales cuyas fuentes son sus propios registros.
             if (canal.Tipo == TipoCanal.Tema)
                 throw new InvalidOperationException("Regla de privacidad: no puedes invitar externos a un canal de tipo Tema, porque no est\u00e1 acotado a registros suyos. Crea un canal de Caso o Inteligente con una fuente de sus propios registros.");
-            throw new InvalidOperationException("Invitar residentes y proveedores llega con el puente de WhatsApp (Fase 4 del m\u00f3dulo).");
+            throw new InvalidOperationException("Para invitar residentes o proveedores usa la pesta\u00f1a Externo: quedan acotados a su propio registro.");
         }
 
         var candidatos = (await CandidatosAsync(ct)).ToDictionary(x => x.PersonaId);
@@ -438,9 +456,10 @@ public partial class CanalesService : ICanalesService
     };
 
     private static CanalMensajeDto Map(CanalMensaje m) => new(
-        m.Id, m.Hilo, m.Tipo, m.AutorPersonaId, m.AutorNombre, m.AutorClase, m.Via, m.Texto, m.Icono, m.CreatedAt);
+        m.Id, m.Hilo, m.Tipo, m.AutorPersonaId, m.AutorNombre, m.AutorClase, m.Via, m.Texto, m.Icono, m.CreatedAt,
+        m.EstadoEnvio, m.EnvioError);
 
-    private static CanalMiembroDto MapMiembro(CanalMiembro m) => new(m.Id, m.Clase, m.PersonaId, m.Nombre, m.Rol, m.Via);
+    private static CanalMiembroDto MapMiembro(CanalMiembro m) => new(m.Id, m.Clase, m.PersonaId, m.Nombre, m.Rol, m.Via, m.RegistroScope);
 
     private static CanalDetalleDto MapDetalle(Canal c, IEnumerable<CanalMensaje> mensajes)
     {
