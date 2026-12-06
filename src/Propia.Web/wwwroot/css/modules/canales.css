@@ -373,10 +373,10 @@
 .cnx-field textarea { resize: vertical; min-height: 70px; }
 .cnx-row-2 { grid-template-columns: 1fr 1fr; }
 .cnx-row-2 .cnx-field { margin-bottom: 14px; }
-.cnx-reg-list { margin-top: 8px; border: 1px solid var(--propia-border-card); border-radius: var(--propia-radius-input); padding: 4px; min-height: 44px; }
-.cnx-reg-list > .cnx-tipo-d { padding: 8px; margin: 0; }
-.cnx-reg-opt:hover { background: var(--propia-brand-soft); }
-.cnx-reg-ico {
+.cnx-anc-list { margin-top: 8px; border: 1px solid var(--propia-border-card); border-radius: var(--propia-radius-input); padding: 4px; min-height: 44px; }
+.cnx-anc-list > .cnx-tipo-d { padding: 8px; margin: 0; }
+.cnx-anc-opt:hover { background: var(--propia-brand-soft); }
+.cnx-anc-ico {
     width: 30px; height: 30px; flex: 0 0 30px; border-radius: var(--propia-radius-input-sm);
     display: grid; place-items: center; background: var(--propia-brand-soft); color: var(--propia-brand); font-size: 14px;
 }
@@ -408,3 +408,20 @@ a.cnx-src:hover { border-color: var(--propia-brand); }
 }
 .cnx-abrir-btn:hover { background: var(--propia-brand); color: var(--propia-text-inverse); }
 .cnx-abrir-btn i { font-size: 13px; line-height: 1; }
+
+/* ===== Fase 3 (2026-12-06): constructor de filtros del canal Inteligente ===== */
+.cnx-regla { margin-top: 8px; grid-template-columns: 1.1fr .8fr 1.4fr; }
+.cnx-regla-val { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.cnx-regla-val select { flex: 1; min-width: 0; }
+.cnx-regla-add { margin-top: 8px; cursor: pointer; }
+@media (max-width: 560px) { .cnx-regla { grid-template-columns: 1fr 1fr; } .cnx-regla-val { grid-column: span 2; } }
+.cnx-reg-vacio { padding: 18px; text-align: center; color: var(--propia-text-muted); font-size: var(--propia-font-size-xs); }
+.cnx-ctxbar .cnx-ctx-link { color: var(--propia-info-strong); line-height: 1; }
+.cnx-ctxbar .cnx-ctx-link:hover { color: var(--propia-brand); }
+/* La maqueta deja el texto suelto en el flex: en anchos chicos "Hilo de" y el codigo se parten en columnas. */
+.cnx-ctxbar .cnx-ctx-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+    /* Inteligente en celular: lista arriba y la conversacion con su propio alto (si no, el hilo queda en ~70 px). */
+    .cnx-main--split { height: auto; }
+    .cnx-main--split .cnx-conv { flex: none; height: 70vh; min-height: 380px; }
+}

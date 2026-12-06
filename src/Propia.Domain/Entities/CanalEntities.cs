@@ -34,6 +34,9 @@ public class Canal : TenantEntity
     /// <summary>Id del registro ancla del canal de Caso (varios canales pueden anclar al mismo registro).</summary>
     public Guid? AnclaRegistroId { get; set; }
 
+    /// <summary>Fase 3: ultimo RESUMEN diario publicado por el job (solo se publica si hubo actividad desde entonces).</summary>
+    public DateTimeOffset? UltimoResumenAt { get; set; }
+
     /// <summary>Fecha del ultimo mensaje (ordena la lista y permite no-leidos sin recorrer mensajes).</summary>
     public DateTimeOffset? UltimoMensajeAt { get; set; }
 
@@ -93,4 +96,17 @@ public class CanalMensaje : TenantEntity
 
     /// <summary>Icono del hito (fi-rr-*).</summary>
     public string? Icono { get; set; }
+}
+
+/// <summary>
+/// Fase 3: hasta cuando leyo un miembro un HILO de un canal Inteligente (hilo = id del registro). El hilo "general"
+/// se sigue leyendo con CanalMiembro.UltimaLecturaAt. Da el punto de no leido de cada registro de la lista.
+/// </summary>
+public class CanalLecturaHilo : TenantEntity
+{
+    public Guid CanalId { get; set; }
+    public Guid MiembroId { get; set; }
+    public CanalMiembro? Miembro { get; set; }
+    public string Hilo { get; set; } = string.Empty;
+    public DateTimeOffset UltimaLecturaAt { get; set; }
 }

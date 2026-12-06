@@ -79,7 +79,7 @@ else
         </div>
 
         @* ------------------------------------------------ conversacion *@
-        <div class="cnx-main">
+        <div class="cnx-main @(_detalle?.Tipo == TipoCanal.Consulta ? "cnx-main--split" : "")">
             @if (_detalle is null)
             {
                 @if (_cargandoCanal)
@@ -145,7 +145,57 @@ else
                 </div>
 
                 <div class="cnx-work">
+                    @if (c.Tipo == TipoCanal.Consulta)
+                    {
+                        @* Canal Inteligente (Fase 3): lista de registros de la consulta + hilo por registro (split de la maqueta). *@
+                        <div class="cnx-regs">
+                            <div class="cnx-regs-filtros">
+                                @foreach (var (k, l) in FiltrosEstado)
+                                {
+                                    var key = k;
+                                    <button type="button" class="cnx-chip @(_fEstado == key ? "on" : "")" @onclick="() => _fEstado = key">@l</button>
+                                }
+                            </div>
+                            <div class="cnx-reg-all @(_hilo == General ? "on" : "")" @onclick="() => AbrirHiloAsync(General)"><i class="fi fi-rr-comments"></i> Conversación general</div>
+                            <div class="cnx-reg-list">
+                                @{
+                                    var regsVista = _regs.Where(r => _fEstado == "todos" || r.Grupo == _fEstado).ToList();
+                                }
+                                @if (regsVista.Count == 0)
+                                {
+                                    <div class="cnx-reg-vacio">Sin registros en este filtro.</div>
+                                }
+                                @foreach (var r in regsVista)
+                                {
+                                    var rid = r.Id.ToString();
+                                    <div class="cnx-reg @(_hilo == rid ? "on" : "")" @onclick="() => AbrirHiloAsync(rid)">
+                                        <div class="cnx-reg-top">
+                                            <span class="cnx-reg-ref">@(r.Codigo)@if (r.NoLeidos > 0 && _hilo != rid) { <span class="cnx-reg-unread" title="@($"{r.NoLeidos} sin leer")"></span> }</span>
+                                            <span class="cnx-reg-est cnx-est--@r.Grupo">@r.EstadoLbl</span>
+                                        </div>
+                                        <div class="cnx-reg-tit">@r.Titulo</div>
+                                        @if (!string.IsNullOrEmpty(r.Sub))
+                                        {
+                                            <div class="cnx-reg-sub">@r.Sub</div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
                     <div class="cnx-conv">
+                        @if (RegistroHilo is { } rh)
+                        {
+                            <div class="cnx-ctxbar">
+                                <i class="fi fi-rr-comment-dots"></i>
+                                <span class="cnx-ctx-txt" title="@($"{rh.Codigo} · {rh.Titulo}")">Hilo de <b>@rh.Codigo</b> · @rh.Titulo</span>
+                                @if (CanalModuloAncla.Ruta(c.Modulo, rh.Id) is { } rutaReg)
+                                {
+                                    <a class="cnx-ctx-link" href="@rutaReg" title="Abrir el registro en su módulo"><i class="fi fi-rr-arrow-up-right-from-square"></i></a>
+                                }
+                                <span class="cnx-ctx-x" title="Volver a la conversación general" @onclick="() => AbrirHiloAsync(General)"><i class="fi fi-rr-cross-small"></i></span>
+                            </div>
+                        }
                         <div class="cnx-body" id="cnx-body">
                             @{
                                 var diaPrev = "";
@@ -204,21 +254,21 @@ else
                                 {
                                     <div class="cnx-plus-menu" @onclick:stopPropagation="true">
                                         <button type="button" @onclick="CrearTareaAsync"><i class="fi fi-rr-list-check"></i> Crear tarea desde el canal</button>
-                                        <button type="button" disabled="@(c.Ancla?.Modulo != CanalModuloAncla.Equipo)" @onclick="ProgramarMantenimientoAsync"
-                                                title="@(c.Ancla?.Modulo == CanalModuloAncla.Equipo ? "" : "Disponible en los canales de caso de un equipo")">
+                                        <button type="button" disabled="@(ModuloEfectivo != CanalModuloAncla.Equipo)" @onclick="ProgramarMantenimientoAsync"
+                                                title="@(ModuloEfectivo == CanalModuloAncla.Equipo ? "" : "Disponible para un equipo")">
                                             <i class="fi fi-rr-calendar-clock"></i>
-                                            <span>Programar mantenimiento @if (c.Ancla?.Modulo != CanalModuloAncla.Equipo) { <span class="cnx-plus-nota">Solo en canales de un equipo</span> }</span>
+                                            <span>Programar mantenimiento @if (ModuloEfectivo != CanalModuloAncla.Equipo) { <span class="cnx-plus-nota">@(c.Tipo == TipoCanal.Consulta && c.Modulo == CanalModuloAncla.Equipo ? "Abre el hilo de un equipo" : "Solo en canales de un equipo")</span> }</span>
                                         </button>
-                                        <button type="button" disabled="@(c.Ancla is null)" @onclick="GuardarEnExpedienteAsync"
-                                                title="@(c.Ancla is null ? "Disponible en los canales de caso (anclados a un registro)" : "")">
+                                        <button type="button" disabled="@(ModuloEfectivo is null)" @onclick="GuardarEnExpedienteAsync"
+                                                title="@(ModuloEfectivo is null ? "Disponible para un registro" : "")">
                                             <i class="fi fi-rr-folder-open"></i>
-                                            <span>Guardar en el expediente @if (c.Ancla is null) { <span class="cnx-plus-nota">Solo en canales de caso</span> }</span>
+                                            <span>Guardar en el expediente @if (ModuloEfectivo is null) { <span class="cnx-plus-nota">@(c.Tipo == TipoCanal.Consulta ? "Abre el hilo de un registro" : "Solo en canales de caso")</span> }</span>
                                         </button>
                                         <button type="button" @onclick="ResumenIaAsync"><i class="fi fi-rr-bolt"></i> Pedir resumen a la IA</button>
                                     </div>
                                 }
                             </button>
-                            <textarea id="cnx-input" class="cnx-input" rows="1" maxlength="4000" placeholder="Mensaje al canal..."
+                            <textarea id="cnx-input" class="cnx-input" rows="1" maxlength="4000" placeholder="@(RegistroHilo is { } rph ? $"Mensaje en {rph.Codigo}..." : "Mensaje al canal...")"
                                       @bind="_texto" @bind:event="oninput"></textarea>
                             <button type="button" id="cnx-send" class="cnx-send" title="Enviar" disabled="@_enviando" @onclick="EnviarAsync"><i class="fi fi-rr-paper-plane"></i></button>
                         </div>
@@ -256,6 +306,22 @@ else
     private string _texto = "";
     private bool _enviando;
     private bool _plusOpen;
+
+    // Canal Inteligente (Fase 3): hilo abierto ("general" o id del registro), registros de la consulta y chip de estado.
+    private const string General = "general";
+    private static readonly (string Clave, string Etiqueta)[] FiltrosEstado =
+        { ("todos", "Todos"), ("abierto", "Abiertos"), ("curso", "En curso"), ("ok", "Cerrados") };
+    private string _hilo = General;
+    private string _fEstado = "todos";
+    private List<CanalRegistroHiloDto> _regs = new();
+
+    private CanalRegistroHiloDto? RegistroHilo => _detalle?.Tipo == TipoCanal.Consulta && _hilo != General
+        ? _regs.FirstOrDefault(r => r.Id.ToString() == _hilo) : null;
+
+    /// <summary>Modulo del registro sobre el que actua el menu +: el ancla del Caso o el registro del hilo abierto.</summary>
+    private string? ModuloEfectivo => _detalle?.Ancla?.Modulo ?? (RegistroHilo is not null ? _detalle?.Modulo : null);
+
+    private string HiloQs => _hilo == General ? "" : "?hilo=" + Uri.EscapeDataString(_hilo);
     private bool _accionando;
     private bool _scrollPend;
 
@@ -338,13 +404,46 @@ else
         if (resp is not { IsSuccessStatusCode: true }) { Toast("No se pudo abrir el canal."); return; }
         _detalle = await resp.Content.ReadFromJsonAsync<CanalDetalleDto>();
         _mensajes = _detalle?.Mensajes.ToList() ?? new();
+        _hilo = General;
+        _fEstado = "todos";
+        _regs = new();
+        if (_detalle?.Tipo == TipoCanal.Consulta) await CargarRegistrosAsync(id);
         _scrollPend = true;
         await MarcarLeidoAsync(id);
     }
 
+    private async Task CargarRegistrosAsync(Guid id)
+    {
+        var resp = await SendAsync(h => h.GetAsync($"/api/canales/{id}/registros"));
+        if (resp is { IsSuccessStatusCode: true } && _sel == id)
+            _regs = await resp.Content.ReadFromJsonAsync<List<CanalRegistroHiloDto>>() ?? new();
+    }
+
+    /// <summary>Abre la conversacion general o el hilo de un registro del canal Inteligente.</summary>
+    private async Task AbrirHiloAsync(string hilo)
+    {
+        if (_detalle is null) return;
+        var id = _detalle.Id;
+        _hilo = hilo;
+        _plusOpen = false;
+        var resp = await SendAsync(h => h.GetAsync($"/api/canales/{id}/mensajes" + HiloQs));
+        if (_sel != id || _hilo != hilo) return;
+        _mensajes = resp is { IsSuccessStatusCode: true } ? await resp.Content.ReadFromJsonAsync<List<CanalMensajeDto>>() ?? new() : new();
+        _scrollPend = true;
+        await MarcarLeidoAsync(id);
+        StateHasChanged();
+    }
+
     private async Task MarcarLeidoAsync(Guid id)
     {
-        await SendAsync(h => h.PostAsync($"/api/canales/{id}/leido", null));
+        await SendAsync(h => h.PostAsync($"/api/canales/{id}/leido" + HiloQs, null));
+        if (_hilo != General)
+        {
+            var j = _regs.FindIndex(r => r.Id.ToString() == _hilo);
+            if (j >= 0 && _regs[j].NoLeidos > 0) _regs[j] = _regs[j] with { NoLeidos = 0 };
+            await CargarListaAsync();   // el conteo del canal en la lista suma los hilos
+            return;
+        }
         var i = _canales.FindIndex(c => c.Id == id);
         if (i >= 0 && _canales[i].NoLeidos > 0) _canales[i] = _canales[i] with { NoLeidos = 0 };
     }
@@ -358,13 +457,16 @@ else
             await CargarListaAsync();
             if (_sel is { } id && _detalle is not null && _detalle.Id == id)
             {
+                if (_detalle.Tipo == TipoCanal.Consulta) await CargarRegistrosAsync(id);
                 var desde = _mensajes.Count > 0 ? _mensajes[^1].CreatedAt : (DateTimeOffset?)null;
-                var url = $"/api/canales/{id}/mensajes" + (desde is { } d ? "?desde=" + Uri.EscapeDataString(d.ToString("o")) : "");
+                var hiloPedido = _hilo;
+                var url = $"/api/canales/{id}/mensajes?hilo=" + Uri.EscapeDataString(hiloPedido)
+                    + (desde is { } d ? "&desde=" + Uri.EscapeDataString(d.ToString("o")) : "");
                 var resp = await SendAsync(h => h.GetAsync(url));
                 if (resp is { IsSuccessStatusCode: true })
                 {
                     var nuevos = await resp.Content.ReadFromJsonAsync<List<CanalMensajeDto>>() ?? new();
-                    if (Agregar(nuevos))
+                    if (hiloPedido == _hilo && Agregar(nuevos))
                     {
                         _scrollPend = true;
                         await MarcarLeidoAsync(id);
@@ -400,7 +502,7 @@ else
         try
         {
             var id = _detalle.Id;
-            var resp = await SendAsync(h => h.PostAsJsonAsync($"/api/canales/{id}/mensajes", new EnviarMensajeCanalRequest(texto)));
+            var resp = await SendAsync(h => h.PostAsJsonAsync($"/api/canales/{id}/mensajes", new EnviarMensajeCanalRequest(texto, _hilo == General ? null : _hilo)));
             if (resp is { IsSuccessStatusCode: true })
             {
                 var m = await resp.Content.ReadFromJsonAsync<CanalMensajeDto>();
@@ -425,7 +527,8 @@ else
                 .Set(nameof(CanalNuevoModal.Candidatos), cands)
                 .Set(nameof(CanalNuevoModal.MiPersonaId), _miPersonaId)
                 .Set(nameof(CanalNuevoModal.Buscar), (Func<string, string?, Task<IReadOnlyList<CanalRegistroDto>>>)BuscarRegistrosAsync)
-                .Set(nameof(CanalNuevoModal.AnclaInicial), ancla),
+                .Set(nameof(CanalNuevoModal.AnclaInicial), ancla)
+                .Set(nameof(CanalNuevoModal.CargarCampos), (Func<string, Task<IReadOnlyList<CanalCampoFuenteDto>>>)CamposFuenteAsync),
             new ModalOptions { Width = "560px" });
         if (req is null) return;
         var resp = await SendAsync(h => h.PostAsJsonAsync("/api/canales", req));
@@ -476,6 +579,14 @@ else
         return null;
     }
 
+    private async Task<IReadOnlyList<CanalCampoFuenteDto>> CamposFuenteAsync(string modulo)
+    {
+        var resp = await SendAsync(h => h.GetAsync($"/api/canales/fuentes/{Uri.EscapeDataString(modulo)}/campos"));
+        if (resp is { IsSuccessStatusCode: true })
+            return await resp.Content.ReadFromJsonAsync<List<CanalCampoFuenteDto>>() ?? new();
+        return Array.Empty<CanalCampoFuenteDto>();
+    }
+
     private async Task<IReadOnlyList<CanalRegistroDto>> BuscarRegistrosAsync(string modulo, string? q)
     {
         var url = $"/api/canales/registros?modulo={Uri.EscapeDataString(modulo)}" + (string.IsNullOrWhiteSpace(q) ? "" : "&q=" + Uri.EscapeDataString(q.Trim()));
@@ -523,33 +634,35 @@ else
         var req = await Modals.OpenAsync<CanalTareaModal, CanalCrearTareaRequest>(
             new ModalParameters()
                 .Set(nameof(CanalTareaModal.Miembros), c.Miembros)
-                .Set(nameof(CanalTareaModal.AnclaEtiqueta), c.Ancla is null ? null : $"{CanalModuloAncla.Etiqueta(c.Ancla.Modulo)} {c.Ancla.Etiqueta}")
+                .Set(nameof(CanalTareaModal.AnclaEtiqueta), RegistroHilo is { } rh ? $"{CanalModuloAncla.Etiqueta(c.Modulo)} {rh.Codigo} \u00b7 {rh.Titulo}"
+                    : c.Ancla is null ? null : $"{CanalModuloAncla.Etiqueta(c.Ancla.Modulo)} {c.Ancla.Etiqueta}")
                 .Set(nameof(CanalTareaModal.TituloInicial), _texto),
             new ModalOptions { Width = "520px" });
         if (req is null) return;
-        var r = await AccionAsync($"/api/canales/{c.Id}/acciones/tarea", req, "No se pudo crear la tarea.");
+        var r = await AccionAsync($"/api/canales/{c.Id}/acciones/tarea" + HiloQs, req, "No se pudo crear la tarea.");
         if (r is not null) { _texto = ""; Toast(r.Mensaje + "."); }
     }
 
     private async Task ProgramarMantenimientoAsync()
     {
-        if (_detalle?.Ancla is not { Modulo: CanalModuloAncla.Equipo } a) return;
+        if (_detalle is null || ModuloEfectivo != CanalModuloAncla.Equipo) return;
+        var equipo = RegistroHilo is { } rh ? rh.Titulo : _detalle.Ancla?.Etiqueta ?? "";
         _plusOpen = false;
         var id = _detalle.Id;
         var req = await Modals.OpenAsync<CanalMantenimientoModal, CanalProgramarMantenimientoRequest>(
-            new ModalParameters().Set(nameof(CanalMantenimientoModal.EquipoEtiqueta), a.Etiqueta),
+            new ModalParameters().Set(nameof(CanalMantenimientoModal.EquipoEtiqueta), equipo),
             new ModalOptions { Width = "500px" });
         if (req is null) return;
-        var r = await AccionAsync($"/api/canales/{id}/acciones/mantenimiento", req, "No se pudo programar el mantenimiento.");
+        var r = await AccionAsync($"/api/canales/{id}/acciones/mantenimiento" + HiloQs, req, "No se pudo programar el mantenimiento.");
         if (r is not null) Toast(r.Mensaje + ".");
     }
 
     private async Task GuardarEnExpedienteAsync()
     {
-        if (_detalle?.Ancla is null) return;
+        if (_detalle is null || ModuloEfectivo is null) return;
         _plusOpen = false;
         Toast("Generando el PDF de la conversación...");
-        var r = await AccionAsync($"/api/canales/{_detalle.Id}/acciones/expediente", null, "No se pudo guardar en el expediente.");
+        var r = await AccionAsync($"/api/canales/{_detalle.Id}/acciones/expediente" + HiloQs, null, "No se pudo guardar en el expediente.");
         if (r is not null) Toast(r.Mensaje + ".");
     }
 
@@ -563,11 +676,12 @@ else
         try
         {
             var id = _detalle.Id;
-            var resp = await SendAsync(h => h.PostAsync($"/api/canales/{id}/acciones/resumen", null));
+            var hiloPedido = _hilo;
+            var resp = await SendAsync(h => h.PostAsync($"/api/canales/{id}/acciones/resumen" + HiloQs, null));
             if (resp is { IsSuccessStatusCode: true })
             {
                 var m = await resp.Content.ReadFromJsonAsync<CanalMensajeDto>();
-                if (m is not null && _detalle?.Id == id) { Agregar(new[] { m }); _scrollPend = true; await MarcarLeidoAsync(id); }
+                if (m is not null && _detalle?.Id == id && _hilo == hiloPedido) { Agregar(new[] { m }); _scrollPend = true; await MarcarLeidoAsync(id); }
                 await CargarListaAsync();
                 Toast("Resumen listo.");
             }

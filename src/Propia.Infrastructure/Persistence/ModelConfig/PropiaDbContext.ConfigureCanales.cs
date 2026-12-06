@@ -34,6 +34,16 @@ public partial class PropiaDbContext
             b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
         });
 
+        modelBuilder.Entity<CanalLecturaHilo>(b =>
+        {
+            b.ToTable("canal_lecturas_hilo");
+            b.Property(x => x.Hilo).IsRequired().HasMaxLength(120);
+            b.HasOne(x => x.Miembro).WithMany().HasForeignKey(x => x.MiembroId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => new { x.MiembroId, x.Hilo }).IsUnique();
+            b.HasIndex(x => new { x.TenantId, x.CanalId });
+            b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
+        });
+
         modelBuilder.Entity<CanalMensaje>(b =>
         {
             b.ToTable("canal_mensajes");

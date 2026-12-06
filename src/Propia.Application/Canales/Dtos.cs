@@ -50,7 +50,8 @@ public record CanalDetalleDto(
     IReadOnlyList<CanalFuenteDto> Fuentes,
     IReadOnlyList<CanalMiembroDto> Miembros,
     IReadOnlyList<CanalMensajeDto> Mensajes,
-    CanalAnclaDto? Ancla = null);
+    CanalAnclaDto? Ancla = null,
+    string? Modulo = null);
 
 /// <summary>Registro ancla de un canal de Caso. Ruta = pagina del modulo donde se abre el registro.</summary>
 public record CanalAnclaDto(string Modulo, Guid RegistroId, string Etiqueta, string? Ruta);

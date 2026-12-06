@@ -113,6 +113,7 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
     public DbSet<Canal> Canales => Set<Canal>();
     public DbSet<CanalMiembro> CanalMiembros => Set<CanalMiembro>();
     public DbSet<CanalMensaje> CanalMensajes => Set<CanalMensaje>();
+    public DbSet<CanalLecturaHilo> CanalLecturasHilo => Set<CanalLecturaHilo>();
     // Informes de gestion (plantillas inteligentes + generacion IA)
     public DbSet<InformePlantilla> InformePlantillas => Set<InformePlantilla>();
     public DbSet<InformePlantillaSeccion> InformePlantillaSecciones => Set<InformePlantillaSeccion>();

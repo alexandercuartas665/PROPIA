@@ -15,7 +15,7 @@ namespace Propia.Infrastructure.Canales;
 /// miembro: la llave es la persona del usuario (claim persona_id; personas es global, por eso los candidatos
 /// se validan contra usuarios_tenant de la copropiedad actual).
 /// </summary>
-public class CanalesService : ICanalesService
+public partial class CanalesService : ICanalesService
 {
     private const int MaxMensajes = 500;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -70,7 +70,7 @@ public class CanalesService : ICanalesService
 
         var mias = await _db.CanalMiembros.AsNoTracking()
             .Where(m => m.PersonaId == a.PersonaId && m.Canal != null && !m.Canal.Archivado)
-            .Select(m => new { m.CanalId, m.UltimaLecturaAt })
+            .Select(m => new { m.Id, m.CanalId, m.UltimaLecturaAt, m.CreatedAt })
             .ToListAsync(ct);
         if (mias.Count == 0) return Array.Empty<CanalResumenDto>();
         var ids = mias.Select(m => m.CanalId).ToList();
@@ -85,14 +85,25 @@ public class CanalesService : ICanalesService
             .ToListAsync(ct);
         var ultimoPor = ultimos.ToDictionary(m => m.CanalId);
 
-        // No leidos: mensajes de otros posteriores a la ultima lectura del usuario (los hitos cuentan).
-        var lecturas = mias.ToDictionary(m => m.CanalId, m => m.UltimaLecturaAt);
+        // No leidos: mensajes de otros posteriores a la ultima lectura del usuario (los hitos cuentan). Hilo general con
+        // la lectura del miembro; los hilos por registro (Inteligente) con su lectura propia (o desde que entro al canal).
+        var miembroPor = mias.ToDictionary(m => m.CanalId);
+        var misIds = mias.Select(m => m.Id).ToList();
+        var lecturasHilo = (await _db.CanalLecturasHilo.AsNoTracking().Where(l => misIds.Contains(l.MiembroId))
+                .Select(l => new { l.CanalId, l.Hilo, l.UltimaLecturaAt }).ToListAsync(ct))
+            .ToDictionary(l => (l.CanalId, l.Hilo), l => l.UltimaLecturaAt);
         var candidatos = await _db.CanalMensajes.AsNoTracking()
             .Where(m => ids.Contains(m.CanalId) && (m.AutorPersonaId == null || m.AutorPersonaId != a.PersonaId))
-            .Select(m => new { m.CanalId, m.CreatedAt })
+            .Select(m => new { m.CanalId, m.Hilo, m.CreatedAt })
             .ToListAsync(ct);
         var noLeidos = candidatos
-            .Where(m => lecturas[m.CanalId] is not { } l || m.CreatedAt > l)
+            .Where(m =>
+            {
+                var mi = miembroPor[m.CanalId];
+                DateTimeOffset? l = m.Hilo == CanalMensaje.HiloGeneral ? mi.UltimaLecturaAt
+                    : lecturasHilo.TryGetValue((m.CanalId, m.Hilo), out var lh) ? lh : mi.CreatedAt;
+                return l is null || m.CreatedAt > l;
+            })
             .GroupBy(m => m.CanalId).ToDictionary(gr => gr.Key, gr => gr.Count());
 
         return canales
@@ -108,7 +119,8 @@ public class CanalesService : ICanalesService
         if (await MiMembresiaAsync(canalId, ct) is null) return null;
         var c = await _db.Canales.AsNoTracking().Include(x => x.Miembros).FirstOrDefaultAsync(x => x.Id == canalId, ct);
         if (c is null) return null;
-        var mensajes = await _db.CanalMensajes.AsNoTracking().Where(m => m.CanalId == canalId)
+        // En un Inteligente los hilos por registro se piden aparte (MensajesHiloAsync); aqui va la conversacion general.
+        var mensajes = await _db.CanalMensajes.AsNoTracking().Where(m => m.CanalId == canalId && m.Hilo == CanalMensaje.HiloGeneral)
             .OrderByDescending(m => m.CreatedAt).Take(MaxMensajes).ToListAsync(ct);
         mensajes.Reverse();
         return MapDetalle(c, mensajes);
@@ -116,12 +128,7 @@ public class CanalesService : ICanalesService
 
     public async Task<IReadOnlyList<CanalMensajeDto>?> MensajesDesdeAsync(Guid canalId, DateTimeOffset? desde, CancellationToken ct)
     {
-        if (await MiMembresiaAsync(canalId, ct) is null) return null;
-        var q = _db.CanalMensajes.AsNoTracking().Where(m => m.CanalId == canalId);
-        if (desde is { } d) q = q.Where(m => m.CreatedAt > d);
-        var lista = await q.OrderByDescending(m => m.CreatedAt).Take(MaxMensajes).ToListAsync(ct);
-        lista.Reverse();
-        return lista.Select(Map).ToList();
+        return await MensajesHiloAsync(canalId, CanalMensaje.HiloGeneral, desde, ct);
     }
 
     public async Task<IReadOnlyList<CanalCandidatoDto>> CandidatosAsync(CancellationToken ct)
@@ -238,9 +245,6 @@ public class CanalesService : ICanalesService
         if (nombre.Length == 0) throw new InvalidOperationException("Ponle un nombre al canal.");
         if (nombre.Length > 160) throw new InvalidOperationException("El nombre del canal admite hasta 160 caracteres.");
         if (!Enum.IsDefined(req.Tipo)) throw new InvalidOperationException("Tipo de canal no v\u00e1lido.");
-        // Fase 2: Tema y Caso. Los Inteligentes (fuente = consulta, hilo por registro) llegan en la Fase 3.
-        if (req.Tipo == TipoCanal.Consulta)
-            throw new InvalidOperationException("Los canales Inteligentes llegan en la siguiente fase. Por ahora puedes crear canales de Tema y de Caso.");
         // Regla de privacidad: el puente a externos exige un canal acotado (Caso o Inteligente).
         if (req.Puente != PuenteCanal.Ninguno && req.Tipo == TipoCanal.Tema)
             throw new InvalidOperationException("El puente a externos requiere un canal de Caso o Inteligente (regla de privacidad).");
@@ -257,6 +261,16 @@ public class CanalesService : ICanalesService
                 ?? throw new InvalidOperationException("El registro elegido no existe en esta copropiedad.");
         }
 
+        // Inteligente (Fase 3): la fuente es una consulta al modulo; se valida contra el catalogo de la copropiedad.
+        CanalFuenteDto? consulta = null;
+        string? moduloConsulta = null;
+        if (req.Tipo == TipoCanal.Consulta)
+        {
+            var f0 = req.Fuentes?.FirstOrDefault();
+            moduloConsulta = req.AnclaModulo ?? f0?.Modulo;
+            consulta = await ValidarFuenteAsync(moduloConsulta, f0?.Reglas, ct);
+        }
+
         var a = await ActorAsync(ct);
         if (a.PersonaId is null) throw new InvalidOperationException("Tu usuario no tiene una persona asociada en el directorio; no puede ser miembro de canales.");
 
@@ -267,10 +281,9 @@ public class CanalesService : ICanalesService
             Tipo = req.Tipo,
             Icono = ancla is null ? IconoPorTipo(req.Tipo) : CanalModuloAncla.Icono(ancla.Modulo),
             Puente = req.Puente,
-            Fuentes = ancla is not null
-                ? JsonSerializer.Serialize(new[] { FuenteDe(ancla) }, Json)
-                : req.Fuentes is { Count: > 0 } f ? JsonSerializer.Serialize(f, Json) : null,
-            AnclaModulo = ancla?.Modulo,
+            Fuentes = ancla is not null ? JsonSerializer.Serialize(new[] { FuenteDe(ancla) }, Json)
+                : consulta is not null ? JsonSerializer.Serialize(new[] { consulta }, Json) : null,
+            AnclaModulo = ancla?.Modulo ?? moduloConsulta,
             AnclaRegistroId = ancla?.Id,
             UltimoMensajeAt = DateTimeOffset.UtcNow,
         };
@@ -305,8 +318,11 @@ public class CanalesService : ICanalesService
                 Via = ViaCanal.App,
             });
         }
-        var hito = Hito(canal.Id, ancla is null ? "Canal creado"
-            : $"Canal de caso anclado a {CanalModuloAncla.Etiqueta(ancla.Modulo)} {EtiquetaDe(ancla)}", canal.Icono);
+        var hito = Hito(canal.Id, ancla is not null
+            ? $"Canal de caso anclado a {CanalModuloAncla.Etiqueta(ancla.Modulo)} {EtiquetaDe(ancla)}"
+            : consulta is not null
+                ? $"Canal inteligente: trae autom\u00e1ticamente los registros de {consulta.Modulo} con {consulta.Etiqueta}"
+                : "Canal creado", canal.Icono);
         _db.CanalMensajes.Add(hito);
         await _db.SaveChangesAsync(ct);
         // El creador ya vio el hito de alta: su lectura queda en la fecha real del hito (la pone SaveChanges).
@@ -329,8 +345,7 @@ public class CanalesService : ICanalesService
         if (canal is null) return null;
         if (canal.Archivado) throw new InvalidOperationException("El canal est\u00e1 archivado.");
 
-        var hilo = canal.Tipo == TipoCanal.Consulta && !string.IsNullOrWhiteSpace(req.Hilo) ? req.Hilo.Trim() : CanalMensaje.HiloGeneral;
-        if (hilo.Length > 120) throw new InvalidOperationException("Referencia de hilo no v\u00e1lida.");
+        var hilo = await HiloValidoAsync(canal, req.Hilo, ct);
 
         var a = await ActorAsync(ct);
         var m = new CanalMensaje
@@ -349,7 +364,7 @@ public class CanalesService : ICanalesService
         await _db.SaveChangesAsync(ct);
         // Fechas alineadas con la del mensaje (la pone SaveChanges): orden del rail y "leido hasta aqui".
         canal.UltimoMensajeAt = m.CreatedAt;
-        yo.UltimaLecturaAt = m.CreatedAt;
+        await MarcarLecturaAsync(yo, hilo, m.CreatedAt, ct);
         await _db.SaveChangesAsync(ct);
         return Map(m);
     }
@@ -435,7 +450,7 @@ public class CanalesService : ICanalesService
             : null;
         return new(c.Id, c.Nombre, c.Tipo, c.Icono, c.Puente, fuentes,
             c.Miembros.OrderBy(m => m.CreatedAt).Select(MapMiembro).ToList(),
-            mensajes.Select(Map).ToList(), ancla);
+            mensajes.Select(Map).ToList(), ancla, c.AnclaModulo);
     }
 
     private static string EtiquetaDe(CanalRegistroDto r)

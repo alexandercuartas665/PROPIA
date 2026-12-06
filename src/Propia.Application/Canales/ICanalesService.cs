@@ -35,6 +35,20 @@ public interface ICanalesService
 
     /// <summary>Canales de Caso anclados a un registro donde el usuario actual es miembro (boton "Abrir canal").</summary>
     Task<IReadOnlyList<CanalResumenDto>> PorRegistroAsync(string modulo, Guid registroId, CancellationToken ct);
+
+    // ------------------------- Fase 3: canal Inteligente -------------------------
+
+    /// <summary>Campos filtrables del modulo con sus opciones de la copropiedad (constructor de la fuente).</summary>
+    Task<IReadOnlyList<CanalCampoFuenteDto>> CamposFuenteAsync(string modulo, CancellationToken ct);
+
+    /// <summary>Registros que hoy cumplen la fuente del canal Inteligente, con no-leidos por hilo. Null = no es miembro.</summary>
+    Task<IReadOnlyList<CanalRegistroHiloDto>?> RegistrosCanalAsync(Guid canalId, CancellationToken ct);
+
+    /// <summary>Mensajes de un hilo (general o id de registro) posteriores a desde. Null = no es miembro.</summary>
+    Task<IReadOnlyList<CanalMensajeDto>?> MensajesHiloAsync(Guid canalId, string? hilo, DateTimeOffset? desde, CancellationToken ct);
+
+    /// <summary>Marca leido un hilo (general = todo el canal en Tema/Caso). False = no es miembro.</summary>
+    Task<bool> MarcarLeidoHiloAsync(Guid canalId, string? hilo, CancellationToken ct);
 }
 
 /// <summary>
@@ -42,10 +56,18 @@ public interface ICanalesService
 /// mantenimiento del equipo ancla, guardar la conversacion en el expediente del registro (PDF) y pedir el resumen
 /// a la IA. Cada accion deja su HITO en el canal. Null = el canal no existe o el usuario no es miembro.
 /// </summary>
+/// <remarks>Fase 3: en un canal Inteligente, <c>hilo</c> = id del registro: la accion se hace sobre ese registro.</remarks>
 public interface ICanalAccionesService
 {
-    Task<CanalAccionResultDto?> CrearTareaAsync(Guid canalId, CanalCrearTareaRequest req, CancellationToken ct);
-    Task<CanalAccionResultDto?> ProgramarMantenimientoAsync(Guid canalId, CanalProgramarMantenimientoRequest req, CancellationToken ct);
-    Task<CanalAccionResultDto?> GuardarEnExpedienteAsync(Guid canalId, CancellationToken ct);
-    Task<CanalMensajeDto?> ResumenIaAsync(Guid canalId, CancellationToken ct);
+    Task<CanalAccionResultDto?> CrearTareaAsync(Guid canalId, CanalCrearTareaRequest req, CancellationToken ct, string? hilo = null);
+    Task<CanalAccionResultDto?> ProgramarMantenimientoAsync(Guid canalId, CanalProgramarMantenimientoRequest req, CancellationToken ct, string? hilo = null);
+    Task<CanalAccionResultDto?> GuardarEnExpedienteAsync(Guid canalId, CancellationToken ct, string? hilo = null);
+    Task<CanalMensajeDto?> ResumenIaAsync(Guid canalId, CancellationToken ct, string? hilo = null);
+}
+
+/// <summary>Fase 3: resumen DIARIO sin IA de los canales con actividad (lo corre el job CanalesResumenDiario).</summary>
+public interface ICanalesResumenService
+{
+    /// <summary>Publica el resumen del dia en los canales de la copropiedad actual con actividad desde el ultimo. Devuelve cuantos.</summary>
+    Task<int> PublicarResumenesAsync(DateTimeOffset ahora, CancellationToken ct);
 }

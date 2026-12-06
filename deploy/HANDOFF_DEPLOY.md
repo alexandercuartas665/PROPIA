@@ -1,5 +1,22 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **CANALES - FASE 3 (canal Inteligente + resumen diario) (2026-12-06): 1 MIGRACION NUEVA, ADITIVA. API, Web y JOB nuevo.**
+> - Migracion `20261206153444_AddCanalHilos` (owner `propia`, `dotnet ef database update`): columna `canales.ultimo_resumen_at`
+>   y tabla `canal_lecturas_hilo` (lectura por hilo de cada miembro; TenantEntity con RLS ENABLE + FORCE + policy
+>   `tenant_isolation` + GRANT a `propia_app`; FK a `canal_miembros` en cascada). Sin datos.
+> - JOB nuevo `CanalesResumenDiario` (cada 60 min; solo corre donde `Jobs:Enabled` = true): desde las 7:00 hora de Colombia
+>   publica UNA tarjeta "Resumen del canal" por dia en cada canal con actividad desde el ultimo resumen. Sin IA (lo calcula el
+>   sistema: estado del registro o de la consulta, vencidos, proximos a vencer, hilos activos, mensajes e hitos).
+> - Canal Inteligente: fuente = modulo (PQRSD, Tareas, Equipos, Contratos) + filtros de un catalogo cerrado por modulo; la
+>   lista de registros se resuelve en vivo; cada registro tiene su hilo. Los hitos del SaveChanges tambien caen en el hilo del
+>   registro en los Inteligentes cuyo filtro cumple (antes o despues del cambio).
+> - API nueva: `GET /api/canales/fuentes/{modulo}/campos`, `GET /api/canales/{id}/registros`; `GET /api/canales/{id}/mensajes`
+>   y `POST /api/canales/{id}/leido` aceptan `?hilo=`; las acciones `POST /api/canales/{id}/acciones/*` aceptan `?hilo=`.
+> - Web: vista dividida del Inteligente y constructor de filtros en "Nuevo canal". CSS `css/modules/canales.css?v=9`.
+> - Sin config nueva. Verificar en prod: (1) crear "PQRSD · categoria = X" y ver la lista con sus registros; (2) escribir en el
+>   hilo de un registro y moverlo de estado: el hito cae en su hilo; (3) al dia siguiente despues de las 7:00, la tarjeta
+>   "Resumen del canal" en los canales con actividad (tabla `job_ejecuciones`, nombre `CanalesResumenDiario`).
+
 > **CANALES - FASE 2 (canal de Caso + hitos + de chat a accion) (2026-12-06): 1 MIGRACION NUEVA, ADITIVA. API y Web.**
 > - Migracion `20261206142245_AddCanalAncla` (owner `propia`, `dotnet ef database update`): agrega a `canales` las columnas
 >   `ancla_modulo` (varchar 30) y `ancla_registro_id` (uuid) + indice `(tenant_id, ancla_modulo, ancla_registro_id)`. Sin datos.

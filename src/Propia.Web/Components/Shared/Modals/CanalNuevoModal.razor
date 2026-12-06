@@ -4,7 +4,7 @@
 @*
    Modulo Canales: modal "Nuevo canal" (tipo + nombre + fuente + integrantes + puente). Calca modalNuevo() de la
    maqueta replica/js/mod-canales.js (prefijo .cnx-, estilos en css/modules/canales.css). Devuelve el request;
-   la pagina hace el POST. Fase 2: Tema y Caso (registro ancla buscado en el API); Inteligente queda para la Fase 3.
+   la pagina hace el POST. Tema, Caso (registro ancla buscado en el API) e Inteligente (Fase 3: modulo + filtros).
 *@
 <div class="cnx-nw">
     <div class="cnx-nw-h">Nuevo canal</div>
@@ -50,7 +50,7 @@
             }
             else
             {
-                <div class="cnx-mem-list cnx-reg-list">
+                <div class="cnx-mem-list cnx-anc-list">
                     @if (_buscando)
                     {
                         <div class="cnx-tipo-d">Buscando...</div>
@@ -62,8 +62,8 @@
                     @foreach (var r in _resultados)
                     {
                         var reg = r;
-                        <div class="cnx-mem-opt cnx-reg-opt" @onclick="() => ElegirAncla(reg)">
-                            <span class="cnx-reg-ico"><i class="fi @CanalModuloAncla.Icono(reg.Modulo)"></i></span>
+                        <div class="cnx-mem-opt cnx-anc-opt" @onclick="() => ElegirAncla(reg)">
+                            <span class="cnx-anc-ico"><i class="fi @CanalModuloAncla.Icono(reg.Modulo)"></i></span>
                             <span class="cnx-mem-opt-body"><span class="cnx-mem-opt-nom">@reg.Codigo · @reg.Titulo</span><span class="cnx-mem-opt-sub">@reg.Sub</span></span>
                         </div>
                     }
@@ -75,15 +75,47 @@
     {
         <div class="cnx-field">
             <label>Fuente (consulta)</label>
-            <div class="cnx-src-row">
-                <select disabled><option>Tareas</option></select>
-                <input type="text" placeholder="Categoría (ej: Mantenimiento)" style="grid-column:span 2" disabled />
-            </div>
-            <div class="cnx-tipo-d" style="margin-top:6px">Trae los registros que cumplan el filtro; cada uno tendrá su hilo.</div>
-        </div>
-        <div class="cnx-guard">
-            <i class="fi fi-rr-info"></i>
-            <div>Los canales <b>Inteligentes</b> se activan en la siguiente fase del módulo. Por ahora puedes crear canales de <b>Tema</b> y de <b>Caso</b>.</div>
+            <select value="@_modConsulta" @onchange="CambiarModuloConsulta">
+                @foreach (var m in CanalModuloAncla.Todos)
+                {
+                    <option value="@m">@CanalModuloAncla.Etiqueta(m)</option>
+                }
+            </select>
+            @foreach (var r in _reglas)
+            {
+                var regla = r;
+                var campo = _campos.FirstOrDefault(c => c.Campo == regla.Campo);
+                <div class="cnx-src-row cnx-regla">
+                    <select value="@regla.Campo" @onchange="e => { regla.Campo = e.Value?.ToString() ?? string.Empty; regla.Valor = string.Empty; }">
+                        @foreach (var c in _campos)
+                        {
+                            <option value="@c.Campo">@c.Etiqueta</option>
+                        }
+                    </select>
+                    <select value="@regla.Op" @onchange="e => regla.Op = e.Value?.ToString() ?? CanalFuenteCampos.OpIgual">
+                        <option value="@CanalFuenteCampos.OpIgual">es</option>
+                        <option value="@CanalFuenteCampos.OpDistinto">no es</option>
+                    </select>
+                    <div class="cnx-regla-val">
+                        <select value="@regla.Valor" @onchange="e => regla.Valor = e.Value?.ToString() ?? string.Empty">
+                            <option value="">Elige...</option>
+                            @foreach (var o in campo?.Opciones ?? Array.Empty<CanalOpcionDto>())
+                            {
+                                <option value="@o.Valor">@o.Etiqueta</option>
+                            }
+                        </select>
+                        @if (_reglas.Count > 1)
+                        {
+                            <button type="button" class="cnx-ancla-x" title="Quitar filtro" @onclick="() => _reglas.Remove(regla)"><i class="fi fi-rr-cross-small"></i></button>
+                        }
+                    </div>
+                </div>
+            }
+            @if (_reglas.Count < CanalFuenteCampos.MaxReglas && _campos.Count > 0)
+            {
+                <button type="button" class="cnx-src cnx-regla-add" @onclick="AgregarRegla"><i class="fi fi-rr-plus"></i> Agregar filtro</button>
+            }
+            <div class="cnx-tipo-d" style="margin-top:6px">Trae los registros que cumplan el filtro; cada uno tendrá su hilo. La lista se actualiza sola.</div>
         </div>
     }
 
@@ -121,7 +153,7 @@
 
     <div class="cnx-nw-acts">
         <button type="button" class="cnx-btn-ghost" @onclick="Cancel">Cancelar</button>
-        <button type="button" class="cnx-btn-primary" disabled="@(_tipo == TipoCanal.Consulta)" @onclick="Crear">Crear canal</button>
+        <button type="button" class="cnx-btn-primary" @onclick="Crear">Crear canal</button>
     </div>
 </div>
 
@@ -134,6 +166,19 @@
     [Parameter] public Func<string, string?, Task<IReadOnlyList<CanalRegistroDto>>>? Buscar { get; set; }
     /// <summary>Registro ya elegido (llegada desde "Abrir canal" en la ficha del registro): abre en Caso.</summary>
     [Parameter] public CanalRegistroDto? AnclaInicial { get; set; }
+    /// <summary>Campos filtrables del modulo (GET /api/canales/fuentes/{modulo}/campos) para el canal Inteligente.</summary>
+    [Parameter] public Func<string, Task<IReadOnlyList<CanalCampoFuenteDto>>>? CargarCampos { get; set; }
+
+    private sealed class ReglaUi
+    {
+        public string Campo { get; set; } = string.Empty;
+        public string Op { get; set; } = CanalFuenteCampos.OpIgual;
+        public string Valor { get; set; } = string.Empty;
+    }
+
+    private string _modConsulta = CanalModuloAncla.Pqrsd;
+    private List<CanalCampoFuenteDto> _campos = new();
+    private readonly List<ReglaUi> _reglas = new();
 
     private sealed record TipoOpt(TipoCanal Tipo, string Icono, string Nombre, string Descripcion);
 
@@ -180,6 +225,39 @@
         _tipo = t;
         _error = null;
         if (t == TipoCanal.Caso && _ancla is null && _resultados.Count == 0) await CargarAsync();
+        if (t == TipoCanal.Consulta && _campos.Count == 0) await CargarCamposAsync();
+    }
+
+    private async Task CambiarModuloConsulta(ChangeEventArgs e)
+    {
+        _modConsulta = e.Value?.ToString() ?? CanalModuloAncla.Pqrsd;
+        await CargarCamposAsync();
+    }
+
+    private async Task CargarCamposAsync()
+    {
+        _reglas.Clear();
+        _campos = new();
+        if (CargarCampos is null) return;
+        try { _campos = (await CargarCampos(_modConsulta)).ToList(); }
+        catch { _campos = new(); }
+        AgregarRegla();
+    }
+
+    private void AgregarRegla()
+    {
+        // El siguiente campo que aun no se usa (o el primero).
+        var usado = _reglas.Select(r => r.Campo).ToHashSet();
+        var campo = _campos.FirstOrDefault(c => !usado.Contains(c.Campo)) ?? _campos.FirstOrDefault();
+        if (campo is not null) _reglas.Add(new ReglaUi { Campo = campo.Campo });
+    }
+
+    /// <summary>Nombre por defecto del Inteligente: "Modulo · valor del primer filtro".</summary>
+    private string NombreConsulta()
+    {
+        var r = _reglas.FirstOrDefault(x => x.Valor.Length > 0);
+        var etq = r is null ? null : _campos.FirstOrDefault(c => c.Campo == r.Campo)?.Opciones.FirstOrDefault(o => o.Valor == r.Valor)?.Etiqueta;
+        return etq is null ? CanalModuloAncla.Etiqueta(_modConsulta) : $"{CanalModuloAncla.Etiqueta(_modConsulta)} · {etq}";
     }
 
     private async Task CambiarModulo(ChangeEventArgs e)
@@ -234,6 +312,15 @@
     private void Crear()
     {
         if (_tipo == TipoCanal.Caso && _ancla is null) { _error = "Elige el registro al que se ancla el caso."; return; }
+        if (_tipo == TipoCanal.Consulta)
+        {
+            if (!_reglas.Any(r => r.Valor.Length > 0)) { _error = "Elige al menos un valor para el filtro de la consulta."; return; }
+            if (string.IsNullOrWhiteSpace(_nombre)) _nombre = NombreConsulta();
+            var reglas = _reglas.Where(r => r.Valor.Length > 0).Select(r => new CanalReglaDto(r.Campo, r.Op, r.Valor)).ToList();
+            Close(new CrearCanalRequest(_nombre.Trim(), _tipo, _sel.ToList(), PuenteCanal.Ninguno,
+                Fuentes: new[] { new CanalFuenteDto(_modConsulta, reglas, null) }, AnclaModulo: _modConsulta));
+            return;
+        }
         if (string.IsNullOrWhiteSpace(_nombre)) { _error = "Ponle un nombre al canal."; return; }
         Close(new CrearCanalRequest(_nombre.Trim(), _tipo, _sel.ToList(), PuenteCanal.Ninguno,
             AnclaModulo: _tipo == TipoCanal.Caso ? _ancla?.Modulo : null,

@@ -36,14 +36,24 @@ public class CanalesController : ControllerBase
     public async Task<IActionResult> PorRegistro(string modulo, Guid registroId, CancellationToken ct)
         => Ok(await _svc.PorRegistroAsync(modulo, registroId, ct));
 
+    /// <summary>Fase 3: campos filtrables del modulo con sus opciones (constructor de la fuente del canal Inteligente).</summary>
+    [HttpGet("fuentes/{modulo}/campos")]
+    public Task<IActionResult> CamposFuente(string modulo, CancellationToken ct)
+        => Validar(async () => Ok(await _svc.CamposFuenteAsync(modulo, ct)));
+
+    /// <summary>Fase 3: registros que hoy cumplen la fuente del canal Inteligente, con no leidos por hilo.</summary>
+    [HttpGet("{id:guid}/registros")]
+    public async Task<IActionResult> RegistrosCanal(Guid id, CancellationToken ct)
+        => await _svc.RegistrosCanalAsync(id, ct) is { } l ? Ok(l) : NotFound();
+
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Obtener(Guid id, CancellationToken ct)
         => await _svc.ObtenerAsync(id, ct) is { } c ? Ok(c) : NotFound();
 
-    /// <summary>Refresco incremental: mensajes posteriores a <paramref name="desde"/> (ISO 8601).</summary>
+    /// <summary>Refresco incremental: mensajes de un hilo (general por defecto) posteriores a <paramref name="desde"/> (ISO 8601).</summary>
     [HttpGet("{id:guid}/mensajes")]
-    public async Task<IActionResult> Mensajes(Guid id, [FromQuery] DateTimeOffset? desde, CancellationToken ct)
-        => await _svc.MensajesDesdeAsync(id, desde, ct) is { } l ? Ok(l) : NotFound();
+    public async Task<IActionResult> Mensajes(Guid id, [FromQuery] DateTimeOffset? desde, [FromQuery] string? hilo, CancellationToken ct)
+        => await _svc.MensajesHiloAsync(id, hilo, desde, ct) is { } l ? Ok(l) : NotFound();
 
     [HttpPost]
     [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Crear)]
@@ -55,8 +65,8 @@ public class CanalesController : ControllerBase
         => Validar(async () => await _svc.EnviarAsync(id, req, ct) is { } m ? Ok(m) : NotFound());
 
     [HttpPost("{id:guid}/leido")]
-    public async Task<IActionResult> MarcarLeido(Guid id, CancellationToken ct)
-        => await _svc.MarcarLeidoAsync(id, ct) ? NoContent() : NotFound();
+    public async Task<IActionResult> MarcarLeido(Guid id, [FromQuery] string? hilo, CancellationToken ct)
+        => await _svc.MarcarLeidoHiloAsync(id, hilo, ct) ? NoContent() : NotFound();
 
     [HttpPost("{id:guid}/miembros")]
     [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Editar)]
@@ -67,22 +77,22 @@ public class CanalesController : ControllerBase
 
     [HttpPost("{id:guid}/acciones/tarea")]
     [RequierePermiso(ModuloCodigo.Tareas, AccionPermiso.Crear)]
-    public Task<IActionResult> CrearTarea(Guid id, [FromBody] CanalCrearTareaRequest req, CancellationToken ct)
-        => Validar(async () => await _acc.CrearTareaAsync(id, req, ct) is { } r ? Ok(r) : NotFound());
+    public Task<IActionResult> CrearTarea(Guid id, [FromBody] CanalCrearTareaRequest req, [FromQuery] string? hilo, CancellationToken ct)
+        => Validar(async () => await _acc.CrearTareaAsync(id, req, ct, hilo) is { } r ? Ok(r) : NotFound());
 
     [HttpPost("{id:guid}/acciones/mantenimiento")]
     [RequierePermiso(ModuloCodigo.Mantenimiento, AccionPermiso.Crear)]
-    public Task<IActionResult> ProgramarMantenimiento(Guid id, [FromBody] CanalProgramarMantenimientoRequest req, CancellationToken ct)
-        => Validar(async () => await _acc.ProgramarMantenimientoAsync(id, req, ct) is { } r ? Ok(r) : NotFound());
+    public Task<IActionResult> ProgramarMantenimiento(Guid id, [FromBody] CanalProgramarMantenimientoRequest req, [FromQuery] string? hilo, CancellationToken ct)
+        => Validar(async () => await _acc.ProgramarMantenimientoAsync(id, req, ct, hilo) is { } r ? Ok(r) : NotFound());
 
     [HttpPost("{id:guid}/acciones/expediente")]
     [RequierePermiso(ModuloCodigo.Documentos, AccionPermiso.Crear)]
-    public Task<IActionResult> GuardarEnExpediente(Guid id, CancellationToken ct)
-        => Validar(async () => await _acc.GuardarEnExpedienteAsync(id, ct) is { } r ? Ok(r) : NotFound());
+    public Task<IActionResult> GuardarEnExpediente(Guid id, [FromQuery] string? hilo, CancellationToken ct)
+        => Validar(async () => await _acc.GuardarEnExpedienteAsync(id, ct, hilo) is { } r ? Ok(r) : NotFound());
 
     [HttpPost("{id:guid}/acciones/resumen")]
-    public Task<IActionResult> Resumen(Guid id, CancellationToken ct)
-        => Validar(async () => await _acc.ResumenIaAsync(id, ct) is { } m ? Ok(m) : NotFound());
+    public Task<IActionResult> Resumen(Guid id, [FromQuery] string? hilo, CancellationToken ct)
+        => Validar(async () => await _acc.ResumenIaAsync(id, ct, hilo) is { } m ? Ok(m) : NotFound());
 
     private async Task<IActionResult> Validar(Func<Task<IActionResult>> accion)
     {
