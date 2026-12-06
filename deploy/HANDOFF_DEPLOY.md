@@ -1,5 +1,22 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **CANALES - FASE 2 (canal de Caso + hitos + de chat a accion) (2026-12-06): 1 MIGRACION NUEVA, ADITIVA. API y Web.**
+> - Migracion `20261206142245_AddCanalAncla` (owner `propia`, `dotnet ef database update`): agrega a `canales` las columnas
+>   `ancla_modulo` (varchar 30) y `ancla_registro_id` (uuid) + indice `(tenant_id, ancla_modulo, ancla_registro_id)`. Sin datos.
+> - Semilla nueva al arrancar API/Web: plantilla global de agente IA **"Resumen de canal"** (clave `resumen-canal`, Super Admin >
+>   Plantillas de agentes IA; idempotente, no pisa el prompt). El agente se crea en cada copropiedad al primer "Pedir resumen".
+> - HITOS: `PropiaDbContext.SaveChangesAsync` detecta cambios de estado/asignacion de PQRSD, tareas (y tareas/subtareas nacidas
+>   del registro), estado de equipos, intervenciones de equipos, programaciones de un equipo y estado/etapa de contratos, y
+>   escribe la linea de hito en los canales de Caso anclados a ese registro (misma transaccion; un fallo no rompe el guardado).
+> - API nueva: `GET /api/canales/registros?modulo=&q=&id=`, `GET /api/canales/registros/{modulo}/{id}/canales`,
+>   `POST /api/canales/{id}/acciones/tarea` (TAREAS Crear), `/acciones/mantenimiento` (MANTENIMIENTO Crear),
+>   `/acciones/expediente` (DOCUMENTOS Crear; PDF con Chromium al expediente del registro), `/acciones/resumen` (miembro).
+> - Web: boton "Canal" en la cabecera de las fichas de PQRSD, tarea, equipo y contrato (`/canales?ancla=m&id=g`); deep-link
+>   nuevo `/equipos-activos?abrir={id}` y `/contratos?abrir={id}`. CSS `css/modules/canales.css?v=7`.
+> - Sin config nueva. Verificar en prod: (1) Plantillas de agentes IA muestra "Resumen de canal"; (2) desde la ficha de un PQRSD,
+>   "Canal" -> crear el caso; mover el PQRSD de estado y ver el hito en el canal; (3) "+ > Guardar en el expediente" deja el PDF
+>   en el expediente del PQRSD (requiere Chromium en el contenedor, igual que las respuestas PQRSD).
+
 > **CANALES - MODULO NUEVO, FASE 1 (canal de Tema interno) (2026-12-05): 1 MIGRACION NUEVA, ADITIVA. API y Web.**
 > - Migracion `20261205232958_AddCanales` (owner `propia`, `dotnet ef database update`): crea `canales`, `canal_miembros` y
 >   `canal_mensajes` (TenantEntity, RLS ENABLE + FORCE + policy `tenant_isolation` + GRANT a `propia_app`). Permiso nuevo

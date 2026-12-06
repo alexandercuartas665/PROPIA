@@ -2454,6 +2454,15 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AnclaModulo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("ancla_modulo");
+
+                    b.Property<Guid?>("AnclaRegistroId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ancla_registro_id");
+
                     b.Property<bool>("Archivado")
                         .HasColumnType("boolean")
                         .HasColumnName("archivado");
@@ -2506,6 +2515,8 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnName("updated_by");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "AnclaModulo", "AnclaRegistroId");
 
                     b.HasIndex("TenantId", "Archivado", "UltimoMensajeAt");
 

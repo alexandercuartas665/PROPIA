@@ -17,13 +17,24 @@ namespace Propia.Api.Controllers;
 public class CanalesController : ControllerBase
 {
     private readonly ICanalesService _svc;
-    public CanalesController(ICanalesService svc) => _svc = svc;
+    private readonly ICanalAccionesService _acc;
+    public CanalesController(ICanalesService svc, ICanalAccionesService acc) { _svc = svc; _acc = acc; }
 
     [HttpGet]
     public async Task<IActionResult> Listar(CancellationToken ct) => Ok(await _svc.ListarAsync(ct));
 
     [HttpGet("candidatos")]
     public async Task<IActionResult> Candidatos(CancellationToken ct) => Ok(await _svc.CandidatosAsync(ct));
+
+    /// <summary>Registros de un modulo elegibles como ancla de un canal de Caso (buscador del modal Nuevo canal).</summary>
+    [HttpGet("registros")]
+    public Task<IActionResult> Registros([FromQuery] string modulo, [FromQuery] string? q, [FromQuery] Guid? id, CancellationToken ct)
+        => Validar(async () => Ok(await _svc.RegistrosAsync(modulo, q, id, ct)));
+
+    /// <summary>Canales de Caso del registro donde el usuario es miembro (boton "Abrir canal" de las fichas).</summary>
+    [HttpGet("registros/{modulo}/{registroId:guid}/canales")]
+    public async Task<IActionResult> PorRegistro(string modulo, Guid registroId, CancellationToken ct)
+        => Ok(await _svc.PorRegistroAsync(modulo, registroId, ct));
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Obtener(Guid id, CancellationToken ct)
@@ -51,6 +62,27 @@ public class CanalesController : ControllerBase
     [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Editar)]
     public Task<IActionResult> Invitar(Guid id, [FromBody] InvitarCanalRequest req, CancellationToken ct)
         => Validar(async () => await _svc.InvitarAsync(id, req, ct) is { } l ? Ok(l) : NotFound());
+
+    // ===================== De chat a accion (Fase 2) =====================
+
+    [HttpPost("{id:guid}/acciones/tarea")]
+    [RequierePermiso(ModuloCodigo.Tareas, AccionPermiso.Crear)]
+    public Task<IActionResult> CrearTarea(Guid id, [FromBody] CanalCrearTareaRequest req, CancellationToken ct)
+        => Validar(async () => await _acc.CrearTareaAsync(id, req, ct) is { } r ? Ok(r) : NotFound());
+
+    [HttpPost("{id:guid}/acciones/mantenimiento")]
+    [RequierePermiso(ModuloCodigo.Mantenimiento, AccionPermiso.Crear)]
+    public Task<IActionResult> ProgramarMantenimiento(Guid id, [FromBody] CanalProgramarMantenimientoRequest req, CancellationToken ct)
+        => Validar(async () => await _acc.ProgramarMantenimientoAsync(id, req, ct) is { } r ? Ok(r) : NotFound());
+
+    [HttpPost("{id:guid}/acciones/expediente")]
+    [RequierePermiso(ModuloCodigo.Documentos, AccionPermiso.Crear)]
+    public Task<IActionResult> GuardarEnExpediente(Guid id, CancellationToken ct)
+        => Validar(async () => await _acc.GuardarEnExpedienteAsync(id, ct) is { } r ? Ok(r) : NotFound());
+
+    [HttpPost("{id:guid}/acciones/resumen")]
+    public Task<IActionResult> Resumen(Guid id, CancellationToken ct)
+        => Validar(async () => await _acc.ResumenIaAsync(id, ct) is { } m ? Ok(m) : NotFound());
 
     private async Task<IActionResult> Validar(Func<Task<IActionResult>> accion)
     {

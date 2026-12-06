@@ -146,6 +146,90 @@ public class CanalesService : ICanalesService
             .ToList();
     }
 
+    // =============================== Registros ancla (Fase 2) ===============================
+
+    public async Task<IReadOnlyList<CanalRegistroDto>> RegistrosAsync(string modulo, string? q, Guid? id, CancellationToken ct)
+    {
+        const int Max = 30;
+        var texto = (q ?? "").Trim();
+        if (texto.Length > 80) texto = texto[..80];
+        var like = "%" + texto.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+        switch (modulo)
+        {
+            case CanalModuloAncla.Pqrsd:
+                {
+                    var qq = _db.PqrsdExpedientes.AsNoTracking();
+                    if (id is Guid g) qq = qq.Where(x => x.Id == g);
+                    else
+                    {
+                        qq = qq.Where(x => !x.Archivado);
+                        if (texto.Length > 0) qq = qq.Where(x => EF.Functions.ILike(x.NumeroRadicado, like) || EF.Functions.ILike(x.Descripcion, like));
+                    }
+                    var l = await qq.OrderByDescending(x => x.CreatedAt).Take(Max)
+                        .Select(x => new { x.Id, x.NumeroRadicado, x.Descripcion, x.Estado }).ToListAsync(ct);
+                    return l.Select(x => new CanalRegistroDto(modulo, x.Id, x.NumeroRadicado, Corto(x.Descripcion, 70),
+                        PropiaDbContext.EtqPqrsd(x.Estado))).ToList();
+                }
+            case CanalModuloAncla.Tarea:
+                {
+                    var qq = _db.Tareas.AsNoTracking().Where(x => !x.Eliminada);
+                    if (id is Guid g) qq = qq.Where(x => x.Id == g);
+                    else
+                    {
+                        qq = qq.Where(x => !x.Cerrada);
+                        if (texto.Length > 0) qq = qq.Where(x => EF.Functions.ILike(x.NumeroTarea, like) || EF.Functions.ILike(x.Titulo, like));
+                    }
+                    var l = await qq.OrderByDescending(x => x.CreatedAt).Take(Max)
+                        .Select(x => new { x.Id, x.NumeroTarea, x.Titulo, Estado = x.Estado != null ? x.Estado.Nombre : null }).ToListAsync(ct);
+                    return l.Select(x => new CanalRegistroDto(modulo, x.Id, x.NumeroTarea, Corto(x.Titulo, 70), x.Estado)).ToList();
+                }
+            case CanalModuloAncla.Equipo:
+                {
+                    var qq = _db.EquiposActivos.AsNoTracking();
+                    if (id is Guid g) qq = qq.Where(x => x.Id == g);
+                    else if (texto.Length > 0)
+                        qq = qq.Where(x => EF.Functions.ILike(x.Nombre, like) || (x.CodigoBarra != null && EF.Functions.ILike(x.CodigoBarra, like))
+                            || (x.NumeroSerie != null && EF.Functions.ILike(x.NumeroSerie, like)) || (x.Ubicacion != null && EF.Functions.ILike(x.Ubicacion, like)));
+                    var l = await qq.OrderBy(x => x.Nombre).Take(Max)
+                        .Select(x => new { x.Id, x.Nombre, x.CodigoBarra, x.NumeroSerie, x.Ubicacion, x.Estado }).ToListAsync(ct);
+                    return l.Select(x => new CanalRegistroDto(modulo, x.Id,
+                        !string.IsNullOrWhiteSpace(x.CodigoBarra) ? x.CodigoBarra.Trim() : !string.IsNullOrWhiteSpace(x.NumeroSerie) ? x.NumeroSerie.Trim() : "Equipo", Corto(x.Nombre, 70),
+                        string.Join(" \u00b7 ", new[] { x.Ubicacion, PropiaDbContext.EtqEquipo(x.Estado) }.Where(v => !string.IsNullOrWhiteSpace(v))))).ToList();
+                }
+            case CanalModuloAncla.Contrato:
+                {
+                    var qq = _db.ContratosServicio.AsNoTracking();
+                    if (id is Guid g) qq = qq.Where(x => x.Id == g);
+                    else if (texto.Length > 0)
+                        qq = qq.Where(x => EF.Functions.ILike(x.Proveedor, like) || (x.NumeroContrato != null && EF.Functions.ILike(x.NumeroContrato, like))
+                            || (x.TipoServicioTexto != null && EF.Functions.ILike(x.TipoServicioTexto, like)));
+                    var l = await qq.OrderByDescending(x => x.CreatedAt).Take(Max)
+                        .Select(x => new { x.Id, x.NumeroContrato, x.Proveedor, x.TipoServicioTexto, x.Estado }).ToListAsync(ct);
+                    return l.Select(x => new CanalRegistroDto(modulo, x.Id,
+                        string.IsNullOrWhiteSpace(x.NumeroContrato) ? "Contrato" : x.NumeroContrato.Trim(),
+                        Corto(string.IsNullOrWhiteSpace(x.TipoServicioTexto) ? x.Proveedor : $"{x.Proveedor} ({x.TipoServicioTexto})", 70),
+                        PropiaDbContext.EtqContrato(x.Estado))).ToList();
+                }
+            default:
+                throw new InvalidOperationException("M\u00f3dulo no v\u00e1lido para un canal de caso.");
+        }
+    }
+
+    public async Task<IReadOnlyList<CanalResumenDto>> PorRegistroAsync(string modulo, Guid registroId, CancellationToken ct)
+    {
+        var ids = await _db.Canales.AsNoTracking()
+            .Where(c => c.AnclaModulo == modulo && c.AnclaRegistroId == registroId && !c.Archivado)
+            .Select(c => c.Id).ToListAsync(ct);
+        if (ids.Count == 0) return Array.Empty<CanalResumenDto>();
+        return (await ListarAsync(ct)).Where(c => ids.Contains(c.Id)).ToList();
+    }
+
+    private static string Corto(string? s, int max)
+    {
+        var t = string.Join(' ', (s ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return t.Length <= max ? t : t[..(max - 1)].TrimEnd() + "\u2026";
+    }
+
     // =============================== Escritura ===============================
 
     public async Task<CanalDetalleDto> CrearAsync(CrearCanalRequest req, CancellationToken ct)
@@ -153,13 +237,25 @@ public class CanalesService : ICanalesService
         var nombre = (req.Nombre ?? "").Trim();
         if (nombre.Length == 0) throw new InvalidOperationException("Ponle un nombre al canal.");
         if (nombre.Length > 160) throw new InvalidOperationException("El nombre del canal admite hasta 160 caracteres.");
-        if (!Enum.IsDefined(req.Tipo)) throw new InvalidOperationException("Tipo de canal no valido.");
-        // Fase 1: solo Tema. Caso (Fase 2) e Inteligente (Fase 3) necesitan el motor de fuentes.
-        if (req.Tipo != TipoCanal.Tema)
-            throw new InvalidOperationException("Por ahora solo se pueden crear canales de Tema. Los de Caso e Inteligentes llegan en la siguiente fase.");
+        if (!Enum.IsDefined(req.Tipo)) throw new InvalidOperationException("Tipo de canal no v\u00e1lido.");
+        // Fase 2: Tema y Caso. Los Inteligentes (fuente = consulta, hilo por registro) llegan en la Fase 3.
+        if (req.Tipo == TipoCanal.Consulta)
+            throw new InvalidOperationException("Los canales Inteligentes llegan en la siguiente fase. Por ahora puedes crear canales de Tema y de Caso.");
         // Regla de privacidad: el puente a externos exige un canal acotado (Caso o Inteligente).
         if (req.Puente != PuenteCanal.Ninguno && req.Tipo == TipoCanal.Tema)
             throw new InvalidOperationException("El puente a externos requiere un canal de Caso o Inteligente (regla de privacidad).");
+        if (req.Puente != PuenteCanal.Ninguno)
+            throw new InvalidOperationException("El puente de WhatsApp para residentes y proveedores llega en la Fase 4 del m\u00f3dulo.");
+
+        // Caso: el registro ancla se valida en el servidor (existe en esta copropiedad) y de el sale la fuente.
+        CanalRegistroDto? ancla = null;
+        if (req.Tipo == TipoCanal.Caso)
+        {
+            if (!CanalModuloAncla.Valido(req.AnclaModulo) || req.AnclaRegistroId is not Guid rid || rid == Guid.Empty)
+                throw new InvalidOperationException("Elige el registro al que se ancla el caso.");
+            ancla = (await RegistrosAsync(req.AnclaModulo!, null, rid, ct)).FirstOrDefault()
+                ?? throw new InvalidOperationException("El registro elegido no existe en esta copropiedad.");
+        }
 
         var a = await ActorAsync(ct);
         if (a.PersonaId is null) throw new InvalidOperationException("Tu usuario no tiene una persona asociada en el directorio; no puede ser miembro de canales.");
@@ -169,9 +265,13 @@ public class CanalesService : ICanalesService
         {
             Nombre = nombre,
             Tipo = req.Tipo,
-            Icono = IconoPorTipo(req.Tipo),
+            Icono = ancla is null ? IconoPorTipo(req.Tipo) : CanalModuloAncla.Icono(ancla.Modulo),
             Puente = req.Puente,
-            Fuentes = req.Fuentes is { Count: > 0 } f ? JsonSerializer.Serialize(f, Json) : null,
+            Fuentes = ancla is not null
+                ? JsonSerializer.Serialize(new[] { FuenteDe(ancla) }, Json)
+                : req.Fuentes is { Count: > 0 } f ? JsonSerializer.Serialize(f, Json) : null,
+            AnclaModulo = ancla?.Modulo,
+            AnclaRegistroId = ancla?.Id,
             UltimoMensajeAt = DateTimeOffset.UtcNow,
         };
         _db.Canales.Add(canal);
@@ -205,7 +305,8 @@ public class CanalesService : ICanalesService
                 Via = ViaCanal.App,
             });
         }
-        var hito = Hito(canal.Id, "Canal creado", canal.Icono);
+        var hito = Hito(canal.Id, ancla is null ? "Canal creado"
+            : $"Canal de caso anclado a {CanalModuloAncla.Etiqueta(ancla.Modulo)} {EtiquetaDe(ancla)}", canal.Icono);
         _db.CanalMensajes.Add(hito);
         await _db.SaveChangesAsync(ct);
         // El creador ya vio el hito de alta: su lectura queda en la fecha real del hito (la pone SaveChanges).
@@ -219,17 +320,17 @@ public class CanalesService : ICanalesService
     public async Task<CanalMensajeDto?> EnviarAsync(Guid canalId, EnviarMensajeCanalRequest req, CancellationToken ct)
     {
         var texto = (req.Texto ?? "").Trim();
-        if (texto.Length == 0) throw new InvalidOperationException("El mensaje no puede estar vacio.");
+        if (texto.Length == 0) throw new InvalidOperationException("El mensaje no puede estar vac\u00edo.");
         if (texto.Length > 4000) throw new InvalidOperationException("El mensaje admite hasta 4000 caracteres.");
 
         var yo = await MiMembresiaAsync(canalId, ct);
         if (yo is null) return null;
         var canal = await _db.Canales.FirstOrDefaultAsync(c => c.Id == canalId, ct);
         if (canal is null) return null;
-        if (canal.Archivado) throw new InvalidOperationException("El canal esta archivado.");
+        if (canal.Archivado) throw new InvalidOperationException("El canal est\u00e1 archivado.");
 
         var hilo = canal.Tipo == TipoCanal.Consulta && !string.IsNullOrWhiteSpace(req.Hilo) ? req.Hilo.Trim() : CanalMensaje.HiloGeneral;
-        if (hilo.Length > 120) throw new InvalidOperationException("Referencia de hilo no valida.");
+        if (hilo.Length > 120) throw new InvalidOperationException("Referencia de hilo no v\u00e1lida.");
 
         var a = await ActorAsync(ct);
         var m = new CanalMensaje
@@ -269,14 +370,14 @@ public class CanalesService : ICanalesService
         if (canal is null) return null;
 
         var ids = (req.PersonaIds ?? Array.Empty<Guid>()).Distinct().ToList();
-        if (ids.Count == 0) throw new InvalidOperationException("Elige a quien invitar.");
+        if (ids.Count == 0) throw new InvalidOperationException("Elige a qui\u00e9n invitar.");
 
         if (req.Clase != ClaseMiembroCanal.Interno)
         {
             // Regla de privacidad FIJA: un externo solo entra a canales cuyas fuentes son sus propios registros.
             if (canal.Tipo == TipoCanal.Tema)
-                throw new InvalidOperationException("Regla de privacidad: no puedes invitar externos a un canal de tipo Tema, porque no esta acotado a registros suyos. Crea un canal de Caso o Inteligente con una fuente de sus propios registros.");
-            throw new InvalidOperationException("Invitar residentes y proveedores llega con el puente de WhatsApp (Fase 4).");
+                throw new InvalidOperationException("Regla de privacidad: no puedes invitar externos a un canal de tipo Tema, porque no est\u00e1 acotado a registros suyos. Crea un canal de Caso o Inteligente con una fuente de sus propios registros.");
+            throw new InvalidOperationException("Invitar residentes y proveedores llega con el puente de WhatsApp (Fase 4 del m\u00f3dulo).");
         }
 
         var candidatos = (await CandidatosAsync(ct)).ToDictionary(x => x.PersonaId);
@@ -326,10 +427,23 @@ public class CanalesService : ICanalesService
 
     private static CanalMiembroDto MapMiembro(CanalMiembro m) => new(m.Id, m.Clase, m.PersonaId, m.Nombre, m.Rol, m.Via);
 
-    private static CanalDetalleDto MapDetalle(Canal c, IEnumerable<CanalMensaje> mensajes) => new(
-        c.Id, c.Nombre, c.Tipo, c.Icono, c.Puente, LeerFuentes(c.Fuentes),
-        c.Miembros.OrderBy(m => m.CreatedAt).Select(MapMiembro).ToList(),
-        mensajes.Select(Map).ToList());
+    private static CanalDetalleDto MapDetalle(Canal c, IEnumerable<CanalMensaje> mensajes)
+    {
+        var fuentes = LeerFuentes(c.Fuentes);
+        CanalAnclaDto? ancla = c.AnclaModulo is { } am && c.AnclaRegistroId is { } ar
+            ? new CanalAnclaDto(am, ar, fuentes.FirstOrDefault()?.Etiqueta ?? CanalModuloAncla.Etiqueta(am), CanalModuloAncla.Ruta(am, ar))
+            : null;
+        return new(c.Id, c.Nombre, c.Tipo, c.Icono, c.Puente, fuentes,
+            c.Miembros.OrderBy(m => m.CreatedAt).Select(MapMiembro).ToList(),
+            mensajes.Select(Map).ToList(), ancla);
+    }
+
+    private static string EtiquetaDe(CanalRegistroDto r)
+        => string.IsNullOrWhiteSpace(r.Titulo) ? r.Codigo : $"{r.Codigo} \u00b7 {r.Titulo}";
+
+    /// <summary>Fuente mas estrecha: el registro por id (mismo lenguaje de reglas que FiltroDinamico).</summary>
+    private static CanalFuenteDto FuenteDe(CanalRegistroDto r) => new(
+        CanalModuloAncla.Etiqueta(r.Modulo), new[] { new CanalReglaDto("id", "=", r.Id.ToString()) }, EtiquetaDe(r));
 
     private static IReadOnlyList<CanalFuenteDto> LeerFuentes(string? json)
     {

@@ -50,6 +50,7 @@ else
             </div>
         </div>
         <span class="fem-estado fem-estado--@EstadoBadge(eq.Estado)">@EstadoTxt(eq.Estado)</span>
+        <button type="button" class="cnx-abrir-btn" title="Conversar sobre este equipo en Canales (abre su canal de caso o lo crea)" @onclick="AbrirCanal"><i class="fi fi-rr-comments"></i> Canal</button>
         <ModalHeaderActions EnEdicion="@(_editMode && _tab == "ficha")" MostrarEditar="@(_tab == "ficha" && !SoloLectura)"
                             MostrarEliminar="@(!SoloLectura)" MostrarCancelar="true" Guardando="_busy"
                             TituloEditar="Editar datos" TituloGuardar="Guardar cambios" TituloEliminar="Eliminar equipo"
@@ -1299,5 +1300,13 @@ else
             Modelo, NumeroSerie, FechaInstalacion, GarantiaHasta, Ubicacion, Observaciones,
             VidaUtilAnios, FechaAdquisicion, ValorAdquisicion, Proveedor, NumeroFactura, CodigoBarra, CondicionesUso,
             Marca: Marca ?? "");
+    }
+
+    // Canales (Fase 2): abre el canal de caso de este equipo (o "Nuevo canal" con el registro ya elegido).
+    private void AbrirCanal()
+    {
+        var id = EqId;
+        Close(_dirty);
+        Nav.NavigateTo($"/canales?ancla=equipo&id={id}");
     }
 }

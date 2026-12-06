@@ -17,6 +17,8 @@ public partial class PropiaDbContext
             b.Property(x => x.Icono).HasMaxLength(60);
             b.Property(x => x.Fuentes).HasColumnType("jsonb");
             b.HasIndex(x => new { x.TenantId, x.Archivado, x.UltimoMensajeAt });
+            b.Property(x => x.AnclaModulo).HasMaxLength(30);
+            b.HasIndex(x => new { x.TenantId, x.AnclaModulo, x.AnclaRegistroId });
             b.HasMany(x => x.Miembros).WithOne(x => x.Canal).HasForeignKey(x => x.CanalId).OnDelete(DeleteBehavior.Cascade);
             b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
         });

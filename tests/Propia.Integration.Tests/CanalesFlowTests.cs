@@ -17,7 +17,7 @@ namespace Propia.Integration.Tests;
 /// PostgreSQL real con propia_app).
 /// </summary>
 [Collection(nameof(PostgresCollection))]
-public class CanalesFlowTests
+public partial class CanalesFlowTests
 {
     private readonly PostgresFixture _fx;
     private static readonly CancellationToken Ct = CancellationToken.None;
@@ -142,9 +142,11 @@ public class CanalesFlowTests
                 svc.InvitarAsync(canal.Id, new InvitarCanalRequest(new[] { rita }, ClaseMiembroCanal.Residente), Ct));
             Assert.Contains("Regla de privacidad", exInv.Message);
 
-            // Fase 1: Caso e Inteligente aun no se crean.
+            // Caso sin registro ancla: no se crea. Inteligente: llega en la Fase 3.
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 svc.CrearAsync(new CrearCanalRequest("Caso", TipoCanal.Caso, null), Ct));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                svc.CrearAsync(new CrearCanalRequest("Inteligente", TipoCanal.Consulta, null), Ct));
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 svc.CrearAsync(new CrearCanalRequest("  ", TipoCanal.Tema, null), Ct));
         }
@@ -286,6 +288,12 @@ public class CanalesFlowTests
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM canal_mensajes WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM canal_miembros WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM canales WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM mantenimiento_intervenciones WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM equipos_activos WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM tarea_historial WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"UPDATE tareas SET padre_id = NULL WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM tareas WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM tarea_estados WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM usuarios_tenant WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM tenants WHERE id = {tenantId}");
     }

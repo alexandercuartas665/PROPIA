@@ -929,6 +929,10 @@ else
                             : (d.PadreId is not null ? "Detalle de la subtarea" : "Detalle de la tarea"))
                     </div>
                 </div>
+                @if (d.Id is Guid canalTareaId)
+                {
+                    <button type="button" class="cnx-abrir-btn" title="Conversar sobre esta tarea en Canales (abre su canal de caso o lo crea)" @onclick='() => Nav.NavigateTo($"/canales?ancla=tarea&id={canalTareaId}")'><i class="fi fi-rr-comments"></i> Canal</button>
+                }
                 <button class="tbc-head-x" @onclick="CerrarCardUi"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
             </div>
 

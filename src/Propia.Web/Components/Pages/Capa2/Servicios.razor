@@ -840,6 +840,10 @@ else
                 <div class="srv-modal-title">@(_editId is null ? "Nuevo contrato" : "Detalle del contrato")</div>
                 <div class="srv-sub" style="margin:2px 0 0;">Datos del contrato y su vigencia.</div>
             </div>
+            @if (_editId is Guid canalContratoId)
+            {
+                <button type="button" class="cnx-abrir-btn" title="Conversar sobre este contrato en Canales (abre su canal de caso o lo crea)" @onclick='() => Nav.NavigateTo($"/canales?ancla=contrato&id={canalContratoId}")'><i class="fi fi-rr-comments"></i> Canal</button>
+            }
             <ModalHeaderActions EnEdicion="true" MostrarEditar="false" MostrarEliminar="false"
                                 MostrarCancelar="false" Guardando="_busy"
                                 PuedeGuardar="@(!string.IsNullOrWhiteSpace(_f.Proveedor))"
@@ -3805,10 +3809,15 @@ else
 
     // "Copiar enlace del registro": /contratos#contrato-{id} abre la ficha de ese contrato (al cargar la pagina o al
     // pegar el enlace estando ya en ella).
+    // Tambien /contratos?abrir={id} (enlace del registro desde Canales).
     private async Task<bool> AbrirDesdeEnlaceAsync(string uri)
     {
-        var frag = new Uri(uri).Fragment;
-        if (!frag.StartsWith("#contrato-", StringComparison.Ordinal) || !Guid.TryParse(frag["#contrato-".Length..], out var linkId)) return false;
+        var u = new Uri(uri);
+        var frag = u.Fragment;
+        Guid linkId;
+        if (frag.StartsWith("#contrato-", StringComparison.Ordinal) && Guid.TryParse(frag["#contrato-".Length..], out var fid)) linkId = fid;
+        else if (Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(u.Query).TryGetValue("abrir", out var qv) && Guid.TryParse(qv, out var qid)) linkId = qid;
+        else return false;
         if (_contratos.FirstOrDefault(x => x.Id == linkId) is not { } linkC) { ColToast("El contrato del enlace ya no existe."); return true; }
         await AbrirModal(linkC);
         return true;

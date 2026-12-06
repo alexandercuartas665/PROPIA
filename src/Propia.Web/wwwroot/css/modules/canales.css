@@ -324,20 +324,19 @@
 .cnx-btn-primary:disabled { opacity: .5; cursor: not-allowed; }
 
 @media (max-width: 1180px) {
-    .cnx { flex-wrap: wrap; height: auto; }
-    .cnx-rail { max-height: 64vh; }
-    .cnx-main { min-height: 62vh; flex: 1 1 360px; }
+    /* La maqueta pasa a height:auto + wrap para bajar la columna de Agentes; la app no la tiene: se conserva la
+       altura fija (si no, la conversacion crece con los mensajes y el compositor se sale de la pantalla). */
     .cnx-regs { width: 230px; flex: 0 0 230px; }
 }
 @media (max-width: 860px) {
     /* nowrap: en columna con wrap, el ancho de la linea lo fija el contenido mas ancho y el panel se salia del
        celular (484px en 375px; la maqueta tiene el mismo defecto). La cabecera del canal baja a 2 lineas. */
-    .cnx { flex-direction: column; flex-wrap: nowrap; }
+    .cnx { flex-direction: column; flex-wrap: nowrap; height: auto; }
     .cnx-head-top { flex-wrap: wrap; row-gap: 10px; }
     .cnx-head-body { flex-basis: calc(100% - 50px); }
     .cnx-members { margin-left: 50px; margin-right: auto; }
     .cnx-rail { width: 100%; flex: none; max-height: 38vh; }
-    .cnx-main { min-height: 62vh; }
+    .cnx-main { flex: none; height: 74vh; min-height: 420px; }
     .cnx-regs { width: 210px; flex: 0 0 210px; }
 }
 @media (max-width: 640px) {
@@ -364,3 +363,48 @@
     font-size: var(--propia-font-size-sm); box-shadow: var(--propia-shadow-modal);
     max-width: 92vw;
 }
+
+/* ===== Fase 2 (2026-12-06): canal de Caso (registro ancla), acciones del menu + ===== */
+.cnx-field input[type=date], .cnx-field textarea {
+    width: 100%; border: 1px solid var(--propia-border-input); background: var(--propia-bg-input);
+    border-radius: var(--propia-radius-input); padding: 9px 12px; font-size: var(--propia-font-size-sm);
+    color: var(--propia-text-body); outline: 0; font-family: inherit;
+}
+.cnx-field textarea { resize: vertical; min-height: 70px; }
+.cnx-row-2 { grid-template-columns: 1fr 1fr; }
+.cnx-row-2 .cnx-field { margin-bottom: 14px; }
+.cnx-reg-list { margin-top: 8px; border: 1px solid var(--propia-border-card); border-radius: var(--propia-radius-input); padding: 4px; min-height: 44px; }
+.cnx-reg-list > .cnx-tipo-d { padding: 8px; margin: 0; }
+.cnx-reg-opt:hover { background: var(--propia-brand-soft); }
+.cnx-reg-ico {
+    width: 30px; height: 30px; flex: 0 0 30px; border-radius: var(--propia-radius-input-sm);
+    display: grid; place-items: center; background: var(--propia-brand-soft); color: var(--propia-brand); font-size: 14px;
+}
+.cnx-ancla-sel {
+    margin-top: 8px; display: flex; align-items: center; gap: 9px; padding: 9px 11px;
+    border: 1px solid var(--propia-brand); background: var(--propia-brand-soft); border-radius: var(--propia-radius-input);
+    font-size: var(--propia-font-size-sm); color: var(--propia-text-body);
+}
+.cnx-ancla-sel > i { color: var(--propia-brand); }
+.cnx-ancla-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cnx-ancla-x { border: 0; background: transparent; color: var(--propia-text-muted); padding: 2px; line-height: 1; cursor: pointer; }
+.cnx-ancla-x:hover { color: var(--propia-text-strong); }
+a.cnx-src { text-decoration: none; cursor: pointer; }
+a.cnx-src:hover { border-color: var(--propia-brand); }
+.cnx-plus-menu button:disabled { opacity: .45; cursor: not-allowed; }
+.cnx-plus-menu button:disabled:hover { background: transparent; }
+.cnx-plus-menu .cnx-plus-nota { display: block; font-size: var(--propia-font-size-xs); color: var(--propia-text-faint); font-weight: normal; }
+.cnx-composer.ocupado { opacity: .7; pointer-events: none; }
+@media (max-width: 560px) {
+    .cnx-row-2 { grid-template-columns: 1fr; }
+}
+
+/* Boton "Canal" en la cabecera de las fichas (PQRSD, tarea, equipo, contrato): abre o crea su canal de caso. */
+.cnx-abrir-btn {
+    display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; white-space: nowrap;
+    border: 1px solid var(--propia-brand-border); background: var(--propia-brand-soft); color: var(--propia-brand);
+    border-radius: var(--propia-radius-input); padding: 5px 11px; font-size: var(--propia-font-size-sm);
+    font-weight: var(--propia-font-weight-semibold); cursor: pointer; line-height: 1.2;
+}
+.cnx-abrir-btn:hover { background: var(--propia-brand); color: var(--propia-text-inverse); }
+.cnx-abrir-btn i { font-size: 13px; line-height: 1; }

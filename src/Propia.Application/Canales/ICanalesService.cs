@@ -29,4 +29,23 @@ public interface ICanalesService
 
     /// <summary>Equipo interno invitable: usuarios activos de la copropiedad con rol administrativo u operativo.</summary>
     Task<IReadOnlyList<CanalCandidatoDto>> CandidatosAsync(CancellationToken ct);
+
+    /// <summary>Registros de un modulo elegibles como ancla de un canal de Caso (busqueda por codigo o texto).</summary>
+    Task<IReadOnlyList<CanalRegistroDto>> RegistrosAsync(string modulo, string? q, Guid? id, CancellationToken ct);
+
+    /// <summary>Canales de Caso anclados a un registro donde el usuario actual es miembro (boton "Abrir canal").</summary>
+    Task<IReadOnlyList<CanalResumenDto>> PorRegistroAsync(string modulo, Guid registroId, CancellationToken ct);
+}
+
+/// <summary>
+/// "De chat a accion" (Fase 2): desde un canal donde el usuario es miembro, crear una tarea, programar el
+/// mantenimiento del equipo ancla, guardar la conversacion en el expediente del registro (PDF) y pedir el resumen
+/// a la IA. Cada accion deja su HITO en el canal. Null = el canal no existe o el usuario no es miembro.
+/// </summary>
+public interface ICanalAccionesService
+{
+    Task<CanalAccionResultDto?> CrearTareaAsync(Guid canalId, CanalCrearTareaRequest req, CancellationToken ct);
+    Task<CanalAccionResultDto?> ProgramarMantenimientoAsync(Guid canalId, CanalProgramarMantenimientoRequest req, CancellationToken ct);
+    Task<CanalAccionResultDto?> GuardarEnExpedienteAsync(Guid canalId, CancellationToken ct);
+    Task<CanalMensajeDto?> ResumenIaAsync(Guid canalId, CancellationToken ct);
 }

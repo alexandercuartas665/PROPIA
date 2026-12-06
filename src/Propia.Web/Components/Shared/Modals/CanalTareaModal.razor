@@ -1,0 +1,77 @@
+@using Propia.Application.Canales
+@using Propia.Domain.Enums
+@inherits ModalBase<CanalCrearTareaRequest>
+@*
+   Modulo Canales (Fase 2): "Crear tarea desde el canal" (menu + del compositor). La tarea queda ligada al registro
+   ancla del canal (PQRSD/contrato = origen del modulo, equipo = origen equipo, tarea = subtarea). Responsable =
+   un integrante del canal. Devuelve el request; la pagina hace el POST /api/canales/{id}/acciones/tarea.
+*@
+<div class="cnx-nw">
+    <div class="cnx-nw-h">Crear tarea desde el canal</div>
+    <div class="cnx-nw-sub">@(AnclaEtiqueta is null ? "Tarea suelta del canal (no está anclado a un registro)." : $"Queda ligada a {AnclaEtiqueta.TrimEnd('.')}.")</div>
+
+    <div class="cnx-field">
+        <label>Título de la tarea</label>
+        <input type="text" maxlength="200" placeholder="Ej: Enviar circular de horarios de ruido" @bind="_titulo" @bind:event="oninput" />
+    </div>
+    <div class="cnx-field">
+        <label>Descripción (opcional)</label>
+        <textarea rows="3" maxlength="4000" @bind="_descripcion" @bind:event="oninput"></textarea>
+    </div>
+    <div class="cnx-src-row cnx-row-2">
+        <div class="cnx-field">
+            <label>Responsable</label>
+            <select @bind="_responsable">
+                <option value="">Sin asignar</option>
+                @foreach (var m in Miembros.Where(x => x.PersonaId is not null && x.Clase == ClaseMiembroCanal.Interno))
+                {
+                    <option value="@m.PersonaId">@m.Nombre</option>
+                }
+            </select>
+        </div>
+        <div class="cnx-field">
+            <label>Vence (opcional)</label>
+            <input type="date" value="@(_vence?.ToString("yyyy-MM-dd"))" @onchange="CambiarFecha" />
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="cnx-err">@_error</div>
+    }
+
+    <div class="cnx-nw-acts">
+        <button type="button" class="cnx-btn-ghost" @onclick="Cancel">Cancelar</button>
+        <button type="button" class="cnx-btn-primary" @onclick="Crear">Crear tarea</button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<CanalMiembroDto> Miembros { get; set; } = Array.Empty<CanalMiembroDto>();
+    /// <summary>"PQRSD PQRS-2026-0042 · ..." o null si el canal es de Tema.</summary>
+    [Parameter] public string? AnclaEtiqueta { get; set; }
+    /// <summary>Texto que el usuario tenia escrito en el compositor: se propone como titulo.</summary>
+    [Parameter] public string? TituloInicial { get; set; }
+
+    private string _titulo = "";
+    private string _descripcion = "";
+    private string _responsable = "";
+    private DateOnly? _vence;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        var t = (TituloInicial ?? "").Trim().Replace('\n', ' ');
+        _titulo = t.Length > 200 ? t[..200] : t;
+    }
+
+    private void CambiarFecha(ChangeEventArgs e)
+        => _vence = DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : null;
+
+    private void Crear()
+    {
+        if (string.IsNullOrWhiteSpace(_titulo)) { _error = "Ponle un título a la tarea."; return; }
+        Guid? resp = Guid.TryParse(_responsable, out var g) ? g : null;
+        Close(new CanalCrearTareaRequest(_titulo.Trim(), string.IsNullOrWhiteSpace(_descripcion) ? null : _descripcion.Trim(), resp, _vence));
+    }
+}

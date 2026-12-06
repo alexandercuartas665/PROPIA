@@ -25,6 +25,15 @@ public class Canal : TenantEntity
     public PuenteCanal Puente { get; set; } = PuenteCanal.Ninguno;
     public bool Archivado { get; set; }
 
+    /// <summary>
+    /// Canal de Caso (Fase 2): modulo del registro ancla ("pqrsd", "tarea", "equipo", "contrato"). Copia
+    /// indexada de la fuente mas estrecha para que los servicios publiquen HITOS sin leer el jsonb.
+    /// </summary>
+    public string? AnclaModulo { get; set; }
+
+    /// <summary>Id del registro ancla del canal de Caso (varios canales pueden anclar al mismo registro).</summary>
+    public Guid? AnclaRegistroId { get; set; }
+
     /// <summary>Fecha del ultimo mensaje (ordena la lista y permite no-leidos sin recorrer mensajes).</summary>
     public DateTimeOffset? UltimoMensajeAt { get; set; }
 

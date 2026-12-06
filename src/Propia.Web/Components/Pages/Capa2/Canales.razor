@@ -10,10 +10,11 @@
 
 <PageTitle>Canales - PROPIA</PageTitle>
 
-@* Modulo Canales (Fase 1, 2026-12-05). Calca la maqueta replica/canales.html + js/mod-canales.js (prefijo .cnx-,
-   estilos en css/modules/canales.css). Un canal = miembros + fuentes + puente; tipos Tema / Caso / Inteligente.
-   Fase 1: canal de Tema interno de punta a punta. Sin la columna "Agentes PROPIA" de la maqueta. La conversacion se
-   refresca cada 5 s (los mensajes de los demas llegan sin recargar). *@
+@* Modulo Canales (Fase 1 2026-12-05, Fase 2 2026-12-06). Calca la maqueta replica/canales.html + js/mod-canales.js
+   (prefijo .cnx-, estilos en css/modules/canales.css). Un canal = miembros + fuentes + puente; tipos Tema / Caso /
+   Inteligente. Fase 2: canal de Caso anclado a un registro (PQRSD, tarea, equipo, contrato) con sus HITOS y el menu +
+   real (tarea, mantenimiento, expediente, resumen IA). Llegada desde la ficha del registro: /canales?ancla=m&id=g.
+   Sin la columna "Agentes PROPIA" de la maqueta. La conversacion se refresca cada 5 s. *@
 
 <ModalHost />
 
@@ -129,7 +130,15 @@ else
                             <span class="cnx-src-lbl">Fuentes:</span>
                             @foreach (var f in c.Fuentes)
                             {
-                                <span class="cnx-src"><i class="fi fi-rr-filter"></i><b>@f.Modulo</b> · @(f.Etiqueta ?? string.Join(", ", f.Reglas.Select(r => $"{r.Campo} {r.Op} {r.Valor}")))</span>
+                                var etq = f.Etiqueta ?? string.Join(", ", f.Reglas.Select(r => $"{r.Campo} {r.Op} {r.Valor}"));
+                                if (c.Ancla?.Ruta is { } ruta)
+                                {
+                                    <a class="cnx-src" href="@ruta" title="Abrir el registro en su módulo"><i class="fi fi-rr-anchor"></i><b>@f.Modulo</b> · @etq <i class="fi fi-rr-arrow-up-right-from-square"></i></a>
+                                }
+                                else
+                                {
+                                    <span class="cnx-src"><i class="fi fi-rr-filter"></i><b>@f.Modulo</b> · @etq</span>
+                                }
                             }
                         </div>
                     }
@@ -188,16 +197,24 @@ else
                             }
                         </div>
 
-                        <div class="cnx-composer">
+                        <div class="cnx-composer @(_accionando ? "ocupado" : "")">
                             <button type="button" class="cnx-plus" title="Acciones" @onclick="() => _plusOpen = !_plusOpen">
                                 <i class="fi fi-rr-plus"></i>
                                 @if (_plusOpen)
                                 {
                                     <div class="cnx-plus-menu" @onclick:stopPropagation="true">
-                                        <button type="button" @onclick='() => Accion("se creará una tarea enlazada a este canal.")'><i class="fi fi-rr-list-check"></i> Crear tarea desde el canal</button>
-                                        <button type="button" @onclick='() => Accion("se abrirá Programar mantenimiento con el equipo del canal.")'><i class="fi fi-rr-calendar-clock"></i> Programar mantenimiento</button>
-                                        <button type="button" @onclick='() => Accion("el hilo se guardará en el expediente del registro.")'><i class="fi fi-rr-folder-open"></i> Guardar en el expediente</button>
-                                        <button type="button" @onclick='() => Accion("la IA resumirá el canal.")'><i class="fi fi-rr-bolt"></i> Pedir resumen a la IA</button>
+                                        <button type="button" @onclick="CrearTareaAsync"><i class="fi fi-rr-list-check"></i> Crear tarea desde el canal</button>
+                                        <button type="button" disabled="@(c.Ancla?.Modulo != CanalModuloAncla.Equipo)" @onclick="ProgramarMantenimientoAsync"
+                                                title="@(c.Ancla?.Modulo == CanalModuloAncla.Equipo ? "" : "Disponible en los canales de caso de un equipo")">
+                                            <i class="fi fi-rr-calendar-clock"></i>
+                                            <span>Programar mantenimiento @if (c.Ancla?.Modulo != CanalModuloAncla.Equipo) { <span class="cnx-plus-nota">Solo en canales de un equipo</span> }</span>
+                                        </button>
+                                        <button type="button" disabled="@(c.Ancla is null)" @onclick="GuardarEnExpedienteAsync"
+                                                title="@(c.Ancla is null ? "Disponible en los canales de caso (anclados a un registro)" : "")">
+                                            <i class="fi fi-rr-folder-open"></i>
+                                            <span>Guardar en el expediente @if (c.Ancla is null) { <span class="cnx-plus-nota">Solo en canales de caso</span> }</span>
+                                        </button>
+                                        <button type="button" @onclick="ResumenIaAsync"><i class="fi fi-rr-bolt"></i> Pedir resumen a la IA</button>
                                     </div>
                                 }
                             </button>
@@ -239,6 +256,7 @@ else
     private string _texto = "";
     private bool _enviando;
     private bool _plusOpen;
+    private bool _accionando;
     private bool _scrollPend;
 
     private string? _toast;
@@ -271,8 +289,11 @@ else
             _jwt = stored;
             _miPersonaId = ClaimGuid(stored, "persona_id");
             await CargarListaAsync();
-            var primero = _canales.FirstOrDefault()?.Id;
-            if (primero is { } p) await SeleccionarAsync(p);
+            if (!await AbrirDesdeRegistroAsync())
+            {
+                var primero = _canales.FirstOrDefault()?.Id;
+                if (primero is { } p) await SeleccionarAsync(p);
+            }
             _timer = new Timer(_ => _ = InvokeAsync(RefrescarAsync), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
             StateHasChanged();
         }
@@ -393,12 +414,18 @@ else
         finally { _enviando = false; }
     }
 
-    private async Task NuevoCanal()
+    private Task NuevoCanal() => NuevoCanalAsync(null);
+
+    private async Task NuevoCanalAsync(CanalRegistroDto? ancla)
     {
         var cands = await CandidatosAsync();
         if (cands is null) return;
         var req = await Modals.OpenAsync<CanalNuevoModal, CrearCanalRequest>(
-            new ModalParameters().Set(nameof(CanalNuevoModal.Candidatos), cands).Set(nameof(CanalNuevoModal.MiPersonaId), _miPersonaId),
+            new ModalParameters()
+                .Set(nameof(CanalNuevoModal.Candidatos), cands)
+                .Set(nameof(CanalNuevoModal.MiPersonaId), _miPersonaId)
+                .Set(nameof(CanalNuevoModal.Buscar), (Func<string, string?, Task<IReadOnlyList<CanalRegistroDto>>>)BuscarRegistrosAsync)
+                .Set(nameof(CanalNuevoModal.AnclaInicial), ancla),
             new ModalOptions { Width = "560px" });
         if (req is null) return;
         var resp = await SendAsync(h => h.PostAsJsonAsync("/api/canales", req));
@@ -449,10 +476,125 @@ else
         return null;
     }
 
-    private void Accion(string texto)
+    private async Task<IReadOnlyList<CanalRegistroDto>> BuscarRegistrosAsync(string modulo, string? q)
     {
+        var url = $"/api/canales/registros?modulo={Uri.EscapeDataString(modulo)}" + (string.IsNullOrWhiteSpace(q) ? "" : "&q=" + Uri.EscapeDataString(q.Trim()));
+        var resp = await SendAsync(h => h.GetAsync(url));
+        if (resp is { IsSuccessStatusCode: true })
+            return await resp.Content.ReadFromJsonAsync<List<CanalRegistroDto>>() ?? new();
+        return Array.Empty<CanalRegistroDto>();
+    }
+
+    /// <summary>
+    /// Llegada desde el boton "Abrir canal" de la ficha de un registro (/canales?ancla=modulo&amp;id=guid): abre el canal
+    /// de caso mas reciente del registro donde el usuario es miembro; si no hay, abre "Nuevo canal" con el registro.
+    /// </summary>
+    private async Task<bool> AbrirDesdeRegistroAsync()
+    {
+        try
+        {
+            var q = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query);
+            if (!q.TryGetValue("ancla", out var m) || !CanalModuloAncla.Valido(m.ToString())
+                || !q.TryGetValue("id", out var v) || !Guid.TryParse(v, out var rid)) return false;
+            var modulo = m.ToString();
+            Nav.NavigateTo("/canales", replace: true);
+            var resp = await SendAsync(h => h.GetAsync($"/api/canales/registros/{modulo}/{rid}/canales"));
+            var mios = resp is { IsSuccessStatusCode: true } ? await resp.Content.ReadFromJsonAsync<List<CanalResumenDto>>() ?? new() : new();
+            if (mios.Count > 0) { await SeleccionarAsync(mios[0].Id); return true; }
+            var rr = await SendAsync(h => h.GetAsync($"/api/canales/registros?modulo={modulo}&id={rid}"));
+            var reg = rr is { IsSuccessStatusCode: true } ? (await rr.Content.ReadFromJsonAsync<List<CanalRegistroDto>>())?.FirstOrDefault() : null;
+            if (reg is null) { Toast("No se encontró el registro en esta copropiedad."); return false; }
+            var primero = _canales.FirstOrDefault()?.Id;
+            if (primero is { } p) await SeleccionarAsync(p);
+            StateHasChanged();
+            await NuevoCanalAsync(reg);
+            return true;
+        }
+        catch { return false; }
+    }
+
+    // ----------------------------- de chat a accion (menu +) -----------------------------
+
+    private async Task CrearTareaAsync()
+    {
+        if (_detalle is null) return;
         _plusOpen = false;
-        Toast("Llega en la siguiente fase: " + texto);
+        var c = _detalle;
+        var req = await Modals.OpenAsync<CanalTareaModal, CanalCrearTareaRequest>(
+            new ModalParameters()
+                .Set(nameof(CanalTareaModal.Miembros), c.Miembros)
+                .Set(nameof(CanalTareaModal.AnclaEtiqueta), c.Ancla is null ? null : $"{CanalModuloAncla.Etiqueta(c.Ancla.Modulo)} {c.Ancla.Etiqueta}")
+                .Set(nameof(CanalTareaModal.TituloInicial), _texto),
+            new ModalOptions { Width = "520px" });
+        if (req is null) return;
+        var r = await AccionAsync($"/api/canales/{c.Id}/acciones/tarea", req, "No se pudo crear la tarea.");
+        if (r is not null) { _texto = ""; Toast(r.Mensaje + "."); }
+    }
+
+    private async Task ProgramarMantenimientoAsync()
+    {
+        if (_detalle?.Ancla is not { Modulo: CanalModuloAncla.Equipo } a) return;
+        _plusOpen = false;
+        var id = _detalle.Id;
+        var req = await Modals.OpenAsync<CanalMantenimientoModal, CanalProgramarMantenimientoRequest>(
+            new ModalParameters().Set(nameof(CanalMantenimientoModal.EquipoEtiqueta), a.Etiqueta),
+            new ModalOptions { Width = "500px" });
+        if (req is null) return;
+        var r = await AccionAsync($"/api/canales/{id}/acciones/mantenimiento", req, "No se pudo programar el mantenimiento.");
+        if (r is not null) Toast(r.Mensaje + ".");
+    }
+
+    private async Task GuardarEnExpedienteAsync()
+    {
+        if (_detalle?.Ancla is null) return;
+        _plusOpen = false;
+        Toast("Generando el PDF de la conversación...");
+        var r = await AccionAsync($"/api/canales/{_detalle.Id}/acciones/expediente", null, "No se pudo guardar en el expediente.");
+        if (r is not null) Toast(r.Mensaje + ".");
+    }
+
+    private async Task ResumenIaAsync()
+    {
+        if (_detalle is null || _accionando) return;
+        _plusOpen = false;
+        _accionando = true;
+        Toast("La IA está resumiendo el canal...");
+        StateHasChanged();
+        try
+        {
+            var id = _detalle.Id;
+            var resp = await SendAsync(h => h.PostAsync($"/api/canales/{id}/acciones/resumen", null));
+            if (resp is { IsSuccessStatusCode: true })
+            {
+                var m = await resp.Content.ReadFromJsonAsync<CanalMensajeDto>();
+                if (m is not null && _detalle?.Id == id) { Agregar(new[] { m }); _scrollPend = true; await MarcarLeidoAsync(id); }
+                await CargarListaAsync();
+                Toast("Resumen listo.");
+            }
+            else Toast(resp is null ? "No se pudo pedir el resumen." : await MensajeErrorAsync(resp, "No se pudo pedir el resumen."));
+        }
+        finally { _accionando = false; StateHasChanged(); }
+    }
+
+    /// <summary>POST de una accion del menu +; trae los hitos nuevos del canal al terminar.</summary>
+    private async Task<CanalAccionResultDto?> AccionAsync(string url, object? body, string error)
+    {
+        if (_detalle is null || _accionando) return null;
+        _accionando = true;
+        StateHasChanged();
+        try
+        {
+            var resp = await SendAsync(h => body is null ? h.PostAsync(url, null) : h.PostAsJsonAsync(url, body));
+            if (resp is not { IsSuccessStatusCode: true })
+            {
+                Toast(resp is null ? error : await MensajeErrorAsync(resp, error));
+                return null;
+            }
+            var r = await resp.Content.ReadFromJsonAsync<CanalAccionResultDto>();
+            await RefrescarAsync();
+            return r;
+        }
+        finally { _accionando = false; StateHasChanged(); }
     }
 
     // =============================== utilidades ===============================
@@ -495,13 +637,15 @@ else
 
     private static async Task<string> MensajeErrorAsync(HttpResponseMessage resp, string generico)
     {
-        if (resp.StatusCode == System.Net.HttpStatusCode.Forbidden) return "No tienes permiso para esta acción en Canales.";
         try
         {
             using var doc = System.Text.Json.JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-            if (doc.RootElement.TryGetProperty("error", out var e) && e.GetString() is { Length: > 0 } msg) return msg;
+            foreach (var k in new[] { "error", "mensaje", "message", "detail" })
+                if (doc.RootElement.TryGetProperty(k, out var e) && e.ValueKind == System.Text.Json.JsonValueKind.String
+                    && e.GetString() is { Length: > 0 } msg) return msg;
         }
         catch { }
+        if (resp.StatusCode == System.Net.HttpStatusCode.Forbidden) return "No tienes permiso para esta acción.";
         return generico;
     }
 

@@ -474,9 +474,17 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
 
     }
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         var now = DateTimeOffset.UtcNow;
+
+        // Canales (Fase 2): hitos de los registros ancla de canales de Caso, en la misma transaccion.
+        // Un fallo aqui nunca rompe el guardado del cambio que lo origina.
+        try { await PublicarHitosCanalAsync(now, cancellationToken); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            System.Diagnostics.Trace.TraceWarning("[Canales] No se publico el hito: " + ex.Message);
+        }
 
         foreach (var entry in ChangeTracker.Entries<BaseEntity>())
         {
@@ -494,7 +502,7 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
         // RLS lo cubre TenantConnectionInterceptor.ConnectionOpenedAsync, que
         // setea app.tenant_id en cada conexion abierta por EF. Aqui solo
         // delegamos al base SaveChangesAsync.
-        return base.SaveChangesAsync(cancellationToken);
+        return await base.SaveChangesAsync(cancellationToken);
     }
 
     private void AssignTenantIdIfNeeded(EntityEntry<BaseEntity> entry)
