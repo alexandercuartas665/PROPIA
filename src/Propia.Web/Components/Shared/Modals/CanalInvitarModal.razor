@@ -1,0 +1,106 @@
+@using Propia.Application.Canales
+@using Propia.Domain.Enums
+@inherits ModalBase<InvitarCanalRequest>
+@*
+   Modulo Canales: modal "Invitar al canal" con la REGLA DE PRIVACIDAD. Calca modalInvitar() de la maqueta
+   replica/js/mod-canales.js. Equipo interno: personas del equipo que aun no son miembros. Externo (residente /
+   proveedor): en un canal de Tema salen bloqueados con la explicacion; en Caso/Inteligente acotado entran por
+   WhatsApp (Fase 4). El servidor valida la misma regla al invitar.
+*@
+<div class="cnx-nw">
+    <div class="cnx-nw-h">Invitar al canal</div>
+    <div class="cnx-nw-sub">@CanalNombre</div>
+
+    <div class="cnx-clase-tabs">
+        <button type="button" class="@(_externo ? "" : "on")" @onclick="() => Cambiar(false)">Equipo interno</button>
+        <button type="button" class="@(_externo ? "on" : "")" @onclick="() => Cambiar(true)">Externo (residente / proveedor)</button>
+    </div>
+
+    @if (_externo)
+    {
+        @if (Acotado)
+        {
+            <div class="cnx-guard">
+                <i class="fi fi-rr-shield-check"></i>
+                <div>Este canal está acotado a <b>@FuenteEtiqueta</b>. El externo solo verá los mensajes y registros de este canal — nunca el resto de la plataforma. Entra por <b>WhatsApp</b>. La invitación de externos se activa con el puente de WhatsApp.</div>
+            </div>
+        }
+        else
+        {
+            <div class="cnx-guard">
+                <i class="fi fi-rr-shield-check"></i>
+                <div><b>Regla de privacidad:</b> no puedes invitar externos a un canal de tipo <b>Tema</b>, porque no está acotado a registros suyos. Crea un canal de <b>Caso</b> o <b>Inteligente</b> con una fuente de sus propios registros, y el externo entra por WhatsApp.</div>
+            </div>
+        }
+        <div class="cnx-mem-list">
+            @foreach (var (nombre, clase) in Externos)
+            {
+                <label class="cnx-mem-opt lock">
+                    <span class="cnx-msg-av" style="@CanalesUi.AvatarStyle(nombre, clase)">@CanalesUi.Iniciales(nombre)</span>
+                    <span class="cnx-mem-opt-body"><span class="cnx-mem-opt-nom">@nombre</span><span class="cnx-mem-opt-sub">@(Acotado ? "Disponible con el puente de WhatsApp" : "Bloqueado por la regla")</span></span>
+                    <i class="fi fi-rr-lock cnx-lockico"></i>
+                </label>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="cnx-mem-list">
+            @if (Candidatos.Count == 0)
+            {
+                <div class="cnx-tipo-d">Todo el equipo interno ya está en este canal.</div>
+            }
+            @foreach (var p in Candidatos)
+            {
+                <label class="cnx-mem-opt">
+                    <span class="cnx-msg-av" style="@CanalesUi.AvatarStyle(p.Nombre, ClaseMiembroCanal.Interno)">@CanalesUi.Iniciales(p.Nombre)</span>
+                    <span class="cnx-mem-opt-body"><span class="cnx-mem-opt-nom">@p.Nombre</span><span class="cnx-mem-opt-sub">@p.Rol</span></span>
+                    <input type="checkbox" checked="@_sel.Contains(p.PersonaId)" @onchange="e => Marcar(p.PersonaId, e)" />
+                </label>
+            }
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="cnx-err">@_error</div>
+    }
+
+    <div class="cnx-nw-acts">
+        <button type="button" class="cnx-btn-ghost" @onclick="Cancel">Cancelar</button>
+        <button type="button" class="cnx-btn-primary" @onclick="Invitar">Invitar</button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string CanalNombre { get; set; } = "";
+    [Parameter] public TipoCanal Tipo { get; set; } = TipoCanal.Tema;
+    /// <summary>Etiqueta de la fuente principal (canales acotados).</summary>
+    [Parameter] public string? FuenteEtiqueta { get; set; }
+    /// <summary>Equipo interno que todavia no es miembro.</summary>
+    [Parameter] public IReadOnlyList<CanalCandidatoDto> Candidatos { get; set; } = Array.Empty<CanalCandidatoDto>();
+
+    private static readonly (string Nombre, ClaseMiembroCanal Clase)[] Externos =
+    {
+        ("Residente del caso", ClaseMiembroCanal.Residente),
+        ("Proveedor (Terceros)", ClaseMiembroCanal.Proveedor),
+    };
+
+    private bool Acotado => Tipo is TipoCanal.Caso or TipoCanal.Consulta;
+    private bool _externo;
+    private string? _error;
+    private readonly HashSet<Guid> _sel = new();
+
+    private void Cambiar(bool externo) { _externo = externo; _sel.Clear(); _error = null; }
+
+    private void Marcar(Guid id, ChangeEventArgs e)
+    {
+        if (e.Value is true) _sel.Add(id); else _sel.Remove(id);
+    }
+
+    private void Invitar()
+    {
+        if (_externo || _sel.Count == 0) { _error = "Elige a quién invitar."; return; }
+        Close(new InvitarCanalRequest(_sel.ToList()));
+    }
+}

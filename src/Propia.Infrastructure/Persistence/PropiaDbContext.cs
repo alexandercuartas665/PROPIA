@@ -109,6 +109,10 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
     public DbSet<SiniestroComentario> SiniestroComentarios => Set<SiniestroComentario>();
     public DbSet<SiniestroCampo> SiniestroCampos => Set<SiniestroCampo>();
     public DbSet<SiniestroCampoValor> SiniestroCampoValores => Set<SiniestroCampoValor>();
+    // Modulo Canales (2026-12-05)
+    public DbSet<Canal> Canales => Set<Canal>();
+    public DbSet<CanalMiembro> CanalMiembros => Set<CanalMiembro>();
+    public DbSet<CanalMensaje> CanalMensajes => Set<CanalMensaje>();
     // Informes de gestion (plantillas inteligentes + generacion IA)
     public DbSet<InformePlantilla> InformePlantillas => Set<InformePlantilla>();
     public DbSet<InformePlantillaSeccion> InformePlantillaSecciones => Set<InformePlantillaSeccion>();
@@ -465,6 +469,7 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
         ConfigureAuditoriaIaBilling(modelBuilder);
         ConfigureListasTenant(modelBuilder);
         ConfigureSiniestros(modelBuilder);
+        ConfigureCanales(modelBuilder);
         ConfigureCorreosRecibidos(modelBuilder);
 
     }

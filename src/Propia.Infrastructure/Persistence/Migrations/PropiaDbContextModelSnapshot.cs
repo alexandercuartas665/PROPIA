@@ -2447,6 +2447,231 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.ToTable("calendario_eventos", (string)null);
                 });
 
+            modelBuilder.Entity("Propia.Domain.Entities.Canal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Archivado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("archivado");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Fuentes")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("fuentes");
+
+                    b.Property<string>("Icono")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("icono");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("nombre");
+
+                    b.Property<int>("Puente")
+                        .HasColumnType("integer")
+                        .HasColumnName("puente");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer")
+                        .HasColumnName("tipo");
+
+                    b.Property<DateTimeOffset?>("UltimoMensajeAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ultimo_mensaje_at");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Archivado", "UltimoMensajeAt");
+
+                    b.ToTable("canales", (string)null);
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.CanalMensaje", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("AutorClase")
+                        .HasColumnType("integer")
+                        .HasColumnName("autor_clase");
+
+                    b.Property<string>("AutorNombre")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("autor_nombre");
+
+                    b.Property<Guid?>("AutorPersonaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("autor_persona_id");
+
+                    b.Property<Guid?>("AutorUsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("autor_usuario_id");
+
+                    b.Property<Guid>("CanalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("canal_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Hilo")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("hilo");
+
+                    b.Property<string>("Icono")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("icono");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("texto");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("integer")
+                        .HasColumnName("tipo");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Via")
+                        .HasColumnType("integer")
+                        .HasColumnName("via");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CanalId");
+
+                    b.HasIndex("TenantId", "CanalId", "Hilo", "CreatedAt");
+
+                    b.ToTable("canal_mensajes", (string)null);
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.CanalMiembro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CanalId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("canal_id");
+
+                    b.Property<int>("Clase")
+                        .HasColumnType("integer")
+                        .HasColumnName("clase");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre");
+
+                    b.Property<Guid?>("PersonaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("persona_id");
+
+                    b.Property<string>("RegistroScope")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("registro_scope");
+
+                    b.Property<string>("Rol")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("rol");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("TerceroId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tercero_id");
+
+                    b.Property<DateTimeOffset?>("UltimaLecturaAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ultima_lectura_at");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Via")
+                        .HasColumnType("integer")
+                        .HasColumnName("via");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CanalId", "PersonaId")
+                        .IsUnique()
+                        .HasFilter("persona_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "PersonaId");
+
+                    b.ToTable("canal_miembros", (string)null);
+                });
+
             modelBuilder.Entity("Propia.Domain.Entities.CarteraConfig", b =>
                 {
                     b.Property<Guid>("Id")
@@ -23528,6 +23753,28 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("Propia.Domain.Entities.CanalMensaje", b =>
+                {
+                    b.HasOne("Propia.Domain.Entities.Canal", "Canal")
+                        .WithMany()
+                        .HasForeignKey("CanalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Canal");
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.CanalMiembro", b =>
+                {
+                    b.HasOne("Propia.Domain.Entities.Canal", "Canal")
+                        .WithMany("Miembros")
+                        .HasForeignKey("CanalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Canal");
+                });
+
             modelBuilder.Entity("Propia.Domain.Entities.CarteraUnidad", b =>
                 {
                     b.HasOne("Propia.Domain.Entities.EstadoCarteraConfig", "EstadoGestion")
@@ -25999,6 +26246,11 @@ namespace Propia.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Propia.Domain.Entities.AutorizacionPrevia", b =>
                 {
                     b.Navigation("Codigos");
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.Canal", b =>
+                {
+                    b.Navigation("Miembros");
                 });
 
             modelBuilder.Entity("Propia.Domain.Entities.Comite", b =>

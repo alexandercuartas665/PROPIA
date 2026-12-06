@@ -1,0 +1,366 @@
+/* =============================================================================
+   PROPIA - Modulo Canales (/canales). Prefijo .cnx-. Calcado de la maqueta
+   replica/css/replica.css (bloque "PROPUESTA Canales") y replica/js/mod-canales.js.
+   Un canal = miembros + fuentes + puente. Solo tokens --propia-* (claro + oscuro).
+   Diferencias con la maqueta: sin la columna "Agentes PROPIA" (.cnx-agents / .rpa-),
+   el compositor crece con field-sizing (sin JS), el toast de la pagina (.cnx-toast) y nombre/rol
+   apilados en las listas de integrantes.
+   ============================================================================= */
+.cnx {
+    display: flex;
+    gap: 14px;
+    height: calc(100vh - var(--app-header-height, 80px) - 26px);
+    min-height: 500px;
+}
+
+/* ---------------------------------------------------------------- rail (lista de canales) */
+.cnx-rail {
+    width: 288px;
+    flex: 0 0 288px;
+    display: flex;
+    flex-direction: column;
+    background: var(--propia-bg-card);
+    border: 1px solid var(--propia-border-card);
+    border-radius: var(--propia-radius-card);
+    overflow: hidden;
+}
+.cnx-rail-head { padding: 14px 14px 10px; border-bottom: 1px solid var(--propia-border-divider); }
+.cnx-rail-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cnx-title {
+    font-size: var(--propia-font-size-h3);
+    font-weight: var(--propia-font-weight-bold);
+    color: var(--propia-text-h1);
+    display: flex; align-items: center; gap: 8px;
+}
+.cnx-title i { color: var(--propia-brand); }
+.cnx-new {
+    border: 0; background: var(--propia-brand); color: var(--propia-text-inverse);
+    border-radius: var(--propia-radius-pill);
+    font-weight: var(--propia-font-weight-semibold);
+    font-size: var(--propia-font-size-sm);
+    padding: 7px 13px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: background var(--propia-anim-fast);
+}
+.cnx-new:hover { background: var(--propia-brand-hover); }
+.cnx-search {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--propia-bg-input);
+    border: 1px solid var(--propia-border-input);
+    border-radius: var(--propia-radius-input);
+    padding: 7px 11px;
+}
+.cnx-search i { color: var(--propia-text-muted); font-size: 13px; }
+.cnx-search input { border: 0; background: transparent; outline: 0; flex: 1; color: var(--propia-text-body); font-size: var(--propia-font-size-sm); }
+.cnx-groups { flex: 1; overflow-y: auto; padding-bottom: 8px; }
+.cnx-grp-h {
+    font-size: var(--propia-font-size-xs);
+    font-weight: var(--propia-font-weight-bold);
+    text-transform: uppercase;
+    letter-spacing: var(--propia-letter-wide);
+    color: var(--propia-text-faint);
+    padding: 13px 15px 6px;
+}
+.cnx-ch {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 10px 14px; cursor: pointer;
+    border-left: 3px solid transparent;
+    transition: background var(--propia-anim-fast);
+}
+.cnx-ch:hover { background: var(--propia-bg-hover); }
+.cnx-ch.on { background: var(--propia-brand-soft); border-left-color: var(--propia-brand); }
+.cnx-ch-ico {
+    width: 34px; height: 34px; flex: 0 0 34px;
+    border-radius: var(--propia-radius-icon);
+    display: grid; place-items: center;
+    background: var(--propia-brand-soft-2); color: var(--propia-brand-text);
+    font-size: 14px;
+}
+.cnx-ch.tipo-caso .cnx-ch-ico { background: var(--propia-warn-soft); color: var(--propia-warning); }
+.cnx-ch.tipo-consulta .cnx-ch-ico { background: var(--propia-info-soft); color: var(--propia-info); }
+.cnx-ch-body { flex: 1; min-width: 0; }
+.cnx-ch-top { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
+.cnx-ch-nom {
+    font-weight: var(--propia-font-weight-semibold);
+    color: var(--propia-text-strong);
+    font-size: var(--propia-font-size-body);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cnx-ch-time { font-size: 10px; color: var(--propia-text-faint); flex: 0 0 auto; }
+.cnx-ch-meta { display: flex; gap: 6px; align-items: center; margin-top: 3px; flex-wrap: wrap; }
+.cnx-tag {
+    font-size: 10px; font-weight: var(--propia-font-weight-semibold);
+    padding: 1px 7px; border-radius: var(--propia-radius-pill);
+    display: inline-flex; align-items: center; gap: 4px;
+}
+.cnx-tag--tema { background: var(--propia-brand-soft-2); color: var(--propia-brand-text); }
+.cnx-tag--caso { background: var(--propia-warn-soft); color: var(--propia-warning); }
+.cnx-tag--consulta { background: var(--propia-info-soft); color: var(--propia-info); }
+.cnx-tag--wa { background: var(--propia-whatsapp-soft); color: var(--propia-whatsapp-text); }
+.cnx-wa { width: 12px; height: 12px; display: inline-block; vertical-align: -2px; }
+.cnx-ch-last { font-size: var(--propia-font-size-xs); color: var(--propia-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+.cnx-badge {
+    background: var(--propia-brand); color: var(--propia-text-inverse); font-size: 11px;
+    font-weight: var(--propia-font-weight-bold);
+    min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px;
+    display: grid; place-items: center; margin-left: 4px;
+}
+
+/* ---------------------------------------------------------------- main */
+.cnx-main {
+    flex: 1; display: flex; flex-direction: column;
+    background: var(--propia-bg-card);
+    border: 1px solid var(--propia-border-card);
+    border-radius: var(--propia-radius-card);
+    overflow: hidden; min-width: 0;
+}
+.cnx-empty {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px;
+    color: var(--propia-text-muted); text-align: center; padding: 24px;
+}
+.cnx-empty i { font-size: 46px; color: var(--propia-brand-soft-3); }
+.cnx-empty b { color: var(--propia-text-strong); font-size: var(--propia-font-size-h3); }
+
+.cnx-head { padding: 12px 18px; border-bottom: 1px solid var(--propia-border-divider); }
+.cnx-head-top { display: flex; align-items: center; gap: 12px; }
+.cnx-head-ico {
+    width: 38px; height: 38px; flex: 0 0 38px;
+    border-radius: var(--propia-radius-icon);
+    display: grid; place-items: center;
+    background: var(--propia-brand-soft-2); color: var(--propia-brand-text); font-size: 15px;
+}
+.cnx-head-body { flex: 1; min-width: 0; }
+.cnx-head-nom { font-weight: var(--propia-font-weight-bold); color: var(--propia-text-h1); font-size: var(--propia-font-size-h3); display: flex; align-items: center; gap: 9px; }
+.cnx-head-sub { font-size: var(--propia-font-size-xs); color: var(--propia-text-muted); margin-top: 2px; }
+.cnx-members { display: flex; align-items: center; }
+.cnx-mem-av {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: grid; place-items: center; color: var(--propia-text-inverse);
+    font-weight: var(--propia-font-weight-bold); font-size: 11px;
+    border: 2px solid var(--propia-bg-card); margin-left: -8px;
+    position: relative;
+}
+.cnx-mem-av:first-child { margin-left: 0; }
+.cnx-mem-wa, .cnx-mem-res {
+    position: absolute; bottom: -3px; right: -3px;
+    width: 14px; height: 14px; border-radius: 50%;
+    display: grid; place-items: center; border: 2px solid var(--propia-bg-card);
+}
+.cnx-mem-wa { background: var(--propia-whatsapp); color: var(--propia-text-inverse); }
+.cnx-mem-res { background: var(--propia-warning); color: var(--propia-text-inverse); font-size: 7px; }
+.cnx-ico-btn {
+    width: 34px; height: 34px; border-radius: var(--propia-radius-icon-sm);
+    border: 1px solid var(--propia-border-card); background: var(--propia-bg-card);
+    color: var(--propia-text-secondary); cursor: pointer;
+    display: grid; place-items: center; transition: all var(--propia-anim-fast);
+}
+.cnx-ico-btn:hover { background: var(--propia-bg-hover); color: var(--propia-brand); }
+.cnx-invite {
+    border: 1px solid var(--propia-brand-border); background: var(--propia-brand-soft);
+    color: var(--propia-brand-text); border-radius: var(--propia-radius-input);
+    padding: 7px 13px; cursor: pointer; font-weight: var(--propia-font-weight-semibold);
+    font-size: var(--propia-font-size-sm); display: inline-flex; align-items: center; gap: 6px;
+}
+.cnx-invite:hover { background: var(--propia-brand-soft-2); }
+
+/* barra de fuentes */
+.cnx-sources { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 11px; align-items: center; }
+.cnx-src-lbl { font-size: var(--propia-font-size-xs); color: var(--propia-text-faint); font-weight: var(--propia-font-weight-semibold); }
+.cnx-src {
+    font-size: var(--propia-font-size-xs); font-weight: var(--propia-font-weight-medium);
+    background: var(--propia-bg-app); border: 1px solid var(--propia-border-card);
+    color: var(--propia-text-secondary); border-radius: var(--propia-radius-pill);
+    padding: 3px 10px; display: inline-flex; align-items: center; gap: 6px;
+}
+.cnx-src i { color: var(--propia-brand); font-size: 11px; }
+.cnx-src b { color: var(--propia-text-strong); font-weight: var(--propia-font-weight-semibold); }
+
+/* cuerpo: split (consulta) o simple */
+.cnx-work { flex: 1; display: flex; min-height: 0; }
+.cnx-regs {
+    width: 262px; flex: 0 0 262px;
+    border-right: 1px solid var(--propia-border-divider);
+    display: flex; flex-direction: column; min-height: 0;
+    background: var(--propia-bg-card-soft);
+}
+.cnx-regs-filtros { padding: 10px 12px; border-bottom: 1px solid var(--propia-border-divider); display: flex; gap: 6px; flex-wrap: wrap; }
+.cnx-chip {
+    font-size: var(--propia-font-size-xs); border: 1px solid var(--propia-border-input);
+    background: var(--propia-bg-input); color: var(--propia-text-secondary);
+    border-radius: var(--propia-radius-pill); padding: 4px 10px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+}
+.cnx-chip.on { background: var(--propia-brand); border-color: var(--propia-brand); color: var(--propia-text-inverse); }
+.cnx-chip i { font-size: 10px; }
+.cnx-reg-list { flex: 1; overflow-y: auto; }
+.cnx-reg {
+    padding: 10px 13px; cursor: pointer;
+    border-bottom: 1px solid var(--propia-border-divider);
+    transition: background var(--propia-anim-fast);
+}
+.cnx-reg:hover { background: var(--propia-bg-hover); }
+.cnx-reg.on { background: var(--propia-brand-soft); }
+.cnx-reg-top { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+.cnx-reg-ref { font-size: 10px; font-weight: var(--propia-font-weight-bold); color: var(--propia-brand-text); font-family: var(--propia-font-mono); }
+.cnx-reg-est { font-size: 9px; font-weight: var(--propia-font-weight-semibold); padding: 1px 7px; border-radius: var(--propia-radius-pill); }
+.cnx-est--abierto { background: var(--propia-warn-soft); color: var(--propia-warning); }
+.cnx-est--curso { background: var(--propia-info-soft); color: var(--propia-info); }
+.cnx-est--ok { background: var(--propia-success-bg); color: var(--propia-success); }
+.cnx-reg-tit { font-size: var(--propia-font-size-sm); font-weight: var(--propia-font-weight-semibold); color: var(--propia-text-strong); margin-top: 4px; line-height: 1.3; }
+.cnx-reg-sub { font-size: var(--propia-font-size-xs); color: var(--propia-text-muted); margin-top: 2px; }
+.cnx-reg-unread { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--propia-brand); margin-left: 6px; }
+.cnx-reg-all {
+    padding: 11px 13px; cursor: pointer; border-bottom: 1px solid var(--propia-border-divider);
+    font-size: var(--propia-font-size-sm); font-weight: var(--propia-font-weight-semibold);
+    color: var(--propia-text-secondary); display: flex; align-items: center; gap: 8px;
+}
+.cnx-reg-all:hover { background: var(--propia-bg-hover); }
+.cnx-reg-all.on { background: var(--propia-brand-soft); color: var(--propia-brand-text); }
+
+.cnx-conv { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.cnx-ctxbar {
+    padding: 8px 16px; background: var(--propia-info-soft);
+    border-bottom: 1px solid var(--propia-border-divider);
+    font-size: var(--propia-font-size-xs); color: var(--propia-info-strong);
+    display: flex; align-items: center; gap: 8px;
+}
+.cnx-ctxbar b { color: var(--propia-text-strong); }
+.cnx-ctxbar .cnx-ctx-x { margin-left: auto; cursor: pointer; color: var(--propia-text-muted); }
+.cnx-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 3px; background: var(--propia-bg-app); }
+.cnx-day {
+    align-self: center; font-size: var(--propia-font-size-xs); color: var(--propia-text-muted);
+    background: var(--propia-bg-card); border: 1px solid var(--propia-border-divider);
+    padding: 3px 12px; border-radius: var(--propia-radius-pill); margin: 10px 0 6px;
+}
+/* hito del sistema */
+.cnx-sys {
+    align-self: center; max-width: 86%; text-align: center;
+    font-size: var(--propia-font-size-xs); color: var(--propia-text-secondary);
+    background: var(--propia-bg-card); border: 1px dashed var(--propia-border-card-2);
+    padding: 5px 13px; border-radius: var(--propia-radius-pill); margin: 7px 0;
+    display: inline-flex; align-items: center; gap: 7px;
+}
+.cnx-sys i { color: var(--propia-brand); }
+/* resumen periodico */
+.cnx-resumen {
+    align-self: stretch; margin: 10px 0;
+    background: var(--propia-brand-soft); border: 1px solid var(--propia-brand-border);
+    border-radius: var(--propia-radius-card-sm); padding: 12px 14px;
+}
+.cnx-resumen-h { font-size: var(--propia-font-size-xs); font-weight: var(--propia-font-weight-bold); color: var(--propia-brand-text); text-transform: uppercase; letter-spacing: var(--propia-letter-wide); display: flex; align-items: center; gap: 7px; margin-bottom: 7px; }
+.cnx-resumen ul { margin: 0; padding-left: 18px; }
+.cnx-resumen li { font-size: var(--propia-font-size-sm); color: var(--propia-text-body); line-height: 1.5; }
+
+.cnx-msg { display: flex; gap: 9px; max-width: 76%; margin-top: 8px; }
+.cnx-msg.mio { align-self: flex-end; flex-direction: row-reverse; }
+.cnx-msg-av { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%; display: grid; place-items: center; color: var(--propia-text-inverse); font-weight: var(--propia-font-weight-bold); font-size: 11px; position: relative; }
+.cnx-bubble { background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 4px 14px 14px 14px; padding: 8px 12px; min-width: 0; }
+.cnx-msg.mio .cnx-bubble { background: var(--propia-brand); border-color: var(--propia-brand); border-radius: 14px 4px 14px 14px; }
+.cnx-msg-de { font-size: var(--propia-font-size-xs); font-weight: var(--propia-font-weight-semibold); color: var(--propia-brand-text); margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
+.cnx-msg-via { font-size: 9px; font-weight: var(--propia-font-weight-semibold); padding: 0 5px; border-radius: var(--propia-radius-pill); background: var(--propia-whatsapp-soft); color: var(--propia-whatsapp-text); display: inline-flex; align-items: center; gap: 3px; }
+.cnx-msg-tx { font-size: var(--propia-font-size-sm); line-height: 1.4; color: var(--propia-text-body); white-space: pre-wrap; word-break: break-word; }
+.cnx-msg.mio .cnx-msg-tx { color: var(--propia-text-inverse); }
+.cnx-msg-hora { font-size: 10px; color: var(--propia-text-faint); margin-top: 3px; text-align: right; }
+.cnx-msg.mio .cnx-msg-hora { color: color-mix(in srgb, var(--propia-text-inverse) 80%, transparent); }
+
+.cnx-composer { border-top: 1px solid var(--propia-border-divider); padding: 11px 14px; display: flex; gap: 9px; align-items: flex-end; background: var(--propia-bg-card); }
+.cnx-plus { width: 38px; height: 38px; flex: 0 0 38px; border-radius: var(--propia-radius-icon-sm); border: 1px solid var(--propia-border-card); background: var(--propia-bg-card); color: var(--propia-text-secondary); cursor: pointer; display: grid; place-items: center; position: relative; }
+.cnx-plus:hover { color: var(--propia-brand); background: var(--propia-bg-hover); }
+.cnx-plus-menu { position: absolute; bottom: 46px; left: 0; background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: var(--propia-radius-card-sm); box-shadow: var(--propia-shadow-modal); padding: 5px; min-width: 232px; z-index: 30; }
+.cnx-plus-menu button { display: flex; gap: 9px; align-items: center; width: 100%; border: 0; background: transparent; padding: 8px 10px; border-radius: var(--propia-radius-input-sm); cursor: pointer; color: var(--propia-text-body); font-size: var(--propia-font-size-sm); text-align: left; }
+.cnx-plus-menu button:hover { background: var(--propia-bg-hover); }
+.cnx-plus-menu i { color: var(--propia-brand); width: 16px; text-align: center; }
+.cnx-input { flex: 1; border: 1px solid var(--propia-border-input); background: var(--propia-bg-input); border-radius: var(--propia-radius-input); padding: 9px 13px; font-size: var(--propia-font-size-sm); color: var(--propia-text-body); resize: none; outline: 0; font-family: inherit; max-height: 120px; line-height: 1.4; }
+.cnx-input:focus { border-color: var(--propia-border-focus); }
+.cnx-send { width: 38px; height: 38px; flex: 0 0 38px; border-radius: var(--propia-radius-icon-sm); border: 0; background: var(--propia-brand); color: var(--propia-text-inverse); cursor: pointer; display: grid; place-items: center; }
+.cnx-send:hover { background: var(--propia-brand-hover); }
+
+/* ---------------------------------------------------------------- modal nuevo canal / invitar */
+.cnx-nw { padding: 20px 22px 22px; max-height: 82vh; overflow-y: auto; }
+.cnx-nw-h { font-size: var(--propia-font-size-h3); font-weight: var(--propia-font-weight-bold); color: var(--propia-text-h1); margin-bottom: 4px; }
+.cnx-nw-sub { font-size: var(--propia-font-size-sm); color: var(--propia-text-muted); margin-bottom: 16px; }
+.cnx-tipos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+.cnx-tipo { border: 1.5px solid var(--propia-border-card); border-radius: var(--propia-radius-card-sm); padding: 13px 12px; cursor: pointer; text-align: center; transition: all var(--propia-anim-fast); }
+.cnx-tipo:hover { border-color: var(--propia-brand-border); }
+.cnx-tipo.on { border-color: var(--propia-brand); background: var(--propia-brand-soft); }
+.cnx-tipo i { font-size: 22px; color: var(--propia-brand); }
+.cnx-tipo-nom { font-weight: var(--propia-font-weight-bold); font-size: var(--propia-font-size-sm); color: var(--propia-text-strong); margin-top: 7px; }
+.cnx-tipo-d { font-size: var(--propia-font-size-xs); color: var(--propia-text-muted); margin-top: 3px; line-height: 1.35; }
+.cnx-field { margin-bottom: 14px; }
+.cnx-field > label { display: block; font-size: var(--propia-font-size-sm); font-weight: var(--propia-font-weight-semibold); color: var(--propia-text-secondary); margin-bottom: 6px; }
+.cnx-field input[type=text], .cnx-field select {
+    width: 100%; border: 1px solid var(--propia-border-input); background: var(--propia-bg-input);
+    border-radius: var(--propia-radius-input); padding: 9px 12px; font-size: var(--propia-font-size-sm);
+    color: var(--propia-text-body); outline: 0;
+}
+.cnx-src-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.cnx-guard {
+    background: var(--propia-warning-bg); border: 1px solid var(--propia-warning-border);
+    border-radius: var(--propia-radius-card-sm); padding: 11px 13px; margin-bottom: 14px;
+    font-size: var(--propia-font-size-xs); color: var(--propia-text-body); line-height: 1.45;
+    display: flex; gap: 9px;
+}
+.cnx-guard i { color: var(--propia-warning); font-size: 15px; margin-top: 1px; }
+.cnx-guard b { color: var(--propia-text-strong); }
+.cnx-mem-list { display: flex; flex-direction: column; gap: 3px; max-height: 210px; overflow-y: auto; }
+.cnx-mem-opt { display: flex; gap: 10px; align-items: center; padding: 7px 9px; border-radius: var(--propia-radius-input-sm); cursor: pointer; }
+.cnx-mem-opt:hover { background: var(--propia-bg-hover); }
+.cnx-mem-opt.lock { opacity: .55; cursor: not-allowed; }
+.cnx-mem-opt .cnx-msg-av { flex: 0 0 30px; }
+.cnx-mem-opt-body { flex: 1; min-width: 0; }
+/* nombre y rol apilados (en la maqueta quedaban pegados en una linea: "Carlos ConsejoConsejero") */
+.cnx-mem-opt-nom, .cnx-mem-opt-sub { display: block; }
+.cnx-mem-opt-nom { font-size: var(--propia-font-size-sm); font-weight: var(--propia-font-weight-semibold); color: var(--propia-text-strong); }
+.cnx-mem-opt-sub { font-size: var(--propia-font-size-xs); color: var(--propia-text-muted); }
+.cnx-mem-opt input { width: 17px; height: 17px; accent-color: var(--propia-brand); }
+.cnx-mem-opt .cnx-lockico { color: var(--propia-text-faint); font-size: 13px; }
+.cnx-clase-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.cnx-clase-tabs button { flex: 1; border: 1px solid var(--propia-border-card); background: var(--propia-bg-card); color: var(--propia-text-muted); border-radius: var(--propia-radius-input-sm); padding: 7px; font-size: var(--propia-font-size-xs); font-weight: var(--propia-font-weight-semibold); cursor: pointer; }
+.cnx-clase-tabs button.on { background: var(--propia-brand); border-color: var(--propia-brand); color: var(--propia-text-inverse); }
+.cnx-nw-acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.cnx-btn-ghost { border: 1px solid var(--propia-border-card); background: var(--propia-bg-card); color: var(--propia-text-secondary); border-radius: var(--propia-radius-input); padding: 9px 16px; cursor: pointer; font-weight: var(--propia-font-weight-semibold); font-size: var(--propia-font-size-sm); }
+.cnx-btn-primary { border: 0; background: var(--propia-brand); color: var(--propia-text-inverse); border-radius: var(--propia-radius-input); padding: 9px 18px; cursor: pointer; font-weight: var(--propia-font-weight-semibold); font-size: var(--propia-font-size-sm); }
+.cnx-btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+
+@media (max-width: 1180px) {
+    .cnx { flex-wrap: wrap; height: auto; }
+    .cnx-rail { max-height: 64vh; }
+    .cnx-main { min-height: 62vh; flex: 1 1 360px; }
+    .cnx-regs { width: 230px; flex: 0 0 230px; }
+}
+@media (max-width: 860px) {
+    /* nowrap: en columna con wrap, el ancho de la linea lo fija el contenido mas ancho y el panel se salia del
+       celular (484px en 375px; la maqueta tiene el mismo defecto). La cabecera del canal baja a 2 lineas. */
+    .cnx { flex-direction: column; flex-wrap: nowrap; }
+    .cnx-head-top { flex-wrap: wrap; row-gap: 10px; }
+    .cnx-head-body { flex-basis: calc(100% - 50px); }
+    .cnx-members { margin-left: 50px; margin-right: auto; }
+    .cnx-rail { width: 100%; flex: none; max-height: 38vh; }
+    .cnx-main { min-height: 62vh; }
+    .cnx-regs { width: 210px; flex: 0 0 210px; }
+}
+@media (max-width: 640px) {
+    .cnx-work { flex-direction: column; }
+    .cnx-regs { width: 100%; flex: none; max-height: 30vh; border-right: 0; border-bottom: 1px solid var(--propia-border-divider); }
+    .cnx-tipos { grid-template-columns: 1fr; }
+    .cnx-src-row { grid-template-columns: 1fr; }
+}
+
+/* compositor: crece con el contenido hasta 120px (la maqueta lo hacia con JS) */
+.cnx-input { field-sizing: content; min-height: 38px; }
+.cnx-send:disabled { opacity: .5; cursor: not-allowed; }
+.cnx-wa { fill: currentColor; }
+.cnx-mem-wa svg { width: 9px; height: 9px; display: block; fill: currentColor; }
+.cnx-tipo.lock { opacity: .55; }
+.cnx-err { color: var(--propia-danger); font-size: var(--propia-font-size-xs); margin-top: 10px; }
+.cnx-loading { flex: 1; display: grid; place-items: center; color: var(--propia-text-muted); }
+
+/* toast de la pagina */
+.cnx-toast {
+    position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 300;
+    background: var(--propia-text-strong); color: var(--propia-bg-card);
+    border-radius: var(--propia-radius-pill); padding: 10px 18px;
+    font-size: var(--propia-font-size-sm); box-shadow: var(--propia-shadow-modal);
+    max-width: 92vw;
+}

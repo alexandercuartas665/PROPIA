@@ -1,0 +1,142 @@
+@using Propia.Application.Canales
+@using Propia.Domain.Enums
+@inherits ModalBase<CrearCanalRequest>
+@*
+   Modulo Canales: modal "Nuevo canal" (tipo + nombre + fuente + integrantes + puente). Calca modalNuevo() de la
+   maqueta replica/js/mod-canales.js (prefijo .cnx-, estilos en css/modules/canales.css). Devuelve el request;
+   la pagina hace el POST. Fase 1: solo Tema se crea; Caso e Inteligente se ven pero quedan para su fase.
+*@
+<div class="cnx-nw">
+    <div class="cnx-nw-h">Nuevo canal</div>
+    <div class="cnx-nw-sub">Un canal = miembros + fuentes + puente.</div>
+
+    <div class="cnx-tipos">
+        @foreach (var t in Tipos)
+        {
+            <div class="cnx-tipo @(_tipo == t.Tipo ? "on" : "")" @onclick="() => ElegirTipo(t.Tipo)">
+                <i class="fi @t.Icono"></i>
+                <div class="cnx-tipo-nom">@t.Nombre</div>
+                <div class="cnx-tipo-d">@t.Descripcion</div>
+            </div>
+        }
+    </div>
+
+    <div class="cnx-field">
+        <label>Nombre del canal</label>
+        <input type="text" placeholder="Ej: Mantenimiento · Tareas" @bind="_nombre" @bind:event="oninput" maxlength="160" />
+    </div>
+
+    @if (_tipo == TipoCanal.Caso)
+    {
+        <div class="cnx-field">
+            <label>Registro ancla (fuente más estrecha)</label>
+            <div class="cnx-src-row">
+                <select @bind="_modulo">@foreach (var m in Modulos) { <option>@m</option> }</select>
+                <input type="text" placeholder="Código del registro (ej: PQRSD-0042)" style="grid-column:span 2" @bind="_categoria" @bind:event="oninput" />
+            </div>
+        </div>
+    }
+    else if (_tipo == TipoCanal.Consulta)
+    {
+        <div class="cnx-field">
+            <label>Fuente (consulta)</label>
+            <div class="cnx-src-row">
+                <select @bind="_modulo">@foreach (var m in Modulos) { <option>@m</option> }</select>
+                <input type="text" placeholder="Categoría (ej: Mantenimiento)" style="grid-column:span 2" @bind="_categoria" @bind:event="oninput" />
+            </div>
+            <div class="cnx-tipo-d" style="margin-top:6px">Trae los registros que cumplan el filtro; cada uno tendrá su hilo.</div>
+        </div>
+    }
+
+    @if (_tipo != TipoCanal.Tema)
+    {
+        <div class="cnx-guard">
+            <i class="fi fi-rr-info"></i>
+            <div>Los canales de <b>Caso</b> e <b>Inteligentes</b> se activan en la siguiente fase del módulo. Por ahora puedes crear canales de <b>Tema</b>.</div>
+        </div>
+    }
+
+    <div class="cnx-field">
+        <label>Integrantes del equipo</label>
+        <div class="cnx-mem-list">
+            @if (Otros.Count == 0)
+            {
+                <div class="cnx-tipo-d">No hay más personas del equipo interno con usuario activo en esta copropiedad.</div>
+            }
+            @foreach (var p in Otros)
+            {
+                <label class="cnx-mem-opt">
+                    <span class="cnx-msg-av" style="@CanalesUi.AvatarStyle(p.Nombre, ClaseMiembroCanal.Interno)">@CanalesUi.Iniciales(p.Nombre)</span>
+                    <span class="cnx-mem-opt-body"><span class="cnx-mem-opt-nom">@p.Nombre</span><span class="cnx-mem-opt-sub">@p.Rol</span></span>
+                    <input type="checkbox" checked="@_sel.Contains(p.PersonaId)" @onchange="e => Marcar(p.PersonaId, e)" />
+                </label>
+            }
+        </div>
+    </div>
+
+    <label class="cnx-mem-opt" style="border:1px solid var(--propia-border-card);border-radius:var(--propia-radius-input)">
+        <span class="cnx-msg-av" style="background:var(--propia-whatsapp);color:var(--propia-text-inverse)">@((MarkupString)CanalesUi.SvgWhatsApp("width:9px;height:9px;display:block"))</span>
+        <span class="cnx-mem-opt-body"><span class="cnx-mem-opt-nom">Puente de WhatsApp</span><span class="cnx-mem-opt-sub">Para que un residente o proveedor participe desde su WhatsApp.</span></span>
+        <input type="checkbox" checked="@_puente" disabled="@(_tipo == TipoCanal.Tema)" @onchange="e => _puente = e.Value is true" />
+    </label>
+    @if (_tipo == TipoCanal.Tema)
+    {
+        <div class="cnx-tipo-d" style="margin-top:6px">El puente a externos requiere un canal de Caso o Inteligente (regla de privacidad).</div>
+    }
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="cnx-err">@_error</div>
+    }
+
+    <div class="cnx-nw-acts">
+        <button type="button" class="cnx-btn-ghost" @onclick="Cancel">Cancelar</button>
+        <button type="button" class="cnx-btn-primary" disabled="@(_tipo != TipoCanal.Tema)" @onclick="Crear">Crear canal</button>
+    </div>
+</div>
+
+@code {
+    /// <summary>Equipo interno invitable (GET /api/canales/candidatos).</summary>
+    [Parameter] public IReadOnlyList<CanalCandidatoDto> Candidatos { get; set; } = Array.Empty<CanalCandidatoDto>();
+    /// <summary>Persona del usuario actual: entra siempre como miembro, no se lista.</summary>
+    [Parameter] public Guid? MiPersonaId { get; set; }
+
+    private sealed record TipoOpt(TipoCanal Tipo, string Icono, string Nombre, string Descripcion);
+
+    private static readonly TipoOpt[] Tipos =
+    {
+        new(TipoCanal.Tema, "fi-rr-comments", "Tema", "Conversación libre del equipo."),
+        new(TipoCanal.Caso, "fi-rr-anchor", "Caso", "Anclado a un registro (PQRSD, equipo, tarea...)."),
+        new(TipoCanal.Consulta, "fi-rr-filter", "Inteligente", "Fuente = consulta a un módulo, con hilo por registro."),
+    };
+
+    private static readonly string[] Modulos = { "Tareas", "PQRSD", "Equipos", "Contratos", "Mantenimiento" };
+
+    private TipoCanal _tipo = TipoCanal.Tema;
+    private string _nombre = "";
+    private string _modulo = "Tareas";
+    private string _categoria = "";
+    private bool _puente;
+    private string? _error;
+    private readonly HashSet<Guid> _sel = new();
+
+    private List<CanalCandidatoDto> Otros => Candidatos.Where(c => c.PersonaId != MiPersonaId).ToList();
+
+    private void ElegirTipo(TipoCanal t)
+    {
+        _tipo = t;
+        if (t == TipoCanal.Tema) _puente = false;
+        _error = null;
+    }
+
+    private void Marcar(Guid id, ChangeEventArgs e)
+    {
+        if (e.Value is true) _sel.Add(id); else _sel.Remove(id);
+    }
+
+    private void Crear()
+    {
+        if (string.IsNullOrWhiteSpace(_nombre)) { _error = "Ponle un nombre al canal."; return; }
+        Close(new CrearCanalRequest(_nombre.Trim(), _tipo, _sel.ToList(), _puente ? PuenteCanal.WhatsApp : PuenteCanal.Ninguno));
+    }
+}

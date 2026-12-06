@@ -37,6 +37,7 @@ public static class MenuPermisos
         ["fin-presupuesto"] = ModuloCodigo.Presupuesto,
         ["fin-cartera"] = ModuloCodigo.Cartera,
         ["fin-siniestros"] = ModuloCodigo.Siniestros,
+        ["ini-canales"] = ModuloCodigo.Canales,
         ["gob-asambleas"] = ModuloCodigo.Asambleas,
         ["gob-pqrs"] = ModuloCodigo.Pqrs,
         ["op-tareas"] = ModuloCodigo.Tareas,

@@ -1447,4 +1447,20 @@ window.propiaUI.explorerSplits = function (rootSelector, storageKey) {
     window.propiaUI.focoAlFinal = function (el) {
         try { if (!el) return; el.focus(); var n = (el.value || '').length; el.setSelectionRange(n, n); } catch (e) { }
     };
+
+    // Compositor de chat (Canales): Enter envia (clic en el boton de enviar), Shift+Enter hace salto de linea.
+    // Blazor no puede cancelar el Enter de forma condicional; este listener lo hace. Idempotente por textarea.
+    window.propiaUI.chatEnter = function (textareaSel, sendSel) {
+        try {
+            var ta = document.querySelector(textareaSel);
+            if (!ta || ta._chatEnter) return;
+            ta._chatEnter = true;
+            ta.addEventListener('keydown', function (e) {
+                if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+                e.preventDefault();
+                var b = document.querySelector(sendSel);
+                if (b && !b.disabled) b.click();
+            });
+        } catch (e) { }
+    };
 })();

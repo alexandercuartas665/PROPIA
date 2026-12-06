@@ -1,5 +1,21 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **CANALES - MODULO NUEVO, FASE 1 (canal de Tema interno) (2026-12-05): 1 MIGRACION NUEVA, ADITIVA. API y Web.**
+> - Migracion `20261205232958_AddCanales` (owner `propia`, `dotnet ef database update`): crea `canales`, `canal_miembros` y
+>   `canal_mensajes` (TenantEntity, RLS ENABLE + FORCE + policy `tenant_isolation` + GRANT a `propia_app`). Permiso nuevo
+>   `CANALES`: el rol global Administrador recibe las mismas acciones que tiene en DOCUMENTOS (todas); los roles globales de
+>   categoria Administrativo y Personal operativo reciben solo Ver (para ver el menu). Residentes/terceros no. Menu: item
+>   `ini-canales` (Inicio > Canales, `/canales`); si el Super Admin movio Dashboard de seccion, Canales queda junto a el
+>   (override en `menu_overrides`). Idempotente; Down borra permisos, override y tablas.
+> - API: `GET/POST /api/canales`, `GET /api/canales/candidatos`, `GET /api/canales/{id}`, `GET/POST /api/canales/{id}/mensajes`,
+>   `POST /api/canales/{id}/leido`, `POST /api/canales/{id}/miembros`. Ver/escribir = ser miembro (404 si no); crear = permiso
+>   CANALES Crear; invitar = CANALES Editar. Regla de privacidad en el servidor: externos nunca en un canal de Tema.
+> - Web: pagina `/canales` (CSS `css/modules/canales.css?v=4`), tokens nuevos `--propia-whatsapp*` (`propia-tokens.css?v=15`),
+>   helper `propiaUI.chatEnter` (`propia-ui.js?v=56`). La conversacion se refresca cada 5 s (sondeo).
+> - Sin config nueva. Verificar en prod: (1) menu Inicio > Canales visible para el administrador; (2) crear un canal de Tema
+>   con otro integrante, escribir, y que al otro le aparezca el no-leido; (3) `select relforcerowsecurity from pg_class where
+>   relname='canal_mensajes'` = true.
+
 > **CONTRATOS: REPARACIONES + AVISOS A LA CAMPANA + TILDES (2026-12-04): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
 > - Migracion `20261204124002_TildesListasContratos` (owner `propia`, `dotnet ef database update`): solo UPDATE de textos, sin
 >   esquema. Pone tilde en los textos de fabrica de Contratos: listas `contrato.tipocontrato/categoria/formapago/tiposervicio`

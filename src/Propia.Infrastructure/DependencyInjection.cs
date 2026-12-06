@@ -288,6 +288,9 @@ public static class DependencyInjection
         // Modulo Siniestros (2026-11-16)
         services.AddScoped<Application.Siniestros.ISiniestrosService, Siniestros.SiniestrosService>();
 
+        // Modulo Canales (2026-12-05)
+        services.AddScoped<Application.Canales.ICanalesService, Canales.CanalesService>();
+
         // Modulo 2.14 Comunicaciones
         services.AddScoped<Application.Comunicaciones.IComunicacionesService, Comunicaciones.ComunicacionesService>();
 
