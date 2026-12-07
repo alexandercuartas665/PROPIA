@@ -1,0 +1,126 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Propia.Api.Authorization;
+using Propia.Application.Canales;
+using Propia.Domain.Enums;
+
+namespace Propia.Api.Controllers;
+
+/// <summary>
+/// Modulo Canales (2026-12-05). Leer y escribir en un canal depende de ser MIEMBRO (el servicio devuelve null
+/// y aqui sale 404, para no revelar canales ajenos). Crear e invitar se gatean ademas con el permiso CANALES
+/// (Admin hace bypass). Las validaciones del servicio (InvalidOperationException) salen como 400.
+/// </summary>
+[ApiController]
+[Authorize]
+[Route("api/canales")]
+public class CanalesController : ControllerBase
+{
+    private readonly ICanalesService _svc;
+    private readonly ICanalAccionesService _acc;
+    public CanalesController(ICanalesService svc, ICanalAccionesService acc) { _svc = svc; _acc = acc; }
+
+    [HttpGet]
+    public async Task<IActionResult> Listar(CancellationToken ct) => Ok(await _svc.ListarAsync(ct));
+
+    [HttpGet("candidatos")]
+    public async Task<IActionResult> Candidatos(CancellationToken ct) => Ok(await _svc.CandidatosAsync(ct));
+
+    /// <summary>Registros de un modulo elegibles como ancla de un canal de Caso (buscador del modal Nuevo canal).</summary>
+    [HttpGet("registros")]
+    public Task<IActionResult> Registros([FromQuery] string modulo, [FromQuery] string? q, [FromQuery] Guid? id, CancellationToken ct)
+        => Validar(async () => Ok(await _svc.RegistrosAsync(modulo, q, id, ct)));
+
+    /// <summary>Canales de Caso del registro donde el usuario es miembro (boton "Abrir canal" de las fichas).</summary>
+    [HttpGet("registros/{modulo}/{registroId:guid}/canales")]
+    public async Task<IActionResult> PorRegistro(string modulo, Guid registroId, CancellationToken ct)
+        => Ok(await _svc.PorRegistroAsync(modulo, registroId, ct));
+
+    /// <summary>Fase 3: campos filtrables del modulo con sus opciones (constructor de la fuente del canal Inteligente).</summary>
+    [HttpGet("fuentes/{modulo}/campos")]
+    public Task<IActionResult> CamposFuente(string modulo, CancellationToken ct)
+        => Validar(async () => Ok(await _svc.CamposFuenteAsync(modulo, ct)));
+
+    /// <summary>Fase 3: registros que hoy cumplen la fuente del canal Inteligente, con no leidos por hilo.</summary>
+    [HttpGet("{id:guid}/registros")]
+    public async Task<IActionResult> RegistrosCanal(Guid id, CancellationToken ct)
+        => await _svc.RegistrosCanalAsync(id, ct) is { } l ? Ok(l) : NotFound();
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> Obtener(Guid id, CancellationToken ct)
+        => await _svc.ObtenerAsync(id, ct) is { } c ? Ok(c) : NotFound();
+
+    /// <summary>Refresco incremental: mensajes de un hilo (general por defecto) posteriores a <paramref name="desde"/> (ISO 8601).</summary>
+    [HttpGet("{id:guid}/mensajes")]
+    public async Task<IActionResult> Mensajes(Guid id, [FromQuery] DateTimeOffset? desde, [FromQuery] string? hilo, CancellationToken ct)
+        => await _svc.MensajesHiloAsync(id, hilo, desde, ct) is { } l ? Ok(l) : NotFound();
+
+    [HttpPost]
+    [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Crear)]
+    public Task<IActionResult> Crear([FromBody] CrearCanalRequest req, CancellationToken ct)
+        => Validar(async () => { var c = await _svc.CrearAsync(req, ct); return Created($"/api/canales/{c.Id}", c); });
+
+    [HttpPost("{id:guid}/mensajes")]
+    public Task<IActionResult> Enviar(Guid id, [FromBody] EnviarMensajeCanalRequest req, CancellationToken ct)
+        => Validar(async () => await _svc.EnviarAsync(id, req, ct) is { } m ? Ok(m) : NotFound());
+
+    [HttpPost("{id:guid}/leido")]
+    public async Task<IActionResult> MarcarLeido(Guid id, [FromQuery] string? hilo, CancellationToken ct)
+        => await _svc.MarcarLeidoHiloAsync(id, hilo, ct) ? NoContent() : NotFound();
+
+    [HttpPost("{id:guid}/miembros")]
+    [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Editar)]
+    public Task<IActionResult> Invitar(Guid id, [FromBody] InvitarCanalRequest req, CancellationToken ct)
+        => Validar(async () => await _svc.InvitarAsync(id, req, ct) is { } l ? Ok(l) : NotFound());
+
+    // ===================== Externos (Fase 4) =====================
+
+    /// <summary>Residentes y proveedores invitables (regla de privacidad: ligados a un registro de la fuente).</summary>
+    [HttpGet("{id:guid}/externos")]
+    public async Task<IActionResult> CandidatosExternos(Guid id, CancellationToken ct)
+        => await _svc.CandidatosExternosAsync(id, ct) is { } l ? Ok(l) : NotFound();
+
+    [HttpPost("{id:guid}/externos")]
+    [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Editar)]
+    public Task<IActionResult> InvitarExterno(Guid id, [FromBody] InvitarExternoRequest req, CancellationToken ct)
+        => Validar(async () => await _svc.InvitarExternoAsync(id, req, ct) is { } r ? Ok(r) : NotFound());
+
+    /// <summary>Enlace personal nuevo (30 dias) de un miembro externo.</summary>
+    [HttpPost("{id:guid}/miembros/{miembroId:guid}/enlace")]
+    [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Editar)]
+    public async Task<IActionResult> EnlaceExterno(Guid id, Guid miembroId, CancellationToken ct)
+        => await _svc.EnlaceExternoAsync(id, miembroId, ct) is { } e ? Ok(new { enlace = e }) : NotFound();
+
+    /// <summary>Saca a un residente o proveedor del canal (corta su WhatsApp y su enlace).</summary>
+    [HttpDelete("{id:guid}/miembros/{miembroId:guid}")]
+    [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Editar)]
+    public Task<IActionResult> QuitarExterno(Guid id, Guid miembroId, CancellationToken ct)
+        => Validar(async () => await _svc.QuitarExternoAsync(id, miembroId, ct) ? NoContent() : NotFound());
+
+    // ===================== De chat a accion (Fase 2) =====================
+
+    [HttpPost("{id:guid}/acciones/tarea")]
+    [RequierePermiso(ModuloCodigo.Tareas, AccionPermiso.Crear)]
+    public Task<IActionResult> CrearTarea(Guid id, [FromBody] CanalCrearTareaRequest req, [FromQuery] string? hilo, CancellationToken ct)
+        => Validar(async () => await _acc.CrearTareaAsync(id, req, ct, hilo) is { } r ? Ok(r) : NotFound());
+
+    [HttpPost("{id:guid}/acciones/mantenimiento")]
+    [RequierePermiso(ModuloCodigo.Mantenimiento, AccionPermiso.Crear)]
+    public Task<IActionResult> ProgramarMantenimiento(Guid id, [FromBody] CanalProgramarMantenimientoRequest req, [FromQuery] string? hilo, CancellationToken ct)
+        => Validar(async () => await _acc.ProgramarMantenimientoAsync(id, req, ct, hilo) is { } r ? Ok(r) : NotFound());
+
+    [HttpPost("{id:guid}/acciones/expediente")]
+    [RequierePermiso(ModuloCodigo.Documentos, AccionPermiso.Crear)]
+    public Task<IActionResult> GuardarEnExpediente(Guid id, [FromQuery] string? hilo, CancellationToken ct)
+        => Validar(async () => await _acc.GuardarEnExpedienteAsync(id, ct, hilo) is { } r ? Ok(r) : NotFound());
+
+    [HttpPost("{id:guid}/acciones/resumen")]
+    public Task<IActionResult> Resumen(Guid id, [FromQuery] string? hilo, CancellationToken ct)
+        => Validar(async () => await _acc.ResumenIaAsync(id, ct, hilo) is { } m ? Ok(m) : NotFound());
+
+    private async Task<IActionResult> Validar(Func<Task<IActionResult>> accion)
+    {
+        try { return await accion(); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+}

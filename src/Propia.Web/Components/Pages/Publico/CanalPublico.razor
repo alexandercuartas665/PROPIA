@@ -1,0 +1,163 @@
+@page "/publico/canal/{TenantId:guid}/{Token}"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@layout Propia.Web.Components.Layout.PublicLayout
+@using Propia.Application.Canales
+@using Propia.Domain.Enums
+@inject IHttpClientFactory HttpFactory
+@implements IAsyncDisposable
+
+<PageTitle>Canal - PROPIA</PageTitle>
+
+@* Modulo Canales (Fase 4): enlace personal de un residente o proveedor a su canal (sin sesion, token firmado de 30 dias).
+   Solo muestra lo visible para externos de su registro (mensajes del equipo, cambios de estado y los suyos) y le deja
+   responder. Mismo lenguaje visual del modulo (.cnx-); se refresca cada 5 s. *@
+
+<div class="cnx-pub">
+    @if (_cargando)
+    {
+        <div class="text-center py-5"><div class="spinner-border" style="color:var(--propia-brand)"></div></div>
+    }
+    else if (_canal is null)
+    {
+        <div class="cnx-pub-error">
+            <i class="fi fi-rr-link-slash"></i>
+            <b>Este enlace no es válido o ya venció.</b>
+            <span>Pídele a la administración de tu copropiedad un enlace nuevo.</span>
+        </div>
+    }
+    else
+    {
+        <div class="cnx-pub-head">
+            <div class="cnx-pub-copro">@_canal.Copropiedad</div>
+            <div class="cnx-pub-nom">@_canal.Canal</div>
+            @if (!string.IsNullOrEmpty(_canal.Registro))
+            {
+                <div class="cnx-pub-sub">@_canal.Registro · conversación con la administración</div>
+            }
+        </div>
+        <div class="cnx-body cnx-pub-body" id="cnx-body">
+            @if (_canal.Mensajes.Count == 0)
+            {
+                <div class="cnx-reg-vacio">Aún no hay mensajes. Escribe a la administración.</div>
+            }
+            @{
+                var diaPrev = "";
+            }
+            @foreach (var m in _canal.Mensajes)
+            {
+                var dia = CanalesUi.Dia(m.CreatedAt);
+                if (dia != diaPrev)
+                {
+                    diaPrev = dia;
+                    <div class="cnx-day">@dia</div>
+                }
+                if (m.Tipo == TipoMensajeCanal.Hito)
+                {
+                    <div class="cnx-sys"><i class="fi fi-rr-refresh"></i> @m.Texto</div>
+                    continue;
+                }
+                <div class="cnx-msg @(m.EsMio ? "mio" : "")">
+                    <span class="cnx-msg-av" style="@CanalesUi.AvatarStyle(m.AutorNombre, m.EsMio ? ClaseMiembroCanal.Residente : ClaseMiembroCanal.Interno)">@CanalesUi.Iniciales(m.AutorNombre)</span>
+                    <div class="cnx-bubble">
+                        @if (!m.EsMio)
+                        {
+                            <div class="cnx-msg-de">@m.AutorNombre</div>
+                        }
+                        <div class="cnx-msg-tx">@m.Texto</div>
+                        <div class="cnx-msg-hora">@CanalesUi.Hora(m.CreatedAt)</div>
+                    </div>
+                </div>
+            }
+        </div>
+        <div class="cnx-composer">
+            <textarea id="cnx-input" class="cnx-input" rows="1" maxlength="2000" placeholder="Escribe a la administración..."
+                      @bind="_texto" @bind:event="oninput"></textarea>
+            <button type="button" id="cnx-send" class="cnx-send" title="Enviar" disabled="@_enviando" @onclick="EnviarAsync"><i class="fi fi-rr-paper-plane"></i></button>
+        </div>
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="cnx-err">@_error</div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid TenantId { get; set; }
+    [Parameter] public string Token { get; set; } = "";
+    [Inject] private IJSRuntime Js { get; set; } = default!;
+
+    private CanalPublicoDto? _canal;
+    private bool _cargando = true;
+    private bool _enviando;
+    private bool _scrollPend;
+    private string _texto = "";
+    private string? _error;
+    private Timer? _timer;
+    private bool _disposed;
+
+    private string Url => $"/api/publico/canales/{TenantId}/{Uri.EscapeDataString(Token)}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarAsync();
+        _cargando = false;
+        _scrollPend = true;
+        if (_canal is not null)
+            _timer = new Timer(_ => _ = InvokeAsync(async () => { var n = _canal?.Mensajes.Count; await CargarAsync(); if (_canal?.Mensajes.Count != n) _scrollPend = true; StateHasChanged(); }),
+                null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_canal is not null)
+        {
+            try { await Js.InvokeVoidAsync("propiaUI.chatEnter", "#cnx-input", "#cnx-send"); } catch { }
+        }
+        if (_scrollPend)
+        {
+            _scrollPend = false;
+            try { await Js.InvokeVoidAsync("propiaUI.scrollBottom", "#cnx-body"); } catch { }
+        }
+    }
+
+    private async Task CargarAsync()
+    {
+        if (_disposed) return;
+        try
+        {
+            var resp = await HttpFactory.CreateClient("PropiaApi").GetAsync(Url);
+            _canal = resp.IsSuccessStatusCode ? await resp.Content.ReadFromJsonAsync<CanalPublicoDto>() : null;
+        }
+        catch { /* sin red: se reintenta en el siguiente ciclo */ }
+    }
+
+    private async Task EnviarAsync()
+    {
+        var texto = _texto.Trim();
+        if (texto.Length == 0 || _enviando) return;
+        _enviando = true; _error = null;
+        try
+        {
+            var resp = await HttpFactory.CreateClient("PropiaApi").PostAsJsonAsync(Url + "/mensajes", new EnviarMensajePublicoRequest(texto));
+            if (resp.IsSuccessStatusCode) { _texto = ""; await CargarAsync(); _scrollPend = true; }
+            else
+            {
+                try
+                {
+                    using var doc = System.Text.Json.JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+                    _error = doc.RootElement.TryGetProperty("error", out var e) ? e.GetString() : "No se pudo enviar el mensaje.";
+                }
+                catch { _error = "No se pudo enviar el mensaje."; }
+            }
+        }
+        catch { _error = "No se pudo enviar el mensaje. Revisa tu conexión."; }
+        finally { _enviando = false; }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _timer?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

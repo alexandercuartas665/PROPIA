@@ -1,0 +1,80 @@
+@using Propia.Application.Canales
+@using Propia.Domain.Enums
+@inherits ModalBase<CanalProgramarMantenimientoRequest>
+@*
+   Modulo Canales (Fase 2): "Programar mantenimiento" del equipo ancla del canal (menu + del compositor). Crea la
+   programacion periodica del equipo (mismo motor que Mantenimiento > Programaciones). Devuelve el request; la pagina
+   hace el POST /api/canales/{id}/acciones/mantenimiento.
+*@
+<div class="cnx-nw">
+    <div class="cnx-nw-h">Programar mantenimiento</div>
+    <div class="cnx-nw-sub">Equipo: @EquipoEtiqueta</div>
+
+    <div class="cnx-field">
+        <label>Título</label>
+        <input type="text" maxlength="200" placeholder="Ej: Mantenimiento preventivo" @bind="_titulo" @bind:event="oninput" />
+    </div>
+    <div class="cnx-src-row cnx-row-2">
+        <div class="cnx-field">
+            <label>Periodicidad</label>
+            <select @bind="_periodicidad">
+                @foreach (var (p, n) in Periodicidades)
+                {
+                    <option value="@p">@n</option>
+                }
+            </select>
+        </div>
+        <div class="cnx-field">
+            <label>Próxima ejecución</label>
+            <input type="date" value="@_fecha.ToString("yyyy-MM-dd")" @onchange="CambiarFecha" />
+        </div>
+    </div>
+    <div class="cnx-field">
+        <label>Detalle (opcional)</label>
+        <textarea rows="3" maxlength="2000" @bind="_descripcion" @bind:event="oninput"></textarea>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="cnx-err">@_error</div>
+    }
+
+    <div class="cnx-nw-acts">
+        <button type="button" class="cnx-btn-ghost" @onclick="Cancel">Cancelar</button>
+        <button type="button" class="cnx-btn-primary" @onclick="Crear">Programar</button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string EquipoEtiqueta { get; set; } = "";
+
+    private static readonly (PeriodicidadProgramacion, string)[] Periodicidades =
+    {
+        (PeriodicidadProgramacion.Unica, "Una sola vez"),
+        (PeriodicidadProgramacion.Semanal, "Semanal"),
+        (PeriodicidadProgramacion.Quincenal, "Quincenal"),
+        (PeriodicidadProgramacion.Mensual, "Mensual"),
+        (PeriodicidadProgramacion.Bimestral, "Bimestral"),
+        (PeriodicidadProgramacion.Trimestral, "Trimestral"),
+        (PeriodicidadProgramacion.Semestral, "Semestral"),
+        (PeriodicidadProgramacion.Anual, "Anual"),
+    };
+
+    private string _titulo = "Mantenimiento preventivo";
+    private string _descripcion = "";
+    private PeriodicidadProgramacion _periodicidad = PeriodicidadProgramacion.Mensual;
+    private DateOnly _fecha = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5)).AddDays(1);
+    private string? _error;
+
+    private void CambiarFecha(ChangeEventArgs e)
+    {
+        if (DateOnly.TryParse(e.Value?.ToString(), out var d)) _fecha = d;
+    }
+
+    private void Crear()
+    {
+        if (string.IsNullOrWhiteSpace(_titulo)) { _error = "Ponle un título al mantenimiento."; return; }
+        Close(new CanalProgramarMantenimientoRequest(_titulo.Trim(), _periodicidad, _fecha,
+            string.IsNullOrWhiteSpace(_descripcion) ? null : _descripcion.Trim()));
+    }
+}

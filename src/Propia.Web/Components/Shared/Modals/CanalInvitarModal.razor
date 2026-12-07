@@ -1,0 +1,161 @@
+@using Propia.Application.Canales
+@using Propia.Domain.Enums
+@inherits ModalBase<CanalInvitarResultado>
+@*
+   Modulo Canales: modal "Invitar al canal" con la REGLA DE PRIVACIDAD. Calca modalInvitar() de la maqueta
+   replica/js/mod-canales.js. Equipo interno: personas del equipo que aun no son miembros. Externo (Fase 4): en un canal
+   de Tema salen bloqueados con la explicacion; en Caso/Inteligente se listan SOLO las personas o empresas ligadas a un
+   registro del canal (radicador del PQRSD, proveedor del contrato o del equipo) y entran por WhatsApp o por enlace,
+   acotadas a ese registro. El servidor valida la misma regla al invitar.
+*@
+<div class="cnx-nw">
+    <div class="cnx-nw-h">Invitar al canal</div>
+    <div class="cnx-nw-sub">@CanalNombre</div>
+
+    <div class="cnx-clase-tabs">
+        <button type="button" class="@(_externo ? "" : "on")" @onclick="() => CambiarAsync(false)">Equipo interno</button>
+        <button type="button" class="@(_externo ? "on" : "")" @onclick="() => CambiarAsync(true)">Externo (residente / proveedor)</button>
+    </div>
+
+    @if (_externo)
+    {
+        @if (Acotado)
+        {
+            <div class="cnx-guard">
+                <i class="fi fi-rr-shield-check"></i>
+                <div>Este canal está acotado a <b>@FuenteEtiqueta?.TrimEnd('.')</b>. El externo solo verá los mensajes de su propio registro (los del equipo y los cambios de estado) — nunca el resto de la plataforma. Entra por <b>WhatsApp</b> o por un <b>enlace</b> personal.</div>
+            </div>
+            <div class="cnx-mem-list">
+                @if (_cargando)
+                {
+                    <div class="cnx-tipo-d">Buscando residentes y proveedores de los registros...</div>
+                }
+                else if (_externos.Count == 0)
+                {
+                    <div class="cnx-tipo-d">Ningún residente o proveedor está ligado a los registros de este canal (radicador del PQRSD, proveedor del contrato o del equipo).</div>
+                }
+                @foreach (var x in _externos)
+                {
+                    var ext = x;
+                    <div class="cnx-mem-opt cnx-ext-opt">
+                        <span class="cnx-msg-av" style="@CanalesUi.AvatarStyle(ext.Nombre, ext.Clase)">@CanalesUi.Iniciales(ext.Nombre)</span>
+                        <span class="cnx-mem-opt-body">
+                            <span class="cnx-mem-opt-nom">@ext.Nombre</span>
+                            <span class="cnx-mem-opt-sub">@ext.Rol · @(ext.Telefono is null ? "sin teléfono en el directorio" : "+" + ext.Telefono)</span>
+                        </span>
+                        @if (ext.YaEsMiembro)
+                        {
+                            <span class="cnx-ext-ya">Ya está en el canal</span>
+                        }
+                        else
+                        {
+                            <span class="cnx-ext-acts">
+                                <button type="button" class="cnx-ext-btn wa" disabled="@(ext.Telefono is null)" title="@(ext.Telefono is null ? "No tiene teléfono en el directorio" : "Entra y responde desde su WhatsApp")"
+                                        @onclick="() => InvitarExterno(ext, ViaCanal.WhatsApp)">@((MarkupString)CanalesUi.SvgWhatsApp(clase: "cnx-wa")) WhatsApp</button>
+                                <button type="button" class="cnx-ext-btn" title="Enlace personal de 30 días" @onclick="() => InvitarExterno(ext, ViaCanal.Enlace)"><i class="fi fi-rr-link"></i> Enlace</button>
+                            </span>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="cnx-guard">
+                <i class="fi fi-rr-shield-check"></i>
+                <div><b>Regla de privacidad:</b> no puedes invitar externos a un canal de tipo <b>Tema</b>, porque no está acotado a registros suyos. Crea un canal de <b>Caso</b> o <b>Inteligente</b> con una fuente de sus propios registros, y el externo entra por WhatsApp.</div>
+            </div>
+            <div class="cnx-mem-list">
+                @foreach (var (nombre, clase) in ExternosBloqueados)
+                {
+                    <label class="cnx-mem-opt lock">
+                        <span class="cnx-msg-av" style="@CanalesUi.AvatarStyle(nombre, clase)">@CanalesUi.Iniciales(nombre)</span>
+                        <span class="cnx-mem-opt-body"><span class="cnx-mem-opt-nom">@nombre</span><span class="cnx-mem-opt-sub">Bloqueado por la regla</span></span>
+                        <i class="fi fi-rr-lock cnx-lockico"></i>
+                    </label>
+                }
+            </div>
+        }
+    }
+    else
+    {
+        <div class="cnx-mem-list">
+            @if (Candidatos.Count == 0)
+            {
+                <div class="cnx-tipo-d">Todo el equipo interno ya está en este canal.</div>
+            }
+            @foreach (var p in Candidatos)
+            {
+                <label class="cnx-mem-opt">
+                    <span class="cnx-msg-av" style="@CanalesUi.AvatarStyle(p.Nombre, ClaseMiembroCanal.Interno)">@CanalesUi.Iniciales(p.Nombre)</span>
+                    <span class="cnx-mem-opt-body"><span class="cnx-mem-opt-nom">@p.Nombre</span><span class="cnx-mem-opt-sub">@p.Rol</span></span>
+                    <input type="checkbox" checked="@_sel.Contains(p.PersonaId)" @onchange="e => Marcar(p.PersonaId, e)" />
+                </label>
+            }
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="cnx-err">@_error</div>
+    }
+
+    <div class="cnx-nw-acts">
+        <button type="button" class="cnx-btn-ghost" @onclick="Cancel">Cancelar</button>
+        @if (!_externo)
+        {
+            <button type="button" class="cnx-btn-primary" @onclick="Invitar">Invitar</button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string CanalNombre { get; set; } = "";
+    [Parameter] public TipoCanal Tipo { get; set; } = TipoCanal.Tema;
+    /// <summary>Etiqueta de la fuente principal (canales acotados).</summary>
+    [Parameter] public string? FuenteEtiqueta { get; set; }
+    /// <summary>Equipo interno que todavia no es miembro.</summary>
+    [Parameter] public IReadOnlyList<CanalCandidatoDto> Candidatos { get; set; } = Array.Empty<CanalCandidatoDto>();
+    /// <summary>Externos ligados a los registros del canal (GET /api/canales/{id}/externos).</summary>
+    [Parameter] public Func<Task<IReadOnlyList<CanalCandidatoExternoDto>>>? CargarExternos { get; set; }
+
+    private static readonly (string Nombre, ClaseMiembroCanal Clase)[] ExternosBloqueados =
+    {
+        ("Residente del caso", ClaseMiembroCanal.Residente),
+        ("Proveedor (Terceros)", ClaseMiembroCanal.Proveedor),
+    };
+
+    private bool Acotado => Tipo is TipoCanal.Caso or TipoCanal.Consulta;
+    private bool _externo;
+    private bool _cargando;
+    private IReadOnlyList<CanalCandidatoExternoDto> _externos = Array.Empty<CanalCandidatoExternoDto>();
+    private string? _error;
+    private readonly HashSet<Guid> _sel = new();
+
+    private async Task CambiarAsync(bool externo)
+    {
+        _externo = externo; _sel.Clear(); _error = null;
+        if (externo && Acotado && CargarExternos is not null && _externos.Count == 0)
+        {
+            _cargando = true;
+            StateHasChanged();
+            try { _externos = await CargarExternos(); }
+            catch { _error = "No se pudieron cargar los residentes y proveedores."; }
+            finally { _cargando = false; }
+        }
+    }
+
+    private void Marcar(Guid id, ChangeEventArgs e)
+    {
+        if (e.Value is true) _sel.Add(id); else _sel.Remove(id);
+    }
+
+    private void Invitar()
+    {
+        if (_sel.Count == 0) { _error = "Elige a quién invitar."; return; }
+        Close(new CanalInvitarResultado(new InvitarCanalRequest(_sel.ToList()), null));
+    }
+
+    private void InvitarExterno(CanalCandidatoExternoDto x, ViaCanal via)
+        => Close(new CanalInvitarResultado(null, new InvitarExternoRequest(x.EntidadTipo, x.EntidadId, x.RegistroId, via)));
+}

@@ -936,6 +936,10 @@ window.propiaUI.altaAutoSaveOff = function () {
 window.propiaUI.scrollTopSel = function (selector) {
     try { var el = document.querySelector(selector); if (el) el.scrollTop = 0; } catch (e) { }
 };
+// Copia un texto al portapapeles (Canales: enlace personal). Devuelve true si se pudo.
+window.propiaUI.copiarTexto = async function (texto) {
+    try { await navigator.clipboard.writeText(texto || ''); return true; } catch (e) { return false; }
+};
 // Selecciona el texto del input/textarea con el foco (clic en un enlace para copiarlo).
 window.propiaUI.seleccionarActivo = function () {
     try { var el = document.activeElement; if (el && el.select) el.select(); } catch (e) { }
@@ -1446,5 +1450,21 @@ window.propiaUI.explorerSplits = function (rootSelector, storageKey) {
     // Lista con busqueda (ListaBuscable): enfoca el buscador con el cursor al final de lo ya escrito.
     window.propiaUI.focoAlFinal = function (el) {
         try { if (!el) return; el.focus(); var n = (el.value || '').length; el.setSelectionRange(n, n); } catch (e) { }
+    };
+
+    // Compositor de chat (Canales): Enter envia (clic en el boton de enviar), Shift+Enter hace salto de linea.
+    // Blazor no puede cancelar el Enter de forma condicional; este listener lo hace. Idempotente por textarea.
+    window.propiaUI.chatEnter = function (textareaSel, sendSel) {
+        try {
+            var ta = document.querySelector(textareaSel);
+            if (!ta || ta._chatEnter) return;
+            ta._chatEnter = true;
+            ta.addEventListener('keydown', function (e) {
+                if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+                e.preventDefault();
+                var b = document.querySelector(sendSel);
+                if (b && !b.disabled) b.click();
+            });
+        } catch (e) { }
     };
 })();

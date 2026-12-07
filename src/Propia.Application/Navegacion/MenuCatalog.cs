@@ -36,6 +36,9 @@ public static class MenuCatalog
     {
         // Inicio
         new MenuItemDef("mi-dashboard", "tabInicio", "Dashboard", "/dashboard-ph", "fi-rr-dashboard", 1),
+        // Modulo Canales (2026-12-05): salas de conversacion por tema, caso o consulta. La migracion AddCanales lo
+        // ubica junto a Dashboard si el Super Admin movio Dashboard de seccion.
+        new MenuItemDef("ini-canales", "tabInicio", "Canales", "/canales", "fi-rr-comments", 2),
 
         // Mi copropiedad
         // Hub que reune en pestañas todos los modulos de configuracion de la PH. Los accesos sueltos

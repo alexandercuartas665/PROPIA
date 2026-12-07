@@ -883,6 +883,8 @@ else
             [ModuloCodigo.Reportes] = new[] { AccionPermiso.Ver, AccionPermiso.Crear, AccionPermiso.Editar, AccionPermiso.Eliminar, AccionPermiso.Exportar },
             [ModuloCodigo.Plantillas] = new[] { AccionPermiso.Ver, AccionPermiso.Crear, AccionPermiso.Editar, AccionPermiso.Eliminar, AccionPermiso.Exportar },
             [ModuloCodigo.Siniestros] = new[] { AccionPermiso.Ver, AccionPermiso.Crear, AccionPermiso.Editar, AccionPermiso.Eliminar, AccionPermiso.Exportar },
+            // Canales (2026-12-05): el API gatea Crear (canal nuevo) y Editar (invitar). Leer/escribir = ser miembro.
+            [ModuloCodigo.Canales] = new[] { AccionPermiso.Ver, AccionPermiso.Crear, AccionPermiso.Editar },
         };
 
     private static bool AccionAplica(string modulo, AccionPermiso accion)
@@ -1032,6 +1034,12 @@ else
                 [AccionPermiso.Editar] = "Hacer el seguimiento: datos, estado, documentos, comentarios, tarea de reparación y configuración de estados y campos.",
                 [AccionPermiso.Eliminar] = "Borrar un siniestro.",
                 [AccionPermiso.Exportar] = "Descargar la tabla de siniestros en Excel o CSV.",
+            },
+            [ModuloCodigo.Canales] = new()
+            {
+                [AccionPermiso.Ver] = "Ver el módulo Canales en el menú y conversar en los canales donde es miembro.",
+                [AccionPermiso.Crear] = "Crear canales nuevos.",
+                [AccionPermiso.Editar] = "Invitar integrantes a un canal (los externos, solo con la regla de privacidad).",
             },
         };
 
@@ -1448,6 +1456,7 @@ else
         "REPORTES" => "Reportes",
         "PLANTILLAS" => "Plantillas de documentos",
         "SINIESTROS" => "Siniestros",
+        "CANALES" => "Canales",
         _ => codigo
     };
 }

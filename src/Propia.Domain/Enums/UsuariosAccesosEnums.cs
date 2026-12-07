@@ -150,12 +150,15 @@ public static class ModuloCodigo
     public const string Plantillas = "PLANTILLAS";
     /// <summary>Finanzas > Siniestros (modulo nuevo 2026-11-16).</summary>
     public const string Siniestros = "SINIESTROS";
+    /// <summary>Inicio > Canales (modulo nuevo 2026-12-05): crear canales e invitar. Leer y escribir en un
+    /// canal depende de ser miembro, no de este permiso.</summary>
+    public const string Canales = "CANALES";
 
     public static readonly string[] Todos = new[]
     {
         Dashboard, MiCopropiedad, Directorio, UsuariosAccesos,
         Presupuesto, Cartera, Asambleas, Pqrs, Tareas, Mantenimiento,
-        Porteria, Reservas, Comunicaciones, Documentos, Reportes, Plantillas, Siniestros
+        Porteria, Reservas, Comunicaciones, Documentos, Reportes, Plantillas, Siniestros, Canales
     };
 
     /// <summary>Nombre visible del modulo (mensajes al usuario, p.ej. "sin permiso"). Mismo texto que la matriz
@@ -179,6 +182,7 @@ public static class ModuloCodigo
         Reportes => "Reportes",
         Plantillas => "Plantillas de documentos",
         Siniestros => "Siniestros",
+        Canales => "Canales",
         _ => codigo ?? ""
     };
 }
