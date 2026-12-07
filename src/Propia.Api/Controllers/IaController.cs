@@ -328,6 +328,11 @@ public class IaController : ControllerBase
     [HttpGet("agentes")]
     public async Task<IActionResult> ListAgentes(CancellationToken ct) => Ok(await _agents.ListAsync(ct));
 
+    /// <summary>Columna "Agentes PROPIA" (Canales): agentes con su estado y actividad real. GET abierto al tenant.</summary>
+    [HttpGet("agentes/actividad")]
+    public async Task<IActionResult> ActividadAgentes([FromServices] IAgentesActividadService actividad, CancellationToken ct)
+        => Ok(await actividad.ListarAsync(ct));
+
     [HttpGet("agentes/{id:guid}")]
     public async Task<IActionResult> GetAgente(Guid id, CancellationToken ct)
     {
@@ -534,7 +539,10 @@ public class IaController : ControllerBase
     // ---------- Probar agente + consumo ----------
     [HttpPost("agentes/{id:guid}/probar")]
     public async Task<IActionResult> ProbarAgente(Guid id, [FromBody] ProbarAgenteRequest req, CancellationToken ct)
-        => Ok(await _inference.TestChatAsync(id, req.Turns, req.SystemPromptOverride, BearerToken(), req.ContactPhone, req.ConversationId, ct));
+    {
+        using var origenIa = IaOrigen.Fijar(IaOrigen.Prueba);
+        return Ok(await _inference.TestChatAsync(id, req.Turns, req.SystemPromptOverride, BearerToken(), req.ContactPhone, req.ConversationId, ct));
+    }
 
     // ---------- Playground: interpretar un adjunto (audio/pdf) a TEXTO ----------
     /// <summary>Transcribe/extrae a texto un media (base64) con el proveedor del agente, para que el

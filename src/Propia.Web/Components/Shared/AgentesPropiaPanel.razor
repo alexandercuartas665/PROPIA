@@ -1,0 +1,117 @@
+@using Propia.Application.InfraestructuraIa
+@using Propia.Domain.Enums
+
+@* Columna "Agentes PROPIA" (Canales). Calca replica/js/rp-agentes.js (prefijo .rpa-, estilos en
+   css/modules/canales.css) pero con datos REALES de GET /api/ia/agentes/actividad: estado por la ultima
+   llamada a la IA (ai_usage_logs) o el ultimo paso de la bitacora de WhatsApp. Sin "pensamiento" simulado:
+   la tarea es el origen real de la llamada (IaOrigen) y el detalle el ultimo paso de la bitacora.
+   La pagina que la monta la recarga (Canales: cada 5 s, junto con la conversacion). *@
+
+<aside class="cnx-agents" aria-label="Agentes PROPIA">
+    <div class="rpa-head">
+        <div class="rpa-eyebrow">AGENTES PROPIA</div>
+        <div class="rpa-title"><i class="fi fi-rr-robot"></i> IA trabajando<a class="rpa-link" href="/ia/agentes">Ver agentes</a></div>
+        <div class="rpa-sub">@NTrabajando trabajando · @NApagados @(NApagados == 1 ? "apagado" : "apagados")</div>
+        @if (!string.IsNullOrWhiteSpace(Contexto))
+        {
+            <div class="rpa-ctx"><i class="fi fi-rr-bullseye"></i> En foco: <b>@Contexto</b></div>
+        }
+    </div>
+    <div class="rpa-list">
+        @if (Agentes is null)
+        {
+            <div class="rpa-empty">Cargando agentes...</div>
+        }
+        else if (Agentes.Count == 0)
+        {
+            <div class="rpa-empty">La copropiedad no tiene agentes de IA. Créalos en <a href="/ia/agentes">Agentes de IA</a>.</div>
+        }
+        else
+        {
+            @foreach (var a in Agentes)
+            {
+                var off = a.Estado == "apagado";
+                <a class="rpa-card @(off ? "off" : "")" href="/ia/agentes" data-ag="@a.Id" title="Configurar en Agentes de IA">
+                    <div class="rpa-card-top">
+                        <span class="rpa-ava"><i class="fi fi-rr-robot"></i><span class="rpa-dot rpa-dot--@a.Estado"></span></span>
+                        <div class="rpa-id">
+                            <div class="rpa-nom">@a.Nombre</div>
+                            @if (!string.IsNullOrWhiteSpace(a.Rol) && !string.Equals(a.Rol.Trim(), a.Nombre.Trim(), StringComparison.CurrentCultureIgnoreCase)) { <div class="rpa-rol">@a.Rol</div> }
+                        </div>
+                        <span class="rpa-state rpa-state--@a.Estado">@EstadoLbl(a.Estado)</span>
+                    </div>
+                    <div class="rpa-meta">
+                        <span class="rpa-prov"><span class="rpa-prov-dot rpa-prov-dot--@a.Proveedor.ToString().ToLowerInvariant()"></span>@ProvLbl(a.Proveedor)@if (!string.IsNullOrWhiteSpace(a.Modelo)) { <span class="rpa-prov-mod">@a.Modelo</span> }</span>
+                    </div>
+                    @if (off)
+                    {
+                        <div class="rpa-off-note"><i class="fi fi-rr-power"></i><span>Agente apagado. Puedes encenderlo en <b>Agentes de IA</b>.</span></div>
+                    }
+                    else if (a.UltimaActividad is null)
+                    {
+                        <div class="rpa-off-note"><i class="fi fi-rr-clock"></i><span>Sin actividad en el último mes.</span></div>
+                    }
+                    else
+                    {
+                        <div class="rpa-think @(a.Estado == "trabajando" ? "is-live" : "")">
+                            <div class="rpa-task">
+                                @if (a.Estado == "trabajando") { <span class="rpa-spin"></span> }
+                                <span class="rpa-task-tx">@TareaTexto(a)</span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(a.Detalle))
+                            {
+                                <div class="rpa-stream">@a.Detalle</div>
+                            }
+                            <div class="rpa-when">@Hace(a.UltimaActividad.Value)@(a.EjecucionesHoy > 0 ? $" \u00b7 {a.EjecucionesHoy} {(a.EjecucionesHoy == 1 ? "vez" : "veces")} hoy" : "")</div>
+                        </div>
+                    }
+                </a>
+            }
+        }
+    </div>
+    <div class="rpa-foot"><i class="fi fi-rr-bolt"></i> Actividad real de los agentes · se actualiza cada 5 s</div>
+</aside>
+
+@code {
+    /// <summary>Agentes con su actividad (null mientras carga).</summary>
+    [Parameter] public IReadOnlyList<AgenteActividadDto>? Agentes { get; set; }
+
+    /// <summary>Texto "En foco" (p.ej. "Canal \u00b7 Mantenimiento torre 2").</summary>
+    [Parameter] public string? Contexto { get; set; }
+
+    private int NTrabajando => Agentes?.Count(a => a.Estado == "trabajando") ?? 0;
+    private int NApagados => Agentes?.Count(a => a.Estado == "apagado") ?? 0;
+
+    private static string EstadoLbl(string e) => e switch
+    {
+        "trabajando" => "Trabajando",
+        "apagado" => "Apagado",
+        _ => "En espera",
+    };
+
+    private static string ProvLbl(AiProvider p) => p switch
+    {
+        AiProvider.ChatGpt => "ChatGPT",
+        _ => p.ToString(),
+    };
+
+    private static string LowerFirst(string? s)
+        => string.IsNullOrEmpty(s) ? "" : char.ToLowerInvariant(s[0]) + s[1..];
+
+    /// <summary>Linea de tarea: lo que hace ahora, o la ultima tarea conocida (origen desconocido = sin detalle).</summary>
+    private static string TareaTexto(AgenteActividadDto a)
+    {
+        if (a.Estado == "trabajando") return a.Tarea ?? "Trabajando";
+        return a.Tarea is null ? "Sin tarea en curso" : "\u00daltima tarea: " + LowerFirst(a.Tarea);
+    }
+
+    private static string Hace(DateTimeOffset t)
+    {
+        var d = DateTimeOffset.UtcNow - t;
+        if (d.TotalSeconds < 60) return "Hace un momento";
+        if (d.TotalMinutes < 60) return $"Hace {(int)d.TotalMinutes} min";
+        if (d.TotalHours < 24) return $"Hace {(int)d.TotalHours} h";
+        var dias = (int)d.TotalDays;
+        return dias == 1 ? "Hace 1 d\u00eda" : $"Hace {dias} d\u00edas";
+    }
+}

@@ -122,6 +122,7 @@ public class AsambleaActaService : IAsambleaActaService
                     .AppendLine("DATOS DE LA SESION (JSON; son hechos, no los cambies):").AppendLine(ActaRedaccion.Json(ctx, a.Numero)).AppendLine()
                     .AppendLine("TRANSCRIPCION (hora | hablante | punto: texto):").AppendLine(ActaRedaccion.TextoTranscripcion(ctx)).AppendLine()
                     .AppendLine("Redacta el acta completa.");
+                using var origenIa = IaOrigen.Fijar(IaOrigen.ActaAsamblea);
                 var res = await _ia.TestChatAsync(agente.Id, new[] { new AiChatTurn("user", prompt.ToString()) }, ct: ct);
                 var limpio = res.Ok ? ActaRedaccion.LimpiarHtmlIa(res.Text) : null;
                 if (string.IsNullOrWhiteSpace(limpio)) error = res.Ok ? "La IA no devolvió el acta." : (res.Error ?? "La IA no respondió.");

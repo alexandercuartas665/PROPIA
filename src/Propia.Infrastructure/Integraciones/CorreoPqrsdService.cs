@@ -105,6 +105,7 @@ public sealed class CorreoPqrsdService : ICorreoPqrsdService
         var adjuntos = CorreoEntranteService.LeerAdjuntos(c.AdjuntosJson).Select(a => a.Nombre);
         var prompt = RadicadorPqrsdCorreoAgente.ArmarPrompt(tipos, cats, c.RemitenteNombre, c.RemitenteCorreo, c.Asunto,
             c.FechaCorreo, adjuntos, c.Cuerpo);
+        using var origenIa = IaOrigen.Fijar(IaOrigen.CorreoPqrsd);
         var res = await _inference.TestChatAsync(agente.Id, new[] { new AiChatTurn("user", prompt) }, ct: ct);
         if (!res.Ok) return Vacia(c, "El Radicador de PQRSD no respondió (" + (res.Error ?? "sin detalle") + "); radicala desde la bandeja.");
 

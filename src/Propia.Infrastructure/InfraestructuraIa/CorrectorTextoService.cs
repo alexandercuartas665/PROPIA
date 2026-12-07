@@ -37,6 +37,7 @@ public sealed class CorrectorTextoService : ICorrectorTextoService
         AiChatResult res;
         try
         {
+            using var origenIa = IaOrigen.Fijar(IaOrigen.Corrector);
             res = await _inference.TestChatAsync(agente.Id, new[] { new AiChatTurn("user", prompt.ToString()) }, ct: ct);
         }
         catch (Exception ex)

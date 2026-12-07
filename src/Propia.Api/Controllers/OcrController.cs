@@ -142,6 +142,7 @@ public class OcrController : ControllerBase
 
         // 1a pasada: todos los campos del perfil. bearerToken null => sin tools MCP (completion limpia).
         var perfilKey = (req.Perfil ?? "").Trim().ToLowerInvariant();
+        using var origenIa = IaOrigen.Fijar(IaOrigen.Ocr(perfilKey));
         var res = await _ai.TestChatAsync(agentId.Value,
             Contenido("Lee el texto de las imagenes y devuelve UNICAMENTE el JSON con las claves indicadas."),
             systemPromptOverride: PromptExtraccion(perfilKey, campos, copropiedad, null), ct: ct);
@@ -666,6 +667,7 @@ public class OcrController : ControllerBase
             msg += "\n\n--- INSTRUCCION ADICIONAL ---\n" + instruccion.Trim();
 
         var turns = new List<Application.InfraestructuraIa.AiChatTurn> { new("user", msg) };
+        using var origenIa = IaOrigen.Fijar(IaOrigen.OcrAnalizar);
         var res = await _ai.TestChatAsync(agentId.Value, turns, bearerToken: bearer, ct: ct);
         if (!res.Ok) return BadRequest(new { error = res.Error ?? "fallo_agente" });
 
@@ -713,6 +715,7 @@ public class OcrController : ControllerBase
             : req.Mensaje.Trim();
         turns.Add(new Application.InfraestructuraIa.AiChatTurn("user", mensaje));
 
+        using var origenIa = IaOrigen.Fijar(IaOrigen.OcrAnalizar);
         var res = await _ai.TestChatAsync(agentId.Value, turns, bearerToken: bearer, ct: ct);
         if (!res.Ok) return BadRequest(new { error = res.Error ?? "fallo_agente" });
 

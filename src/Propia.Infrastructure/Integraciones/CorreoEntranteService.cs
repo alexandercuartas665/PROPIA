@@ -496,6 +496,7 @@ public sealed class CorreoEntranteService : ICorreoEntranteService
         AiChatResult res;
         try
         {
+            using var origenIa = IaOrigen.Fijar(IaOrigen.CorreoEntrante);
             res = await _inference.TestChatAsync(agente.Id, new[] { new AiChatTurn("user", prompt) }, ct: ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

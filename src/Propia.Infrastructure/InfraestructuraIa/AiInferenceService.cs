@@ -151,7 +151,7 @@ public sealed class AiInferenceService : IAiInferenceService
 
             if (raw.Ok)
             {
-                await _usage.RecordAsync(agent.Id, agent.Provider, model, raw.InputTokens, raw.OutputTokens, "test", true, ct);
+                await _usage.RecordAsync(agent.Id, agent.Provider, model, raw.InputTokens, raw.OutputTokens, IaOrigen.Actual ?? IaOrigen.SinMarcar, true, ct);
             }
 
             if (raw.Ok && !string.IsNullOrEmpty(raw.Text))
@@ -275,7 +275,7 @@ public sealed class AiInferenceService : IAiInferenceService
 
             if (comp.ToolCalls.Count == 0)
             {
-                await _usage.RecordAsync(agent.Id, agent.Provider, model, inTok, outTok, "test", true, ct);
+                await _usage.RecordAsync(agent.Id, agent.Provider, model, inTok, outTok, IaOrigen.Actual ?? IaOrigen.SinMarcar, true, ct);
                 var (clean, attachments) = ExtractAttachments(comp.Text ?? "", resources);
                 debug.Insert(0, new AiDebugPrompt("Prompt principal del agente (con herramientas MCP)", DateTimeOffset.UtcNow, systemPrompt,
                     string.IsNullOrWhiteSpace(comp.Text) ? "(el LLM devolvio texto vacio)" : comp.Text));
@@ -309,7 +309,7 @@ public sealed class AiInferenceService : IAiInferenceService
             debug.Add(new AiDebugPrompt($"Herramientas ejecutadas (ronda {ronda + 1})", DateTimeOffset.UtcNow, pasoSb.ToString().TrimEnd(), resSb.ToString().TrimEnd()));
         }
 
-        await _usage.RecordAsync(agent.Id, agent.Provider, model, inTok, outTok, "test", false, ct);
+        await _usage.RecordAsync(agent.Id, agent.Provider, model, inTok, outTok, IaOrigen.Actual ?? IaOrigen.SinMarcar, false, ct);
         debug.Insert(0, new AiDebugPrompt("Prompt principal del agente (con herramientas MCP)", DateTimeOffset.UtcNow, systemPrompt, $"Supero el maximo de pasos ({MaxToolRounds})."));
         return new AiChatResult(false, null, $"El agente supero el maximo de pasos de herramientas ({MaxToolRounds}).", inTok, outTok, null, debug);
     }

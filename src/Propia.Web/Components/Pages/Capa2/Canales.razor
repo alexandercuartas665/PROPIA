@@ -14,7 +14,8 @@
    (prefijo .cnx-, estilos en css/modules/canales.css). Un canal = miembros + fuentes + puente; tipos Tema / Caso /
    Inteligente. Fase 2: canal de Caso anclado a un registro (PQRSD, tarea, equipo, contrato) con sus HITOS y el menu +
    real (tarea, mantenimiento, expediente, resumen IA). Llegada desde la ficha del registro: /canales?ancla=m&id=g.
-   Sin la columna "Agentes PROPIA" de la maqueta. La conversacion se refresca cada 5 s. *@
+   Columna "Agentes PROPIA" (2026-12-07) con actividad REAL de los agentes (Shared/AgentesPropiaPanel, GET
+   /api/ia/agentes/actividad). La conversacion y la columna se refrescan cada 5 s. *@
 
 <ModalHost />
 
@@ -308,6 +309,9 @@ else
                 </div>
             }
         </div>
+
+        @* ------------------------------------------------ columna "Agentes PROPIA" (actividad real) *@
+        <AgentesPropiaPanel Agentes="_agentes" Contexto="@(_detalle is { } dc ? "Canal \u00b7 " + dc.Nombre : null)" />
     </div>
 }
 
@@ -360,6 +364,9 @@ else
     private string? _toast;
     private CancellationTokenSource? _toastCts;
 
+    // Columna "Agentes PROPIA": agentes de la copropiedad con su actividad real (null mientras carga).
+    private List<Propia.Application.InfraestructuraIa.AgenteActividadDto>? _agentes;
+
     private Timer? _timer;
     private int _refrescando;
     private bool _disposed;
@@ -387,6 +394,7 @@ else
             _jwt = stored;
             _miPersonaId = ClaimGuid(stored, "persona_id");
             await CargarListaAsync();
+            await CargarAgentesAsync();
             if (!await AbrirDesdeRegistroAsync())
             {
                 var primero = _canales.FirstOrDefault()?.Id;
@@ -480,6 +488,16 @@ else
         if (i >= 0 && _canales[i].NoLeidos > 0) _canales[i] = _canales[i] with { NoLeidos = 0 };
     }
 
+    /// <summary>Columna de agentes: estado y ultima actividad real (si falla, se conserva lo ultimo que se vio).</summary>
+    private async Task CargarAgentesAsync()
+    {
+        var resp = await SendAsync(h => h.GetAsync("/api/ia/agentes/actividad"));
+        if (resp is { IsSuccessStatusCode: true })
+            _agentes = await resp.Content.ReadFromJsonAsync<List<Propia.Application.InfraestructuraIa.AgenteActividadDto>>() ?? new();
+        else if (_agentes is null)
+            _agentes = new();
+    }
+
     /// <summary>Sondeo cada 5 s: lista (no-leidos, ultimo mensaje) + mensajes nuevos del canal abierto.</summary>
     private async Task RefrescarAsync()
     {
@@ -487,6 +505,7 @@ else
         try
         {
             await CargarListaAsync();
+            await CargarAgentesAsync();
             if (_sel is { } id && _detalle is not null && _detalle.Id == id)
             {
                 if (_detalle.Tipo == TipoCanal.Consulta) await CargarRegistrosAsync(id);

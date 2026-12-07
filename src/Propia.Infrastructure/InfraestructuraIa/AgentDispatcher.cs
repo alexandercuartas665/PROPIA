@@ -250,6 +250,7 @@ public sealed class AgentDispatcher : IAgentDispatcher
 
         _logger.LogInformation("Dispatcher: inferencia agente {AgentId} conv {ConvId} ({TurnCount} turnos)",
             binding.AgentId, conversationId, turns.Count);
+        using var origenIa = IaOrigen.Fijar(IaOrigen.WhatsApp);
         var result = await _inference.TestChatAsync(binding.AgentId, turns,
             systemPromptOverride: null, bearerToken: bearerToken, contactPhone: conv.ContactPhone,
             conversationId: conversationId, ct: ct);
