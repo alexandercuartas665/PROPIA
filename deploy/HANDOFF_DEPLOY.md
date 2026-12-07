@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.354 (2026-12-07): modulo Canales F1-F4 (merge 639171c7). 4 MIGRACIONES nuevas aditivas con RLS (`AddCanales`, `AddCanalAncla`, `AddCanalHilos`, `AddCanalPuente`). Jobs nuevos: CanalesResumenDiario (60min) + CanalesPuenteSalida (2min). Semilla: plantilla IA "Resumen de canal" (resumen-canal). PENDIENTE META: plantilla WhatsApp `propia_canal_mensaje` (3 vars: canal/autor/texto) por linea Cloud/YCloud. Sin config nueva. API y Web.**
+
 > **v0.0.353 (2026-12-07): fix UI + Directorio - nombre de la copropiedad en la barra ya no se recorta (380px; 260px en <=1280px con tooltip); Terceros ya no lista usuarios/invitados sin unidad activa (siguen en Directorio y en todos los buscadores de persona; GET /api/directorio/personas?ocultarUsuarios=true solo en /terceros) (commit aa656da7). Sin migracion ni config. Archivos: DirectorioController + DirectorioService + CopropiedadSwitcher + DirectorioPanel + DirectorioFlowTests.**
 
 > **v0.0.352 (2026-12-07): Documentos - modo PLANO por copropiedad (switch en Super Admin) (commits 65950cb4, a2b959a2). 1 MIGRACION NUEVA, aditiva (`20261207104308_AddTenantModeloExpediente`, `tenants.modelo_expediente int NOT NULL DEFAULT 0` = Carpetas). Sin backfill: todas las copropiedades quedan en Carpetas, la app se ve igual que hoy. Endpoints: `PUT /api/admin/tenants/{id}/modelo-expediente`, `GET /api/folders/modelo`, `GET /api/folders/{id}/plano`, `POST /api/folders/destino-general`. API y Web.**
