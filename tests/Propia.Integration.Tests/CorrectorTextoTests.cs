@@ -16,9 +16,10 @@ public class CorrectorTextoTests
     {
         public AiChatResult Respuesta { get; set; } = new(true, "Texto corregido.", null);
         public List<(Guid Agente, string Prompt)> Llamadas { get; } = new();
+        public string? Origen { get; private set; }
         public Task<AiChatResult> TestChatAsync(Guid agentId, IReadOnlyList<AiChatTurn> turns, string? systemPromptOverride = null, string? bearerToken = null,
             string? contactPhone = null, Guid? conversationId = null, CancellationToken ct = default)
-        { Llamadas.Add((agentId, turns[0].Text)); return Task.FromResult(Respuesta); }
+        { Llamadas.Add((agentId, turns[0].Text)); Origen = IaOrigen.Actual; return Task.FromResult(Respuesta); }
         public Task<string?> DescribeInboundMediaAsync(Guid agentId, string mimeType, string base64, string instruction, CancellationToken ct = default)
             => Task.FromResult<string?>(null);
     }
@@ -51,6 +52,8 @@ public class CorrectorTextoTests
         Assert.Equal(PlantillaAgente.ClaveCorrectorTexto, Assert.Single(ag.Claves));
         var (agente, prompt) = Assert.Single(ia.Llamadas);
         Assert.Equal(ag.Id, agente);
+        Assert.Equal(IaOrigen.Corrector, ia.Origen); // la columna "Agentes PROPIA" sabe en que trabajaba
+        Assert.Null(IaOrigen.Actual);
         Assert.Contains("Campo del formulario: Descripcion de una PQRSD", prompt);
         Assert.Contains("<<<\nla impresora del segundo piso eh no no imprime los recibos\n>>>", prompt);
     }

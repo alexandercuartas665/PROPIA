@@ -58,6 +58,7 @@ public class AsistenteCamposService : IAsistenteCamposService
         AiChatResult res;
         try
         {
+            using var origenIa = IaOrigen.Fijar(IaOrigen.AsistenteCampos);
             res = await _inference.TestChatAsync(agentId.Value,
                 new[] { new AiChatTurn("user", prompt.ToString()) }, ct: ct);
         }

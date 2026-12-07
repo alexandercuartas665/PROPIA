@@ -362,6 +362,7 @@ Reglas:
 
         try
         {
+            using var origenIa = IaOrigen.Fijar(IaOrigen.Informe);
             var res = await _inference.TestChatAsync(
                 agentId.Value,
                 new[] { new AiChatTurn("user", prompt.ToString()) },

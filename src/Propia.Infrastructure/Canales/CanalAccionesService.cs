@@ -240,6 +240,7 @@ public class CanalAccionesService : ICanalAccionesService
         AiChatResult res;
         try
         {
+            using var origenIa = IaOrigen.Fijar(IaOrigen.ResumenCanal);
             res = await _ia.TestChatAsync(agente.Id, new[] { new AiChatTurn("user", sb.ToString()) }, ct: ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
