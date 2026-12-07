@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.353 (2026-12-07): fix UI + Directorio - nombre de la copropiedad en la barra ya no se recorta (380px; 260px en <=1280px con tooltip); Terceros ya no lista usuarios/invitados sin unidad activa (siguen en Directorio y en todos los buscadores de persona; GET /api/directorio/personas?ocultarUsuarios=true solo en /terceros) (commit aa656da7). Sin migracion ni config. Archivos: DirectorioController + DirectorioService + CopropiedadSwitcher + DirectorioPanel + DirectorioFlowTests.**
+
 > **v0.0.352 (2026-12-07): Documentos - modo PLANO por copropiedad (switch en Super Admin) (commits 65950cb4, a2b959a2). 1 MIGRACION NUEVA, aditiva (`20261207104308_AddTenantModeloExpediente`, `tenants.modelo_expediente int NOT NULL DEFAULT 0` = Carpetas). Sin backfill: todas las copropiedades quedan en Carpetas, la app se ve igual que hoy. Endpoints: `PUT /api/admin/tenants/{id}/modelo-expediente`, `GET /api/folders/modelo`, `GET /api/folders/{id}/plano`, `POST /api/folders/destino-general`. API y Web.**
 
 > **v0.0.351 (2026-12-05): Servicios + Siniestros - manuales simulados (25+20 escenarios) y reparacion de desajustes hallados al probarlos; incluye Siniestros > Eliminar varios (dialogo de app), click en siniestro desde Historial del equipo abre su ficha, aviso de Seguros se autooculta (commits 4c464e57, 7f9a11ac). Sin migracion ni config. Archivos: Servicios + Siniestros + servicios.css + config-campos.css + manuales nuevos.**
