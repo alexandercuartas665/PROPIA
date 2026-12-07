@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.355 (2026-12-07): Canales - columna "Agentes PROPIA / IA trabajando" con actividad real (commit 18c1b3e5). Sin migracion ni config: usa `ai_usage_logs.source` (filas viejas quedan "test") como etiqueta de en-que-trabajaba (correo-entrante, ocr-poliza, canal-resumen, etc). CSS: `propia-tokens.css?v=16` + `canales.css?v=14`. API y Web.**
+
 > **v0.0.354 (2026-12-07): modulo Canales F1-F4 (merge 639171c7). 4 MIGRACIONES nuevas aditivas con RLS (`AddCanales`, `AddCanalAncla`, `AddCanalHilos`, `AddCanalPuente`). Jobs nuevos: CanalesResumenDiario (60min) + CanalesPuenteSalida (2min). Semilla: plantilla IA "Resumen de canal" (resumen-canal). PENDIENTE META: plantilla WhatsApp `propia_canal_mensaje` (3 vars: canal/autor/texto) por linea Cloud/YCloud. Sin config nueva. API y Web.**
 
 > **v0.0.353 (2026-12-07): fix UI + Directorio - nombre de la copropiedad en la barra ya no se recorta (380px; 260px en <=1280px con tooltip); Terceros ya no lista usuarios/invitados sin unidad activa (siguen en Directorio y en todos los buscadores de persona; GET /api/directorio/personas?ocultarUsuarios=true solo en /terceros) (commit aa656da7). Sin migracion ni config. Archivos: DirectorioController + DirectorioService + CopropiedadSwitcher + DirectorioPanel + DirectorioFlowTests.**
