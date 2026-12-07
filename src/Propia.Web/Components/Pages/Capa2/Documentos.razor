@@ -8,6 +8,7 @@
 @inject IJSRuntime Js
 @inject IModalService Modals
 @inject NavigationManager Nav
+@inject Propia.Web.Services.ModeloDocumentos ModeloDocs
 @implements IDisposable
 
 <PageTitle>Documentos - PROPIA</PageTitle>
@@ -16,6 +17,8 @@
      Folders  -> /api/folders  (bandeja canonica Galeria | Tabla de los folders raiz, ver Documentos.Expedientes.cs;
                  "Configurar folders" y "Nuevo folder")
      Archivo central -> /api/documentos (sin cambios).
+   MODO PLANO (Super Admin > Copropiedades): sin la vista Folders; /documentos es solo el Archivo central, con
+   "Subir documento" (cae en el folder raiz "Documentos generales", POST /api/folders/destino-general).
    CSS del modulo en css/modules/folders.css, acotado bajo el wrapper .xpd (igual que la maqueta). *@
 
 @if (!_authChecked)
@@ -35,9 +38,15 @@ else
     <div class="doc-head">
         <div>
             <h1 class="doc-title">Documentos</h1>
-            <p class="doc-sub">Archivo digital de la copropiedad &mdash; folders de documentos y archivo central.</p>
+            <p class="doc-sub">@(_plano ? "Archivo digital de la copropiedad: todos los archivos en una sola lista." : "Archivo digital de la copropiedad — folders de documentos y archivo central.")</p>
         </div>
-        @if (_view == "folders")
+        @if (_plano)
+        {
+            <div class="doc-head-actions">
+                <button type="button" class="doc-btn-primary" @onclick="SubirGeneralAsync" disabled="@_subirBusy"><i class="fi fi-rr-cloud-upload"></i> Subir documento</button>
+            </div>
+        }
+        else if (_view == "folders")
         {
             <div class="doc-head-actions">
                 <button type="button" class="doc-btn-soft" @onclick="() => _showCfg = true"><i class="fi fi-rr-settings"></i> Configurar folders</button>
@@ -46,8 +55,8 @@ else
         }
     </div>
 
-    @* Toggle de vistas *@
-    <div class="doc-tabs" role="tablist">
+    @* Toggle de vistas (el modo plano no tiene Folders: solo el Archivo central) *@
+    <div class="doc-tabs" role="tablist" hidden="@_plano">
         <button type="button" role="tab" aria-selected="@((_view == "folders").ToString().ToLowerInvariant())" class="doc-tab @(_view == "folders" ? "on" : "")" @onclick='() => SetView("folders")'><i class="fi fi-rr-folder"></i> Folders</button>
         <button type="button" role="tab" aria-selected="@((_view == "archivo").ToString().ToLowerInvariant())" class="doc-tab @(_view == "archivo" ? "on" : "")" @onclick='() => SetView("archivo")'><i class="fi fi-rr-box"></i> Archivo central</button>
     </div>
@@ -410,6 +419,12 @@ else
 }
 
 @* ===================== Modal: explorador de folders (Estructura | Documentos | Chat) ===================== *@
+@if (_subirGeneralId is { } sgid)
+{
+    <CargarDocumentoModal Jwt="@_jwt" FolderId="sgid" NombreContexto="Documentos generales"
+                          Cargado="OnSubidoGeneral" Cerrado="() => _subirGeneralId = null" />
+}
+
 @if (_explorarId is { } xid)
 {
     <ExploradorFoldersModal Jwt="@_jwt" FolderInicial="xid" DocumentoInicial="_explorarDocId" @bind-ChatOculto="_chatOculto" Cambio="OnExploradorCambio" Cerrado="() => { _explorarId = null; _explorarDocId = null; }" />
@@ -504,6 +519,10 @@ else
     private string? _msg;
     private string _msgClass = "alert-info";
     private string _view = "folders";
+    // Modo plano (Super Admin): solo Archivo central + "Subir documento" a "Documentos generales".
+    private bool _plano;
+    private Guid? _subirGeneralId;
+    private bool _subirBusy;
 
     // ---- Folders (v2) ----
     private List<FolderTarjetaDto>? _tarjetas;
@@ -532,9 +551,12 @@ else
                 if (!string.IsNullOrWhiteSpace(stored))
                 {
                     _jwt = stored;
+                    _plano = await ModeloDocs.EsPlanoAsync(stored);
+                    if (_plano) _view = "archivo";
                     await CargarPreferenciasExpAsync();
                     await CargarPreferenciasAcAsync();
                     await CargarFoldersAsync();
+                    if (_plano) await CargarArchivoCentralAsync();
                     AbrirDesdeEnlace();
                 }
                 StateHasChanged();
@@ -547,9 +569,39 @@ else
 
     private async Task SetView(string v)
     {
+        if (_plano && v == "folders") return;
         _view = v; _msg = null;
         if (v == "folders" && _tarjetas is null) await CargarFoldersAsync();
         if (v == "archivo" && _ac is null && !_acCargando) await CargarArchivoCentralAsync();
+    }
+
+    // ===================== Modo plano: subir desde el Archivo central =====================
+    private async Task SubirGeneralAsync()
+    {
+        _subirBusy = true; _msg = null;
+        try
+        {
+            var r = await Auth().PostAsync("/api/folders/destino-general", null);
+            if (!r.IsSuccessStatusCode)
+            {
+                _msg = (int)r.StatusCode == 403 ? "No tienes permiso para subir documentos." : "No se pudo preparar la carga.";
+                _msgClass = "alert-danger";
+                return;
+            }
+            using var doc = System.Text.Json.JsonDocument.Parse(await r.Content.ReadAsStringAsync());
+            _subirGeneralId = doc.RootElement.GetProperty("id").GetGuid();
+        }
+        catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
+        finally { _subirBusy = false; }
+    }
+
+    private async Task OnSubidoGeneral(FolderDocumentoDto d)
+    {
+        _subirGeneralId = null;
+        _msg = $"Documento “{d.Nombre}” subido."; _msgClass = "alert-success";
+        // Indexacion en segundo plano (texto para la IA), igual que al cargar desde el explorador.
+        _ = Task.Run(async () => { try { await Auth().PostAsync($"/api/folders/documentos/{d.Id}/indexar", null); } catch { } });
+        await CargarArchivoCentralAsync();
     }
 
     // ===================== Folders =====================

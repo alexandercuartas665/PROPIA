@@ -152,6 +152,27 @@ public class FoldersController : ControllerBase
     [HttpGet("tarjetas")]
     public async Task<IActionResult> Tarjetas(CancellationToken ct) => Ok(await _svc.TarjetasAsync(ct));
 
+    /// <summary>Vista de Documentos de la copropiedad (Carpetas | Plano), fijada por el Super Admin.</summary>
+    [HttpGet("modelo")]
+    public async Task<IActionResult> Modelo(CancellationToken ct) => Ok(await _svc.ModeloAsync(ct));
+
+    /// <summary>Modo plano: el folder y sus descendientes visibles en una sola lista (con ACCESO por documento).</summary>
+    [HttpGet("{id:guid}/plano")]
+    public async Task<IActionResult> GetFolderPlano(Guid id, [FromQuery] string? comoRol, CancellationToken ct)
+    {
+        var dto = await _svc.GetFolderPlanoAsync(id, EsSolicitante(comoRol), ct);
+        return dto is null ? NotFound() : Ok(dto);
+    }
+
+    /// <summary>Modo plano: carpeta "Documentos generales" donde cae lo que se sube desde el Archivo central.</summary>
+    [RequierePermiso(ModuloCodigo.Documentos, AccionPermiso.Crear)]
+    [HttpPost("destino-general")]
+    public async Task<IActionResult> DestinoGeneral(CancellationToken ct)
+    {
+        try { return Ok(new { id = await _svc.DestinoGeneralAsync(ct) }); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
     /// <summary>Radicado que se asignara al proximo folder (se muestra antes de crear; lo genera el sistema).</summary>
     [HttpGet("radicado-siguiente")]
     public async Task<IActionResult> RadicadoSiguiente(CancellationToken ct) => Ok(await _svc.RadicadoSiguienteAsync(ct));

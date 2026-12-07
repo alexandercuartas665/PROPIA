@@ -184,10 +184,19 @@ public class FoldersService : IFoldersService
         var ultimas = versiones.GroupBy(v => v.DocumentoId).ToDictionary(g => g.Key, g => g.Max(v => v.CreatedAt));
         // Propietario (estilo Drive) = quien subio la version ACTUAL: usuario resuelto a su nombre o el nombre externo.
         var actuales = versiones.GroupBy(v => v.DocumentoId).ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.Numero).First());
-        var nombresUsuarios = await NombresUsuariosAsync(actuales.Values.Where(v => v.SubidoPorUsuarioId != null).Select(v => v.SubidoPorUsuarioId!.Value), ct);
+        // Creado por = quien subio la PRIMERA version.
+        var primeras = versiones.GroupBy(v => v.DocumentoId).ToDictionary(g => g.Key, g => g.OrderBy(v => v.Numero).First());
+        var nombresUsuarios = await NombresUsuariosAsync(actuales.Values.Concat(primeras.Values)
+            .Where(v => v.SubidoPorUsuarioId != null).Select(v => v.SubidoPorUsuarioId!.Value).Distinct(), ct);
         string? Propietario(Guid docId)
         {
             if (!actuales.TryGetValue(docId, out var v)) return null;
+            if (v.SubidoPorUsuarioId is { } uid && nombresUsuarios.TryGetValue(uid, out var n)) return n;
+            return v.SubidoPorNombre;
+        }
+        string? Creador(Guid docId)
+        {
+            if (!primeras.TryGetValue(docId, out var v)) return null;
             if (v.SubidoPorUsuarioId is { } uid && nombresUsuarios.TryGetValue(uid, out var n)) return n;
             return v.SubidoPorNombre;
         }
@@ -197,11 +206,86 @@ public class FoldersService : IFoldersService
             defsDocs.Where(c => c.DocumentoId == d.Id).Select(c => MapCampo(c)).ToList(),
             valores.Where(v => v.DocumentoId == d.Id).ToList(), esquemaBase,
             ultimas.TryGetValue(d.Id, out var u) ? u : null) with
-        { SubidoPorNombre = Propietario(d.Id) }).ToList();
+        { SubidoPorNombre = Propietario(d.Id), CreadoPorNombre = Creador(d.Id) }).ToList();
 
         return new FolderDetalleDto(f.Id, f.ParentId, f.Nombre, f.Codigo, f.Descripcion, ruta, subfolders, propios, heredados,
             docsDto.Where(d => !d.Archivado).ToList(), docsDto.Where(d => d.Archivado).ToList(), f.Radicado,
             f.RolVista, expRaiz is not null, expRaiz?.Id, efectiva, acceso.Acceso(id));
+    }
+
+    // =====================================================================
+    // Modo PLANO (Super Admin: Tenant.ModeloExpediente)
+    // =====================================================================
+
+    public const string NombreDestinoGeneral = "Documentos generales";
+
+    public async Task<ModeloExpedienteDto> ModeloAsync(CancellationToken ct)
+    {
+        var tenantId = RequireTenant();
+        var m = await _db.Tenants.AsNoTracking().Where(t => t.Id == tenantId).Select(t => t.ModeloExpediente).FirstOrDefaultAsync(ct);
+        return new ModeloExpedienteDto(m);
+    }
+
+    public async Task<FolderDetalleDto?> GetFolderPlanoAsync(Guid id, bool comoSolicitante, CancellationToken ct)
+    {
+        // Reusa el detalle de cada carpeta (mismas podas, metadatos y propietario) y lo junta en una sola lista. Los
+        // expedientes tienen pocas subcarpetas; el recorrido es por niveles y salta lo que el usuario no ve.
+        var raiz = await GetFolderAsync(id, comoSolicitante, ct);
+        if (raiz is null) return null;
+        var baseIds = raiz.CamposHeredados.Concat(raiz.CamposPropios).Select(c => c.Id).ToHashSet();
+        var activos = new List<FolderDocumentoDto>();
+        var archivados = new List<FolderDocumentoDto>();
+        var destinos = new List<FolderDestinoPlanoDto>();
+
+        void Agregar(FolderDetalleDto det, string ubicacion, bool esRaiz)
+        {
+            // Metadatos de las carpetas intermedias (bajo el folder pedido): van con el documento para que su esquema
+            // efectivo siga completo aunque la lista no tenga "carpeta seleccionada".
+            var extra = esRaiz ? new List<FolderCampoDto>()
+                : det.CamposHeredados.Concat(det.CamposPropios).Where(c => !baseIds.Contains(c.Id)).ToList();
+            FolderDocumentoDto Map(FolderDocumentoDto d) => d with
+            {
+                CamposPropios = extra.Count == 0 ? d.CamposPropios : extra.Concat(d.CamposPropios).ToList(),
+                Acceso = det.RolVistaEfectiva,
+                Ubicacion = ubicacion,
+                MiAccesoCarpeta = det.MiAcceso
+            };
+            activos.AddRange(det.Documentos.Select(Map));
+            archivados.AddRange(det.Archivados.Select(Map));
+            // La carpeta-contenedor del expediente no recibe archivos (se cargan en sus subcarpetas, por ACCESO).
+            var esContenedor = esRaiz && det.EnExpediente && det.ExpedienteRaizId == det.Id && det.Subfolders.Count > 0;
+            if (!esContenedor)
+                destinos.Add(new FolderDestinoPlanoDto(det.Id, ubicacion, det.RolVistaEfectiva,
+                    (det.MiAcceso?.Subir ?? true) && (!det.EnExpediente || ExpedienteReglas.PuedeSubir(det.RolVistaEfectiva, comoSolicitante))));
+        }
+
+        Agregar(raiz, raiz.Nombre, true);
+        var cola = new Queue<(Guid Id, string Ubicacion)>(raiz.Subfolders.Select(s => (s.Id, s.Nombre)));
+        var vistos = new HashSet<Guid> { raiz.Id };
+        while (cola.TryDequeue(out var x))
+        {
+            if (!vistos.Add(x.Id)) continue;
+            var det = await GetFolderAsync(x.Id, comoSolicitante, ct);
+            if (det is null) continue;
+            Agregar(det, x.Ubicacion, false);
+            foreach (var s in det.Subfolders) cola.Enqueue((s.Id, x.Ubicacion + " / " + s.Nombre));
+        }
+
+        // Orden de la maqueta: Ve y sube -> Solo lee -> Interna, y luego por nombre.
+        static int Peso(RolVistaFolder? r) => r switch { RolVistaFolder.Escritura => 0, RolVistaFolder.Lectura => 1, RolVistaFolder.Interna => 2, _ => 3 };
+        List<FolderDocumentoDto> Ordenar(List<FolderDocumentoDto> l) => l.OrderBy(d => Peso(d.Acceso)).ThenBy(d => d.Nombre, StringComparer.CurrentCultureIgnoreCase).ToList();
+        return raiz with { Documentos = Ordenar(activos), Archivados = Ordenar(archivados), Destinos = destinos };
+    }
+
+    public async Task<Guid> DestinoGeneralAsync(CancellationToken ct)
+    {
+        RequireTenant();
+        var id = await _db.Folders.AsNoTracking()
+            .Where(f => f.ParentId == null && f.Sistema == null && !f.EsExpedienteRaiz && f.Nombre == NombreDestinoGeneral)
+            .OrderBy(f => f.CreatedAt).Select(f => (Guid?)f.Id).FirstOrDefaultAsync(ct);
+        if (id is { } existente) return existente;
+        var nuevo = await CrearFolderAsync(new CrearFolderRequest(NombreDestinoGeneral, null, "Documentos subidos desde el Archivo central."), ct);
+        return nuevo.Id;
     }
 
     // =====================================================================
@@ -933,18 +1017,21 @@ public class FoldersService : IFoldersService
         var versiones = await _db.FolderDocumentoVersiones.AsNoTracking()
             .Select(v => new { v.DocumentoId, v.Numero, v.CreatedAt, v.SubidoPorUsuarioId, v.SubidoPorNombre }).ToListAsync(ct);
         var actuales = versiones.GroupBy(v => v.DocumentoId).ToDictionary(g => g.Key, g => g.OrderByDescending(v => v.Numero).First());
+        var primeras = versiones.GroupBy(v => v.DocumentoId).ToDictionary(g => g.Key, g => g.OrderBy(v => v.Numero).First());
         var nombresUsuarios = await NombresUsuariosAsync(docs.Where(d => actuales.ContainsKey(d.Id))
-            .Select(d => actuales[d.Id]).Where(v => v.SubidoPorUsuarioId != null).Select(v => v.SubidoPorUsuarioId!.Value), ct);
+            .SelectMany(d => new[] { actuales[d.Id], primeras[d.Id] }).Where(v => v.SubidoPorUsuarioId != null).Select(v => v.SubidoPorUsuarioId!.Value).Distinct(), ct);
 
         return docs.Select(d =>
         {
             var i = info[d.FolderId];
             actuales.TryGetValue(d.Id, out var v);
             var propietario = v?.SubidoPorUsuarioId is { } uid && nombresUsuarios.TryGetValue(uid, out var nu) ? nu : v?.SubidoPorNombre;
+            primeras.TryGetValue(d.Id, out var p1);
+            var creador = p1?.SubidoPorUsuarioId is { } uid1 && nombresUsuarios.TryGetValue(uid1, out var nc) ? nc : p1?.SubidoPorNombre;
             return new ArchivoCentralFilaDto(d.Id, d.FolderId, d.Nombre, d.ArchivoNombre, d.ArchivoMime, d.ArchivoTamano,
                 d.NumeroVersiones, d.Archivado, i.Ruta, i.Carpeta, i.Exp, i.Rad,
                 i.Sis is null ? null : ExpedienteReglas.NombreSistema(i.Sis), propietario,
-                v?.CreatedAt ?? d.UpdatedAt ?? d.CreatedAt);
+                v?.CreatedAt ?? d.UpdatedAt ?? d.CreatedAt, creador);
         }).OrderByDescending(x => x.Fecha).ToList();
     }
 

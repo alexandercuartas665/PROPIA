@@ -339,7 +339,7 @@ public class SuperAdminService : ISuperAdminService
             .Select(t => new TenantDto(
                 t.Id, t.Nombre, t.Nit, t.CodigoPropia, t.Estado, t.EstadoCustodia,
                 t.OrganizacionId, t.Organizacion != null ? t.Organizacion.Nombre : null,
-                t.FechaActivacion, t.CodigoCorto))
+                t.FechaActivacion, t.CodigoCorto, t.ModeloExpediente))
             .ToListAsync(ct);
     }
 
@@ -385,7 +385,23 @@ public class SuperAdminService : ISuperAdminService
             ip));
 
         await _db.SaveChangesAsync(ct);
-        return new TenantDto(tenant.Id, tenant.Nombre, tenant.Nit, tenant.CodigoPropia, tenant.Estado, tenant.EstadoCustodia, tenant.OrganizacionId, tenant.Organizacion?.Nombre, tenant.FechaActivacion, tenant.CodigoCorto);
+        return new TenantDto(tenant.Id, tenant.Nombre, tenant.Nit, tenant.CodigoPropia, tenant.Estado, tenant.EstadoCustodia, tenant.OrganizacionId, tenant.Organizacion?.Nombre, tenant.FechaActivacion, tenant.CodigoCorto, tenant.ModeloExpediente);
+    }
+
+    public async Task<TenantDto?> CambiarModeloExpedienteAsync(Guid tenantId, ModeloExpediente modelo, Guid actorId, string actorEmail, string? ip, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(modelo)) throw new InvalidOperationException("Modelo de expediente no valido.");
+        var tenant = await _db.Tenants.Include(t => t.Organizacion).FirstOrDefaultAsync(t => t.Id == tenantId, ct);
+        if (tenant is null) return null;
+        var anterior = tenant.ModeloExpediente;
+        if (anterior != modelo)
+        {
+            // Solo cambia la VISTA: las subcarpetas y los archivos quedan donde estan (el cambio es reversible).
+            tenant.ModeloExpediente = modelo;
+            _db.SuperAdminLogs.Add(NewLog(actorId, actorEmail, "CHANGE_TENANT_MODELO_EXPEDIENTE", $"Tenant:{tenant.Id}", $"De {anterior} a {modelo}", ip));
+            await _db.SaveChangesAsync(ct);
+        }
+        return new TenantDto(tenant.Id, tenant.Nombre, tenant.Nit, tenant.CodigoPropia, tenant.Estado, tenant.EstadoCustodia, tenant.OrganizacionId, tenant.Organizacion?.Nombre, tenant.FechaActivacion, tenant.CodigoCorto, tenant.ModeloExpediente);
     }
 
     // ---------------------------------- Equipo A&D GROUP ----------------------------------

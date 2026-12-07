@@ -1,13 +1,48 @@
 @using Propia.Application.Documentos
 @using Propia.Domain.Enums
+@inject Propia.Web.Services.ModeloDocumentos ModeloDocs
 @*
     Tarjeta "Expediente" de un registro (pestana Documentos de PQRSD y de Tareas): resume las subcarpetas del
     expediente con sus contadores y abre el explorador real de Documentos (el padre monta el explorador encima).
     Estilos .gpq-exp* de pqrsd-modal.css (globales). MostrarPermisos = etiqueta del permiso del solicitante por carpeta.
+    MODO PLANO (Super Admin): sin tarjetas de subcarpetas (no se navegan carpetas): badge "N archivos / Sin archivos"
+    junto al titulo, leyenda compacta por ACCESO (no navegable) y un unico "Abrir expediente".
 *@
 @if (Expediente is null)
 {
     <div class="gpq-exp-note">@(Error ?? "Cargando el expediente...")</div>
+}
+else if (_plano)
+{
+    var nArch = Expediente.Subcarpetas.Sum(x => x.Cargados);
+    <div class="gpq-exp gpq-exp--plano">
+        <div class="gpq-exp-head">
+            <div class="gpq-exp-ic"><i class="fi fi-rr-folder-tree"></i></div>
+            <div class="gpq-exp-tt">
+                <div class="gpq-exp-tit">@Titulo <span class="gpq-exp-badge @(nArch == 0 ? "zero" : "")">@(nArch == 0 ? "Sin archivos" : nArch == 1 ? "1 archivo" : $"{nArch} archivos")</span></div>
+                @* La descripcion del padre habla de carpetas: en el modo plano va un texto propio. *@
+                <div class="gpq-exp-sub">@(DescripcionPlano ?? "Los archivos de este registro viven en el módulo de Documentos, en una sola lista; cada archivo tiene su acceso.")</div>
+            </div>
+            <button class="gpq-btn-brand gpq-exp-open" type="button" @onclick="() => OnAbrir.InvokeAsync(null)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/></svg> Abrir expediente
+            </button>
+        </div>
+        @if (MostrarPermisos && Expediente.Subcarpetas.Count > 0)
+        {
+            <div class="gpq-exp-legend" aria-label="Archivos por acceso">
+                @foreach (var k in new[] { RolVistaFolder.Escritura, RolVistaFolder.Lectura, RolVistaFolder.Interna })
+                {
+                    if (!Expediente.Subcarpetas.Any(x => x.RolVista == k)) continue;
+                    var (lt, lc, li) = FolderUi.AccesoInfo(k);
+                    <span class="gpq-exp-leg acc--@lc"><i class="fi @li"></i> @lt <b class="gpq-exp-leg-n">@Expediente.Subcarpetas.Where(x => x.RolVista == k).Sum(x => x.Cargados)</b></span>
+                }
+            </div>
+        }
+        <div class="gpq-exp-foot">
+            <span class="gpq-exp-foot-n"><i class="fi @(nArch == 0 ? "fi-rr-folder-open" : "fi-rr-check-circle")"></i> @(nArch == 0 ? "Este expediente aún no tiene archivos" : nArch == 1 ? "1 archivo en el expediente" : $"{nArch} archivos en el expediente")</span>
+            <span class="gpq-exp-foot-h">&ldquo;Abrir expediente&rdquo; muestra todos los archivos en una lista, con su acceso.</span>
+        </div>
+    </div>
 }
 else
 {
@@ -59,7 +94,13 @@ else
     [Parameter] public string? Error { get; set; }
     [Parameter] public string Titulo { get; set; } = "Expediente";
     [Parameter] public RenderFragment? Descripcion { get; set; }
+    /// <summary>Texto bajo el titulo en el modo plano (null = uno generico).</summary>
+    [Parameter] public string? DescripcionPlano { get; set; }
     [Parameter] public bool MostrarPermisos { get; set; } = true;
     /// <summary>Abrir el explorador: null = raiz del expediente; Guid = subcarpeta pulsada.</summary>
     [Parameter] public EventCallback<Guid?> OnAbrir { get; set; }
+
+    private bool _plano;
+
+    protected override async Task OnInitializedAsync() => _plano = await ModeloDocs.EsPlanoAsync();
 }

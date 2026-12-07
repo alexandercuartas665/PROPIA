@@ -20,6 +20,7 @@ public interface ISuperAdminService
     Task<IReadOnlyList<TenantDto>> ListTenantsAsync(CancellationToken ct);
     Task<TenantDto> CrearTenantAsync(CrearTenantRequest req, Guid actorId, string actorEmail, string? ip, CancellationToken ct);
     Task<TenantDto?> CambiarEstadoTenantAsync(Guid tenantId, CambiarEstadoTenantRequest req, Guid actorId, string actorEmail, string? ip, CancellationToken ct);
+    Task<TenantDto?> CambiarModeloExpedienteAsync(Guid tenantId, ModeloExpediente modelo, Guid actorId, string actorEmail, string? ip, CancellationToken ct);
 
     // Equipo A&D GROUP
     Task<IReadOnlyList<SuperAdminUsuarioDto>> ListEquipoAsync(CancellationToken ct);

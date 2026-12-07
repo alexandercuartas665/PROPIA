@@ -1,5 +1,22 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **DOCUMENTOS: MODELO PLANO POR COPROPIEDAD (SWITCH EN SUPER ADMIN) (2026-12-07): 1 MIGRACION NUEVA, ADITIVA. API y Web.**
+> - Migracion `20261207104308_AddTenantModeloExpediente` (owner `propia`, `dotnet ef database update`): columna
+>   `tenants.modelo_expediente int NOT NULL DEFAULT 0` (0 = Carpetas, 1 = Plano). Las copropiedades existentes quedan en
+>   Carpetas: NADA cambia hasta que el Super Admin elija Plano. Down borra la columna.
+> - Super Admin > Copropiedades: columna "Documentos" con selector Carpetas / Plano (`PUT /admin/tenants/{id}/modelo-expediente`,
+>   queda en el log `CHANGE_TENANT_MODELO_EXPEDIENTE`). Solo cambia la VISTA: no mueve carpetas ni archivos; es reversible.
+> - En Plano: /documentos queda solo con el Archivo central + "Subir documento" (cae en el folder raiz "Documentos generales",
+>   se crea al primer uso); los expedientes de PQRSD/Tareas/Contratos/Polizas se ven como UNA lista con columna y filtro ACCESO
+>   (Ve y sube / Solo lee / Interna = permiso del solicitante de la subcarpeta) y al cargar se elige el acceso.
+>   API nueva: `GET /api/folders/modelo`, `GET /api/folders/{id}/plano`, `POST /api/folders/destino-general`.
+> - Para todos: columna "Creado por" (quien subio la version 1) en el explorador y en el Archivo central (antes "Propietario" /
+>   "Subido por" = ultima version); la pestana Documentos del PQR muestra el conteo "(N)" antes de abrirla; zona de arrastre
+>   mas grande. CSS: `folders.css?v=16`, `pqrsd-modal.css?v=19`.
+> - Sin config nueva.
+> - Verificar en prod: (1) `select count(*) from tenants where modelo_expediente <> 0` = 0 tras migrar; (2) /documentos de una
+>   copropiedad sigue con Folders y Archivo central; (3) Super Admin > Copropiedades muestra la columna "Documentos".
+
 > **CONTRATOS: REPARACIONES + AVISOS A LA CAMPANA + TILDES (2026-12-04): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
 > - Migracion `20261204124002_TildesListasContratos` (owner `propia`, `dotnet ef database update`): solo UPDATE de textos, sin
 >   esquema. Pone tilde en los textos de fabrica de Contratos: listas `contrato.tipocontrato/categoria/formapago/tiposervicio`

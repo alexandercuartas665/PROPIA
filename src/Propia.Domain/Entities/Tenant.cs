@@ -98,6 +98,9 @@ public class Tenant : BaseEntity
     public EstadoCopropiedad Estado { get; set; } = EstadoCopropiedad.Activa;
     public EstadoCustodia EstadoCustodia { get; set; } = EstadoCustodia.SinAdmin;
 
+    // Vista de Documentos/expedientes de la copropiedad (Super Admin): Carpetas (arbol) o Plano (lista con ACCESO).
+    public ModeloExpediente ModeloExpediente { get; set; } = ModeloExpediente.Carpetas;
+
     public DateTimeOffset? FechaActivacion { get; set; }
     public DateTimeOffset? FechaCancelacion { get; set; }
 
