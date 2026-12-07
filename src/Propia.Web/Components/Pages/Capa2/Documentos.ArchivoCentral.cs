@@ -36,7 +36,7 @@ public partial class Documentos
             var res = new List<FilaAc>();
             var folders = await http.GetFromJsonAsync<List<ArchivoCentralFilaDto>>("/api/folders/archivo-central") ?? new();
             res.AddRange(folders.Select(d => new FilaAc(d.Id, true, d.FolderId, d.Nombre, d.ArchivoNombre, FolderUi.TipoNombre(d.ArchivoNombre),
-                d.ArchivoTamano, d.NumeroVersiones, d.Archivado, d.Ruta, d.Expediente, d.Radicado, d.Modulo ?? "Documentos", d.SubidoPorNombre, d.Fecha)));
+                d.ArchivoTamano, d.NumeroVersiones, d.Archivado, d.Ruta, d.Expediente, d.Radicado, d.Modulo ?? "Documentos", d.CreadoPorNombre ?? d.SubidoPorNombre, d.Fecha)));
             // Archivo central anterior (tabla documentos): se lee por paginas de 100 hasta el total.
             for (var page = 1; page <= 50; page++)
             {
@@ -59,7 +59,7 @@ public partial class Documentos
         ("nombre", "DOCUMENTO", "300px"), ("tipo", "TIPO", "110px"), ("ruta", "CARPETA", "320px"),
         ("expediente", "EXPEDIENTE", "220px"), ("radicado", "RADICADO", "150px"), ("modulo", "M\u00d3DULO", "150px"),
         ("estado", "ESTADO", "120px"), ("versiones", "VERSIONES", "110px"), ("tamano", "TAMA\u00d1O", "110px"),
-        ("subido", "SUBIDO POR", "200px"), ("fecha", "\u00daLTIMA MODIFICACI\u00d3N", "180px"),
+        ("subido", "CREADO POR", "200px"), ("fecha", "\u00daLTIMA MODIFICACI\u00d3N", "180px"),
     };
     private static readonly HashSet<string> AcNumericas = new() { "versiones", "tamano" };
     private static List<ColPref> AcColsIniciales() => AcColsDef.Select(c => new ColPref { Key = c.Key }).ToList();
@@ -151,7 +151,7 @@ public partial class Documentos
             new() { Key = "estado", Label = "ESTADO", Kind = "sel", Opciones = new() { ("Activo", "Activo"), ("Archivado", "Archivado") } },
             new() { Key = "versiones", Label = "VERSIONES", Kind = "num" },
             new() { Key = "tamano", Label = "TAMA\u00d1O (bytes)", Kind = "num" },
-            new() { Key = "subido", Label = "SUBIDO POR", Kind = "texto" },
+            new() { Key = "subido", Label = "CREADO POR", Kind = "texto" },
             new() { Key = "fecha", Label = "\u00daLTIMA MODIFICACI\u00d3N", Kind = "fecha" },
         };
     }

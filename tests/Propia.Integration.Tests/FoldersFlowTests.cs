@@ -611,6 +611,74 @@ public class FoldersFlowTests : IAsyncLifetime
 
     private static string B64(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s));
 
+    [Fact]
+    public async Task Modo_plano_lista_unica_con_acceso_poda_al_solicitante_y_aislamiento()
+    {
+        var tA = await SeedTenantAsync("[F] Plano A");
+        var tB = await SeedTenantAsync("[F] Plano B");
+        var (svcA, _, scA) = Build(tA);
+        var (svcB, _, scB) = Build(tB);
+        using var _a = scA; using var _b = scB;
+        var ct = CancellationToken.None;
+
+        // Default Carpetas; el Super Admin pasa la copropiedad A a Plano (B sigue en Carpetas).
+        Assert.False((await svcA.ModeloAsync(ct)).Plano);
+        await SetModeloAsync(tA, ModeloExpediente.Plano);
+        Assert.True((await svcA.ModeloAsync(ct)).Plano);
+        Assert.False((await svcB.ModeloAsync(ct)).Plano);
+
+        // Expediente PQRSD con un archivo en cada subcarpeta (Ve y sube / Solo lee / Interna).
+        var e = await svcA.AsegurarExpedienteAsync(ExpedienteReglas.SistemaPqrsd, ExpedienteReglas.OrigenPqrsd, Guid.NewGuid(), "PQRSD-2026-0100", "PQRSD-2026-0100", ct);
+        await svcA.CargarDocumentoAsync(e.Subcarpetas[2].Id, Archivo("zeta-interno.pdf", "%PDF i"), ct);
+        await svcA.CargarDocumentoAsync(e.Subcarpetas[1].Id, Archivo("respuesta.pdf", "%PDF r"), ct);
+        await svcA.CargarDocumentoAsync(e.Subcarpetas[0].Id, Archivo("soporte.pdf", "%PDF s"), ct);
+
+        // Gestor: UNA lista con los 3, ordenada rw -> ro -> int, con ACCESO y ubicacion; destinos = las 3 subcarpetas
+        // (la carpeta-contenedor del expediente no recibe archivos).
+        var g = await svcA.GetFolderPlanoAsync(e.FolderId, false, ct);
+        Assert.NotNull(g);
+        Assert.Equal(new[] { "soporte", "respuesta", "zeta-interno" }, g!.Documentos.Select(d => d.Nombre));
+        Assert.Equal(new RolVistaFolder?[] { RolVistaFolder.Escritura, RolVistaFolder.Lectura, RolVistaFolder.Interna }, g.Documentos.Select(d => d.Acceso).ToArray());
+        Assert.Equal(new[] { "Soportes del solicitante", "Respuestas y oficios", "Anexos internos" }, g.Documentos.Select(d => d.Ubicacion));
+        Assert.Equal(3, g.Destinos!.Count);
+        Assert.DoesNotContain(g.Destinos, d => d.Id == e.FolderId);
+        Assert.All(g.Destinos, d => Assert.True(d.PuedeSubir));
+        // El modo carpetas no cambia: el detalle de la raiz sigue sin documentos propios.
+        Assert.Empty((await svcA.GetFolderAsync(e.FolderId, ct))!.Documentos);
+
+        // Solicitante: no ve lo interno y solo sube en "Ve y sube".
+        var s = await svcA.GetFolderPlanoAsync(e.FolderId, true, ct);
+        Assert.Equal(new[] { "soporte", "respuesta" }, s!.Documentos.Select(d => d.Nombre));
+        Assert.Equal(2, s.Destinos!.Count);
+        Assert.Equal(new RolVistaFolder?[] { RolVistaFolder.Escritura }, s.Destinos.Where(d => d.PuedeSubir).Select(d => d.Acceso).ToArray());
+
+        // Folder general (sin expediente): la raiz tambien es destino y cada documento trae su ubicacion RELATIVA al folder.
+        var fin = (await svcA.TarjetasAsync(ct)).Single(t => t.Nombre == "Financieros");
+        var pf = await svcA.GetFolderPlanoAsync(fin.Id, false, ct);
+        Assert.Equal(3, pf!.Destinos!.Count);
+        Assert.Contains(pf.Destinos, d => d.Id == fin.Id);
+        Assert.Equal(fin.Total, pf.Documentos.Count);
+        Assert.Equal(new[] { "Estados financieros", "Presupuestos" }, pf.Documentos.Select(x => x.Ubicacion).Distinct().OrderBy(x => x));
+
+        // Destino del Archivo central: se crea una vez y se reutiliza.
+        var dg = await svcA.DestinoGeneralAsync(ct);
+        Assert.Equal(dg, await svcA.DestinoGeneralAsync(ct));
+        Assert.Single(await svcA.TarjetasAsync(ct), t => t.Nombre == FoldersService.NombreDestinoGeneral);
+
+        // Aislamiento: otra copropiedad no ve la lista plana del expediente.
+        Assert.Null(await svcB.GetFolderPlanoAsync(e.FolderId, false, ct));
+
+        await CleanTenantAsync(tA);
+        await CleanTenantAsync(tB);
+    }
+
+    private async Task SetModeloAsync(Guid tenantId, ModeloExpediente modelo)
+    {
+        var opts = new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options;
+        await using var ctx = new PropiaDbContext(opts, new TenantContext());
+        await ctx.Tenants.Where(t => t.Id == tenantId).ExecuteUpdateAsync(u => u.SetProperty(t => t.ModeloExpediente, modelo));
+    }
+
     private static CargarDocumentoRequest Archivo(string nombre, string contenido)
         => new(nombre, nombre.EndsWith(".pdf") ? "application/pdf" : "application/octet-stream", contenido.Length, B64(contenido));
 

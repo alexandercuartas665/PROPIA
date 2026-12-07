@@ -193,6 +193,24 @@ public class AdminController : ControllerBase
         }
     }
 
+    /// <summary>Vista de Documentos/expedientes de la copropiedad (Carpetas | Plano). Solo cambia la vista: no mueve datos.</summary>
+    [HttpPut("tenants/{tenantId:guid}/modelo-expediente")]
+    [Authorize(Policy = SuperAdminPolicy)]
+    public async Task<IActionResult> CambiarModeloExpediente(Guid tenantId, [FromBody] CambiarModeloExpedienteRequest req, CancellationToken ct)
+    {
+        var (id, email) = Actor();
+        try
+        {
+            var t = await _svc.CambiarModeloExpedienteAsync(tenantId, req.Modelo, id, email, Ip(), ct);
+            if (t is null) return NotFound();
+            return Ok(t);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
     // -------------------- Equipo A&D GROUP --------------------
 
     // Ruta absoluta bajo /api para NO colisionar con la pagina Blazor @page "/admin/equipo".

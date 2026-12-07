@@ -157,6 +157,14 @@ FR['spPersona'] = nostyle(sin_valores(sin_opciones(need(find(load('m-sp-persona.
 X = load('m-expediente.html')
 FR['xpd'] = nostyle(need(find(X, 'xpd'), 'xpd'))
 FR['xpdCtx'] = nostyle(need(find(load('m-expediente-ctx.html'), 'ctx-menu'), 'xpd ctx'))
+# Modo PLANO de Documentos (capturas con la copropiedad demo en Plano, 2026-12-07): resumen sin carpetas, expediente
+# en una lista con ACCESO y el modal de carga con el selector de acceso (subcarpeta + acceso).
+FR['mDocsPlano'] = modal('m-ficha-documentos-plano.html')
+FR['xpdPlano'] = nostyle(need(find(load('m-expediente-plano.html'), 'xpd'), 'xpd plano'))
+FR['xpdPlanoCargar'] = nostyle(need(find(load('m-cargar-plano.html'), 'xpd'), 'xpd plano cargar'))
+for k in ['xpd', 'mDocsPlano', 'xpdPlano', 'xpdPlanoCargar']:
+    v = FR[k].replace('23-09-0269', 'CT-0000').replace('Carlos Alberto Lozano Escobar', 'Nombre de ejemplo')
+    FR[k] = v.replace('CONTRATO DE IMPLEMENTACION DE REQUISITOS LEGALES', 'CONTRATO FIRMADO')
 P = load('m-programar.html')
 FR['prog'] = nostyle(sin_valores(sin_opciones(need(find(P, 'propia-modal-backdrop'), 'programar'))))
 FR['progMensual'] = nostyle(sin_valores(sin_opciones(need(find(load('m-programar-mensual.html'), 'propia-modal-backdrop'), 'programar mensual'))))

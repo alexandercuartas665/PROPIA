@@ -80,6 +80,19 @@ public interface IFoldersService
     /// <summary>Archivo central: todos los documentos con archivo (activos y archivados) de los folders visibles.</summary>
     Task<IReadOnlyList<ArchivoCentralFilaDto>> ArchivoCentralAsync(CancellationToken ct);
 
+    /// <summary>Vista de Documentos de la copropiedad activa (Carpetas | Plano), fijada por el Super Admin.</summary>
+    Task<ModeloExpedienteDto> ModeloAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Modo PLANO: el folder y TODOS sus descendientes visibles en una sola lista. Cada documento lleva el ACCESO
+    /// (permiso del solicitante de su carpeta), su ubicacion y los permisos del usuario en esa carpeta; Destinos =
+    /// carpetas donde se puede dejar un archivo nuevo. Mismas podas que GetFolderAsync (solicitante + Ola 3).
+    /// </summary>
+    Task<FolderDetalleDto?> GetFolderPlanoAsync(Guid id, bool comoSolicitante, CancellationToken ct);
+
+    /// <summary>Modo PLANO: folder raiz "Documentos generales" donde cae lo que se sube desde el Archivo central (se crea si falta).</summary>
+    Task<Guid> DestinoGeneralAsync(CancellationToken ct);
+
     // ----- Metadatos (definiciones) -----
     /// <summary>Esquema efectivo del documento: campos de su cadena de folders + propios.</summary>
     Task<IReadOnlyList<FolderCampoDto>> CamposEfectivosAsync(Guid documentoId, CancellationToken ct);

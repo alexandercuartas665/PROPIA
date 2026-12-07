@@ -107,6 +107,20 @@ public static class FolderUi
         _ => ("Interna · oculta al solicitante", "int", "fi-rr-eye-crossed")
     };
 
+    /// <summary>
+    /// Etiqueta corta de la columna/filtro ACCESO del modo PLANO (maqueta: Ve y sube / Solo lee / Interna). Clase
+    /// acc--rw / --ro / --int / --none. Null = la carpeta no fija permiso al solicitante (sin definir).
+    /// </summary>
+    public static (string Texto, string Clase, string Icono) AccesoInfo(RolVistaFolder? r) => r switch
+    {
+        RolVistaFolder.Escritura => ("Ve y sube", "rw", "fi-rr-cloud-upload"),
+        RolVistaFolder.Lectura => ("Solo lee", "ro", "fi-rr-lock"),
+        RolVistaFolder.Interna => ("Interna", "int", "fi-rr-eye-crossed"),
+        _ => ("Sin definir", "none", "fi-rr-minus-circle")
+    };
+
+    public static string AccesoClave(RolVistaFolder? r) => AccesoInfo(r).Clase;
+
     /// <summary>Permiso que una carpeta hereda de sus ancestros (el del mas cercano que lo fije; null = ninguno).</summary>
     public static RolVistaFolder? Heredado(IEnumerable<Propia.Application.Documentos.FolderNodoDto>? arbol, Guid id)
     {

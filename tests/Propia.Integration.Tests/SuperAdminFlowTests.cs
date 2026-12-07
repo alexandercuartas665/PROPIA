@@ -47,6 +47,45 @@ public class SuperAdminFlowTests : IAsyncLifetime
     public async Task DisposeAsync() => await _factory.DisposeAsync();
 
     [Fact]
+    public async Task Cambiar_vista_de_documentos_por_copropiedad_carpetas_o_plano()
+    {
+        var client = _factory.CreateClient();
+        var loginResp = await client.PostAsJsonAsync("/admin/login",
+            new SuperAdminLoginRequest("founder@adgroup.com.co", "PropiaFounder2026!"));
+        Assert.Equal(HttpStatusCode.OK, loginResp.StatusCode);
+        var login = await loginResp.Content.ReadFromJsonAsync<SuperAdminLoginResponse>();
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", login!.AccessToken);
+
+        var tenantResp = await client.PostAsJsonAsync("/admin/tenants",
+            new CrearTenantRequest($"Conjunto Modelo {Guid.NewGuid():N}", null, null, null, null));
+        Assert.Equal(HttpStatusCode.Created, tenantResp.StatusCode);
+        var tenant = await tenantResp.Content.ReadFromJsonAsync<TenantDto>();
+        Assert.Equal(ModeloExpediente.Carpetas, tenant!.ModeloExpediente); // nace en Carpetas (comportamiento de siempre)
+
+        var r = await client.PutAsJsonAsync($"/admin/tenants/{tenant.Id}/modelo-expediente", new CambiarModeloExpedienteRequest(ModeloExpediente.Plano));
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal(ModeloExpediente.Plano, (await r.Content.ReadFromJsonAsync<TenantDto>())!.ModeloExpediente);
+        var lista = await client.GetFromJsonAsync<List<TenantDto>>("/admin/tenants");
+        Assert.Equal(ModeloExpediente.Plano, lista!.Single(t => t.Id == tenant.Id).ModeloExpediente);
+
+        // Valor fuera del enum -> 400; copropiedad inexistente -> 404; sin token de Super Admin -> 401.
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"/admin/tenants/{tenant.Id}/modelo-expediente", new { modelo = 99 })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"/admin/tenants/{Guid.NewGuid()}/modelo-expediente", new CambiarModeloExpedienteRequest(ModeloExpediente.Plano))).StatusCode);
+        var anon = _factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.PutAsJsonAsync($"/admin/tenants/{tenant.Id}/modelo-expediente", new CambiarModeloExpedienteRequest(ModeloExpediente.Carpetas))).StatusCode);
+
+        // Vuelve a Carpetas (reversible) y queda en el log.
+        r = await client.PutAsJsonAsync($"/admin/tenants/{tenant.Id}/modelo-expediente", new CambiarModeloExpedienteRequest(ModeloExpediente.Carpetas));
+        Assert.Equal(ModeloExpediente.Carpetas, (await r.Content.ReadFromJsonAsync<TenantDto>())!.ModeloExpediente);
+        var logs = await client.GetFromJsonAsync<List<SuperAdminLogDto>>("/admin/logs?take=10");
+        Assert.Contains(logs!, l => l.Accion == "CHANGE_TENANT_MODELO_EXPEDIENTE");
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PropiaDbContext>();
+        await db.Database.ExecuteSqlAsync($"DELETE FROM tenants WHERE id = {tenant.Id}");
+    }
+
+    [Fact]
     public async Task Flujo_completo_SuperAdmin_login_crear_tenant_cambiar_estado_y_ver_log()
     {
         var client = _factory.CreateClient();

@@ -76,11 +76,12 @@
 }
 else
 {
+    @if (_modeloError is not null) { <div class="alert alert-danger py-2">@_modeloError</div> }
     <div class="card border-0 shadow-sm">
         <div class="table-responsive">
             <table class="table table-hover mb-0">
                 <thead class="table-light">
-                    <tr><th>Nombre</th><th>NIT</th><th>Código</th><th>Código corto</th><th>Estado</th><th>Custodia</th><th>Organizacion</th><th>Activada</th><th>Acciones</th></tr>
+                    <tr><th>Nombre</th><th>NIT</th><th>Código</th><th>Código corto</th><th>Estado</th><th>Custodia</th><th>Organizacion</th><th>Activada</th><th title="Cómo ve la copropiedad sus documentos y expedientes">Documentos</th><th>Acciones</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var t in _tenants)
@@ -95,12 +96,21 @@ else
                             <td><small>@t.EstadoCustodia</small></td>
                             <td>@(t.OrganizacionNombre ?? "-")</td>
                             <td><small>@(t.FechaActivacion?.ToString("yyyy-MM-dd") ?? "-")</small></td>
+                            <td>
+                                @* Vista de Documentos/expedientes: Carpetas (arbol) o Plano (lista con ACCESO). Solo cambia la vista. *@
+                                <select class="form-select form-select-sm" style="min-width:120px" aria-label="Vista de documentos de @t.Nombre"
+                                        title="Carpetas: árbol de carpetas. Plano: una sola lista con columna Acceso, sin crear carpetas."
+                                        value="@t.ModeloExpediente" disabled="@(_modeloBusy == t.Id)" @onchange="e => CambiarModeloAsync(tn, e)">
+                                    <option value="@ModeloExpediente.Carpetas">Carpetas</option>
+                                    <option value="@ModeloExpediente.Plano">Plano</option>
+                                </select>
+                            </td>
                             <td><button class="btn btn-sm btn-outline-warning" @onclick="() => MostrarFormEstado(tn)">Cambiar estado</button></td>
                         </tr>
                     }
                     @if (_tenants.Count == 0)
                     {
-                        <tr><td colspan="8" class="text-center text-muted py-4">Sin copropiedades aun.</td></tr>
+                        <tr><td colspan="10" class="text-center text-muted py-4">Sin copropiedades aun.</td></tr>
                     }
                 </tbody>
             </table>
@@ -198,6 +208,22 @@ else
             await CargarAsync();
         }
         finally { _estadoBusy = false; }
+    }
+
+    // Vista de Documentos por copropiedad (PUT /admin/tenants/{id}/modelo-expediente). Se aplica al instante.
+    private Guid? _modeloBusy;
+    private string? _modeloError;
+    private async Task CambiarModeloAsync(TenantDto t, ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<ModeloExpediente>(e.Value?.ToString(), out var modelo) || modelo == t.ModeloExpediente) return;
+        _modeloBusy = t.Id; _modeloError = null;
+        try
+        {
+            var resp = await Auth().PutAsJsonAsync($"/admin/tenants/{t.Id}/modelo-expediente", new CambiarModeloExpedienteRequest(modelo));
+            if (!resp.IsSuccessStatusCode) _modeloError = $"No se pudo cambiar la vista de documentos de {t.Nombre} (error {(int)resp.StatusCode}).";
+            await CargarAsync();
+        }
+        finally { _modeloBusy = null; }
     }
 
     private static string EstadoCls(EstadoCopropiedad e) => e switch

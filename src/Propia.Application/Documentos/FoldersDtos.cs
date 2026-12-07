@@ -46,7 +46,12 @@ public record FolderDocumentoDto(
     IReadOnlyList<FolderCampoDto> CamposPropios,
     IReadOnlyList<FolderCampoValorDto> Valores,
     /// <summary>Quien subio la version actual (usuario resuelto a su nombre, o el nombre externo guardado).</summary>
-    string? SubidoPorNombre = null);
+    string? SubidoPorNombre = null,
+    /// <summary>Modo PLANO: permiso efectivo del solicitante de la carpeta donde esta (columna ACCESO), su ubicacion
+    /// relativa al expediente y lo que el usuario actual puede hacer en esa carpeta. Null en el modo carpetas.</summary>
+    RolVistaFolder? Acceso = null, string? Ubicacion = null, AccesoFolderDto? MiAccesoCarpeta = null,
+    /// <summary>Quien CREO el documento (subio la version 1). Columna "Creado por" del explorador.</summary>
+    string? CreadoPorNombre = null);
 
 public record FolderDetalleDto(
     Guid Id, Guid? ParentId, string Nombre, string? Codigo, string? Descripcion,
@@ -63,7 +68,19 @@ public record FolderDetalleDto(
     /// <summary>Permiso efectivo del solicitante: el propio o el heredado del ancestro mas cercano que lo fije.</summary>
     RolVistaFolder? RolVistaEfectiva = null,
     /// <summary>Ola 3: lo que el usuario ACTUAL puede hacer en este folder (reglas del equipo interno o matriz).</summary>
-    AccesoFolderDto? MiAcceso = null);
+    AccesoFolderDto? MiAcceso = null,
+    /// <summary>Modo PLANO: carpetas (este folder y sus descendientes visibles) donde se puede dejar un archivo nuevo,
+    /// con su ACCESO. Null en el modo carpetas.</summary>
+    IReadOnlyList<FolderDestinoPlanoDto>? Destinos = null);
+
+/// <summary>Carpeta destino de una carga en el modo PLANO: se elige por su ACCESO (no se navega el arbol).</summary>
+public record FolderDestinoPlanoDto(Guid Id, string Nombre, RolVistaFolder? Acceso, bool PuedeSubir);
+
+/// <summary>Vista de Documentos de la copropiedad activa (la fija el Super Admin).</summary>
+public record ModeloExpedienteDto(ModeloExpediente Modelo)
+{
+    public bool Plano => Modelo == ModeloExpediente.Plano;
+}
 
 /// <summary>
 /// Fila del "Archivo central": un documento CON archivo de cualquier folder/expediente que el usuario puede ver.
@@ -73,7 +90,9 @@ public record FolderDetalleDto(
 public record ArchivoCentralFilaDto(
     Guid Id, Guid FolderId, string Nombre, string? ArchivoNombre, string? ArchivoMime, long ArchivoTamano,
     int NumeroVersiones, bool Archivado, string Ruta, string Carpeta, string? Expediente, string? Radicado,
-    string? Modulo, string? SubidoPorNombre, DateTimeOffset Fecha);
+    string? Modulo, string? SubidoPorNombre, DateTimeOffset Fecha,
+    /// <summary>Quien CREO el documento (subio la version 1). Columna "Creado por".</summary>
+    string? CreadoPorNombre = null);
 
 /// <summary>Radicado que se asignara al proximo folder (vista previa del modal "Nuevo folder").</summary>
 public record RadicadoSiguienteDto(string Radicado);

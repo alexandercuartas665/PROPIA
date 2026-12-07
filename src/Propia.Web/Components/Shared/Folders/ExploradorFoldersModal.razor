@@ -13,11 +13,17 @@
    (MostrarChat=false) y con Titulo/Subtitulo propios. Dentro de un expediente se ofrece "Ver como Gestor / Solicitante":
    como solicitante se podan las carpetas Interna, las de Lectura llevan candado y solo las de Escritura permiten
    cargar (previsualizacion: el staff conserva sus permisos reales).
+   MODO PLANO (Super Admin > Copropiedades, Tenant.ModeloExpediente; maqueta replica/js/mod-documentos.js
+   esExpedientePlano): sin arbol ni crear directorios; el expediente (o el folder pedido) es UNA lista con todos los
+   documentos de sus subcarpetas (GET /api/folders/{id}/plano) y, dentro de un expediente, columna y filtro ACCESO
+   (permiso del solicitante de la subcarpeta: Ve y sube / Solo lee / Interna). Al cargar se elige el acceso (la
+   subcarpeta destino); los permisos de cada documento son los de su carpeta.
    ============================================================================================ *@
 @using Propia.Application.Documentos
 @using Propia.Domain.Enums
 @inject IHttpClientFactory HttpFactory
 @inject IJSRuntime Js
+@inject Propia.Web.Services.ModeloDocumentos ModeloDocs
 
 <div class="doc-ov" @onclick="Cerrar"></div>
 <div class="exp-modal fbrowse xf-modal" role="dialog" aria-modal="true" aria-labelledby="xf-title" @onkeydown="OnKey" tabindex="-1">
@@ -25,8 +31,8 @@
         <div style="display:flex;align-items:center;gap:12px;min-width:0;">
             <div class="exp-modal-icon" style="color:var(--propia-brand);background:var(--propia-brand-soft)"><i class="fi fi-rr-folder-tree"></i></div>
             <div style="min-width:0;">
-                <div class="exp-modal-title" id="xf-title">@(Titulo ?? "Folders de la copropiedad")</div>
-                <div class="doc-sub xf-head-sub" style="margin:2px 0 0;">@(Subtitulo ?? "Navega la estructura, abre un documento para verlo y capturar sus metadatos, y conversa con la IA.")</div>
+                <div class="exp-modal-title" id="xf-title">@(Titulo ?? (_plano ? (EnExpediente ? "Expediente" : "Documentos") : "Folders de la copropiedad"))</div>
+                <div class="doc-sub xf-head-sub" style="margin:2px 0 0;">@(Subtitulo ?? (_plano ? "Todos los archivos en una sola lista: abre uno para verlo y capturar sus metadatos, y conversa con la IA." : "Navega la estructura, abre un documento para verlo y capturar sus metadatos, y conversa con la IA."))</div>
             </div>
         </div>
         <div style="display:flex;align-items:center;gap:6px">
@@ -54,7 +60,10 @@
 
     @* Celular: las 3 columnas son pestanas (una a la vez); en escritorio/tablet no se ven. *@
     <div class="xf-mtabs" role="tablist">
-        <button type="button" role="tab" aria-selected="@((_panel == "struct").ToString().ToLowerInvariant())" class="xf-mtab @(_panel == "struct" ? "on" : "")" @onclick='() => SetPanel("struct")'><i class="fi fi-rr-folder-tree"></i> Folders</button>
+        @if (!_plano)
+        {
+            <button type="button" role="tab" aria-selected="@((_panel == "struct").ToString().ToLowerInvariant())" class="xf-mtab @(_panel == "struct" ? "on" : "")" @onclick='() => SetPanel("struct")'><i class="fi fi-rr-folder-tree"></i> Folders</button>
+        }
         <button type="button" role="tab" aria-selected="@((_panel == "docs").ToString().ToLowerInvariant())" class="xf-mtab @(_panel == "docs" ? "on" : "")" @onclick='() => SetPanel("docs")'><i class="fi fi-rr-document"></i> @("Documentos" + (_detalle is not null ? $" ({_detalle.Documentos.Count})" : ""))</button>
         @if (MostrarChat)
         {
@@ -62,16 +71,19 @@
         }
     </div>
 
-    <div class="exp-cols fbrowse-flex xf-p-@(_panel) @(ChatOculto || !MostrarChat ? "chat-hidden" : "")">
-        @* ---------------- Col 1: estructura ---------------- *@
-        <div class="exp-col exp-col-struct" style="flex:0 0 222px">
-            <div class="exp-col-head"><div class="exp-sec-title">Estructura de folders</div></div>
-            <div class="exp-struct-tree" role="tree" aria-label="Estructura de folders">
-                @if (_arbol is null) { <div class="doc-sub" style="padding:8px;">Cargando...</div> }
-                else { @foreach (var f in ArbolVisible) { @Nodo(f, 0) } }
+    <div class="exp-cols fbrowse-flex xf-p-@(_panel) @(ChatOculto || !MostrarChat ? "chat-hidden" : "") @(_plano ? "xf-plano" : "")">
+        @if (!_plano)
+        {
+            @* ---------------- Col 1: estructura (no existe en el modo plano) ---------------- *@
+            <div class="exp-col exp-col-struct" style="flex:0 0 222px">
+                <div class="exp-col-head"><div class="exp-sec-title">Estructura de folders</div></div>
+                <div class="exp-struct-tree" role="tree" aria-label="Estructura de folders">
+                    @if (_arbol is null) { <div class="doc-sub" style="padding:8px;">Cargando...</div> }
+                    else { @foreach (var f in ArbolVisible) { @Nodo(f, 0) } }
+                </div>
             </div>
-        </div>
-        <div class="exp-split" data-resize="struct" data-side="left" title="Arrastra para cambiar el ancho" role="separator" aria-orientation="vertical"><span class="exp-split-grip"><i class="fi fi-rr-grip-dots-vertical"></i></span></div>
+            <div class="exp-split" data-resize="struct" data-side="left" title="Arrastra para cambiar el ancho" role="separator" aria-orientation="vertical"><span class="exp-split-grip"><i class="fi fi-rr-grip-dots-vertical"></i></span></div>
+        }
 
         @* ---------------- Col 2: documentos (miniaturas o tabla) ---------------- *@
         <div class="exp-col exp-col-docs xf-docs-wide" style="flex:1 1 0">
@@ -88,7 +100,8 @@
             {
                 var enTabla = _vista == "tabla";
                 var verArch = _verArchivados && _detalle.Archivados.Count > 0;
-                var lista = verArch ? _detalle.Archivados : _detalle.Documentos;
+                var baseLista = verArch ? _detalle.Archivados : _detalle.Documentos;
+                var lista = FiltrarAcceso(baseLista);
                 @* Activos / Archivados como pestanas (antes los archivados eran una seccion plegable debajo de los activos). *@
                 @if (_detalle.Archivados.Count > 0)
                 {
@@ -97,10 +110,25 @@
                         <button type="button" role="tab" class="cf-tab @(verArch ? "on" : "")" aria-selected="@(verArch.ToString().ToLowerInvariant())" @onclick="() => _verArchivados = true"><i class="fi fi-rr-archive"></i> Archivados <span class="xf-dtab-n">@_detalle.Archivados.Count</span></button>
                     </div>
                 }
+                @if (_plano && EnExpediente)
+                {
+                    @* Filtro ACCESO (reemplaza la navegacion por subcarpetas del modo carpetas). *@
+                    <div class="exp-accbar" role="group" aria-label="Filtrar por acceso">
+                        <span class="exp-accbar-lbl">Acceso</span>
+                        <button type="button" class="exp-accchip @(_accFiltro == "todos" ? "on" : "")" aria-pressed="@((_accFiltro == "todos").ToString().ToLowerInvariant())" @onclick='() => _accFiltro = "todos"'>Todos <span class="exp-accchip-n">@baseLista.Count</span></button>
+                        @foreach (var k in new[] { RolVistaFolder.Escritura, RolVistaFolder.Lectura, RolVistaFolder.Interna })
+                        {
+                            if (ComoSolicitante && k == RolVistaFolder.Interna) continue;
+                            var (at, ac, ai) = FolderUi.AccesoInfo(k);
+                            var an = baseLista.Count(x => x.Acceso == k);
+                            <button type="button" class="exp-accchip acc--@ac @(_accFiltro == ac ? "on" : "")" aria-pressed="@((_accFiltro == ac).ToString().ToLowerInvariant())" @onclick="() => _accFiltro = ac"><i class="fi @ai"></i> @at <span class="exp-accchip-n">@an</span></button>
+                        }
+                    </div>
+                }
                 <div class="exp-docs-scroll @(enTabla ? "xft-docs" : "")">
                     @if (lista.Count == 0)
                     {
-                        <div class="doc-sub" style="padding:14px;">Este folder no tiene documentos activos.@(PuedeSubirAqui ? " Cárgalos abajo." : "")</div>
+                        <div class="doc-sub" style="padding:14px;">@(_plano ? (baseLista.Count == 0 ? (EnExpediente ? "Este expediente aún no tiene archivos." : "Aún no hay documentos.") : "No hay documentos con este acceso.") : "Este folder no tiene documentos activos.")@(PuedeSubirAqui ? " Cárgalos abajo." : "")</div>
                     }
                     else if (enTabla)
                     {
@@ -120,7 +148,7 @@
                     }
                     else
                     {
-                        <div class="exp-ro-note"><i class="fi fi-rr-lock"></i> Solo lectura: en esta carpeta el solicitante no puede subir documentos.</div>
+                        <div class="exp-ro-note"><i class="fi fi-rr-lock"></i> @(_plano ? "Solo lectura: aquí no puedes subir documentos." : "Solo lectura: en esta carpeta el solicitante no puede subir documentos.")</div>
                     }
                 </div>
             }
@@ -203,7 +231,7 @@
             </div>
             <div class="xdv-acts">
                 @if (doc.NumeroVersiones > 0) { <button type="button" class="doc-btn-ghost sm" @onclick="() => VerVersiones(doc)"><i class="fi fi-rr-time-past"></i> Versiones (@doc.NumeroVersiones)</button> }
-                @if (!doc.Archivado && PuedeSubirAqui) { <button type="button" class="doc-btn-soft sm" @onclick="() => AbrirCargarVersion(doc)"><i class="fi fi-rr-cloud-upload"></i> @(doc.Cargado ? "Reemplazar" : "Cargar archivo")</button> }
+                @if (!doc.Archivado && SubirDoc(doc)) { <button type="button" class="doc-btn-soft sm" @onclick="() => AbrirCargarVersion(doc)"><i class="fi fi-rr-cloud-upload"></i> @(doc.Cargado ? "Reemplazar" : "Cargar archivo")</button> }
                 <button type="button" class="doc-btn-primary sm" @onclick="() => Descargar(doc)" disabled="@(!doc.Cargado)"><i class="fi fi-rr-download"></i> Descargar</button>
                 <button type="button" class="doc-x" @onclick="CerrarDocumento" aria-label="Cerrar"><i class="fi fi-rr-cross-small"></i></button>
             </div>
@@ -216,7 +244,7 @@
                         <div class="exp-viewer-empty">
                             <i class="fi fi-rr-cloud-upload"></i>
                             <div>Esta casilla aún no tiene archivo.@(doc.Obligatorio ? " Es obligatoria en el folder." : "")</div>
-                            @if (!doc.Archivado && PuedeSubirAqui) { <button type="button" class="doc-btn-primary sm" @onclick="() => AbrirCargarVersion(doc)"><i class="fi fi-rr-cloud-upload"></i> Cargar archivo</button> }
+                            @if (!doc.Archivado && SubirDoc(doc)) { <button type="button" class="doc-btn-primary sm" @onclick="() => AbrirCargarVersion(doc)"><i class="fi fi-rr-cloud-upload"></i> Cargar archivo</button> }
                         </div>
                     }
                     else if (_visorCargando)
@@ -287,7 +315,7 @@
 
 @if (_cargarAbierto)
 {
-    <CargarDocumentoModal Jwt="@Jwt" FolderId="@_cargarFolderId" DocumentoId="@_cargarDocId" NombreContexto="@_cargarNombre"
+    <CargarDocumentoModal Jwt="@Jwt" FolderId="@_cargarFolderId" DocumentoId="@_cargarDocId" NombreContexto="@_cargarNombre" Destinos="_cargarDestinos"
                           Cargado="OnCargado" Cerrado="() => _cargarAbierto = false" />
 }
 
@@ -326,7 +354,7 @@
             }
         </div>
         <div class="doc-modal-foot">
-            <button type="button" class="doc-btn-soft" @onclick="() => { var d = vd; _versionesDoc = null; AbrirCargarVersion(d); }" disabled="@(vd.Archivado || !PuedeSubirAqui)"><i class="fi fi-rr-cloud-upload"></i> Subir nueva versión</button>
+            <button type="button" class="doc-btn-soft" @onclick="() => { var d = vd; _versionesDoc = null; AbrirCargarVersion(d); }" disabled="@(vd.Archivado || !SubirDoc(vd))"><i class="fi fi-rr-cloud-upload"></i> Subir nueva versión</button>
             <button type="button" class="doc-btn-primary" @onclick="() => _versionesDoc = null">Cerrar</button>
         </div>
     </div>
@@ -369,12 +397,34 @@
     private IReadOnlyList<FolderNodoDto> ArbolVisible => ExpedienteReglas.PodarPorRol(_arbol ?? new(), ComoSolicitante);
     // Permiso EFECTIVO: el propio de la carpeta o el heredado del folder superior que lo fije.
     // Ola 3: ademas del permiso del solicitante (expediente), el del usuario actual en este folder (reglas o matriz).
-    private bool PuedeSubirAqui => (_detalle?.MiAcceso?.Subir ?? true)
-        && (!EnExpediente || ExpedienteReglas.PuedeSubir(_detalle?.RolVistaEfectiva, ComoSolicitante));
+    // Modo plano: se puede cargar si alguna carpeta destino lo permite (el destino se elige por ACCESO al cargar).
+    private bool PuedeSubirAqui => _plano
+        ? _detalle?.Destinos?.Any(x => x.PuedeSubir) == true
+        : (_detalle?.MiAcceso?.Subir ?? true)
+            && (!EnExpediente || ExpedienteReglas.PuedeSubir(_detalle?.RolVistaEfectiva, ComoSolicitante));
     // Archivar / restaurar piden Editar y quitar una casilla pide Eliminar (FoldersController). Antes se mostraban con
     // solo "Subir" y un usuario "Ver y subir" recibia 403 al usarlos.
     private bool PuedeEditarAqui => PuedeSubirAqui && (_detalle?.MiAcceso?.Editar ?? true);
     private bool PuedeEliminarAqui => PuedeSubirAqui && (_detalle?.MiAcceso?.Eliminar ?? true);
+    // Permisos sobre UN documento: en el modo carpetas son los de la carpeta abierta; en el plano, los de la carpeta
+    // donde esta el documento (la lista mezcla subcarpetas con permisos distintos).
+    private bool SubirDoc(FolderDocumentoDto d) => !_plano ? PuedeSubirAqui
+        : (d.MiAccesoCarpeta?.Subir ?? true) && (!EnExpediente || ExpedienteReglas.PuedeSubir(d.Acceso, ComoSolicitante));
+    private bool EditarDoc(FolderDocumentoDto d) => !_plano ? PuedeEditarAqui : SubirDoc(d) && (d.MiAccesoCarpeta?.Editar ?? true);
+    private bool EliminarDoc(FolderDocumentoDto d) => !_plano ? PuedeEliminarAqui : SubirDoc(d) && (d.MiAccesoCarpeta?.Eliminar ?? true);
+
+    // Modo plano (Super Admin): lista unica + filtro ACCESO ("todos" | rw | ro | int).
+    private bool _plano;
+    private string _accFiltro = "todos";
+    private IReadOnlyList<FolderDestinoPlanoDto>? _cargarDestinos;
+    private IReadOnlyList<FolderDocumentoDto> FiltrarAcceso(IReadOnlyList<FolderDocumentoDto> l)
+        => !_plano || _accFiltro == "todos" ? l : l.Where(x => FolderUi.AccesoClave(x.Acceso) == _accFiltro).ToList();
+
+    private static RenderFragment AccBadge(RolVistaFolder? r) => __builder =>
+    {
+        var (t, c, i) = FolderUi.AccesoInfo(r);
+        <span class="acc-badge acc--@c"><i class="fi @i"></i>@t</span>
+    };
     private FolderNodoDto? _permisos;
 
     private List<FolderNodoDto>? _arbol;
@@ -425,6 +475,27 @@
     protected override async Task OnInitializedAsync()
     {
         _rol = RolInicial == "solicitante" ? "solicitante" : "gestor";
+        _plano = await ModeloDocs.EsPlanoAsync(Jwt);
+        if (_plano)
+        {
+            // Alcance de la lista: el expediente acotado, o el expediente del folder pedido, o ese folder.
+            var alcance = RaizFolderId ?? FolderInicial;
+            if (RaizFolderId is null)
+            {
+                try
+                {
+                    var ini = await Auth().GetFromJsonAsync<FolderDetalleDto>($"/api/folders/{FolderInicial}");
+                    if (ini?.ExpedienteRaizId is { } er) alcance = er;
+                }
+                catch { }
+            }
+            _sel = alcance;
+            await CargarDetalleAsync();
+            await AbrirDocumentoInicialAsync();
+            if (MostrarChat) { _chatRaiz = alcance; await CargarChatAsync(); }
+            _chatScroll = true;
+            return;
+        }
         await CargarArbolAsync();
         var visible = ArbolVisible;
         if (visible.Count > 0)
@@ -436,19 +507,32 @@
                 : visible[0].Id;
             AbrirCadena(inicial);
             await Seleccionar(inicial);
-            if (DocumentoInicial is { } did && _detalle is not null
-                && (_detalle.Documentos.FirstOrDefault(x => x.Id == did) ?? _detalle.Archivados.FirstOrDefault(x => x.Id == did)) is { } doc)
-            {
-                if (doc.Archivado) _verArchivados = true;
-                await SelDoc(doc, true);
-            }
+            await AbrirDocumentoInicialAsync();
         }
         _chatScroll = true;
+    }
+
+    private async Task AbrirDocumentoInicialAsync()
+    {
+        if (DocumentoInicial is { } did && _detalle is not null
+            && (_detalle.Documentos.FirstOrDefault(x => x.Id == did) ?? _detalle.Archivados.FirstOrDefault(x => x.Id == did)) is { } doc)
+        {
+            if (doc.Archivado) _verArchivados = true;
+            await SelDoc(doc, true);
+        }
     }
 
     private async Task SetRol(string rol)
     {
         _rol = rol == "solicitante" ? "solicitante" : "gestor";
+        if (_plano)
+        {
+            // Plano: el API poda lo interno para el solicitante; se recarga la lista con el rol elegido.
+            if (ComoSolicitante && _accFiltro == "int") _accFiltro = "todos";
+            _docSel = Guid.Empty; _verDoc = false; LimpiarVisor(); _esquema = null;
+            await CargarDetalleAsync();
+            return;
+        }
         // Si la carpeta seleccionada queda oculta para el solicitante (interna), se sube a la primera visible.
         if (ComoSolicitante && Buscar(ArbolVisible, _sel) is null)
         {
@@ -587,14 +671,15 @@
 
     private async Task CargarDetalleAsync()
     {
-        try { _detalle = await Auth().GetFromJsonAsync<FolderDetalleDto>($"/api/folders/{_sel}"); }
+        var url = _plano ? $"/api/folders/{_sel}/plano" + (ComoSolicitante ? "?comoRol=solicitante" : "") : $"/api/folders/{_sel}";
+        try { _detalle = await Auth().GetFromJsonAsync<FolderDetalleDto>(url); }
         catch { _detalle = null; }
     }
 
     private async Task Recargar()
     {
         _hubo = true;
-        await CargarArbolAsync();
+        if (!_plano) await CargarArbolAsync();
         await CargarDetalleAsync();
         if (_docSel != Guid.Empty && Doc is null) { _docSel = Guid.Empty; _verDoc = false; LimpiarVisor(); _esquema = null; }
     }
@@ -614,15 +699,15 @@
                 @if (archivado)
                 {
                     <div class="exp-thumb-archtag"><i class="fi fi-rr-archive"></i> Archivado</div>
-                    @if (PuedeEditarAqui) { <div class="exp-thumb-hacts"><button type="button" class="exp-thumb-hact" title="Restaurar documento" @onclick:stopPropagation="true" @onclick="() => Restaurar(d)"><i class="fi fi-rr-rotate-right"></i></button></div> }
+                    @if (EditarDoc(d)) { <div class="exp-thumb-hacts"><button type="button" class="exp-thumb-hact" title="Restaurar documento" @onclick:stopPropagation="true" @onclick="() => Restaurar(d)"><i class="fi fi-rr-rotate-right"></i></button></div> }
                 }
                 else
                 {
                     <div class="exp-thumb-hacts">
-                        @if (!d.Cargado && PuedeSubirAqui) { <button type="button" class="exp-thumb-hact is-up" title="Cargar archivo" @onclick:stopPropagation="true" @onclick="() => AbrirCargarVersion(d)"><i class="fi fi-rr-cloud-upload"></i></button> }
-                        @if (PuedeSubirAqui) { <button type="button" class="exp-thumb-hact" title="Duplicar documento" @onclick:stopPropagation="true" @onclick="() => Duplicar(d)"><i class="fi fi-rr-copy-alt"></i></button> }
+                        @if (!d.Cargado && SubirDoc(d)) { <button type="button" class="exp-thumb-hact is-up" title="Cargar archivo" @onclick:stopPropagation="true" @onclick="() => AbrirCargarVersion(d)"><i class="fi fi-rr-cloud-upload"></i></button> }
+                        @if (SubirDoc(d)) { <button type="button" class="exp-thumb-hact" title="Duplicar documento" @onclick:stopPropagation="true" @onclick="() => Duplicar(d)"><i class="fi fi-rr-copy-alt"></i></button> }
                         <button type="button" class="exp-thumb-hact" title="Ver versiones (@d.NumeroVersiones)" @onclick:stopPropagation="true" @onclick="() => VerVersiones(d)"><i class="fi fi-rr-time-past"></i></button>
-                        @if (d.Cargado ? PuedeEditarAqui : PuedeEliminarAqui)
+                        @if (d.Cargado ? EditarDoc(d) : EliminarDoc(d))
                         {
                             if (d.Cargado) { <button type="button" class="exp-thumb-hact is-arch" title="Archivar (no se elimina)" @onclick:stopPropagation="true" @onclick="() => Archivar(d)"><i class="fi fi-rr-archive"></i></button> }
                             else { <button type="button" class="exp-thumb-hact is-arch" title="Quitar casilla vacía" @onclick:stopPropagation="true" @onclick="() => QuitarCasilla(d)"><i class="fi fi-rr-trash"></i></button> }
@@ -633,6 +718,7 @@
                 }
             </div>
             <div class="exp-thumb-name">@d.Nombre</div>
+            @if (_plano && EnExpediente) { <div class="exp-thumb-acc">@AccBadge(d.Acceso)</div> }
             <div class="exp-thumb-sub">@(archivado ? "Archivado" + (d.NumeroVersiones > 1 ? " · v" + d.NumeroVersiones : "") : (d.Cargado ? $"{d.CamposPropios.Count + (d.Valores.Count)} metadato(s)" : "Sin archivo"))</div>
         </div>
     };
@@ -660,18 +746,23 @@
     }
 
     // ===================== Vista Tabla de los documentos (estilo Google Drive, por defecto) =====================
-    // Columnas: Nombre (badge de tipo) . Tipo . Propietario (avatar; quien subio la version actual) . Modificado .
+    // Columnas: Nombre (badge de tipo) . [Acceso | Ubicacion en el modo plano] . Tipo . Creado por (avatar; quien subio
+    // la version 1) . Modificado (y por quien, la version actual) .
     // Tamano, mas Estado . Metadatos . Versiones. Clic (o Enter) en la fila abre el modal Documento; las acciones de la
     // miniatura viven en el clic derecho (sin botones por fila).
     private RenderFragment TablaDocs(IReadOnlyList<FolderDocumentoDto> lista, bool archivados) => __builder =>
     {
+        var colAcc = _plano && EnExpediente;
+        var colUbi = _plano && !EnExpediente && (_detalle?.Destinos?.Count ?? 0) > 1;
         <div class="tblwrap xft-wrap">
             <div class="tblscroll xft-scroll">
                 <table class="tbl xft-tbl xft-tbl--drive">
                     <thead><tr>
                         <th>NOMBRE</th>
+                        @if (colAcc) { <th class="xft-c-acc">ACCESO</th> }
+                        @if (colUbi) { <th class="xft-c-opc xft-c-ubi">UBICACIÓN</th> }
                         <th class="xft-c-opc xft-c-tipo">TIPO</th>
-                        <th class="xft-c-opc xft-c-own">PROPIETARIO</th>
+                        <th class="xft-c-opc xft-c-own">CREADO POR</th>
                         <th class="xft-c-mod">MODIFICADO</th>
                         <th class="xft-num xft-c-size">TAMAÑO</th>
                         <th class="xft-c-estado">ESTADO</th>
@@ -687,13 +778,16 @@
                             var capt = esq.Count(c => !string.IsNullOrWhiteSpace(ValorGuardado(d, c.Id)));
                             var faltan = esq.Where(c => c.Obligatorio && string.IsNullOrWhiteSpace(ValorGuardado(d, c.Id))).Select(c => c.Label).ToList();
                             var quien = d.SubidoPorNombre;
+                            var creador = d.CreadoPorNombre ?? quien;
                             <tr class="xft-row @(_docSel == d.Id ? "sel" : "") @(archivados ? "xft-row--arch" : "")" tabindex="0" title="Abrir el documento · clic derecho para más acciones"
                                 @onclick="() => SelDoc(dd, true)" @onkeydown="e => OnThumbKey(e, dd)" @oncontextmenu="e => AbrirCtxDoc(e, dd)" @oncontextmenu:preventDefault="true">
                                 <td class="xft-c-doc"><span class="xft-doc"><span class="exp-thumb-ext @extClase">@(d.Cargado ? ext : "VACÍO")</span><span class="xft-2l"><b>@d.Nombre</b>
                                     <small title="@d.ArchivoNombre">@(d.Cargado ? d.ArchivoNombre : "Sin archivo cargado")</small></span></span></td>
+                                @if (colAcc) { <td class="xft-c-acc">@AccBadge(d.Acceso)</td> }
+                                @if (colUbi) { <td class="xft-c-opc xft-c-ubi"><span class="doc-sub" title="@d.Ubicacion">@d.Ubicacion</span></td> }
                                 <td class="xft-c-opc xft-c-tipo">@if (d.Cargado) { <span class="xft-tipo @extClase">@FolderUi.TipoNombre(d.ArchivoNombre)</span> } else { <span class="doc-sub">-</span> }</td>
                                 <td class="xft-c-opc xft-c-own">
-                                    @if (!string.IsNullOrWhiteSpace(quien)) { <span class="xft-own"><span class="xft-ava" aria-hidden="true">@FolderUi.Iniciales(quien)</span><span class="xft-own-n" title="@quien">@quien</span></span> }
+                                    @if (!string.IsNullOrWhiteSpace(creador)) { <span class="xft-own"><span class="xft-ava" aria-hidden="true">@FolderUi.Iniciales(creador)</span><span class="xft-own-n" title="@creador">@creador</span></span> }
                                     else { <span class="doc-sub">-</span> }
                                 </td>
                                 <td class="xft-c-mod">
@@ -760,10 +854,10 @@
     {
         _ctxX = e.ClientX; _ctxY = e.ClientY;
         var items = new List<TablaCtxMenu.Item> { new("Abrir documento", "fi-rr-eye", OnClick: async () => { await SelDoc(d, true); StateHasChanged(); }) };
-        var puede = PuedeSubirAqui;
+        var puede = SubirDoc(d);
         if (d.Archivado)
         {
-            if (PuedeEditarAqui)
+            if (EditarDoc(d))
             {
                 items.Add(new(Sep: true));
                 items.Add(new("Restaurar documento", "fi-rr-rotate-right", OnClick: async () => { await Restaurar(d); StateHasChanged(); }));
@@ -778,7 +872,7 @@
             }
             items.Add(new($"Ver versiones ({d.NumeroVersiones})", "fi-rr-time-past", OnClick: async () => { await VerVersiones(d); StateHasChanged(); }));
             if (d.Cargado) items.Add(new("Descargar", "fi-rr-download", OnClick: () => Descargar(d)));
-            if (d.Cargado ? PuedeEditarAqui : PuedeEliminarAqui)
+            if (d.Cargado ? EditarDoc(d) : EliminarDoc(d))
             {
                 items.Add(new(Sep: true));
                 items.Add(d.Cargado
@@ -823,12 +917,21 @@
     private void AbrirCargarNuevo()
     {
         if (_detalle is null) return;
-        _cargarFolderId = _detalle.Id; _cargarDocId = null; _cargarNombre = _detalle.Nombre; _cargarAbierto = true;
+        if (_plano)
+        {
+            // Destino por ACCESO: el del filtro activo si se puede, si no el primero permitido (el modal deja cambiarlo).
+            var ops = _detalle.Destinos?.Where(x => x.PuedeSubir).ToList() ?? new();
+            if (ops.Count == 0) return;
+            var pref = ops.FirstOrDefault(x => FolderUi.AccesoClave(x.Acceso) == _accFiltro) ?? ops[0];
+            _cargarFolderId = pref.Id; _cargarDocId = null; _cargarNombre = _detalle.Nombre; _cargarDestinos = _detalle.Destinos; _cargarAbierto = true;
+            return;
+        }
+        _cargarFolderId = _detalle.Id; _cargarDocId = null; _cargarNombre = _detalle.Nombre; _cargarDestinos = null; _cargarAbierto = true;
     }
 
     private void AbrirCargarVersion(FolderDocumentoDto d)
     {
-        _cargarFolderId = null; _cargarDocId = d.Id; _cargarNombre = d.Nombre; _cargarAbierto = true;
+        _cargarFolderId = null; _cargarDocId = d.Id; _cargarNombre = d.Nombre; _cargarDestinos = null; _cargarAbierto = true;
     }
 
     private async Task OnCargado(FolderDocumentoDto d)

@@ -4,6 +4,8 @@
    los obligatorios bloquean (lo valida el API y se muestra el error). Max 20 MB.
    Modos: FolderId (crea documento + v1) · DocumentoId (nueva version de un documento existente o primera
    carga de una casilla vacia).
+   Modo PLANO (Destinos con mas de una opcion): en vez de la carpeta se elige el ACCESO con que entra el archivo
+   (chips .cd-accsel); cada opcion es una subcarpeta del expediente y el archivo se guarda en ella.
    ============================================================================================ *@
 @using Propia.Application.Documentos
 @using Propia.Domain.Enums
@@ -21,6 +23,23 @@
         <button type="button" class="doc-x" @onclick="Cerrar" aria-label="Cerrar"><i class="fi fi-rr-cross-small"></i></button>
     </div>
     <div class="doc-modal-body">
+        @if (!EsVersion && Destinos is { } ds && ds.Count(x => x.PuedeSubir) > 1)
+        {
+            <label class="doc-lbl">Acceso del archivo *</label>
+            <div class="cd-accsel" role="radiogroup" aria-label="Acceso del archivo">
+                @foreach (var o in ds.Where(x => x.PuedeSubir))
+                {
+                    var oid = o.Id;
+                    var (txt, cls, ic) = FolderUi.AccesoInfo(o.Acceso);
+                    var unico = o.Acceso is not null && ds.Count(x => x.Acceso == o.Acceso) == 1;
+                    <button type="button" role="radio" aria-checked="@((_destinoId == oid).ToString().ToLowerInvariant())"
+                            class="cd-acc acc--@cls @(_destinoId == oid ? "on" : "")" title="@o.Nombre" @onclick="() => ElegirDestino(oid)">
+                        <i class="fi @ic"></i> @(unico ? txt : o.Nombre + (o.Acceso is null ? "" : " · " + txt))
+                    </button>
+                }
+            </div>
+            <div class="doc-sub" style="margin:4px 0 12px;">@AyudaAcceso</div>
+        }
         <label class="doc-lbl">Archivo *</label>
         <label class="doc-dropzone @(string.IsNullOrEmpty(_nombreArchivo) ? "" : "has-file")" tabindex="0">
             <i class="fi fi-rr-cloud-upload"></i>
@@ -75,13 +94,45 @@
     /// <summary>Documento existente (modo nueva version).</summary>
     [Parameter] public Guid? DocumentoId { get; set; }
     [Parameter] public string? NombreContexto { get; set; }
+    /// <summary>Modo PLANO: carpetas posibles (por ACCESO). FolderId = la preseleccionada.</summary>
+    [Parameter] public IReadOnlyList<FolderDestinoPlanoDto>? Destinos { get; set; }
     [Parameter] public EventCallback<FolderDocumentoDto> Cargado { get; set; }
     [Parameter] public EventCallback Cerrado { get; set; }
 
     private bool EsVersion => DocumentoId.HasValue;
     private string Subtitulo => EsVersion
         ? $"Reemplazar “{NombreContexto}”: se guarda una versión nueva y las anteriores se conservan."
-        : $"El documento queda dentro del folder “{NombreContexto}”.";
+        : Destinos is { Count: > 0 }
+            ? $"El documento queda en “{NombreContexto}”."
+            : $"El documento queda dentro del folder “{NombreContexto}”.";
+
+    private Guid? _destinoId;
+    private FolderDestinoPlanoDto? DestinoSel => Destinos?.FirstOrDefault(x => x.Id == _destinoId);
+    private string AyudaAcceso => DestinoSel?.Acceso switch
+    {
+        RolVistaFolder.Escritura => "El solicitante lo ve y puede subir archivos con este acceso.",
+        RolVistaFolder.Lectura => "El solicitante lo ve pero no lo puede cambiar.",
+        RolVistaFolder.Interna => "Solo lo ve el equipo de gesti\u00f3n; el solicitante no.",
+        _ => "Se guarda en " + (DestinoSel?.Nombre ?? "el expediente") + "."
+    };
+
+    private async Task ElegirDestino(Guid id)
+    {
+        if (_destinoId == id) return;
+        _destinoId = id;
+        await CargarCamposDestinoAsync();
+    }
+
+    private async Task CargarCamposDestinoAsync()
+    {
+        _campos = null;
+        try
+        {
+            var det = await Auth().GetFromJsonAsync<FolderDetalleDto>($"/api/folders/{_destinoId}");
+            _campos = det is null ? new() : det.CamposHeredados.Concat(det.CamposPropios.Select(c => c with { HeredadoDe = null })).ToList();
+        }
+        catch (Exception ex) { _error = ex.Message; _campos = new(); }
+    }
 
     private string? _nombreArchivo, _mime, _b64, _nombre, _notas, _error;
     private long _tamano;
@@ -101,8 +152,8 @@
             }
             else
             {
-                var det = await Auth().GetFromJsonAsync<FolderDetalleDto>($"/api/folders/{FolderId}");
-                _campos = det is null ? new() : det.CamposHeredados.Concat(det.CamposPropios.Select(c => c with { HeredadoDe = null })).ToList();
+                _destinoId = FolderId;
+                await CargarCamposDestinoAsync();
             }
         }
         catch (Exception ex) { _error = ex.Message; _campos = new(); }
@@ -144,7 +195,7 @@
                 r = await Auth().PostAsJsonAsync($"/api/folders/documentos/{DocumentoId}/versiones",
                     new CargarVersionRequest(_nombreArchivo, _mime!, _tamano, _b64, valores, _notas));
             else
-                r = await Auth().PostAsJsonAsync($"/api/folders/{FolderId}/documentos/cargar",
+                r = await Auth().PostAsJsonAsync($"/api/folders/{_destinoId}/documentos/cargar",
                     new CargarDocumentoRequest(_nombreArchivo, _mime!, _tamano, _b64, string.IsNullOrWhiteSpace(_nombre) ? null : _nombre, false, valores, _notas));
             if (!r.IsSuccessStatusCode) { _error = await LeerError(r); return; }
             var dto = await r.Content.ReadFromJsonAsync<FolderDocumentoDto>();

@@ -88,6 +88,8 @@ builder.Services.AddScoped<Propia.Web.Components.Shared.Modals.IModalService,
 
 // Permisos del usuario actual (cache por circuito) para ocultar en la UI lo que no puede hacer.
 builder.Services.AddScoped<Propia.Web.Services.MisPermisos>();
+// Vista de Documentos de la copropiedad (Carpetas | Plano, la fija el Super Admin), cache por circuito.
+builder.Services.AddScoped<Propia.Web.Services.ModeloDocumentos>();
 
 // Diagnostico (temporal) del circuito Blazor: loguea open/up/down/closed para cazar el caso
 // "UI pensando pero server 200". Barato; se puede dejar o subir su categoria de log a Warning.

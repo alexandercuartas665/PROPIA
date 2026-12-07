@@ -453,6 +453,15 @@ button{font:inherit;cursor:pointer}
 .p-left{padding:12px 14px;overflow:hidden;background:var(--bg)}
 .p-box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:10px}
 .p-kl{display:block;font-size:10px;font-weight:700;letter-spacing:.5px;color:var(--muted);margin-bottom:5px}
+/* resumen del expediente en modo plano (A&D lo fija por copropiedad) */
+.p-xbd{display:inline-flex;align-items:center;margin-left:8px;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;color:var(--brand);background:var(--brand-soft);vertical-align:1px}
+.p-xbd.zero{color:var(--muted);background:var(--bg);border:1px solid var(--line)}
+.p-xleg{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 0 8px}
+.p-xleg span{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--sec)}
+.p-xleg span.rw svg{color:var(--ok)} .p-xleg span.ro svg{color:var(--warn)} .p-xleg span.int svg{color:var(--muted)}
+.p-xleg b{font-size:13px;color:var(--ink)}
+.p-xft{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line-2);font-size:11.5px;color:var(--sec)}
+.p-xft b{display:inline-flex;gap:5px;align-items:center;color:var(--ok)}
 .p-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;font-size:12px;color:var(--ink)}
 .p-resp{display:inline-flex;align-items:center;gap:7px;background:var(--brand-soft);color:var(--brand);border-radius:99px;padding:4px 10px 4px 4px;font-weight:600;font-size:12px}
 .p-resp i{width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-style:normal;font-size:9px}
@@ -648,7 +657,7 @@ function kanban(o) {
   const d = pData(o);
   return `<div class="k-board">${COLS.map(([k, n, c]) => {
     const cards = Object.keys(d).filter(id => d[id].col === k).sort((a, b) => (d[b].nuevo ? 1 : 0) - (d[a].nuevo ? 1 : 0));
-    return `<div class="k-col" data-id="col-${k}"><div class="k-h"><i class="dot" style="background:${c}"></i>${n}<span class="n">${cards.length}</span></div>
+    return `<div class="k-col" data-id="col-${k}"><div class="k-h" data-id="colh-${k}"><i class="dot" style="background:${c}"></i>${n}<span class="n">${cards.length}</span></div>
       ${cards.map(id => kCard(id, d[id])).join('')}${cards.length ? '' : '<div class="m-note" style="text-align:center;padding:10px 0">Sin PQRs.</div>'}<div class="k-add">+ Nueva PQRSD</div></div>`;
   }).join('')}</div>`;
 }
@@ -842,7 +851,15 @@ function documentosTab(o) {
   return `<div style="padding:16px 18px"><div class="p-box"><span class="p-kl">COMPARTIR SEGUIMIENTO CON EL SOLICITANTE</span><div class="m-note" style="margin-bottom:8px">Genera un enlace para que el solicitante consulte el estado, las respuestas enviadas y los documentos compartidos, sin iniciar sesión.</div>
     ${o.link ? `<div class="m-row"><div class="m-inp" style="flex:1">https://app.propia-ad.com/pqr-seguimiento/6d93…/k7Q2mX9</div><span class="m-btn pri" data-id="btn-copiar-link">${ic('copy',13)} Copiar</span><span class="m-btn" data-id="btn-abrir-link">Abrir</span>${o.confirmRegen ? '' : '<span class="m-btn" data-id="btn-regenerar">Regenerar link</span>'}</div>
       ${o.confirmRegen ? `<div class="p-inl m-row" style="flex-wrap:wrap" data-id="regen-confirm"><span style="flex:1;font-size:12px">El enlace actual dejará de funcionar y habrá que enviar el nuevo al solicitante.</span><span class="m-btn">Cancelar</span><span class="m-btn pri" data-id="btn-si-regenerar">Sí, regenerar</span></div>` : ''}` : `<span class="m-btn pri" data-id="btn-generar-link">${ic('link',13)} Generar link</span>`}</div>
-    <div class="p-box"><div class="m-row"><div class="m-mh-ic" style="width:34px;height:34px">${ic('tree',16)}</div><div><b style="color:var(--ink)">Expediente ${P[o.pid || '0136'].r}</b><div class="m-note">Soportes del solicitante · Respuestas y oficios · Anexos internos</div></div><span class="m-sp"></span><span class="m-btn">Abrir expediente</span></div><div class="m-note" style="margin-top:6px">Los documentos del caso viven en su expediente de Documentos (ver el manual de Expedientes).</div></div></div>`;
+    ${o.plano ? expPlano(o) : `<div class="p-box" data-id="exp-box"><div class="m-row"><div class="m-mh-ic" style="width:34px;height:34px">${ic('tree',16)}</div><div><b style="color:var(--ink)">Expediente ${P[o.pid || '0136'].r}</b><div class="m-note">Soportes del solicitante · Respuestas y oficios · Anexos internos</div></div><span class="m-sp"></span><span class="m-btn">Abrir expediente</span></div><div class="m-note" style="margin-top:6px">Los documentos del caso viven en su expediente de Documentos (ver el manual de Expedientes).</div></div>`}</div>`;
+}
+/* Expediente en modo PLANO: sin subcarpetas; total de archivos, leyenda por acceso (no navegable) y "Abrir expediente". */
+const ACC = { rw:['upload','Ve y sube'], ro:['lock','Solo lee'], int:['eyeoff','Interna'] };
+function expPlano(o) {
+  const leg = o.leg || { rw:1, ro:2, int:1 }, n = leg.rw + leg.ro + leg.int;
+  return `<div class="p-box" data-id="exp-box"><div class="m-row"><div class="m-mh-ic" style="width:34px;height:34px">${ic('tree',16)}</div><div><b style="color:var(--ink)">Expediente ${P[o.pid || '0136'].r}</b><span class="p-xbd" data-id="exp-badge">${n === 1 ? '1 archivo' : n + ' archivos'}</span><div class="m-note">Los archivos de este PQR viven en el módulo de Documentos, en una sola lista. El solicitante ve los archivos «Ve y sube» y «Solo lee»; los de acceso «Interna», no.</div></div><span class="m-sp"></span><span class="m-btn pri" data-id="btn-abrir-exp">Abrir expediente</span></div>
+    <div class="p-xleg" data-id="exp-legend">${['rw','ro','int'].map(k => `<span class="${k}">${ic(ACC[k][0],13)} ${ACC[k][1]} <b>${leg[k]}</b></span>`).join('')}</div>
+    <div class="p-xft" data-id="exp-foot"><b>${ic('check',12)} ${n} archivos en el expediente</b><span>“Abrir expediente” muestra todos los archivos en una lista, con su acceso.</span></div></div>`;
 }
 /* plantilla "Respuesta a queja o reclamo" (semilla de la app) con las variables ya reemplazadas */
 const ACCIONES_0136 = 'El 3 de diciembre el contratista hará la inspección del techo del sótano 2 y la impermeabilización quedará programada para la semana siguiente. Mientras tanto se instaló una canaleta provisional sobre el parqueadero 214.';
@@ -921,7 +938,7 @@ const SC = [
   learn:['El tablero muestra una columna por etapa: Recibida, En gestión, Respondida, Cerrada y Vía interna agotada.','El semáforo dice cuánto plazo legal queda: A tiempo, Por vencer, Vencida o Tutela.','La tabla permite filtrar, agrupar y descargar a Excel; el calendario ubica cada PQR en su fecha de vencimiento.'],
   steps:[
     { t:'Entra al módulo', d:'<p>En el menú abre <b>Gestión Operativa</b> y luego <b>PQRSD</b>.</p>', s:() => shell(`<h1 class="m-h1">Buenos días, Admin</h1><p class="m-sub">Resumen de la copropiedad</p><div class="m-cards" style="margin-top:16px;grid-template-columns:repeat(3,1fr)"><div class="m-card"><div class="m-card-t">PQRSD en gestión</div><div class="m-card-s">6 abiertas · 1 vencida</div></div><div class="m-card"><div class="m-card-t">Tareas vencidas</div><div class="m-card-s">3</div></div><div class="m-card"><div class="m-card-t">Pólizas por vencer</div><div class="m-card-s">1</div></div></div>`, 'ops', '/dashboard-ph'), hl:'nav-pqrsd', tip:'Clic en <b>PQRSD</b>.' },
-    { t:'El tablero por etapas', d:'<p>La vista <b>Tarjetas</b> tiene una columna por etapa del trámite:</p><ul><li><b>Recibida</b>: recién radicada, nadie la ha tomado.</li><li><b>En gestión</b>: tiene responsable.</li><li><b>Respondida</b>: ya se envió respuesta.</li><li><b>Cerrada</b> y <b>Vía interna agotada</b>: finales.</li></ul><p>Las tarjetas se arrastran entre columnas.</p>', s:() => pqrPage(), hl:'col-recibida', tip:'Etapa <b>Recibida</b>: 3 sin tomar.' },
+    { t:'El tablero por etapas', d:'<p>La vista <b>Tarjetas</b> tiene una columna por etapa del trámite:</p><ul><li><b>Recibida</b>: recién radicada, nadie la ha tomado.</li><li><b>En gestión</b>: tiene responsable.</li><li><b>Respondida</b>: ya se envió respuesta.</li><li><b>Cerrada</b> y <b>Vía interna agotada</b>: finales.</li></ul><p>Las tarjetas se arrastran entre columnas.</p>', s:() => pqrPage(), hl:'colh-recibida', tip:'Etapa <b>Recibida</b>: 3 sin tomar.' },
     { t:'Lee una tarjeta', d:'<p>Cada tarjeta muestra el <b>radicado</b>, el <b>semáforo</b>, el tipo y la categoría, el resumen, el solicitante con su unidad y los <b>días hábiles que quedan</b> (“2 d háb.”). Los días hábiles no cuentan sábados, domingos ni festivos.</p><p>Este reclamo vence en 2 días hábiles: está <b>Por vencer</b>. Si ya venció, la tarjeta dice “vencida hace 3 d háb.”.</p>', s:() => pqrPage(), hl:'card-0141', tip:'Quedan 2 días hábiles.' },
     { t:'El semáforo de plazos', d:'<p>Se mide en días hábiles, con festivos:</p><ul><li><b>A tiempo</b> (verde): consumió menos de la mitad del plazo.</li><li><b>Por vencer</b> (amarillo): consumió el 50 % o más (también desde el 80 %).</li><li><b>Vencida</b> (rojo): pasó la fecha legal.</li><li><b>Tutela</b> (rojo sólido): tiene prioridad sobre todo.</li></ul>', s:() => pqrPage(), hl:'card-0129', tip:'<b>Tutela activa</b>: prioridad crítica.' },
     { t:'Pasa a la vista Tabla', d:'<p>Con el selector de vistas cambia a <b>Tabla</b>.</p>', s:() => pqrPage(), hl:'vista-tabla', tip:'Clic en <b>Tabla</b>.' },
@@ -1082,6 +1099,19 @@ const SC = [
     { t:'Formulario público', d:'<p>En <b>Radicación › Formulario público</b> escribe el encabezado y el pie, ordena los campos, muestra u oculta los opcionales con el ojo (por ejemplo Torre / Bloque, Tipo de documento o Correo) y agrega campos propios. El candado marca los campos que siempre se piden.</p>', s:() => pqrPage({ over:configModal({ g:'radic', s:'form' }) }), hl:'cfg-form-campos', tip:'Orden y visibilidad de campos.' },
     { t:'Consecutivos', d:'<p>En <b>Consecutivos</b> se define la numeración del radicado de la PQRSD y del radicado de salida de cada respuesta: prefijo, dígitos, siguiente número y reinicio anual.</p>', s:() => pqrPage({ over:configModal({ g:'radic', s:'consec' }) }), hl:'cfg-consec', tip:'PQRSD-2026-0147 · RESP-2026-0089.' },
     { t:'Buzones de respuesta', d:'<p>En <b>Respuestas › Buzones</b> marca desde qué correos salen las respuestas y cuál es el predeterminado. En <b>WhatsApp</b> se elige la plantilla aprobada con el enlace de seguimiento.</p><div class="step-note">Los tipos base y sus plazos de fábrica los mantiene A&amp;D desde Super Admin. Si la copropiedad cambia un plazo, se respeta su cambio.</div>', s:() => pqrPage({ over:configModal({ g:'resp', s:'buzones' }) }), hl:'cfg-buzon', tip:'Buzón predeterminado.' }
+  ]
+},
+{
+  id:'documentos-modo', t:'Los documentos del caso: modo Carpetas o Plano', roles:['Gestor de PQRSD','Administrador'],
+  obj:'Encontrar los archivos de un PQR en la pestaña Documentos, según el modo que A&D fijó para la copropiedad.',
+  learn:['La pestaña Documentos dice cuántos archivos tiene el caso desde que se abre la ficha.','En modo Carpetas, el expediente se resume por subcarpetas: Soportes del solicitante, Respuestas y oficios y Anexos internos.','En modo Plano, el resumen muestra el total y los archivos por acceso: Ve y sube, Solo lee e Interna.','El modo lo elige A&D por copropiedad; el detalle está en el manual de Expedientes.'],
+  steps:[
+    { t:'El contador sale de una vez', d:'<p>Abre la PQRSD <b>PQRSD-2026-0136</b>. Sin entrar a la pestaña, <b>Documentos (4)</b> ya dice cuántos archivos tiene su expediente.</p>', s:() => pqrPage() + pqrFicha('0136', { estado:'Respondida', msgs:MSG0136, nDocs:4 }), hl:'ptab-documentos', tip:'Clic en <b>Documentos</b>.' },
+    { t:'Modo Carpetas', d:'<p>En una copropiedad en modo <b>Carpetas</b>, el expediente se resume por sus subcarpetas: <b>Soportes del solicitante</b>, <b>Respuestas y oficios</b> y <b>Anexos internos</b>. Cada subcarpeta tiene su permiso para el solicitante.</p><p><b>Abrir expediente</b> muestra el árbol de carpetas.</p>', s:() => pqrPage() + pqrFicha('0136', { estado:'Respondida', tab:'documentos', nDocs:4 }), hl:'exp-box', tip:'Resumen por subcarpetas.' },
+    { t:'Modo Plano: el total', d:'<p>En una copropiedad en modo <b>Plano</b> no hay subcarpetas a la vista. El resumen muestra el total junto al título: <b>4 archivos</b>.</p>', s:() => pqrPage() + pqrFicha('0136', { estado:'Respondida', tab:'documentos', nDocs:4, plano:true }), hl:'exp-badge', tip:'4 archivos.' },
+    { t:'Archivos por acceso', d:'<p>La leyenda dice cuántos archivos hay de cada acceso:</p><ul><li><b>Ve y sube</b>: el solicitante los ve y puede subir (aquí, su foto).</li><li><b>Solo lee</b>: los ve sin cambiarlos (las respuestas enviadas).</li><li><b>Interna</b>: solo el equipo (la cotización).</li></ul>', s:() => pqrPage() + pqrFicha('0136', { estado:'Respondida', tab:'documentos', nDocs:4, plano:true }), hl:'exp-legend', tip:'Ve y sube 1 · Solo lee 2 · Interna 1.' },
+    { t:'Abre la lista', d:'<p><b>Abrir expediente</b> muestra todos los archivos en una sola lista con la columna <b>Acceso</b>, un filtro por acceso y la vista <b>Ver como: Solicitante</b>.</p><p>Al cargar un archivo ahí se elige su acceso. Ver el manual de Expedientes, escenarios 13 y 14.</p>', s:() => pqrPage() + pqrFicha('0136', { estado:'Respondida', tab:'documentos', nDocs:4, plano:true }), hl:'btn-abrir-exp', tip:'Clic en <b>Abrir expediente</b>.' },
+    { t:'¿Quién decide el modo?', d:'<p>El modo lo fija <b>A&amp;D</b> por copropiedad, en Super Admin › Copropiedades, columna «Documentos». No es una preferencia de cada usuario.</p><p>Cambiar de modo no mueve archivos: los de acceso <b>Interna</b> siguen en «Anexos internos» y los demás en su subcarpeta. El cambio paso a paso está en el manual de Expedientes, escenario 11.</p>', s:() => pqrPage() + pqrFicha('0136', { estado:'Respondida', tab:'documentos', nDocs:4, plano:true }), hl:'exp-foot', tip:'Lo fija A&amp;D por copropiedad.' }
   ]
 }
 ];

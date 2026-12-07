@@ -935,7 +935,8 @@
                 </div>
 
                 <Propia.Web.Components.Shared.Folders.ExpedienteResumen Expediente="_expDocs" Error="@_expError"
-                    Titulo="@($"Expediente {_detalle.NumeroRadicado}")" OnAbrir="AbrirExpediente">
+                    Titulo="@($"Expediente {_detalle.NumeroRadicado}")" OnAbrir="AbrirExpediente"
+                    DescripcionPlano="Los archivos de este PQR viven en el módulo de Documentos, en una sola lista. El solicitante ve los archivos «Ve y sube» y «Solo lee»; los de acceso «Interna», no.">
                     <Descripcion>Los documentos de este PQR viven en el módulo de Documentos, organizados en carpetas. Este PQR ve <strong>solo su expediente</strong>; el solicitante accede nada más a lo que cada carpeta le permite.</Descripcion>
                 </Propia.Web.Components.Shared.Folders.ExpedienteResumen>
             </div>
@@ -1200,6 +1201,8 @@
     {
         if (!string.IsNullOrEmpty(Jwt)) _miUsuarioId = LeerUsuarioIdDeJwt(Jwt);
         await CargarAsync();
+        // Conteo del expediente en la pestana "Documentos (N)" ANTES de abrirla (pedido del cliente, maqueta 2026-12-07).
+        if (_detalle is not null) await CargarExpedienteDocsAsync();
         // Abierto desde el board al soltar en la columna terminal: pide el motivo de cierre de una vez.
         if (AbrirCierre && _detalle is not null
             && _detalle.Estado != EstadoPqrsd.Cerrada && _detalle.Estado != EstadoPqrsd.ViaInternaAgotada)

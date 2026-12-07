@@ -19675,6 +19675,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric")
                         .HasColumnName("minimo_saldo_pronto_pago");
 
+                    b.Property<int>("ModeloExpediente")
+                        .HasColumnType("integer")
+                        .HasColumnName("modelo_expediente");
+
                     b.Property<string>("Moneda")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

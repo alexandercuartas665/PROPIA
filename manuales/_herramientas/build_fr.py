@@ -108,6 +108,11 @@ FR['lightbox'] = nostyle(need(find(load('m-lightbox.html'), 'tbc-lightbox'), 'li
 FR['pendFile'] = nostyle(need(find(load('m-chatpend.html'), 'tbc-pendfile'), 'pendFile'))
 FR['docsTab'] = nostyle(need(find(load('m-documentos.html'), 'tbc-expwrap'), 'docsTab'))
 FR['histTab'] = nostyle(need(find(load('m-historial.html'), 'tbc-histtab'), 'histTab'))
+# Modo PLANO de Documentos (capturas con la copropiedad demo en Plano, 2026-12-07): resumen sin carpetas, expediente
+# en una lista con ACCESO y el modal de carga con el selector de acceso.
+FR['docsTabPlano'] = nostyle(need(find(load('t-documentos-plano.html'), 'tbc-expwrap'), 'docsTabPlano'))
+FR['xpdPlano'] = nostyle(need(find(load('t-expediente-plano.html'), 'xpd'), 'xpdPlano'))
+FR['xpdPlanoCargar'] = nostyle(need(find(load('t-cargar-plano.html'), 'xpd'), 'xpdPlanoCargar'))
 FR['texp'] = nostyle(need(find(load('st-texp.html'), 'texp-menu'), 'texp'))
 FR['selbar'] = nostyle(need(find(load('st-selbar.html'), 'tb-selbar'), 'selbar'))
 FR['ctxRow'] = nostyle(need(find(load('st-ctxrow.html'), 'ctx-menu'), 'ctxRow'))
@@ -145,6 +150,12 @@ for k in ['msgPdf', 'msgImg', 'lightbox']:
     FR[k] = re.sub(r'(<div class="tb-ava tbc-msg-ava">)[^<]*', r'\1AD', v)
 FR['pendFile'] = re.sub(r'(<span class="tbc-pendfile-nm">)[^<]*', r'\1archivo.pdf', FR['pendFile'])
 FR['docsTab'] = re.sub(r'Expediente T-\d{4}-\d{4}', 'Expediente T-2026-0041', FR['docsTab'])
+# modo plano: tarea, archivos y personas de la demo -> los del manual (la plantilla ajusta conteos y fechas)
+for k in ['docsTabPlano', 'xpdPlano', 'xpdPlanoCargar']:
+    v = re.sub(r'T-\d{4}-\d{4}( · [^<"”]*)?', lambda m: 'T-2026-0041' + (' · Cambio de luminarias pasillo torre 2' if m.group(1) else ''), FR[k])
+    v = v.replace('CREDENCIALES-PRIVADO-no-subir', 'cotizacion-luminarias').replace('Screenshot_1', 'pasillo-torre2')
+    v = re.sub(r'Admin Delegado[^<"]*', 'Jorge Pérez', v)
+    FR[k] = re.sub(r'(<span class="xft-ava"[^>]*>)[^<]*', r'JP', v)
 # historial: una sola entrada plantilla
 h = FR['histTab']; its = []
 n = 0
