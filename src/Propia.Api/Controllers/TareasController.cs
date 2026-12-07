@@ -17,17 +17,20 @@ namespace Propia.Api.Controllers;
 [ApiController]
 [Route("api/tareas")]
 [Authorize]
+[TypeFilter(typeof(AccesoTableroFilter))]   // 2b: tableros solo para sus miembros (+ General y Administrador)
 public class TareasController : ControllerBase
 {
     private readonly ITareasService _svc;
+    private readonly IAccesoTableros _acceso;
     private readonly IBlobStorage _storage;
     private readonly IUsuariosService _usuarios;
     private readonly IRolesService _roles;
     private readonly ITareaExpedienteDocumentos _expedienteDocs;
     public TareasController(ITareasService svc, IBlobStorage storage, IUsuariosService usuarios, IRolesService roles,
-        ITareaExpedienteDocumentos expedienteDocs)
+        ITareaExpedienteDocumentos expedienteDocs, IAccesoTableros acceso)
     {
         _svc = svc;
+        _acceso = acceso;
         _storage = storage;
         _usuarios = usuarios;
         _roles = roles;
@@ -158,7 +161,13 @@ public class TareasController : ControllerBase
         [FromQuery] Guid? estadoId, [FromQuery] PrioridadTarea? prioridad,
         [FromQuery] Guid? asignadoPersonaId, [FromQuery] Guid? padreId,
         [FromQuery] bool? soloRaiz, [FromQuery] string? q, [FromQuery] bool verCerradas, CancellationToken ct)
-        => Ok(await _svc.ListarTareasAsync(estadoId, prioridad, asignadoPersonaId, padreId, soloRaiz, q, ct, verCerradas: verCerradas));
+    {
+        var lista = await _svc.ListarTareasAsync(estadoId, prioridad, asignadoPersonaId, padreId, soloRaiz, q, ct, verCerradas: verCerradas);
+        if (await _acceso.EsTotalAsync(ct)) return Ok(lista);
+        // 2b: solo las tareas de tableros visibles y aquellas donde la persona es responsable o colaboradora.
+        var vis = await _acceso.TareasVisiblesAsync(lista.Select(t => t.Id).ToList(), ct);
+        return Ok(lista.Where(t => vis.Contains(t.Id)).ToList());
+    }
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
@@ -339,7 +348,12 @@ public class TareasController : ControllerBase
 
     // ----- Tableros de trabajo (2.10) -----
     [HttpGet("tableros")]
-    public async Task<IActionResult> ListarTableros(CancellationToken ct) => Ok(await _svc.ListarTablerosAsync(ct));
+    public async Task<IActionResult> ListarTableros(CancellationToken ct)
+    {
+        var tableros = await _svc.ListarTablerosAsync(ct);
+        var vis = await _acceso.TablerosVisiblesAsync(ct);   // 2b: null = Administrador (todos)
+        return Ok(vis is null ? tableros : tableros.Where(t => vis.Contains(t.Id)).ToList());
+    }
 
     [HttpGet("tableros/{id:guid}")]
     public async Task<IActionResult> GetTablero(Guid id, CancellationToken ct)

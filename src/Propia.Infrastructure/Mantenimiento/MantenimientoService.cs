@@ -801,7 +801,8 @@ public class MantenimientoService : IMantenimientoService
             Descripcion = i.Descripcion,
             EstadoId = estadoPendienteId,
             PrioridadId = prioridadOpId,
-            AsignadoPersonaId = i.ProveedorId ?? i.ResponsableInternoId,
+            // 2a (Alex 2026-12-07): el proveedor va al campo "Contratista"; el responsable es el interno (si no hay, el proveedor).
+            AsignadoPersonaId = i.ResponsableInternoId ?? i.ProveedorId,
             FechaVencimiento = i.FechaProgramada,
             Origen = OrigenTarea.ModuloExterno,
             ModuloOrigenCodigo = OrigenModulo.Mantenimiento,
@@ -809,6 +810,17 @@ public class MantenimientoService : IMantenimientoService
             CreadoPorUsuarioId = GetUsuarioActualId()
         };
         _db.Tareas.Add(tarea);
+
+        // 2a: proveedor -> campo "Contratista" (tipo Directorio, valor = PersonaId) del tablero General, si esta activo.
+        if (i.ProveedorId is Guid proveedor)
+        {
+            var campoContratista = await _db.TableroCampos
+                .Where(c => c.TableroId == tgId && c.Activo && c.Tipo == TipoCampoTablero.Directorio
+                    && c.Label == Propia.Application.Tareas.CampoContratista.Label)
+                .Select(c => (Guid?)c.Id).FirstOrDefaultAsync(ct);
+            if (campoContratista is Guid cid)
+                _db.TareaCampoValores.Add(new TareaCampoValor { TareaId = tarea.Id, TableroCampoId = cid, Valor = proveedor.ToString() });
+        }
 
         _db.TareaHistorial.Add(new TareaHistorial
         {

@@ -130,6 +130,19 @@ public class ProgramacionTareasJob : IBackgroundJob
                         {
                             creada.ProgramacionTareaId = prog.Id;
                             creada.OcurrenciaUtc = oc.Instante;
+
+                            // 2a (Alex 2026-12-07): el tercero (proveedor) de la programacion va al campo "Contratista"
+                            // del tablero de la tarea, si ese tablero lo tiene activo.
+                            if (prog.ProveedorId is Guid proveedor && creada.TableroId is Guid tableroTarea)
+                            {
+                                var campoContratista = await _db.TableroCampos
+                                    .Where(c => c.TableroId == tableroTarea && c.Activo && c.Tipo == TipoCampoTablero.Directorio
+                                        && c.Label == CampoContratista.Label)
+                                    .Select(c => (Guid?)c.Id).FirstOrDefaultAsync(ct);
+                                if (campoContratista is Guid cid
+                                    && !await _db.TareaCampoValores.AnyAsync(v => v.TareaId == creada.Id && v.TableroCampoId == cid, ct))
+                                    _db.TareaCampoValores.Add(new TareaCampoValor { TareaId = creada.Id, TableroCampoId = cid, Valor = proveedor.ToString() });
+                            }
                         }
 
                         tareasCreadas++;

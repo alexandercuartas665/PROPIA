@@ -94,7 +94,28 @@ public partial class TareasService
         // encuentre la base, sin depender de que antes se haya abierto el board.
         if (!await _db.TareasPrioridades.AnyAsync(p => p.TableroId == t.Id, ct))
             await SembrarPrioridadesTableroAsync(t.Id, ct);
+        await SembrarCampoContratistaAsync(t.Id, ct);   // 2a
         return t.Id;
+    }
+
+    /// <summary>
+    /// 2a: campo "Contratista" (tipo Directorio) del tablero, al final de sus campos. Idempotente: no lo crea si ya
+    /// hay un campo con esa etiqueta (activo o archivado). Los tableros que ya existian lo recibieron por migracion.
+    /// </summary>
+    private async Task SembrarCampoContratistaAsync(Guid tableroId, CancellationToken ct)
+    {
+        if (await _db.TableroCampos.AnyAsync(c => c.TableroId == tableroId && c.Label == CampoContratista.Label, ct)) return;
+        var orden = (await _db.TableroCampos.Where(c => c.TableroId == tableroId).Select(c => (int?)c.Orden).MaxAsync(ct) ?? 0) + 1;
+        _db.TableroCampos.Add(new TableroCampo
+        {
+            TableroId = tableroId,
+            Label = CampoContratista.Label,
+            Orden = orden,
+            Tipo = TipoCampoTablero.Directorio,
+            Columna = 1,
+            Descripcion = CampoContratista.Descripcion,
+        });
+        await _db.SaveChangesAsync(ct);
     }
 
     /// <summary>
@@ -473,6 +494,16 @@ public partial class TareasService
         _db.Tableros.Add(t);
         await _db.SaveChangesAsync(ct);
         await SetTableroUsuariosAsync(t.Id, req.UsuarioPersonaIds, ct);
+        // 2b: quien crea el tablero queda como miembro (si no, un no-Administrador perderia de vista su propio tablero).
+        // Es el usuario de la sesion en esta copropiedad: entra directo, sin la validacion de Directorio de los elegidos
+        // a mano (un usuario sin vinculo en el Directorio no podria crear tableros).
+        if (Guid.TryParse(_http.HttpContext?.User?.FindFirstValue("persona_id"), out var creador)
+            && !await _db.TableroUsuarios.AnyAsync(u => u.TableroId == t.Id && u.PersonaId == creador, ct))
+        {
+            _db.TableroUsuarios.Add(new TableroUsuario { TableroId = t.Id, PersonaId = creador });
+            await _db.SaveChangesAsync(ct);
+        }
+        await SembrarCampoContratistaAsync(t.Id, ct);   // 2a
         await SembrarEstadosTableroAsync(t.Id, ct);
         await SembrarPrioridadesTableroAsync(t.Id, ct);   // Fase 2: 4 prioridades de fabrica
         return (await GetTableroAsync(t.Id, ct))!;

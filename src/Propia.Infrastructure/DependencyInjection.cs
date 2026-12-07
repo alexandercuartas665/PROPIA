@@ -241,6 +241,7 @@ public static class DependencyInjection
 
         // Modulo 2.10 Tareas y Proyectos
         services.AddScoped<Application.Tareas.ITareasService, Tareas.TareasService>();
+        services.AddScoped<Application.Tareas.IAccesoTableros, Tareas.AccesoTablerosService>();  // seguridad de tableros (2b)
 
         // Modulo 2.7 Cartera y Estado de Cuenta
         services.AddScoped<Application.Cartera.ICarteraService, Cartera.CarteraService>();
