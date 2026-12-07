@@ -27,7 +27,10 @@ public interface IDirectorioService
     Task<EmpresaDetalleDto?> ActualizarEmpresaAsync(Guid id, ActualizarEmpresaRequest req, CancellationToken ct);
 
     // --- Bandeja (filtrada al tenant via vinculos) ---
-    Task<IReadOnlyList<PersonaResumenDto>> ListarPersonasDelTenantAsync(string? query, CancellationToken ct);
+    /// <summary>Personas del directorio de la copropiedad. ocultarUsuarios = true (lista de Terceros): sin los
+    /// usuarios del sistema (con usuario o invitacion en la copropiedad) que no tienen unidad activa; los
+    /// selectores de persona no lo envian y los siguen viendo.</summary>
+    Task<IReadOnlyList<PersonaResumenDto>> ListarPersonasDelTenantAsync(string? query, CancellationToken ct, bool ocultarUsuarios = false);
     Task<IReadOnlyList<EmpresaResumenDto>> ListarEmpresasDelTenantAsync(string? query, CancellationToken ct);
 
     // --- Selector de personas (autocompletado a nivel organizacion) ---

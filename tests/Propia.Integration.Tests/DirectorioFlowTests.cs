@@ -107,6 +107,49 @@ public class DirectorioFlowTests
     }
 
     [Fact]
+    public async Task Terceros_oculta_usuarios_sin_unidad_pero_los_selectores_los_siguen_viendo()
+    {
+        var tenantId = await SeedTenantAsync("CP Terceros Usuarios");
+        var otro = await SeedTenantAsync("CP Terceros Usuarios B");
+        var (svc, _, _) = BuildService(tenantId);
+        async Task<PersonaDetalleDto> Vinculada(string nombre)
+        {
+            var p = await svc.CrearPersonaAsync(new CrearPersonaRequest(TipoDocumento.CC, $"DOC{Guid.NewGuid():N}".Substring(0, 18),
+                nombre, "Prueba", null, null, null, null), CancellationToken.None);
+            await svc.CrearVinculoAsync(new CrearVinculoRequest(EntidadDirectorio.Persona, p.Id, DateOnly.FromDateTime(DateTime.UtcNow), null), CancellationToken.None);
+            return p;
+        }
+        var tercero = await Vinculada("Tercero");
+        var usuario = await Vinculada("Usuario");
+        var residente = await Vinculada("Residente");
+        var deOtra = await Vinculada("UsuarioOtra");   // usuario solo en OTRA copropiedad: aqui sigue siendo tercero
+
+        var opts = new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options;
+        await using (var ctx = new PropiaDbContext(opts, new TenantContext()))
+        {
+            var u = new UnidadPrivada { TenantId = tenantId, Numero = "101", CoeficientePropiedad = 1m };
+            ctx.UnidadesPrivadas.Add(u);
+            ctx.UnidadPersonas.Add(new UnidadPersona { TenantId = tenantId, UnidadId = u.Id, PersonaId = residente.Id, Rol = RolUnidadPersona.Propietario, Activo = true });
+            ctx.UsuariosTenant.Add(new UsuarioTenant { TenantId = tenantId, PersonaId = usuario.Id, Rol = "Administrador", Estado = EstadoUsuarioTenant.Activo });
+            ctx.UsuariosTenant.Add(new UsuarioTenant { TenantId = tenantId, PersonaId = residente.Id, Rol = "Residente", Estado = EstadoUsuarioTenant.Activo });
+            ctx.UsuariosTenant.Add(new UsuarioTenant { TenantId = otro, PersonaId = deOtra.Id, Rol = "Administrador", Estado = EstadoUsuarioTenant.Activo });
+            await ctx.SaveChangesAsync();
+        }
+
+        // Lista de Terceros: sin el usuario sin unidad; el residente con usuario y el usuario de otra copropiedad siguen.
+        var terceros = await svc.ListarPersonasDelTenantAsync(null, CancellationToken.None, ocultarUsuarios: true);
+        Assert.Contains(terceros, p => p.Id == tercero.Id);
+        Assert.DoesNotContain(terceros, p => p.Id == usuario.Id);
+        Assert.Contains(terceros, p => p.Id == residente.Id);
+        Assert.Contains(terceros, p => p.Id == deOtra.Id);
+
+        // Selectores de persona (sin el parametro): ven a todos, usuarios incluidos.
+        var selector = await svc.ListarPersonasDelTenantAsync(null, CancellationToken.None);
+        Assert.Contains(selector, p => p.Id == usuario.Id);
+        Assert.Equal(4, selector.Count);
+    }
+
+    [Fact]
     public async Task Tenant_B_no_ve_vinculos_de_tenant_A_via_RLS()
     {
         var tA = await SeedTenantAsync("CP RLS Dir A");
