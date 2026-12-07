@@ -1,0 +1,49 @@
+@using Propia.Application.Canales
+@using Propia.Domain.Enums
+@inherits ModalBase<string>
+@*
+   Modulo Canales (Fase 4): residente o proveedor del canal (clic en su avatar). Muestra como entra y permite generar un
+   enlace personal nuevo (si entra por enlace) o sacarlo del canal (corta su WhatsApp y su enlace). Devuelve la accion:
+   "enlace" | "quitar"; la pagina hace la llamada.
+*@
+<div class="cnx-nw">
+    <div class="cnx-nw-h">@Miembro.Nombre</div>
+    <div class="cnx-nw-sub">@(Miembro.Clase == ClaseMiembroCanal.Residente ? "Residente" : "Proveedor") · @Miembro.Rol</div>
+    <div class="cnx-guard">
+        <i class="fi fi-rr-shield-check"></i>
+        <div>
+            @if (Miembro.Via == ViaCanal.WhatsApp)
+            {
+                <span>Entra por <b>WhatsApp</b>: recibe lo que escribe el equipo y los cambios de estado de su registro, y sus respuestas llegan a este canal.</span>
+            }
+            else
+            {
+                <span>Entra con un <b>enlace personal</b> (30 días): ve los mensajes del equipo y los cambios de estado de su registro, y puede responder.</span>
+            }
+        </div>
+    </div>
+    @if (_confirmar)
+    {
+        <div class="cnx-err">¿Sacar a @Miembro.Nombre del canal? Deja de recibir y su enlace ya no abre. Los mensajes quedan en el historial.</div>
+    }
+    <div class="cnx-nw-acts">
+        <button type="button" class="cnx-btn-ghost" @onclick="Cancel">Cerrar</button>
+        @if (Miembro.Via == ViaCanal.Enlace && !_confirmar)
+        {
+            <button type="button" class="cnx-btn-ghost" @onclick='() => Close("enlace")'><i class="fi fi-rr-link"></i> Enlace nuevo</button>
+        }
+        @if (_confirmar)
+        {
+            <button type="button" class="cnx-btn-danger" @onclick='() => Close("quitar")'>Sí, sacarlo</button>
+        }
+        else
+        {
+            <button type="button" class="cnx-btn-danger" @onclick="() => _confirmar = true"><i class="fi fi-rr-user-remove"></i> Quitar del canal</button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public CanalMiembroDto Miembro { get; set; } = default!;
+    private bool _confirmar;
+}

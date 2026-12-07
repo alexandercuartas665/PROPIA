@@ -1,0 +1,34 @@
+@inherits ModalBase<bool>
+@inject IJSRuntime Js
+@*
+   Modulo Canales (Fase 4): enlace personal de un residente o proveedor a su canal (30 dias). Se comparte por el medio
+   que el equipo prefiera; quien lo abre solo ve su propio registro dentro del canal.
+*@
+<div class="cnx-nw">
+    <div class="cnx-nw-h">Enlace personal</div>
+    <div class="cnx-nw-sub">Para @Nombre · vence en 30 días</div>
+    <div class="cnx-field">
+        <label>Compártelo con @Nombre</label>
+        <input type="text" readonly value="@Url" @onclick='() => Js.InvokeVoidAsync("propiaUI.seleccionarActivo")' />
+    </div>
+    <div class="cnx-tipo-d">Quien abra el enlace verá solo los mensajes del equipo y los cambios de estado de su registro, y podrá responder. Para cortarle el acceso, sácalo del canal.</div>
+    @if (_copiado)
+    {
+        <div class="cnx-ok">Enlace copiado.</div>
+    }
+    <div class="cnx-nw-acts">
+        <button type="button" class="cnx-btn-ghost" @onclick="() => Close(true)">Cerrar</button>
+        <button type="button" class="cnx-btn-primary" @onclick="CopiarAsync"><i class="fi fi-rr-copy"></i> Copiar enlace</button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Url { get; set; } = "";
+    [Parameter] public string Nombre { get; set; } = "";
+    private bool _copiado;
+
+    private async Task CopiarAsync()
+    {
+        try { _copiado = await Js.InvokeAsync<bool>("propiaUI.copiarTexto", Url); } catch { _copiado = false; }
+    }
+}

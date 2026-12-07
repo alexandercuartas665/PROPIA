@@ -22,15 +22,18 @@ public sealed class ChatIngestService : IChatIngestService
     private readonly IListaNegraService _listaNegra;
     private readonly IChatBroadcaster? _broadcaster;
     private readonly IAgentDispatchQueue? _dispatchQueue;
+    private readonly Application.Canales.ICanalPuenteService? _canalPuente;
 
     public ChatIngestService(PropiaDbContext db, ITenantContext tenant, IListaNegraService listaNegra,
-        IChatBroadcaster? broadcaster = null, IAgentDispatchQueue? dispatchQueue = null)
+        IChatBroadcaster? broadcaster = null, IAgentDispatchQueue? dispatchQueue = null,
+        Application.Canales.ICanalPuenteService? canalPuente = null)
     {
         _db = db;
         _tenant = tenant;
         _listaNegra = listaNegra;
         _broadcaster = broadcaster;
         _dispatchQueue = dispatchQueue;
+        _canalPuente = canalPuente;
     }
 
     public async Task<ChatIngestResult> IngestTrustedAsync(Guid tenantId, IngestMessageRequest payload, CancellationToken ct = default)
@@ -75,6 +78,20 @@ public sealed class ChatIngestService : IChatIngestService
                 .Where(l => l.TenantId == tenantId && l.InstanceName == inst)
                 .Select(l => (Guid?)l.Id)
                 .FirstOrDefaultAsync(ct);
+        }
+
+        // Canales (Fase 4): un residente o proveedor con canal abierto escribe AL CANAL (no a la bandeja ni al agente IA).
+        // Si el puente falla, el mensaje sigue su camino normal a Conversaciones.
+        if (_canalPuente is not null)
+        {
+            try
+            {
+                if (await _canalPuente.TryIngresarAsync(tenantId, phone, payload, lineId, ct)) return ChatIngestResult.Accepted;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _db.ChangeTracker.Clear();
+            }
         }
 
         // Obtener o crear conversacion por (TenantId, ContactPhone).

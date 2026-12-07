@@ -40,6 +40,10 @@
         <span class="gpq-estado-pill @EstadoClass(_detalle.Estado)">@EstadoLabel(_detalle.Estado)</span>
         <span class="gpq-sem @SemaforoClass(_detalle.Semaforo)" title="@SemaforoLabel(_detalle.Semaforo)"></span>
     }
+    @if (_detalle is not null)
+    {
+        <button type="button" class="cnx-abrir-btn" title="Conversar sobre este PQRSD en Canales (abre su canal de caso o lo crea)" @onclick="AbrirCanal"><i class="fi fi-rr-comments"></i> Canal</button>
+    }
     <button class="gpq-close" @onclick="Cerrar" type="button" aria-label="Cerrar">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
     </button>
@@ -1983,6 +1987,13 @@
     private void CancelarAccion() { _accion = null; _textoAccion = ""; }
     private void ShowMsg(string text, bool isError) { _msg = text; _msgError = isError; }
     private void Cerrar() => Close(_huboCambios);
+
+    // Canales (Fase 2): abre el canal de caso de este PQRSD (o "Nuevo canal" con el registro ya elegido).
+    private void AbrirCanal()
+    {
+        Close(_huboCambios);
+        Nav.NavigateTo($"/canales?ancla=pqrsd&id={ExpedienteId}");
+    }
 
     private static string FormatSize(long bytes)
     {

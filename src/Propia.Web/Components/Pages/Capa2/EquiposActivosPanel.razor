@@ -684,6 +684,7 @@ else
                 try { _copropiedadNombre = await Js.InvokeAsync<string?>("localStorage.getItem", "propia_copropiedad_nombre"); } catch { }
                 await CargarAsync();
                 StateHasChanged();
+                await AbrirDesdeQueryAsync();
             }
             catch { /* prerender */ }
             return;
@@ -1697,6 +1698,18 @@ else
             // Tras agregar el activo se abre su ficha para completar la configuracion.
             await AbrirFichaEquipoAsync(creado);
         }
+    }
+
+    // Deep-link /equipos-activos?abrir={equipoId} (enlace del registro desde Canales): abre la ficha del equipo.
+    private async Task AbrirDesdeQueryAsync()
+    {
+        try
+        {
+            var q = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query);
+            if (!q.TryGetValue("abrir", out var v) || !Guid.TryParse(v, out var id)) return;
+            if (_equipos.FirstOrDefault(x => x.Id == id) is { } eq) await AbrirFichaEquipoAsync(eq);
+        }
+        catch { }
     }
 
     private async Task AbrirFichaEquipoAsync(EquipoActivoDto equipo, bool abrirEnEdicion = false)

@@ -109,6 +109,11 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
     public DbSet<SiniestroComentario> SiniestroComentarios => Set<SiniestroComentario>();
     public DbSet<SiniestroCampo> SiniestroCampos => Set<SiniestroCampo>();
     public DbSet<SiniestroCampoValor> SiniestroCampoValores => Set<SiniestroCampoValor>();
+    // Modulo Canales (2026-12-05)
+    public DbSet<Canal> Canales => Set<Canal>();
+    public DbSet<CanalMiembro> CanalMiembros => Set<CanalMiembro>();
+    public DbSet<CanalMensaje> CanalMensajes => Set<CanalMensaje>();
+    public DbSet<CanalLecturaHilo> CanalLecturasHilo => Set<CanalLecturaHilo>();
     // Informes de gestion (plantillas inteligentes + generacion IA)
     public DbSet<InformePlantilla> InformePlantillas => Set<InformePlantilla>();
     public DbSet<InformePlantillaSeccion> InformePlantillaSecciones => Set<InformePlantillaSeccion>();
@@ -465,13 +470,22 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
         ConfigureAuditoriaIaBilling(modelBuilder);
         ConfigureListasTenant(modelBuilder);
         ConfigureSiniestros(modelBuilder);
+        ConfigureCanales(modelBuilder);
         ConfigureCorreosRecibidos(modelBuilder);
 
     }
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         var now = DateTimeOffset.UtcNow;
+
+        // Canales (Fase 2): hitos de los registros ancla de canales de Caso, en la misma transaccion.
+        // Un fallo aqui nunca rompe el guardado del cambio que lo origina.
+        try { await PublicarHitosCanalAsync(now, cancellationToken); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            System.Diagnostics.Trace.TraceWarning("[Canales] No se publico el hito: " + ex.Message);
+        }
 
         foreach (var entry in ChangeTracker.Entries<BaseEntity>())
         {
@@ -489,7 +503,7 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
         // RLS lo cubre TenantConnectionInterceptor.ConnectionOpenedAsync, que
         // setea app.tenant_id en cada conexion abierta por EF. Aqui solo
         // delegamos al base SaveChangesAsync.
-        return base.SaveChangesAsync(cancellationToken);
+        return await base.SaveChangesAsync(cancellationToken);
     }
 
     private void AssignTenantIdIfNeeded(EntityEntry<BaseEntity> entry)

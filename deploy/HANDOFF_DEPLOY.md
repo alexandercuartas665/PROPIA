@@ -17,6 +17,80 @@
 > - Verificar en prod: (1) `select count(*) from tenants where modelo_expediente <> 0` = 0 tras migrar; (2) /documentos de una
 >   copropiedad sigue con Folders y Archivo central; (3) Super Admin > Copropiedades muestra la columna "Documentos".
 
+> **CANALES - FASE 4 (puente a residentes y proveedores: WhatsApp + enlace) (2026-12-06): 1 MIGRACION NUEVA, ADITIVA. API, Web y JOB nuevo.**
+> - Migracion `20261206194050_AddCanalPuente` (owner `propia`, `dotnet ef database update`): en `canal_miembros` las columnas
+>   `entidad_tipo`, `telefono`, `ultimo_entrante_at` (+ indice por telefono); en `canal_mensajes` `autor_miembro_id`,
+>   `visible_externos`, `external_id` (unico por copropiedad), `estado_envio`, `envio_error`, `envio_intentos`. Sin datos.
+> - ENTRADA: `ChatIngestService` (Evolution, Meta y YCloud) consulta primero el puente: si el telefono es de un residente o
+>   proveedor de un canal abierto, el mensaje va AL CANAL (no a Conversaciones ni al agente IA). Si el puente falla, sigue
+>   el camino de siempre.
+> - SALIDA: lo que escribe el equipo y los cambios de ESTADO del registro salen por la primera linea de WhatsApp conectada
+>   de la copropiedad: texto libre en Evolution o dentro de 24 h del ultimo mensaje del externo; fuera de la ventana, con la
+>   plantilla **`propia_canal_mensaje`** (3 variables: canal, autor, texto). **Pendiente de crear y aprobar en Meta por cada
+>   linea Cloud/YCloud**; sin ella el mensaje queda "No llego por WhatsApp" con el motivo. JOB nuevo `CanalesPuenteSalida`
+>   (cada 2 min, solo donde `Jobs:Enabled`) envia los cambios de estado y reintenta (3 intentos).
+> - Enlace personal: `/publico/canal/{tenantId}/{token}` (token DataProtection, 30 dias, sin tabla). API anonima
+>   `GET/POST api/publico/canales/{tenantId}/{token}[/mensajes]` (20 mensajes / 10 min por enlace).
+> - API nueva (sesion): `GET /api/canales/{id}/externos`, `POST /api/canales/{id}/externos` y
+>   `POST /api/canales/{id}/miembros/{miembroId}/enlace` y `DELETE /api/canales/{id}/miembros/{miembroId}` (quitar a un
+>   externo: corta su WhatsApp y su enlace) (CANALES Editar). Web: pestana Externo del modal Invitar, modal del
+>   enlace, modal del externo (enlace nuevo / quitar), estado de envio bajo cada mensaje. `canales.css?v=12`, `propia-ui.js?v=57` (`propiaUI.copiarTexto`).
+> - Regla de privacidad (servidor): un externo solo entra a un canal de Caso o Inteligente ligado a SU registro (radicador del
+>   PQRSD; proveedor del contrato, de las intervenciones/facturas/programaciones del equipo) y solo ve el hilo de su registro.
+> - Verificar en prod: (1) crear la plantilla `propia_canal_mensaje` en la linea; (2) invitar por WhatsApp al radicador de un
+>   PQRSD con telefono y escribirle: llega; su respuesta entra al canal (no a Conversaciones); (3) invitar por enlace y abrirlo
+>   en un celular sin sesion.
+
+> **CANALES - FASE 3 (canal Inteligente + resumen diario) (2026-12-06): 1 MIGRACION NUEVA, ADITIVA. API, Web y JOB nuevo.**
+> - Migracion `20261206153444_AddCanalHilos` (owner `propia`, `dotnet ef database update`): columna `canales.ultimo_resumen_at`
+>   y tabla `canal_lecturas_hilo` (lectura por hilo de cada miembro; TenantEntity con RLS ENABLE + FORCE + policy
+>   `tenant_isolation` + GRANT a `propia_app`; FK a `canal_miembros` en cascada). Sin datos.
+> - JOB nuevo `CanalesResumenDiario` (cada 60 min; solo corre donde `Jobs:Enabled` = true): desde las 7:00 hora de Colombia
+>   publica UNA tarjeta "Resumen del canal" por dia en cada canal con actividad desde el ultimo resumen. Sin IA (lo calcula el
+>   sistema: estado del registro o de la consulta, vencidos, proximos a vencer, hilos activos, mensajes e hitos).
+> - Canal Inteligente: fuente = modulo (PQRSD, Tareas, Equipos, Contratos) + filtros de un catalogo cerrado por modulo; la
+>   lista de registros se resuelve en vivo; cada registro tiene su hilo. Los hitos del SaveChanges tambien caen en el hilo del
+>   registro en los Inteligentes cuyo filtro cumple (antes o despues del cambio).
+> - API nueva: `GET /api/canales/fuentes/{modulo}/campos`, `GET /api/canales/{id}/registros`; `GET /api/canales/{id}/mensajes`
+>   y `POST /api/canales/{id}/leido` aceptan `?hilo=`; las acciones `POST /api/canales/{id}/acciones/*` aceptan `?hilo=`.
+> - Web: vista dividida del Inteligente y constructor de filtros en "Nuevo canal". CSS `css/modules/canales.css?v=9`.
+> - Sin config nueva. Verificar en prod: (1) crear "PQRSD · categoria = X" y ver la lista con sus registros; (2) escribir en el
+>   hilo de un registro y moverlo de estado: el hito cae en su hilo; (3) al dia siguiente despues de las 7:00, la tarjeta
+>   "Resumen del canal" en los canales con actividad (tabla `job_ejecuciones`, nombre `CanalesResumenDiario`).
+
+> **CANALES - FASE 2 (canal de Caso + hitos + de chat a accion) (2026-12-06): 1 MIGRACION NUEVA, ADITIVA. API y Web.**
+> - Migracion `20261206142245_AddCanalAncla` (owner `propia`, `dotnet ef database update`): agrega a `canales` las columnas
+>   `ancla_modulo` (varchar 30) y `ancla_registro_id` (uuid) + indice `(tenant_id, ancla_modulo, ancla_registro_id)`. Sin datos.
+> - Semilla nueva al arrancar API/Web: plantilla global de agente IA **"Resumen de canal"** (clave `resumen-canal`, Super Admin >
+>   Plantillas de agentes IA; idempotente, no pisa el prompt). El agente se crea en cada copropiedad al primer "Pedir resumen".
+> - HITOS: `PropiaDbContext.SaveChangesAsync` detecta cambios de estado/asignacion de PQRSD, tareas (y tareas/subtareas nacidas
+>   del registro), estado de equipos, intervenciones de equipos, programaciones de un equipo y estado/etapa de contratos, y
+>   escribe la linea de hito en los canales de Caso anclados a ese registro (misma transaccion; un fallo no rompe el guardado).
+> - API nueva: `GET /api/canales/registros?modulo=&q=&id=`, `GET /api/canales/registros/{modulo}/{id}/canales`,
+>   `POST /api/canales/{id}/acciones/tarea` (TAREAS Crear), `/acciones/mantenimiento` (MANTENIMIENTO Crear),
+>   `/acciones/expediente` (DOCUMENTOS Crear; PDF con Chromium al expediente del registro), `/acciones/resumen` (miembro).
+> - Web: boton "Canal" en la cabecera de las fichas de PQRSD, tarea, equipo y contrato (`/canales?ancla=m&id=g`); deep-link
+>   nuevo `/equipos-activos?abrir={id}` y `/contratos?abrir={id}`. CSS `css/modules/canales.css?v=7`.
+> - Sin config nueva. Verificar en prod: (1) Plantillas de agentes IA muestra "Resumen de canal"; (2) desde la ficha de un PQRSD,
+>   "Canal" -> crear el caso; mover el PQRSD de estado y ver el hito en el canal; (3) "+ > Guardar en el expediente" deja el PDF
+>   en el expediente del PQRSD (requiere Chromium en el contenedor, igual que las respuestas PQRSD).
+
+> **CANALES - MODULO NUEVO, FASE 1 (canal de Tema interno) (2026-12-05): 1 MIGRACION NUEVA, ADITIVA. API y Web.**
+> - Migracion `20261205232958_AddCanales` (owner `propia`, `dotnet ef database update`): crea `canales`, `canal_miembros` y
+>   `canal_mensajes` (TenantEntity, RLS ENABLE + FORCE + policy `tenant_isolation` + GRANT a `propia_app`). Permiso nuevo
+>   `CANALES`: el rol global Administrador recibe las mismas acciones que tiene en DOCUMENTOS (todas); los roles globales de
+>   categoria Administrativo y Personal operativo reciben solo Ver (para ver el menu). Residentes/terceros no. Menu: item
+>   `ini-canales` (Inicio > Canales, `/canales`); si el Super Admin movio Dashboard de seccion, Canales queda junto a el
+>   (override en `menu_overrides`). Idempotente; Down borra permisos, override y tablas.
+> - API: `GET/POST /api/canales`, `GET /api/canales/candidatos`, `GET /api/canales/{id}`, `GET/POST /api/canales/{id}/mensajes`,
+>   `POST /api/canales/{id}/leido`, `POST /api/canales/{id}/miembros`. Ver/escribir = ser miembro (404 si no); crear = permiso
+>   CANALES Crear; invitar = CANALES Editar. Regla de privacidad en el servidor: externos nunca en un canal de Tema.
+> - Web: pagina `/canales` (CSS `css/modules/canales.css?v=4`), tokens nuevos `--propia-whatsapp*` (`propia-tokens.css?v=15`),
+>   helper `propiaUI.chatEnter` (`propia-ui.js?v=56`). La conversacion se refresca cada 5 s (sondeo).
+> - Sin config nueva. Verificar en prod: (1) menu Inicio > Canales visible para el administrador; (2) crear un canal de Tema
+>   con otro integrante, escribir, y que al otro le aparezca el no-leido; (3) `select relforcerowsecurity from pg_class where
+>   relname='canal_mensajes'` = true.
+
 > **CONTRATOS: REPARACIONES + AVISOS A LA CAMPANA + TILDES (2026-12-04): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
 > - Migracion `20261204124002_TildesListasContratos` (owner `propia`, `dotnet ef database update`): solo UPDATE de textos, sin
 >   esquema. Pone tilde en los textos de fabrica de Contratos: listas `contrato.tipocontrato/categoria/formapago/tiposervicio`
