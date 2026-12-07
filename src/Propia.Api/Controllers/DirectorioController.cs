@@ -90,8 +90,8 @@ public class DirectorioController : ControllerBase
 
     // ---------- Personas ----------
     [HttpGet("personas")]
-    public async Task<IActionResult> ListarPersonas([FromQuery] string? q, CancellationToken ct)
-        => Ok(await _svc.ListarPersonasDelTenantAsync(q, ct));
+    public async Task<IActionResult> ListarPersonas([FromQuery] string? q, CancellationToken ct, [FromQuery] bool ocultarUsuarios = false)
+        => Ok(await _svc.ListarPersonasDelTenantAsync(q, ct, ocultarUsuarios));
 
     // ---------- Selector de personas (autocompletado a nivel organizacion) ----------
     // Va ANTES de personas/{id} a proposito: si se declara despues, "candidatos" intenta

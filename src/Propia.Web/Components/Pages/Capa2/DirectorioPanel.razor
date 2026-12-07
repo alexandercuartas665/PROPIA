@@ -1925,7 +1925,8 @@
         {
             var http = Auth();
             var url = _tab == "personas"
-                ? $"/api/directorio/personas?q={Uri.EscapeDataString(_query ?? "")}"
+                // Terceros no lista a los usuarios del sistema sin unidad (siguen en los selectores de persona).
+                ? $"/api/directorio/personas?ocultarUsuarios=true&q={Uri.EscapeDataString(_query ?? "")}"
                 : $"/api/directorio/empresas?q={Uri.EscapeDataString(_query ?? "")}";
             var resp = await http.GetAsync(url);
             if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized)

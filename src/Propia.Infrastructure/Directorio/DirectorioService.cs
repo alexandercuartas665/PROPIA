@@ -188,7 +188,7 @@ public class DirectorioService : IDirectorioService
         return _blob.ResolveUrl(url);
     }
 
-    public async Task<IReadOnlyList<PersonaResumenDto>> ListarPersonasDelTenantAsync(string? query, CancellationToken ct)
+    public async Task<IReadOnlyList<PersonaResumenDto>> ListarPersonasDelTenantAsync(string? query, CancellationToken ct, bool ocultarUsuarios = false)
     {
         // Personas con al menos un vinculo en el tenant activo
         var tenantId = _tenantContext.CurrentTenantId
@@ -200,6 +200,23 @@ public class DirectorioService : IDirectorioService
             .Select(v => v.EntidadId)
             .Distinct()
             .ToListAsync(ct);
+
+        if (ocultarUsuarios && personasIds.Count > 0)
+        {
+            // Usuarios del sistema (usuario o invitacion en esta copropiedad; filtro de tenant + RLS) que no tienen
+            // unidad activa: se crean en el directorio para los selectores, pero no se listan en Terceros.
+            var usuarios = await _db.UsuariosTenant.Where(u => personasIds.Contains(u.PersonaId)).Select(u => u.PersonaId)
+                .Union(_db.UsuarioInvitaciones.Where(i => personasIds.Contains(i.PersonaId)).Select(i => i.PersonaId))
+                .ToListAsync(ct);
+            if (usuarios.Count > 0)
+            {
+                var conUnidad = await _db.UnidadPersonas
+                    .Where(up => up.Activo && up.PersonaId != null && usuarios.Contains(up.PersonaId!.Value))
+                    .Select(up => up.PersonaId!.Value).Distinct().ToListAsync(ct);
+                var ocultos = usuarios.Except(conUnidad).ToHashSet();
+                personasIds = personasIds.Where(id => !ocultos.Contains(id)).ToList();
+            }
+        }
 
         var personasQuery = _db.Personas.IgnoreQueryFilters()
             .Where(p => personasIds.Contains(p.Id));
