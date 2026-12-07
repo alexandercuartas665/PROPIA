@@ -506,7 +506,7 @@ function chat(m, msgs) {
 function formulario(modo, v, o = {}) {
   const w = E('<div></div>');
   w.append(F('ov'));
-  const key = { nuevo:'mNuevo', ficha:'mFicha', docs:'mDocs', hist:'mHist', iaLeyendo:'mIaLeyendo', iaListo:'mIaListo', iaVarios:'mIaVarios' }[modo];
+  const key = { nuevo:'mNuevo', ficha:'mFicha', docs:'mDocs', docsPlano:'mDocsPlano', hist:'mHist', iaLeyendo:'mIaLeyendo', iaListo:'mIaListo', iaVarios:'mIaVarios' }[modo];
   const m = F(key);
   w.append(m);
   if (modo === 'nuevo' || modo === 'ficha') llenar(m, v || {}, o);
@@ -517,6 +517,7 @@ function formulario(modo, v, o = {}) {
   if (tabs) { $$('button', tabs).forEach((b, i) => tag(b, ['tab-contrato','tab-docs','tab-hist'][i])); const n = $('.srv-tab-n', tabs); if (n) n.textContent = o.nDocs ?? 1; }
   if (modo === 'ficha') { chat(m, o.chat); const inp = $('.act-composer input', m); if (inp) { tag(inp.parentElement, 'chat-composer'); if (o.escribe) setVal(inp, o.escribe); } tag($('.act-send', m), 'chat-enviar'); if (o.escribe) $('.act-send', m).removeAttribute('disabled'); tag($('.act-qr-row', m), 'chat-rapidas'); tag($('.iai-drop', m), 'f-pdf'); }
   if (modo === 'docs') docsTab(m, v, o);
+  if (modo === 'docsPlano') docsTabPlano(m, v, o);
   if (modo === 'hist') histTab(m, o.hist || []);
   if (modo === 'nuevo') { tag($('.iai-drop', m), 'f-pdf'); tag($('.srv-ia-auto', m), 'f-iaauto'); }
   return w;
@@ -529,6 +530,38 @@ function docsTab(m, c, o) {
   const fn = $('.gpq-exp-foot-n', m); if (fn) fn.lastChild.textContent = ` ${tot} de ${tot} documento(s) cargado(s)`;
   $$('.gpq-exp-folder', m).forEach((b, i) => tag(b, 'carpeta-' + i));
   tag($('.gpq-exp-open', m), 'abrir-expediente');
+}
+/* Pestana Documentos en modo PLANO (A&D lo fija por copropiedad): sin carpetas; total de archivos y "Abrir expediente". */
+function docsTabPlano(m, c, o) {
+  const n = o.nArch ?? 1;
+  const tit = $('.gpq-exp-tit', m); if (tit && tit.firstChild) tit.firstChild.textContent = 'Expediente ' + c.num + ' ';
+  const bd = $('.gpq-exp-badge', m); if (bd) { bd.textContent = n === 0 ? 'Sin archivos' : n === 1 ? '1 archivo' : n + ' archivos'; tag(bd, 'exp-badge'); }
+  const fn = $('.gpq-exp-foot-n', m); if (fn) fn.lastChild.textContent = n === 1 ? ' 1 archivo en el expediente' : ` ${n} archivos en el expediente`;
+  tag($('.gpq-exp-open', m), 'abrir-expediente');
+}
+/* Expediente en modo PLANO (captura real): una lista con columna ACCESO y filtro por acceso. o.cargar = encima, el
+   modal "Cargar documento" con el acceso elegido (cada opcion es una subcarpeta; si el acceso se repite, sale su nombre). */
+function expedientePlano(c, o = {}) {
+  const x = F(o.cargar ? 'xpdPlanoCargar' : 'xpdPlano'); const w = E('<div></div>'); w.append(x);
+  const tt = $('.exp-modal-title', x); if (tt) tt.textContent = 'Expediente ' + c.num;
+  $$('*', x).forEach(n => { if (n.children.length === 0 && /·/.test(n.textContent) && /\d/.test(n.textContent) && !n.closest('.cd-modal')) n.textContent = (/^\s*·/.test(n.textContent) ? '· ' : '') + `${c.num} · ${c.terc}`; });
+  const row = $$('tr', x).find(r => /PDF/.test(r.textContent));
+  if (row) {
+    const nom = $$('*', row).filter(n => n.children.length === 0 && /CONTRATO/i.test(n.textContent));
+    nom.forEach((n, i) => { n.textContent = i === 0 ? 'Contrato firmado ' + c.num : 'contrato-firmado-' + c.num.toLowerCase() + '.pdf'; });
+    $$('*', row).forEach(n => { if (n.children.length === 0 && /Nombre de ejemplo|Admin Delegado/i.test(n.textContent)) n.textContent = ADMIN; if (n.children.length === 0 && /^AD$|^NE$/.test(n.textContent.trim())) n.textContent = 'LM'; if (n.children.length === 0 && /nov 2026/.test(n.textContent)) n.textContent = '15 ene 2026'; if (n.children.length === 0 && /^por /.test(n.textContent.trim())) n.textContent = 'por ' + ADMIN; });
+    tag(row, 'exp-doc');
+  }
+  tag($('.exp-accbar', x), 'exp-accbar'); tag($('th.xft-c-acc', x), 'exp-col-acc');
+  tag(btnTexto(x, 'Cargar documento'), 'exp-cargar');
+  tag($('.doc-x', x), 'exp-cerrar');
+  if (o.cargar) {
+    const sub = $('.cd-modal .doc-sub', x); if (sub) sub.textContent = `El documento queda en “${c.num} · ${c.terc}”.`;
+    $$('.cd-acc', x).forEach(b => { const on = /Actas/.test(b.textContent); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); if (on) tag(b, 'acc-actas'); });
+    const ay = $('.cd-accsel', x); if (ay && ay.nextElementSibling) { ay.nextElementSibling.textContent = 'El solicitante lo ve pero no lo puede cambiar.'; tag(ay.nextElementSibling, 'acc-ayuda'); }
+    tag(ay, 'cd-accsel');
+  }
+  return w;
 }
 function histTab(m, lineas) {
   const l = $('.srv-hist-list', m); if (!l) return;
@@ -1043,6 +1076,16 @@ const SC = [
     { t:'El expediente', d:'<p>Se abre el <b>expediente</b> con la estructura de carpetas a la izquierda y los documentos a la derecha.</p>', s:() => { vista({}); ov(expediente(C6)); }, hl:'[data-id="exp-cargar"]', tip:'Clic en <b>Cargar documento</b>.' },
     { t:'Descargar', d:'<p>En la carpeta <b>Contrato firmado</b>, clic derecho sobre el documento y <b>Descargar</b>.</p>', s:() => { vista({}); ov(expediente(C6, { ctx:true })); posCtxExp(); }, hl:'[data-id="xctx-descargar"]', tip:'Clic en <b>Descargar</b>.' },
     { t:'Más acciones', d:'<p>El mismo menú permite <b>Abrir documento</b>, <b>Reemplazar archivo</b>, <b>Duplicar</b>, <b>Ver versiones</b> y <b>Archivar</b> (no se elimina).</p>', s:() => { vista({}); ov(expediente(C6, { ctx:true })); posCtxExp(); }, hl:'[data-id="xctx-ver"]', tip:'Versiones del documento.' }
+  ] },
+{ id:'documentos-plano', g:'Ficha a fondo', t:'Documentos del contrato en modo Plano', roles:['Equipo de la administración'],
+  obj:'Encontrar y cargar los documentos del contrato cuando la copropiedad maneja sus documentos en una sola lista.',
+  learn:['El modo (Carpetas o Plano) lo fija A&D por copropiedad en Super Admin; es solo una forma de ver.','En Plano, la pestaña Documentos muestra cuántos archivos hay, sin carpetas.','El expediente es una lista con la columna Acceso y un filtro por acceso.','Al cargar se elige dónde va el archivo: como en Contratos el acceso se repite, cada opción lleva el nombre de su subcarpeta.'],
+  steps:[
+    { t:'Pestaña Documentos en Plano', d:'<p>Si la copropiedad está en modo <b>Plano</b>, la pestaña <b>Documentos</b> del contrato no muestra las cuatro carpetas: dice cuántos archivos tiene el expediente, aquí <b>1 archivo</b> (el contrato firmado).</p><div class="step-note">El modo lo fija A&amp;D por copropiedad (Super Admin › Copropiedades, columna «Documentos»). Ver el manual de Expedientes, escenario 11.</div>', s:() => { vista({}); ov(formulario('docsPlano', C6, { nDocs:1, nArch:1 })); }, hl:'[data-id="exp-badge"]', tip:'1 archivo, sin carpetas.' },
+    { t:'Abre el expediente', d:'<p>Clic en <b>Abrir expediente</b>.</p>', s:() => { vista({}); ov(formulario('docsPlano', C6, { nDocs:1, nArch:1 })); }, hl:'[data-id="abrir-expediente"]', tip:'Clic en <b>Abrir expediente</b>.' },
+    { t:'Una lista con su acceso', d:'<p>Sin árbol de carpetas: todos los archivos del contrato en una lista. La columna <b>Acceso</b> dice el de cada uno; el contrato firmado es <b>Solo lee</b>. La barra de arriba filtra por acceso.</p><p><b>Creado por</b> es quien subió la primera versión. El clic derecho sobre un documento tiene las mismas acciones que en el modo Carpetas.</p>', s:() => { vista({}); ov(expedientePlano(C6)); }, hl:'[data-id="exp-col-acc"]', tip:'Acceso de cada archivo.' },
+    { t:'Cargar documento', d:'<p>Para guardar el acta de inicio, clic en <b>Cargar documento</b>.</p>', s:() => { vista({}); ov(expedientePlano(C6)); }, hl:'[data-id="exp-cargar"]', tip:'Clic en <b>Cargar documento</b>.' },
+    { t:'Elige dónde va', d:'<p>En vez de abrir una carpeta, se elige el <b>acceso del archivo</b>. En Contratos dos subcarpetas comparten acceso, por eso cada opción lleva su nombre: elige <b>Actas de inicio, entrega y liquidación · Solo lee</b>.</p><p>La línea de abajo explica quién lo verá. Luego se selecciona el archivo y <b>Cargar documento</b>.</p>', s:() => { vista({}); ov(expedientePlano(C6, { cargar:true })); }, hl:'[data-id="acc-actas"]', tip:'Actas · Solo lee.' }
   ] },
 { id:'enlace', g:'Ficha a fondo', t:'Compartir el enlace de un contrato', roles:['Equipo de la administración'],
   obj:'Enviar a un compañero el enlace que abre directamente la ficha del contrato.',

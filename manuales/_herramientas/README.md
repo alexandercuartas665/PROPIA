@@ -117,3 +117,21 @@ python manuales/_herramientas/build_manual_siniestros.py
 - Las fechas de las filas de alta usan `value` + `@oninput`: escribirlas con teclas reales, no con un `change`.
 - Cambios de la app hechos DESPUÉS de capturar: textos en `TEXTOS` de `build_fr_siniestros.py` y CSS en el parche de
   `build_manual_siniestros.py` (las reglas viejas siguen en `rules-*.json`; se corrigen al armar).
+
+## Modo Plano de Documentos en los manuales (2026-12-07)
+
+Cada copropiedad ve Documentos en modo **Carpetas** o **Plano** (lo fija A&D en Super Admin › Copropiedades,
+columna «Documentos»). Los manuales conservan lo de Carpetas y suman lo de Plano:
+
+- Expedientes (dibujado a mano): escenarios 11 a 15 (cambio de modo en la consola A&D, /documentos plano, expediente
+  plano del PQR, cargar eligiendo el acceso, Tareas/Contratos/Pólizas). PQRSD: escenario 13.
+- Tareas (copia fiel): 3 pasos en el escenario de la ficha. Capturas `capt/t-documentos-plano.html`,
+  `t-expediente-plano.html`, `t-cargar-plano.html` y `capt/rules-plano-tareas.json` (build_manual.py suma de ese
+  JSON solo las reglas de Documentos que rules.css no tiene).
+- Contratos (copia fiel): escenario «Documentos del contrato en modo Plano». Capturas
+  `capt-contratos/m-ficha-documentos-plano.html`, `m-expediente-plano.html`, `m-cargar-plano.html` y
+  `rules-plano-contratos.json`.
+
+Para recapturar: poner la demo en Plano en la base LOCAL
+(`update tenants set modelo_expediente=1 where id='<tenant demo>'`), capturar con `captura.js` y devolverla a
+Carpetas (`modelo_expediente=0`). La vista se cachea un minuto por circuito: recargar la página tras el cambio.
