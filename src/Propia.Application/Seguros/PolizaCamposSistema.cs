@@ -41,11 +41,11 @@ public static class PolizaCamposSistema
     // la config (orden/visibilidad/alias) no se encontraria. Misma convencion que unidad/vehiculos.
     public static readonly IReadOnlyList<PolizaCampoSistema> Todos = new[]
     {
-        new PolizaCampoSistema("numeropoliza", "N poliza", TipoCampoTablero.Texto, VisiblePorDefecto: true, Fija: true),
+        new PolizaCampoSistema("numeropoliza", "N\u00b0 p\u00f3liza", TipoCampoTablero.Texto, VisiblePorDefecto: true, Fija: true),
         new PolizaCampoSistema("aseguradora", "Aseguradora", TipoCampoTablero.Texto, VisiblePorDefecto: true),
         new PolizaCampoSistema("corredor", "Corredor", TipoCampoTablero.Texto, VisiblePorDefecto: true),
         new PolizaCampoSistema("fechainicio", "Inicio", TipoCampoTablero.Fecha, VisiblePorDefecto: true),
-        new PolizaCampoSistema("fechafin", "Finalizacion", TipoCampoTablero.Fecha, VisiblePorDefecto: true),
+        new PolizaCampoSistema("fechafin", "Finalizaci\u00f3n", TipoCampoTablero.Fecha, VisiblePorDefecto: true),
         // Semaforo de vencimiento: derivado por fecha, solo lectura.
         new PolizaCampoSistema("vencimiento", "Vencimiento", TipoCampoTablero.Texto, VisiblePorDefecto: true),
         new PolizaCampoSistema("valorpoliza", "Valor", TipoCampoTablero.Moneda, VisiblePorDefecto: true),

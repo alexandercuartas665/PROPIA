@@ -1,5 +1,17 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **SEGUROS OLA A: ENLACES A LA POLIZA, SEMAFORO UNICO, AVISO "POLIZA VENCIDA" + CAMPANA (2026-12-08): SIN MIGRACION. API y Web.**
+> - Job `ContratosVencimiento`: las polizas suman el nivel "vencida" (alerta "Poliza vencida" + campana) y avisan en la campana a
+>   los administradores (InApp, modulo `2.3.SEG`) al pasar a por vencer, critico y vencida. Las alertas llevan
+>   `/seguros#poliza-{id}`. **Primera corrida tras el deploy:** las polizas vencidas hace mas de un dia que ya tenian aviso
+>   (marca 10/20) se marcan como vencidas SIN alerta ni campana (no inunda el panel).
+> - /seguros abre la ficha con `#poliza-{id}` o `?abrir={id}`. Dashboard: tarjeta "Contratos y polizas por vencer" con enlaces
+>   "Contratos" y "Polizas"; cada poliza abre su ficha. Dashboard e indicadores usan el mismo semaforo que /seguros.
+> - Sin config nueva.
+> - Verificar en prod: (1) abrir /seguros, clic derecho en una poliza > "Copiar enlace del registro" y pegarlo en otra pestana:
+>   abre la ficha; (2) tras la primera corrida del job, `select count(*) from alertas_copropiedad where titulo like 'P%liza vencida'
+>   and created_at > <hora del deploy>` debe ser bajo (solo polizas que vencieron ese dia).
+
 > **TAREAS: SEGURIDAD DE TABLEROS + CAMPO "CONTRATISTA" (2026-12-07): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
 > - Migracion `20261207214948_AddCampoContratistaTableros` (owner `propia`, `dotnet ef database update`): inserta en
 >   `tablero_campos` un campo "Contratista" (tipo Directorio = 17) al final de cada tablero que no tenga uno con esa etiqueta.

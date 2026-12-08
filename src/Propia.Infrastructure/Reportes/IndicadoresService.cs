@@ -336,8 +336,8 @@ public class IndicadoresService : IIndicadoresService
 
         var polizasCalc = polizas.Select(p =>
         {
-            var ini = p.FechaInicio ?? p.FechaFin ?? hoy;
-            var sem = MiCopropiedad.MiCopropiedadService.CalcularSemaforoContrato(ini, p.FechaFin, hoy);
+            // Mismo semaforo que /seguros (SegurosService.SemaforoPoliza).
+            var sem = Seguros.SegurosService.SemaforoPoliza(p.FechaInicio, p.FechaFin, hoy);
             var vencido = p.FechaFin is { } f && f < hoy;
             return new
             {

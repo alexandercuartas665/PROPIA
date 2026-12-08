@@ -301,7 +301,8 @@
         <div class="dsh-card">
             <div class="dsh-card-head">
                 <div class="dsh-card-t">Contratos y pólizas por vencer</div>
-                <a class="dsh-link" href="/contratos">Ver todos</a>
+                @* Cada tipo a su modulo (antes "Ver todos" llevaba a /contratos tambien para las polizas). *@
+                <span class="dsh-links"><a class="dsh-link" href="/contratos">Contratos</a><span class="dsh-links-sep">·</span><a class="dsh-link" href="/seguros">Pólizas</a></span>
             </div>
             @* D-03: vencidos y por vencer separados (antes 11 vencidos primero y el unico por vencer al final). Contratos y
                polizas juntos por fecha ascendente; ventana de 60 dias (decision de Alex), max 5 por bloque. *@
@@ -464,7 +465,10 @@
                     <span class="dsh-due @(v.Dias < 0 ? "dsh-due--r" : "dsh-due--a")">@(v.Dias < 0 ? v.FechaFin.ToString("dd MMM yyyy") : $"{v.Dias} d")</span>
                 </a>
             }
-            @if (b.Total > b.Items.Count) { <a class="dsh-link dsh-vertodas" href="/contratos">Ver todas (@b.Total)</a> }
+            @if (b.Total > b.Items.Count)
+            {
+                <div class="dsh-vertodas">@(b.Total - b.Items.Count) más · <a class="dsh-link" href="/contratos">Ver contratos</a> · <a class="dsh-link" href="/seguros">Ver pólizas</a></div>
+            }
         </div>
     };
 
@@ -652,7 +656,9 @@
     .dsh-card-t { font-size: .95rem; font-weight: 800; color: var(--propia-text-h1); }
     .dsh-link { font-size: .78rem; font-weight: 700; color: var(--propia-brand); text-decoration: none; }
     .dsh-link:hover { text-decoration: underline; }
-    .dsh-vertodas { display: inline-block; margin: 6px 0 0 2px; }
+    .dsh-vertodas { margin: 6px 0 0 2px; font-size: .78rem; color: var(--propia-text-muted); }
+    .dsh-links { display: inline-flex; align-items: center; gap: 6px; }
+    .dsh-links-sep { color: var(--propia-text-muted); font-size: .78rem; }
     .dsh-empty { color: var(--propia-text-muted); font-size: .84rem; padding: 14px 0; }
     .dsh-empty a { color: var(--propia-brand); }
     .dsh-sec-t { font-size: .7rem; font-weight: 800; letter-spacing: .05em; color: var(--propia-text-muted); text-transform: uppercase; margin: 14px 0 6px; }

@@ -128,7 +128,8 @@ public class DashboardCopropiedadService : IDashboardCopropiedadService
                 p.Id,
                 p.Aseguradora,
                 p.FechaFin,
-                Sem = MiCopropiedad.MiCopropiedadService.CalcularSemaforoContrato(p.FechaInicio ?? p.FechaFin!.Value, p.FechaFin, hoyC),
+                // Mismo semaforo que /seguros (SegurosService.SemaforoPoliza); antes sin inicio la tomaba vencida.
+                Sem = Seguros.SegurosService.SemaforoPoliza(p.FechaInicio, p.FechaFin, hoyC),
                 Dias = p.FechaFin!.Value.DayNumber - hoyC.DayNumber
             })
             .Where(x => x.Sem is SemaforoContrato.Amarillo or SemaforoContrato.Rojo)
@@ -144,7 +145,7 @@ public class DashboardCopropiedadService : IDashboardCopropiedadService
             .Select(c => new VencimientoDto(c.Id, "Contrato", c.Nombre, c.FechaFin, c.FechaFin.DayNumber - hoyCo.DayNumber, $"/contratos#contrato-{c.Id}"))   // abre la ficha
             .Concat((await _db.Polizas.AsNoTracking().Where(p => p.FechaFin != null)
                 .Select(p => new { p.Id, Nombre = p.Aseguradora, FechaFin = p.FechaFin!.Value }).ToListAsync(ct))
-            .Select(p => new VencimientoDto(p.Id, "Poliza", p.Nombre, p.FechaFin, p.FechaFin.DayNumber - hoyCo.DayNumber, "/seguros")))
+            .Select(p => new VencimientoDto(p.Id, "Poliza", p.Nombre, p.FechaFin, p.FechaFin.DayNumber - hoyCo.DayNumber, $"/seguros#poliza-{p.Id}")))   // abre la ficha
             .OrderBy(v => v.FechaFin).ToList();
         var vencidosL = venc.Where(v => v.Dias < 0).ToList();
         var proximosL = venc.Where(v => v.Dias >= 0 && v.Dias <= DiasVentanaContratos).ToList();
