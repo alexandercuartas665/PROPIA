@@ -734,7 +734,9 @@ public class TareasFlowTests : IAsyncLifetime
         var c2 = await svcA.AgregarCampoAsync(tab.Id, new GuardarCampoRequest("Zona"), CancellationToken.None);
         await svcA.SetCampoActivoAsync(tab.Id, c1.Id, false, CancellationToken.None);   // archiva c1
 
-        var activos = await svcA.ListarCamposActivosAsync(tab.Id, CancellationToken.None);
+        // El tablero nace con el campo "Contratista" (2a); se excluye para mirar solo los creados aqui.
+        var activos = (await svcA.ListarCamposActivosAsync(tab.Id, CancellationToken.None))
+            .Where(c => c.Label != Propia.Application.Tareas.CampoContratista.Label).ToList();
         Assert.Single(activos);                       // solo el activo
         Assert.Equal(c2.Id, activos[0].Id);
         Assert.Equal("Zona", activos[0].Label);
@@ -893,7 +895,9 @@ public class TareasFlowTests : IAsyncLifetime
         {
             var tab = await svc.CrearTableroAsync(
                 new GuardarTableroRequest("Tab dir", null, "#6D4FE3", Array.Empty<Guid>()), CancellationToken.None);
-            var campo = await svc.AgregarCampoAsync(tab.Id, new GuardarCampoRequest("Contratista", TipoCampoTablero.Directorio), CancellationToken.None);
+            // 2a: el tablero ya trae el campo "Contratista" tipo Directorio (no se crea a mano).
+            var campo = tab.Campos!.Single(c => c.Label == Propia.Application.Tareas.CampoContratista.Label);
+            Assert.Equal(TipoCampoTablero.Directorio, campo.Tipo);
             var t = await svc.CrearTareaAsync(new CrearTareaRequest("Con tercero", null, PrioridadTarea.Normal, null, null, null, null, null, null,
                 TableroId: tab.Id, CamposValores: new[] { new TareaCampoValorDto(campo.Id, persona.ToString()) }), CancellationToken.None);
             Assert.Equal(persona.ToString(), await ValorCampoAsync(db, t.Id, campo.Id));

@@ -172,6 +172,34 @@ public class MantenimientoFlowTests : IAsyncLifetime
         await CleanTenant(tenantId);
     }
 
+    /// <summary>
+    /// Plan del cliente 2a (Alex 2026-12-07): el tablero General nace con el campo "Contratista" (Directorio) y la tarea
+    /// que genera el mantenimiento lo llena con el proveedor; sin responsable interno, el proveedor queda de responsable.
+    /// </summary>
+    [Fact]
+    public async Task Intervencion_con_proveedor_llena_el_campo_Contratista_de_la_tarea()
+    {
+        var tenantId = await SeedTenantAsync("Mant Contratista");
+        await SeedPersonaConApplicationUser(tenantId);
+        var equipoId = await SeedEquipoAsync(tenantId, "Planta electrica");
+        var (svc, db, _) = Build(tenantId);
+
+        var det = await svc.CrearIntervencionAsync(new CrearIntervencionRequest(
+            TipoIntervencionMantenimiento.Correctivo, TipoActivoMantenimiento.Equipo, equipoId, null,
+            OrigenIntervencion.Manual, null, "Cambio de bateria", null,
+            PrioridadIntervencion.Normal, _personaId, null, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1), false), CancellationToken.None);
+
+        var tarea = await db.Tareas.AsNoTracking().FirstAsync(t => t.Id == det.TareaId);
+        var campo = await db.TableroCampos.AsNoTracking()
+            .SingleAsync(c => c.TableroId == tarea.TableroId && c.Label == Propia.Application.Tareas.CampoContratista.Label);
+        Assert.Equal(TipoCampoTablero.Directorio, campo.Tipo);
+        var valor = await db.TareaCampoValores.AsNoTracking().SingleAsync(v => v.TareaId == tarea.Id && v.TableroCampoId == campo.Id);
+        Assert.Equal(_personaId.ToString(), valor.Valor);
+        Assert.Equal(_personaId, tarea.AsignadoPersonaId); // sin responsable interno: el proveedor queda de responsable
+
+        await CleanTenant(tenantId);
+    }
+
     [Fact]
     public async Task Codigo_intervencion_es_secuencial_dentro_del_tenant_RN15()
     {
@@ -613,6 +641,7 @@ public class MantenimientoFlowTests : IAsyncLifetime
         await ctx.Database.ExecuteSqlAsync($"ALTER TABLE tarea_historial DISABLE TRIGGER ALL");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM tarea_historial WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"ALTER TABLE tarea_historial ENABLE TRIGGER ALL");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM tarea_campo_valores WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM tareas WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM tarea_estados WHERE tenant_id = {tenantId}");
 

@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.356 (2026-12-08): Tareas 2a+2b - tableros solo para sus miembros + campo "Contratista" (commit 5339da68). 1 MIGRACION nueva, solo datos (`20261207214948_AddCampoContratistaTableros`, inserta campo Contratista tipo Directorio en todos los tableros sin FORCE RLS temporal). CAMBIO DE COMPORTAMIENTO: no-admin solo ve tablero General + tableros donde es miembro + tareas donde es responsable/colaborador. Mantenimiento: proveedor/tercero van a "Contratista", responsable pasa a interno. Sin config. API y Web.**
+
 > **v0.0.355 (2026-12-07): Canales - columna "Agentes PROPIA / IA trabajando" con actividad real (commit 18c1b3e5). Sin migracion ni config: usa `ai_usage_logs.source` (filas viejas quedan "test") como etiqueta de en-que-trabajaba (correo-entrante, ocr-poliza, canal-resumen, etc). CSS: `propia-tokens.css?v=16` + `canales.css?v=14`. API y Web.**
 
 > **v0.0.354 (2026-12-07): modulo Canales F1-F4 (merge 639171c7). 4 MIGRACIONES nuevas aditivas con RLS (`AddCanales`, `AddCanalAncla`, `AddCanalHilos`, `AddCanalPuente`). Jobs nuevos: CanalesResumenDiario (60min) + CanalesPuenteSalida (2min). Semilla: plantilla IA "Resumen de canal" (resumen-canal). PENDIENTE META: plantilla WhatsApp `propia_canal_mensaje` (3 vars: canal/autor/texto) por linea Cloud/YCloud. Sin config nueva. API y Web.**
@@ -54,6 +56,21 @@
 >   chips pastel, fila recien creada violeta fuerte. Ficha de unidad muestra nombre en Directorio y Usuario (Formula
 >   es solo lectura). (3) Usuario no admin: sin Crear => sin fila de alta ni "Cargar plantilla" ni boton flotante;
 >   sin Editar => celdas y ficha solo lectura; menu oculta modulos sin permiso Ver.
+> **TAREAS: SEGURIDAD DE TABLEROS + CAMPO "CONTRATISTA" (2026-12-07): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
+> - Migracion `20261207214948_AddCampoContratistaTableros` (owner `propia`, `dotnet ef database update`): inserta en
+>   `tablero_campos` un campo "Contratista" (tipo Directorio = 17) al final de cada tablero que no tenga uno con esa etiqueta.
+>   Suspende FORCE RLS solo durante el INSERT y lo restaura. Sin cambio de modelo. Down borra esos campos y sus valores.
+> - **CAMBIO DE COMPORTAMIENTO (avisar al cliente):** un usuario que NO es Administrador ahora solo ve el tablero General, los
+>   tableros donde es MIEMBRO y las tareas donde es responsable o colaborador. Un tablero de proyecto SIN miembros solo lo ve el
+>   Administrador (en dev 13 de 14 tableros de proyecto no tenian miembros): el Administrador debe agregar a la gente en cada
+>   tablero. Lo no visible responde 404. Quien crea un tablero queda como miembro.
+> - Mantenimiento: el proveedor de la intervencion y el tercero de la programacion van al campo "Contratista" de la tarea; el
+>   responsable de la tarea de una intervencion pasa a ser el responsable interno (si no hay, el proveedor, como antes).
+> - Sin config nueva.
+> - Verificar en prod: (1) `select count(*) from tableros t where not exists (select 1 from tablero_campos c where
+>   c.tablero_id = t.id and c.label = 'Contratista')` = 0 tras migrar; (2) con un usuario no Administrador, /tableros muestra
+>   solo sus tableros; (3) una programacion de Mantenimiento con tercero genera la tarea con "Contratista" lleno.
+
 > **DOCUMENTOS: MODELO PLANO POR COPROPIEDAD (SWITCH EN SUPER ADMIN) (2026-12-07): 1 MIGRACION NUEVA, ADITIVA. API y Web.**
 > - Migracion `20261207104308_AddTenantModeloExpediente` (owner `propia`, `dotnet ef database update`): columna
 >   `tenants.modelo_expediente int NOT NULL DEFAULT 0` (0 = Carpetas, 1 = Plano). Las copropiedades existentes quedan en
