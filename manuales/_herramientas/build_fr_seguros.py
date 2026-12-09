@@ -26,7 +26,7 @@ REEMPLAZOS = [
     ('Conjunto Altos del Bosque', 'Conjunto Residencial Los Almendros'),
     ('admin@demo.propia', 'Administración'), ('Admin Delegado Demo', 'Administración'),
     # polizas de prueba: sin el "de Prueba" de los PDF ficticios
-    ('SEGUROS DEL VALLE DE PRUEBA S.A.', 'Seguros del Valle S.A.'), (' de Prueba S.A.', ' S.A.'), (' de Prueba S.', ' S.'),
+    ('SEGUROS DEL VALLE DE PRUEBA S.A.', 'Seguros del Valle S.A.'), (' DE PRUEBA S.A.', ' S.A.'), (' de Prueba S.A.', ' S.A.'), (' de Prueba S.', ' S.'),
     # polizas de la demo (aseguradoras y numeros reales) -> ficticias
     ('AR-2025-4471', 'TR-2026-1001'), ('Seguros Bolivar', 'Aseguradora Andina'),
     ('RCE-88123', 'RC-2026-2002'), ('SURA', 'Seguros del Valle'),
@@ -112,11 +112,8 @@ def solo_tarjeta_dashboard(h):
     return h.replace(d, nuevo, 1)
 
 
-JSON_REPORTE = ('{"polizasActivas":6,"polizasPorVencer":2,"polizasVencidas":3,"valorAsegurado":420000000,"polizasProximas":['
-                '{"nombre":"Seguros del Valle","tipo":"RC-2026-2002","fechaFin":"2026-09-20","diasParaVencer":-79,"semaforo":"rojo"},'
-                '{"nombre":"Aseguradora Andina","tipo":"TR-2026-1001","fechaFin":"2027-01-14","diasParaVencer":37,"semaforo":"amarillo"},'
-                '{"nombre":"Seguros Central","tipo":"MG-2026-4004","fechaFin":"2027-02-09","diasParaVencer":63,"semaforo":"amarillo"}],'
-                '"contratosActivos":11,"contratosPorVencer":2,"contratosVencidos":10}')
+# El reporte trae los ids internos de las polizas: se quitan (el resto ya es de ejemplo tras REEMPLAZOS).
+UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 
 # ---------------- campana abierta (vive en el encabezado, fuera del area de trabajo) ----------------
 C = load('page-campana.html')
@@ -141,8 +138,9 @@ for fn in sorted(os.listdir(CAP)):
     if fn == 'page-dashboard.html':
         h = solo_tarjeta_dashboard(h)
     if fn == 'm-reporte-resultado.html':
-        h = re.sub(r'\{&quot;contratosActivos&quot;.*?\}\]\}', JSON_REPORTE.replace('"', '&quot;'), h, flags=re.S)
-        h = re.sub(r'\{"contratosActivos".*?\}\]\}', JSON_REPORTE, h, flags=re.S)
+        h = re.sub(r'&quot;id&quot;:&quot;' + UUID + '&quot;,', '', h)
+        h = re.sub(r'"id":"' + UUID + '",', '', h)
+        h = h.replace('\\u00F3', 'ó')
     h = re.sub(r'<style.*?</style>', '', h, flags=re.S)
     FR['P'][fn[:-5]] = limpiar(h)
 

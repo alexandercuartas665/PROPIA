@@ -130,17 +130,17 @@ function filaCampo(v) { const i = campoNombre(v); return i ? (i.closest('.cga-ro
 function alFinalCampos() { const p = $('.seg-campospop'); if (p) p.scrollTop = p.scrollHeight; }
 function tablaDerecha() { const s = $$('.seg-table, .seg-scroll, .seg-tablewrap').find(x => x.scrollWidth > x.clientWidth + 2); if (s) s.scrollLeft = s.scrollWidth; }
 
-/* Excel descargado (vista previa con los datos del archivo real; 11 de sus 16 columnas) */
+/* Excel descargado (vista previa con los datos del archivo real; 11 de sus 18 columnas) */
 const XL_COLS = ['Aseguradora','N° póliza','Inicio','Intermediario','Finalización','Vencimiento','Valor','Reclamaciones','Cobertura','Días de vigencia','Prima mensual'];
 const XL_FILAS = [
-  ['Aseguradora Andina S.A.','TR-2027-1001','15 dic 2027','Corredores Ejemplo Ltda.','15 dic 2028','738 días','18600000','','Todo riesgo daño material','365','1550000'],
-  ['Protección Total S.A.','MG-2027-3003','01 feb 2027','Asesores de Seguros Ejemplo S.A.S.','31 ene 2028','419 días','1250000','','Manejo','364','104166.6667'],
-  ['Seguros del Valle S.A.','RC-2027-2002','01 ene 2027','Corredores Ejemplo Ltda.','31 dic 2027','388 días','3900000','','Responsabilidad civil','364','325000'],
-  ['Aseguradora Nacional S.A.','AC-2027-7007','10 dic 2026','Corredores Ejemplo Ltda.','10 dic 2027','367 días','120000000','','Accidentes personales','365','10000000'],
-  ['Seguros Unión S.A.','VD-2027-8008','08 dic 2026','Corredores Ejemplo Ltda.','08 dic 2027','365 días','2100000','','','365','175000'],
-  ['Seguros Horizonte','AU-2026-6006','20 abr 2026','','19 abr 2027','132 días','58000000','','Vehículo de la copropiedad (camioneta)','364','4833333.3333'],
-  ['Seguros Central','MG-2026-4004','10 feb 2026','','09 feb 2027','63 días','30000000','','Manejo global','364','2500000'],
-  ['Aseguradora Andina','TR-2026-1001','15 ene 2026','Intermediarios Andes Ltda.','14 ene 2027','37 días','185000000','1','Todo riesgo daños materiales zonas comunes','364','15416666.6667'],
+  ['Aseguradora Andina S.A.','TR-2027-1001','15 dic 2027','Corredores Ejemplo Ltda.','15 dic 2028','737 días','20100000','','Todo riesgo daño material','366','1675000'],
+  ['Protección Total S.A.','MG-2027-3003','01 feb 2027','Asesores de Seguros Ejemplo S.A.S.','31 ene 2028','418 días','1250000','','Manejo','364','104166.6667'],
+  ['Seguros del Valle S.A.','RC-2027-2002','01 ene 2027','Corredores Ejemplo Ltda.','31 dic 2027','387 días','3900000','','Responsabilidad civil extracontractual','364','325000'],
+  ['Aseguradora Nacional S.A.','AC-2027-7007','10 dic 2026','Corredores Ejemplo Ltda.','10 dic 2027','366 días','120000000','','Accidentes personales','365','10000000'],
+  ['Seguros Unión S.A.','VD-2027-8008','09 dic 2026','Corredores Ejemplo Ltda.','08 dic 2027','364 días','2100000','','','364','175000'],
+  ['Seguros Horizonte','AU-2026-6006','20 abr 2026','','19 abr 2027','131 días','58000000','','Vehículo de la copropiedad (camioneta)','364','4833333.3333'],
+  ['Seguros Central','MG-2026-4004','10 feb 2026','','09 feb 2027','62 días','30000000','','Manejo global','364','2500000'],
+  ['Aseguradora Andina','TR-2026-1001','15 ene 2026','Intermediarios Andes Ltda.','14 ene 2027','Crítico','185000000','1','Todo riesgo daños materiales zonas comunes','364','15416666.6667'],
   ['Seguros del Valle','RC-2026-2002','01 mar 2026','Corredores del Centro S.A.S.','20 sept 2026','Vencida','90000000','','Responsabilidad civil extracontractual','203','7500000'],
   ['Seguros del Llano','RM-2025-3003','05 sept 2025','Asesores Integrales de Seguros','04 sept 2026','Vencida','42000000','','Rotura de maquinaria','364','3500000'],
   ['Aseguradora del Pacífico','VG-2025-5005','01 jul 2025','','30 ago 2026','Vencida','15000000','','Vida grupo empleados','425','1250000']
@@ -148,11 +148,11 @@ const XL_FILAS = [
 function excelPrevio() {
   const fila = (n, cells, cls = '') => `<tr><td class="xlp-n">${n}</td>${cells.map(c => `<td class="${cls} ${/^[\d.]+$/.test(c) ? 'xlp-r' : ''}">${c}</td>`).join('')}</tr>`;
   const vac = n => `<tr><td class="xlp-n">${n}</td>${XL_COLS.map(() => '<td></td>').join('')}</tr>`;
-  const x = E(`<div class="xlp"><div class="xlp-bar"><span class="xlp-ico">X</span>Seguros - Conjunto Residencial Los Almendros - 2026-12-08.xlsx</div>
+  const x = E(`<div class="xlp"><div class="xlp-bar"><span class="xlp-ico">X</span>Seguros - Conjunto Residencial Los Almendros - 2026-12-09.xlsx</div>
     <table class="xlp-t"><colgroup><col style="width:34px"><col style="width:160px"><col style="width:100px"><col style="width:86px"><col style="width:170px"><col style="width:90px"><col style="width:76px"><col style="width:86px"><col style="width:90px"><col><col style="width:110px"><col style="width:100px"></colgroup>
     <tr><td class="xlp-n">1</td><td class="xlp-tit" colspan="11">Seguros</td></tr>
-    <tr><td class="xlp-n">2</td><td class="xlp-sub" colspan="11">Conjunto Residencial Los Almendros · Generado el 8 de diciembre de 2026, 12:04 p. m.</td></tr>
-    <tr><td class="xlp-n">3</td><td class="xlp-sub" colspan="11">11 pólizas · vista previa con 11 de las 16 columnas del archivo</td></tr>${vac(4)}
+    <tr><td class="xlp-n">2</td><td class="xlp-sub" colspan="11">Conjunto Residencial Los Almendros · Generado el 9 de diciembre de 2026, 9:55 a. m.</td></tr>
+    <tr><td class="xlp-n">3</td><td class="xlp-sub" colspan="11">11 pólizas · vista previa con 11 de las 18 columnas del archivo</td></tr>${vac(4)}
     ${fila(5, XL_COLS, 'xlp-h')}${XL_FILAS.map((f, i) => fila(6 + i, f)).join('')}</table></div>`);
   x.setAttribute('data-id', 'excel');
   $('#__ov').append(x);
@@ -172,8 +172,9 @@ const SC = [
     { t:'Nueva póliza', d:'<p>Arriba a la derecha, <b>Nueva póliza</b> abre el formulario completo, donde también se puede subir el PDF para que la IA la llene.</p>', s:P('page-inicio'), hl:'button|Nueva póliza', tip:'Registra una póliza.' },
     { t:'La barra de herramientas', d:'<p><b>Filtros</b>, el buscador, <b>Ordenar</b>, <b>Agrupar</b>, <b>Columnas</b>, <b>Campos</b>, la descarga y el selector <b>Tarjetas / Tabla</b>.</p>', s:P('page-inicio'), hl:'.seg-search-inp', tip:'Busca por número, aseguradora o corredor.' },
     { t:'Una póliza por fila', d:'<p>La <b>aseguradora</b>, el <b>número de póliza</b>, el <b>inicio</b>, el <b>corredor</b> y la <b>finalización</b>. Aquí, la póliza todo riesgo de las zonas comunes con Aseguradora Andina.</p>', s:P('page-inicio'), hl:() => celda('TR-2026-1001', 'numeropoliza'), tip:'TR-2026-1001.' },
-    { t:'El semáforo de vencimiento', d:'<p>La columna <b>Vencimiento</b> dice cuántos días faltan. En amarillo, <b>Por vencer</b>: quedan 37 días. Cuando falta el 10 % o menos de la vigencia sale <b>Crítico</b>, en rojo.</p>', s:P('page-inicio'), hl:() => celda('TR-2026-1001', 'vencimiento'), tip:'37 días: por vencer.' },
+    { t:'El semáforo de vencimiento', d:'<p>La columna <b>Vencimiento</b> dice cuántos días faltan. En amarillo, <b>Por vencer</b>: a la póliza de manejo le quedan 62 días. Cuando falta el 10 % o menos de la vigencia sale <b>Crítico</b>, en rojo: la póliza todo riesgo, a 36 días.</p>', s:P('page-inicio'), hl:() => celda('MG-2026-4004', 'vencimiento'), tip:'62 días: por vencer.' },
     { t:'Vencidas', d:'<p>Las que ya pasaron su fecha de finalización salen <b>Vencida</b>. Hay que renovarlas o registrar la nueva póliza.</p>', s:P('page-inicio'), hl:() => celda('RC-2026-2002', 'vencimiento'), tip:'Venció el 20 sept 2026.' },
+    { t:'Valor asegurado y prima', d:'<p>Más a la derecha (desplazando la tabla), <b>Valor asegurado</b> (la suma que cubre) y <b>Prima</b>. El NIT, el tomador, el asegurado y el deducible están ocultos: se muestran desde <b>Columnas</b>.</p>', s:P('page-inicio'), hl:() => encabezado('Valor asegurado'), tip:'Lo que cubre y lo que cuesta.' },
     { t:'El pie', d:'<p>Abajo, el total de pólizas. La fila <b>Agregar póliza</b> crea una en la tabla.</p>', s:P('page-inicio'), hl:'button|Agregar póliza', tip:'6 pólizas.' }
   ] },
 { id:'nueva', g:'Lo básico', t:'Registrar una póliza a mano', roles:ROL,
@@ -188,7 +189,7 @@ const SC = [
     { t:'Vigencia', d:'<p><b>Fecha de inicio</b> 10/12/2026 y <b>Fecha de finalización</b> 10/12/2027. De ahí sale el semáforo de vencimiento.</p>', s:P('m-nueva-llena'), hl:() => lab('Fecha de inicio'), tip:'Un año de vigencia.' },
     { t:'Cobertura', d:'<p>En <b>Cobertura</b> describe qué ampara la póliza. El micrófono permite <b>dictar</b> el texto.</p>', s:P('m-nueva-llena'), hl:() => lab('Cobertura'), tip:'Qué cubre.' },
     { t:'Crear', d:'<p>Clic en <b>Crear póliza</b>.</p>', s:P('m-nueva-llena'), hl:'.seg-modal-foot button|Crear póliza', tip:'Clic en <b>Crear póliza</b>.' },
-    { t:'Creada', d:'<p>La póliza aparece en la tabla, <b>Al día</b>, con 367 días de vigencia.</p>', s:P('page-nueva-creada'), hl:() => celda('AC-2027-7007', 'numeropoliza'), tip:'AC-2027-7007.' }
+    { t:'Creada', d:'<p>La póliza aparece en la tabla, <b>Al día</b>, con 366 días de vigencia.</p>', s:P('page-nueva-creada'), hl:() => celda('AC-2027-7007', 'numeropoliza'), tip:'AC-2027-7007.' }
   ] },
 { id:'ia', g:'Lo básico', t:'Crear la póliza desde el PDF con IA', roles:ROL,
   obj:'Caso: la aseguradora envió en PDF la póliza de responsabilidad civil. La IA la lee y llena el formulario.',
@@ -197,18 +198,18 @@ const SC = [
     { t:'Nueva póliza', d:'<p>Clic en <b>Nueva póliza</b>.</p>', s:P('page-nueva-creada'), hl:'button|Nueva póliza', tip:'Clic en <b>Nueva póliza</b>.' },
     { t:'Sube el PDF', d:'<p>Arrastra el PDF a <b>Arrastra las pólizas aquí</b> o tócala para elegirlo. Con <b>Leer con IA automáticamente</b> marcado, la lectura empieza sola.</p>', s:P('m-nueva-vacia'), hl:'.iai-zona', tip:'PDF · máx. 30.' },
     { t:'La IA lee', d:'<p>El panel muestra el avance: subiendo el archivo, leyendo el texto del PDF, encontrando los datos de la póliza y llenando el formulario.</p>', s:P('m-ia-leyendo'), hl:'.iai-panel', tip:'Leyendo poliza-rc.pdf.' },
-    { t:'Lo que llenó', d:'<p>Al terminar: <b>La IA llenó 13 campos</b>. Cada etiqueta es un campo llenado; en el formulario quedan resaltados. <b>Volver a leer</b> repite la lectura.</p>', s:P('m-ia-leida'), hl:'.iai-done', tip:'13 campos.' },
+    { t:'Lo que llenó', d:'<p>Al terminar: <b>La IA llenó 12 campos</b>. Cada etiqueta es un campo llenado; en el formulario quedan resaltados. <b>Volver a leer</b> repite la lectura.</p>', s:P('m-ia-leida'), hl:'.iai-done', tip:'12 campos.' },
     { t:'Revisa los datos', d:'<p>Aseguradora <b>Seguros del Valle S.A.</b>, corredor, número <b>RC-2027-2002</b> y NIT, tal como vienen en el PDF.</p>', s:P('m-ia-leida'), hl:() => lab('Aseguradora'), tip:'Revisa y corrige si hace falta.' },
     { t:'Valores y vigencia', d:'<p>Valor asegurado 500.000.000, prima 3.900.000 y vigencia del 01/01/2027 al 31/12/2027. La IA pone la prima en <b>Valor de póliza</b>, porque es lo que cuesta.</p>', s:P('m-ia-leida'), hl:() => lab('Valor de póliza'), tip:'Valor = prima.' },
     { t:'Crear', d:'<p>Clic en <b>Crear póliza</b>. El PDF queda guardado en el expediente de la póliza.</p>', s:P('m-ia-leida'), hl:'.seg-modal-foot button|Crear póliza', tip:'Clic en <b>Crear póliza</b>.' },
-    { t:'Creada', d:'<p>La póliza queda en la tabla. Empieza el 1 de enero: faltan 388 días para que venza.</p>', s:P('page-ia-creada'), hl:() => celda('RC-2027-2002', 'numeropoliza'), tip:'RC-2027-2002.' }
+    { t:'Creada', d:'<p>La póliza queda en la tabla. Empieza el 1 de enero: faltan 387 días para que venza.</p>', s:P('page-ia-creada'), hl:() => celda('RC-2027-2002', 'numeropoliza'), tip:'RC-2027-2002.' }
   ] },
 { id:'varios', g:'Lo básico', t:'Subir varias pólizas a la vez', roles:ROL,
   obj:'Caso: llegaron las renovaciones de la póliza todo riesgo y de la de manejo. Se suben los dos PDF juntos y se revisan uno por uno.',
   learn:['Al subir varios PDF aparece a la izquierda la lista de documentos con su estado.','Cada uno queda como borrador: se revisa y se guarda con “Guardar y siguiente”.','El contador dice cuántas van guardadas.','“Descartar” quita un documento sin crear la póliza.'],
   steps:[
     { t:'Los documentos', d:'<p>En <b>Nueva póliza</b>, suelta los dos PDF. A la izquierda, la lista <b>Documentos</b>: el primero se está leyendo y el segundo espera <b>en cola</b>.</p>', s:P('m-multi-leyendo'), hl:'.seg-draftrail', tip:'2 documentos.' },
-    { t:'Revisa el primero', d:'<p>La IA llenó <b>13 campos</b> de la póliza todo riesgo (TR-2027-1001). Arriba dice qué documento estás revisando: 1 de 2.</p>', s:P('m-multi-leido'), hl:'.seg-dr-card.sel', tip:'Revisar.' },
+    { t:'Revisa el primero', d:'<p>La IA llenó <b>14 campos</b> de la póliza todo riesgo (TR-2027-1001). Arriba dice qué documento estás revisando: 1 de 2.</p>', s:P('m-multi-leido'), hl:'.seg-dr-card.sel', tip:'Revisar.' },
     { t:'Guardar y siguiente', d:'<p>Revisa los datos y pulsa <b>Guardar y siguiente</b>.</p>', s:P('m-multi-leido'), hl:'.seg-modal-foot button|Guardar y siguiente', tip:'Clic en <b>Guardar y siguiente</b>.' },
     { t:'El segundo', d:'<p>El primero queda <b>Listo</b> y la barra dice <b>1 de 2</b> guardadas. Ahora se revisa la póliza de manejo de Protección Total.</p>', s:P('m-multi-segundo'), hl:'.seg-draftrail', tip:'1 de 2.' },
     { t:'Guardar y finalizar', d:'<p>En el último, el botón dice <b>Guardar y finalizar</b>.</p>', s:P('m-multi-segundo'), hl:'.seg-modal-foot button|Guardar y finalizar', tip:'Clic en <b>Guardar y finalizar</b>.' },
@@ -231,7 +232,7 @@ const SC = [
     { t:'Abre la ficha', d:'<p>Pasa el mouse por la fila y clic en el ícono de <b>expandir</b>, junto a la aseguradora.</p>', s:P('page-alta-creada'), hl:() => abrirFicha('TR-2027-1001'), tip:'Clic en <b>expandir</b>.' },
     { t:'Las pestañas', d:'<p><b>Póliza</b> (los datos), <b>Documentos</b> (el expediente) y <b>Reclamaciones</b> (con cuántas hay). A la derecha, la <b>Actividad</b>.</p>', s:P('m-ficha'), hl:'.seg-tabs', tip:'Tres pestañas.' },
     { t:'Actualizar desde un PDF', d:'<p>Arriba, <b>Actualizar desde un PDF</b>: suelta el PDF de la renovación.</p>', s:P('m-ficha'), hl:'.iai-zona--row', tip:'La IA relee la póliza.' },
-    { t:'Lo que cambió', d:'<p>La IA llenó <b>11 campos</b> con la renovación: nueva vigencia, valor asegurado y prima. Aparece <b>Ver PDF origen</b> para abrir el documento leído.</p>', s:P('m-ficha-actualizada'), hl:'.iai-done', tip:'11 campos.' },
+    { t:'Lo que cambió', d:'<p>La IA llenó <b>12 campos</b> con la renovación: nueva vigencia, valor asegurado y prima; el <b>Valor de póliza</b> sigue a la prima nueva (20.100.000). Aparece <b>Ver PDF origen</b> para abrir el documento leído.</p>', s:P('m-ficha-actualizada'), hl:'.iai-done', tip:'12 campos.' },
     { t:'La nueva vigencia', d:'<p>Inicio <b>15/12/2027</b> y finalización <b>15/12/2028</b>.</p>', s:P('m-ficha-actualizada'), hl:() => lab('Fecha de inicio'), tip:'Un año más.' },
     { t:'Guardar', d:'<p>Clic en <b>Guardar póliza</b>.</p>', s:P('m-ficha-actualizada'), hl:'.seg-modal-foot button|Guardar póliza', tip:'Clic en <b>Guardar póliza</b>.' },
     { t:'Renovada', d:'<p>La tabla muestra la nueva finalización: <b>15 dic 2028</b>.</p>', s:P('page-renovada'), hl:() => celda('TR-2027-1001', 'fechafin'), tip:'15 dic 2028.' }
@@ -260,11 +261,12 @@ const SC = [
   obj:'Qué hace el sistema solo cuando una póliza se acerca a su finalización: semáforo, aviso en la campana y tarea para renovarla.',
   learn:['El semáforo pasa a Por vencer con el 20 % de la vigencia por delante y a Crítico con el 10 %.','Al cambiar de nivel, el sistema avisa en la campana de los administradores y crea una tarea en Tareas.','Cuando la póliza vence, llega un último aviso: “Póliza vencida”.','“Ver” en la campana abre la ficha de la póliza.'],
   steps:[
-    { t:'Faltan 12 días', d:'<p>La póliza de Seguros Unión termina el <b>20/12/2026</b>: a la fecha faltan 12 días.</p>', s:P('m-ficha-porvencer'), hl:() => lab('Fecha de finalización'), tip:'Termina el 20/12/2026.' },
+    { t:'Faltan 11 días', d:'<p>La póliza de Seguros Unión termina el <b>20/12/2026</b>: a la fecha faltan 11 días.</p>', s:P('m-ficha-porvencer'), hl:() => lab('Fecha de finalización'), tip:'Termina el 20/12/2026.' },
     { t:'Crítico', d:'<p>En la tabla el semáforo sale <b>Crítico</b>, en rojo: queda menos del 10 % de la vigencia.</p>', s:P('page-critico'), hl:() => celda('VD-2027-8008', 'vencimiento'), tip:'Crítico.' },
-    { t:'El aviso en la campana', d:'<p>El sistema revisa las vigencias dos veces al día. Al pasar a crítico, avisa en la <b>campana</b>: “Póliza por vencer: Seguros Unión S.A.”, con los días que faltan.</p>', s:P('page-campana', { f:() => campana() }), hl:'.ht-item.unread', tip:'Faltan 12 días.' },
+    { t:'El aviso en la campana', d:'<p>El sistema revisa las vigencias dos veces al día. Al pasar a crítico, avisa en la <b>campana</b>: “Póliza por vencer: Seguros Unión S.A.”, con los días que faltan.</p>', s:P('page-campana', { f:() => campana() }), hl:'.ht-item.unread', tip:'Faltan 11 días.' },
     { t:'Ver la póliza', d:'<p><b>Ver</b> abre la ficha de esa póliza para gestionar la renovación.</p>', s:P('m-desde-campana'), hl:'.seg-modal-head', tip:'Ficha de VD-2027-8008.' },
-    { t:'La tarea', d:'<p>También queda una tarea en el tablero <b>General</b> de Tareas, con prioridad <b>Alta</b>: “Póliza por vencer: Seguros Unión S.A.”, para asignar a quien gestione la renovación.</p>', s:P('page-tarea'), hl:'[data-card-tit]', tip:'Gestionar renovación.' }
+    { t:'La tarea', d:'<p>También queda una tarea en el tablero <b>General</b> de Tareas, con prioridad <b>Alta</b>: “Póliza por vencer: Seguros Unión S.A.”, para asignar a quien gestione la renovación.</p>', s:P('page-tarea'), hl:'[data-card-tit]', tip:'Gestionar renovación.' },
+    { t:'De dónde viene', d:'<p>En <b>Origen de la tarea</b> dice <b>Viene de Seguros</b>. <b>Abrir la póliza</b> lleva a la ficha de la póliza en Seguros.</p>', s:P('page-tarea'), hl:'.tbc-origen-mod', tip:'Abrir la póliza.' }
   ] },
 { id:'siniestro', g:'Reclamaciones y vencimiento', t:'Un siniestro con esta póliza', roles:ROL,
   obj:'Caso: el vidrio roto también se reporta como siniestro, con la póliza que lo cubre.',
@@ -297,9 +299,9 @@ const SC = [
   obj:'Quitar pólizas registradas por error.',
   learn:['Desde la ficha: Eliminar y confirmar.','Desde la tabla: marcar las casillas y “Eliminar (N)”; un diálogo pide confirmar.','Se borran con sus reclamaciones y valores; no se puede deshacer.'],
   steps:[
-    { t:'Desde la ficha', d:'<p>En la ficha, abajo a la izquierda, <b>Eliminar</b>. El aviso dice que se borra con sus reclamaciones y valores. Confirma con <b>Sí, eliminar</b>.</p>', s:P('m-eliminar', { sin:['.ctx-menu'] }), hl:'.seg-confirm', tip:'No se puede deshacer.' },
+    { t:'Desde la ficha', d:'<p>En la ficha, abajo a la izquierda, <b>Eliminar</b>. El aviso dice que se borra con sus reclamaciones y valores, y que sus <b>documentos se conservan</b> en Documentos, marcados como de una póliza eliminada. Confirma con <b>Sí, eliminar</b>.</p>', s:P('m-eliminar', { sin:['.ctx-menu'] }), hl:'.seg-confirm', tip:'No se puede deshacer.' },
     { t:'Varias a la vez', d:'<p>Marca las casillas de las filas: la barra dice cuántas van. Clic en <b>Eliminar (4)</b>.</p>', s:P('st-selbar'), hl:'.seg-selbar', tip:'4 seleccionadas.' },
-    { t:'Confirma', d:'<p>Un diálogo pide confirmar: <b>Eliminar 4 pólizas</b>. Clic en <b>Sí, eliminar</b>.</p>', s:P('m-eliminar-varios'), hl:'.propia-modal-shell', tip:'Sí, eliminar.' },
+    { t:'Confirma', d:'<p>Un diálogo pide confirmar: <b>Eliminar 4 pólizas</b>; sus documentos se conservan en Documentos. Clic en <b>Sí, eliminar</b>.</p>', s:P('m-eliminar-varios'), hl:'.propia-modal-shell', tip:'Sí, eliminar.' },
     { t:'Eliminadas', d:'<p>Un aviso dice cuántas se eliminaron.</p>', s:P('page-eliminadas'), hl:'.seg-toast', tip:'4 pólizas eliminadas.' }
   ] },
 /* ===================== 4. CONFIGURAR LA TABLA ===================== */
@@ -310,7 +312,7 @@ const SC = [
     { t:'Buscar', d:'<p>Escribe <b>corredores</b> en el buscador: quedan las cuatro pólizas de Corredores Ejemplo Ltda.</p>', s:P('st-buscar'), hl:'.seg-search-inp', tip:'4 pólizas.' },
     { t:'Filtros', d:'<p>Clic en <b>Filtros</b>: <b>Vencimiento es Vencida</b> y, con <b>Agregar filtro</b>, <b>Vencimiento es Por vencer</b>.</p>', s:P('st-filtros'), hl:'.seg-fpop', tip:'Dos condiciones.' },
     { t:'Y u O', d:'<p>Entre las condiciones, elige <b>O</b>: basta con que se cumpla una. Con <b>Y</b> tendrían que cumplirse las dos.</p>', s:P('st-filtros'), hl:'.seg-frule-logic', tip:'O = cualquiera.' },
-    { t:'Resultado', d:'<p>Quedan las 5 pólizas que piden atención: 3 vencidas y 2 por vencer. Con <b>Limpiar todo</b> vuelven todas.</p>', s:P('st-filtros'), hl:() => celda('MG-2026-4004', 'vencimiento'), tip:'5 pólizas.' }
+    { t:'Resultado', d:'<p>Quedan 4 pólizas: las 3 vencidas y la de manejo, por vencer. Las que están en <b>Crítico</b> tienen su propio estado. Con <b>Limpiar todo</b> vuelven todas.</p>', s:P('st-filtros'), hl:() => celda('MG-2026-4004', 'vencimiento'), tip:'4 pólizas.' }
   ] },
 { id:'agrupar', g:'Configurar la tabla', t:'Ordenar y agrupar con totales', roles:ROL,
   obj:'Ver las pólizas por estado de vencimiento con el total de cada grupo.',
@@ -318,8 +320,8 @@ const SC = [
   steps:[
     { t:'Ordenar', d:'<p><b>Ordenar</b> → <b>Agregar orden</b>: <b>Finalización</b>, de la más próxima a la más lejana.</p>', s:P('st-ordenar'), hl:'.tord-menu', tip:'Por finalización.' },
     { t:'Agrupar por Vencimiento', d:'<p><b>Agrupar</b> → <b>Agregar agrupación</b> → <b>Vencimiento</b>.</p>', s:P('st-agrupar', { sin:['.tord-menu'] }), hl:'.tagr-menu', tip:'Agrupar por Vencimiento.' },
-    { t:'Los grupos', d:'<p>Un grupo por estado con su conteo: <b>Vencida 3</b>, <b>Por vencer 2</b>, <b>Al día 6</b>.</p>', s:P('st-agrupar-totales'), hl:() => { const r = porTexto('.seg-grouprow', 'Por vencer'); return r && r.querySelector('.seg-grouplead'); }, tip:'Por vencer: 2.' },
-    { t:'Los totales', d:'<p>En la fila de cada grupo, el total del <b>Valor</b>: las dos por vencer suman $215.000.000.</p>', s:P('st-agrupar-totales'), hl:() => { const r = porTexto('.seg-grouprow', 'Por vencer'); return r && [...r.children].find(c => norm(c.textContent).startsWith('$')); }, tip:'Total por grupo.' }
+    { t:'Los grupos', d:'<p>Un grupo por estado con su conteo: <b>Vencida 3</b>, <b>Crítico 1</b>, <b>Por vencer 1</b>, <b>Al día 6</b>.</p>', s:P('st-agrupar-totales'), hl:() => { const r = porTexto('.seg-grouprow', 'Por vencer'); return r && r.querySelector('.seg-grouplead'); }, tip:'Por vencer: 1.' },
+    { t:'Los totales', d:'<p>En la fila de cada grupo, el total del <b>Valor</b>: las seis al día suman $205.350.000.</p>', s:P('st-agrupar-totales'), hl:() => { const r = porTexto('.seg-grouprow', 'Al día'); return r && [...r.children].find(c => norm(c.textContent).startsWith('$')); }, tip:'Total por grupo.' }
   ] },
 { id:'columnas', g:'Configurar la tabla', t:'Columnas y el menú de cada columna', roles:ROL,
   obj:'Acomodar la tabla: qué columnas se ven, en qué orden, y qué hace la flecha de cada encabezado.',
@@ -332,13 +334,13 @@ const SC = [
   obj:'Cambiar el nombre de una columna para esta copropiedad y agregar un campo calculado: la prima mensual.',
   learn:['Campos lista todos los campos de la póliza con su tipo.','El nombre se puede cambiar solo para esta copropiedad (por ejemplo “Corredor” → “Intermediario”).','Un campo de tipo Fórmula se calcula por pasos desde otros campos.','Eliminar un campo propio pide confirmación en la misma fila.'],
   steps:[
-    { t:'Campos', d:'<p><b>Campos</b> lista los campos de la póliza: su nombre, el tipo de dato y si es del sistema.</p>', s:P('st-campos'), hl:'.seg-campospop', tip:'Orden, visibilidad y campos propios.' },
+    { t:'Campos', d:'<p><b>Campos</b> lista los campos de la póliza: su nombre, el tipo de dato y si es del sistema. Incluye valor asegurado, prima, NIT, tomador, asegurado y deducible.</p>', s:P('st-campos'), hl:'.seg-campospop', tip:'Orden, visibilidad y campos propios.' },
     { t:'Renombrar', d:'<p>Cambia el nombre de <b>Corredor</b> por <b>Intermediario</b>. Así se llamará en la tabla, los filtros y la descarga de esta copropiedad.</p>', s:P('st-campos-alias'), hl:() => campoNombre('Intermediario'), tip:'Intermediario.' },
     { t:'Un campo nuevo', d:'<p>Al final, en <b>Nuevo campo de póliza</b>: nombre <b>Prima mensual</b> y en <b>Tipo</b> elige <b>Fórmula</b>.</p>', s:P('st-campos-tipos'), hl:'.cga-tp-panel', tip:'Tipo: Fórmula.' },
     { t:'La fórmula', d:'<p>Paso 1: <b>División (A / B)</b>, con A = el campo <b>Valor</b> y B = la constante <b>12</b>. Abajo se ve cómo queda: (Valor ÷ 12).</p>', s:P('st-campos-formula', { f:() => alFinalCampos() }), hl:'.cga-fx-preview-code', tip:'(Valor ÷ 12).' },
     { t:'Crear campo', d:'<p>Clic en <b>Crear campo</b>: aparece en la lista como Fórmula.</p>', s:P('st-campos-creado', { f:() => alFinalCampos() }), hl:() => filaCampo('Prima mensual'), tip:'Prima mensual.' },
     { t:'En la tabla', d:'<p>La columna se llama ahora <b>Intermediario</b>.</p>', s:P('page-alias-formula'), hl:() => encabezado('Intermediario'), tip:'Nombre propio.' },
-    { t:'El cálculo', d:'<p>Al final, la columna <b>Prima mensual</b>: 18.600.000 ÷ 12 = 1.550.000 en la póliza todo riesgo.</p>', s:P('page-alias-formula'), hl:() => encabezado('Prima mensual'), tip:'Se calcula sola.' },
+    { t:'El cálculo', d:'<p>Al final, la columna <b>Prima mensual</b>: 20.100.000 ÷ 12 = 1.675.000 en la póliza todo riesgo renovada. Se calcula al crear el campo, sin recargar.</p>', s:P('page-alias-formula'), hl:() => encabezado('Prima mensual'), tip:'Se calcula sola.' },
     { t:'Eliminar un campo propio', d:'<p>En <b>Campos</b>, el botón <b>Eliminar</b> del campo propio pregunta “¿Eliminar el campo y sus valores?”. Con <b>Sí, eliminar</b> se borra; con <b>No</b> queda igual.</p>', s:P('st-campos-eliminar', { f:() => { const q = $('.cga-del-q'); const p = $('.seg-campospop'); if (q && p) p.scrollTop += q.getBoundingClientRect().top - p.getBoundingClientRect().top - 200; } }), hl:() => { const q = $('.cga-del-q'); return q ? q.parentElement : null; }, tip:'Pide confirmación.' }
   ] },
 { id:'tarjetas', g:'Configurar la tabla', t:'La vista de tarjetas', roles:ROL,
@@ -353,7 +355,7 @@ const SC = [
   learn:['Descargar ofrece Excel (.xlsx) o CSV.','El archivo sale tal como se ve: columnas, filtros, orden y grupos.','Incluye los nombres propios y los campos de fórmula.'],
   steps:[
     { t:'Descargar', d:'<p>Clic en el botón de <b>descarga</b> (la flecha) y elige <b>Excel (.xlsx)</b>.</p>', s:P('st-descargar'), hl:'.texp-menu', tip:'Excel o CSV.' },
-    { t:'El archivo', d:'<p>Título, copropiedad, fecha, “11 pólizas” y una fila por póliza con las 16 columnas visibles, incluidas <b>Intermediario</b> y <b>Prima mensual</b>.</p>', s:() => { pant('page-alias-formula'); excelPrevio(); }, hl:'[data-id="excel"]', tip:'11 pólizas, 16 columnas.' }
+    { t:'El archivo', d:'<p>Título, copropiedad, fecha, “11 pólizas” y una fila por póliza con las 18 columnas visibles, incluidas <b>Intermediario</b> y <b>Prima mensual</b>.</p>', s:() => { pant('page-alias-formula'); excelPrevio(); }, hl:'[data-id="excel"]', tip:'11 pólizas, 18 columnas.' }
   ] },
 { id:'enlace', g:'Configurar la tabla', t:'Clic derecho: abrir y compartir', roles:ROL,
   obj:'Mandar a otra persona del equipo el acceso directo a una póliza.',
@@ -369,16 +371,16 @@ const SC = [
   learn:['La tarjeta “Contratos y pólizas por vencer” junta los vencidos y los de los próximos 60 días.','Cada elemento dice si es Contrato o Póliza y cuántos días faltan.','Los enlaces Contratos y Pólizas llevan a cada módulo; cada póliza abre su ficha.'],
   steps:[
     { t:'La tarjeta', d:'<p>En el <b>Inicio</b>, la tarjeta <b>Contratos y pólizas por vencer</b>: arriba los <b>vencidos</b>, abajo los de los <b>próximos 60 días</b>.</p>', s:P('page-dashboard'), hl:'.dsh-card', tip:'Vencidos y próximos.' },
-    { t:'Una póliza', d:'<p>La etiqueta dice <b>Póliza</b> y a la derecha, los días que faltan: Seguros Unión, 12 días. Clic en ella abre su ficha en Seguros.</p>', s:P('page-dashboard'), hl:() => porTexto('.dsh-item', 'Seguros Unión'), tip:'12 días.' },
+    { t:'Una póliza', d:'<p>La etiqueta dice <b>Póliza</b> y a la derecha, los días que faltan: Seguros Unión, 11 días. Clic en ella abre su ficha en Seguros.</p>', s:P('page-dashboard'), hl:() => porTexto('.dsh-item', 'Seguros Unión'), tip:'11 días.' },
     { t:'Ir al módulo', d:'<p>Arriba, <b>Contratos · Pólizas</b> llevan a cada módulo. Al pie, “Ver contratos” y “Ver pólizas”.</p>', s:P('page-dashboard'), hl:'.dsh-links', tip:'Contratos · Pólizas.' }
   ] },
 { id:'reporte', g:'Fuera del módulo', t:'El reporte de pólizas próximas a vencer', roles:ROL,
   obj:'Generar el reporte para el consejo con las pólizas y su semáforo.',
   learn:['El reporte está en Reportes e Indicadores, categoría Contratos y pólizas.','Se genera para un periodo y queda en el historial.','Hoy el resultado sale como datos estructurados (JSON); la vista en PDF y Excel llega en una fase siguiente.'],
   steps:[
-    { t:'El reporte', d:'<p>En <b>Reportes e Indicadores</b>, la tarjeta <b>Pólizas de seguro próximas a vencer</b>: semáforo, días restantes y valor. Clic en <b>Generar</b>.</p>', s:P('page-reportes', { f:() => { const c = porTexto('.card.h-100', 'Polizas de seguro'); if (c) c.scrollIntoView({ block:'center' }); } }), hl:() => porTexto('.card.h-100', 'Polizas de seguro'), tip:'Clic en <b>Generar</b>.' },
+    { t:'El reporte', d:'<p>En <b>Reportes e Indicadores</b>, la tarjeta <b>Pólizas de seguro próximas a vencer</b>: semáforo, días restantes y valor asegurado. Clic en <b>Generar</b>.</p>', s:P('page-reportes', { f:() => { const c = porTexto('.card.h-100', 'lizas de seguro'); if (c) c.scrollIntoView({ block:'center' }); } }), hl:() => porTexto('.card.h-100', 'lizas de seguro'), tip:'Clic en <b>Generar</b>.' },
     { t:'El periodo', d:'<p>Elige <b>Desde</b> y <b>Hasta</b> y pulsa <b>Generar</b>. El reporte queda en el historial y se puede compartir con el consejo.</p>', s:P('m-reporte-periodo'), hl:'.modal-content', tip:'Último mes.' },
-    { t:'El resultado', d:'<p>El reporte queda <b>Listo</b>. Por ahora muestra los datos estructurados: pólizas activas, por vencer y vencidas, y la lista con su semáforo. <b>Compartir con consejo</b> lo envía.</p>', s:P('m-reporte-resultado'), hl:'.modal-body .card', tip:'Datos del reporte.' }
+    { t:'El resultado', d:'<p>El reporte queda <b>Listo</b>. Por ahora muestra los datos estructurados: pólizas activas, por vencer y vencidas, el valor asegurado total y la lista con su semáforo. <b>Compartir con consejo</b> lo envía.</p>', s:P('m-reporte-resultado'), hl:'.modal-body .card', tip:'Datos del reporte.' }
   ] }
 ];
 
