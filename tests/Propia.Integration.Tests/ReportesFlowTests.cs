@@ -135,6 +135,42 @@ public class ReportesFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Reporte_de_polizas_trae_solo_polizas_y_suma_el_valor_asegurado()
+    {
+        // Seguros Ola B: el reporte "Polizas de seguro proximas a vencer" traia tambien los contratos y sumaba el
+        // valor de la poliza (lo que cuesta) como "valor asegurado".
+        var tenantId = await SeedTenantAsync("Rep Polizas");
+        await SeedPersonaConApplicationUser();
+        var (svc, db, scope) = Build(tenantId);
+        using var _ = scope;
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        db.Polizas.Add(new Poliza
+        {
+            Aseguradora = "Aseguradora de prueba", NumeroPoliza = "REP-1",
+            FechaInicio = hoy.AddDays(-300), FechaFin = hoy.AddDays(20),
+            ValorPoliza = 3_000_000m, ValorAsegurado = 500_000_000m, Prima = 3_000_000m
+        });
+        await db.SaveChangesAsync();
+
+        var cat = (await svc.ListarCatalogoAsync(null, null, CancellationToken.None))
+            .First(r => r.Clave == "seguros.polizas_por_vencer");
+        var d = await svc.GenerarAsync(new GenerarReporteRequest(cat.Id, hoy.AddDays(-30), hoy, null), CancellationToken.None);
+
+        Assert.Equal(EstadoReporteGenerado.Listo, d.Estado);
+        Assert.DoesNotContain("contratos", d.ResultadoJson!, StringComparison.OrdinalIgnoreCase);
+        using var json = System.Text.Json.JsonDocument.Parse(d.ResultadoJson!);
+        var raiz = json.RootElement;
+        decimal Num(string a, string b) => (raiz.TryGetProperty(a, out var x) || raiz.TryGetProperty(b, out x)) ? x.GetDecimal() : -1m;
+        Assert.Equal(500_000_000m, Num("valorAsegurado", "ValorAsegurado"));
+        Assert.Equal(1m, Num("polizasPorVencer", "PolizasPorVencer"));
+
+        var opts = new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options;
+        await using (var own = new PropiaDbContext(opts, new TenantContext()))
+            await own.Database.ExecuteSqlAsync($"DELETE FROM polizas WHERE tenant_id = {tenantId}");
+        await CleanTenant(tenantId);
+    }
+
+    [Fact]
     public async Task Regenerar_usa_los_mismos_parametros_y_crea_otra_fila()
     {
         var tenantId = await SeedTenantAsync("Rep Regen");

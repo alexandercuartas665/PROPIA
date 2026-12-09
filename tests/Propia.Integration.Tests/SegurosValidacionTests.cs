@@ -191,6 +191,90 @@ public class SegurosValidacionTests
     }
 
     [Fact]
+    public async Task Vaciar_fecha_fin_y_montos_nombrandolos_en_Limpiar_los_borra_MERGE()
+    {
+        // Seguros Ola B: en el MERGE, null = "no enviado"; antes vaciar la fecha fin o un monto en la ficha no
+        // borraba nada. Ahora el cliente nombra lo que vacio y el servidor lo borra; lo no nombrado se conserva.
+        var tenantId = await SeedTenantAsync("[SELLO] SG limpiar");
+        var svc = BuildService(tenantId);
+        var p = await svc.CrearPolizaAsync(
+            new CrearPolizaRequest("[SELLO] Aseguradora de prueba",
+                FechaInicio: new DateOnly(2026, 1, 1), FechaFin: new DateOnly(2026, 12, 31),
+                ValorPoliza: 100m, FormaPagoCuotas: 2, ValorAsegurado: 5_000m, Prima: 100m),
+            CancellationToken.None);
+
+        var ok = await svc.ActualizarPolizaAsync(p.Id, new ActualizarPolizaRequest(
+            Limpiar: new[] { PolizaCamposLimpiables.FechaFin, PolizaCamposLimpiables.ValorPoliza, PolizaCamposLimpiables.Prima }),
+            CancellationToken.None);
+
+        Assert.True(ok);
+        var a = (await svc.ListPolizasAsync(CancellationToken.None)).Single();
+        Assert.Null(a.FechaFin);
+        Assert.Null(a.ValorPoliza);
+        Assert.Null(a.Prima);
+        Assert.Equal(5_000m, a.ValorAsegurado);              // no nombrado: se conserva
+        Assert.Equal(2, a.FormaPagoCuotas);                  // no nombrado: se conserva
+        Assert.Equal(new DateOnly(2026, 1, 1), a.FechaInicio);
+        await CleanupTenantAsync(tenantId);
+    }
+
+    [Theory]
+    [InlineData("valor_asegurado", "valor asegurado")]
+    [InlineData("prima", "prima")]
+    [InlineData("valor_poliza", "valor de la p")]
+    public async Task Montos_negativos_fallan_con_su_propio_mensaje(string campo, string enMensaje)
+    {
+        // Seguros Ola B: antes solo se validaba el valor de la poliza (y el mensaje decia "valor asegurado").
+        var tenantId = await SeedTenantAsync("[SELLO] SG negativo " + campo);
+        var svc = BuildService(tenantId);
+        var req = new CrearPolizaRequest("[SELLO] Aseguradora de prueba",
+            FechaInicio: new DateOnly(2026, 1, 1), FechaFin: new DateOnly(2026, 12, 31),
+            ValorPoliza: campo == "valor_poliza" ? -1m : 1m,
+            ValorAsegurado: campo == "valor_asegurado" ? -1m : 1m,
+            Prima: campo == "prima" ? -1m : 1m);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CrearPolizaAsync(req, CancellationToken.None));
+
+        Assert.Contains(enMensaje, ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(await svc.ListPolizasAsync(CancellationToken.None));
+        await CleanupTenantAsync(tenantId);
+    }
+
+    [Fact]
+    public async Task Eliminar_poliza_conserva_su_expediente_marcado_como_eliminada()
+    {
+        // Seguros Ola B (decision de Alex): el expediente (carpetas y documentos) no se borra ni queda huerfano
+        // sin aviso: se conserva en Documentos con " (poliza eliminada)" en el nombre.
+        var tenantId = await SeedTenantAsync("[SELLO] SG expediente");
+        var svc = BuildService(tenantId);
+        var p = await svc.CrearPolizaAsync(PolizaValida(numero: "[SELLO]-EXP-1"), CancellationToken.None);
+        Guid folderId;
+        await using (var db = AppDb(tenantId))
+        {
+            var f = new Folder
+            {
+                Nombre = "[SELLO]-EXP-1 - Aseguradora", Codigo = "[SELLO]-EXP-1", Orden = 0, EsExpedienteRaiz = true,
+                OrigenTipo = Propia.Application.Documentos.ExpedienteReglas.OrigenPoliza, OrigenId = p.Id
+            };
+            db.Folders.Add(f);
+            await db.SaveChangesAsync();
+            folderId = f.Id;
+        }
+
+        Assert.True(await svc.EliminarPolizaAsync(p.Id, CancellationToken.None));
+
+        await using (var db = AppDb(tenantId))
+        {
+            var f = await db.Folders.AsNoTracking().SingleAsync(x => x.Id == folderId);
+            Assert.EndsWith(SegurosService.MarcaPolizaEliminada, f.Nombre);
+        }
+        Assert.Empty(await svc.ListPolizasAsync(CancellationToken.None));
+        await using (var own = OwnerDb())
+            await own.Database.ExecuteSqlAsync($"DELETE FROM folders WHERE id = {folderId}");
+        await CleanupTenantAsync(tenantId);
+    }
+
+    [Fact]
     public async Task PUT_sin_cambiar_la_vigencia_NO_resetea_la_alerta()
     {
         // N-02 (como K-08): el contador de alerta solo se reinicia si cambia la vigencia.

@@ -443,7 +443,7 @@
                 @if (_editId is null)
                 {
                     <div class="iai-zona">
-                        <IaDrop Compacto="@(_drafts.Count > 0)" Que="las pólizas" OnChange="OnFilesSelected"
+                        <IaDrop Compacto="@(_drafts.Count > 0)" Que="las pólizas" OnChange="OnFilesSelected" Accept=".pdf,application/pdf" Formato="PDF · hasta 10 MB"
                                 Sub="La IA lee cada PDF y llena la póliza por ti: aseguradora, corredor, número, valor y vigencia. Puedes subir varias: cada una queda como borrador para revisar." />
                         <div class="seg-ia-ctrl">
                             <label class="seg-ia-auto"><input type="checkbox" @bind="_iaAuto" /> Leer con IA automáticamente</label>
@@ -461,7 +461,7 @@
                     <div class="iai-zona iai-zona--row">
                         @if (!OcrDocLeyendo)
                         {
-                            <IaDrop Compacto="true" Multiple="false" TituloCompacto="Actualizar desde un PDF" RestoCompacto="la IA relee la póliza y completa lo que falte" OnChange="OnOcrFile" />
+                            <IaDrop Compacto="true" Multiple="false" Accept=".pdf,application/pdf" TituloCompacto="Actualizar desde un PDF" RestoCompacto="la IA relee la póliza y completa lo que falte" OnChange="OnOcrFile" />
                         }
                         @if (_f.TienePdfOrigen)
                         {
@@ -523,6 +523,10 @@
                                         break;
                                     case TipoCampoTablero.Booleano:
                                         <label class="seg-check" style="margin-top:6px;"><input type="checkbox" checked="@(Val(cid) == "true")" @onchange='e => SetVal(cid, ((bool)(e.Value ?? false)) ? "true" : "false")' /> Si</label>
+                                        break;
+                                    case TipoCampoTablero.Formula:
+                                        @* Ola B: la formula se calcula (no se escribe): solo lectura, con el valor de la tabla. *@
+                                        <input class="seg-input" readonly value="@ValFormulaFicha(cid)" placeholder="Se calcula al guardar" title="Se calcula con la fórmula del campo" />
                                         break;
                                     case TipoCampoTablero.Seleccion:
                                         <select class="seg-input" value="@Val(cid)" @onchange="e => SetVal(cid, e.Value?.ToString())">
@@ -605,7 +609,7 @@
                 @if (_reclamaciones.Count > 0)
                 {
                     <table class="seg-recl-tbl">
-                        <thead><tr><th>Fecha</th><th>Que reclama</th><th>Reclamado</th><th>Estado</th><th>Reconocido</th><th></th></tr></thead>
+                        <thead><tr><th>Fecha</th><th>Qué reclama</th><th>Reclamado</th><th>Estado</th><th>Reconocido</th><th></th></tr></thead>
                         <tbody>
                             @foreach (var r in _reclamaciones)
                             {
@@ -613,7 +617,7 @@
                                 <tr>
                                     <td>@r.Fecha.ToString("dd MMM yyyy")</td>
                                     <td>@r.Descripcion</td>
-                                    <td>$ @r.MontoReclamado.ToString("N0")</td>
+                                    <td>$@r.MontoReclamado.ToString("N0")</td>
                                     <td><span class="seg-recl-badge @(r.Estado == EstadoReclamacion.Vigente ? "vig" : "cer")">@(r.Estado == EstadoReclamacion.Vigente ? "Vigente" : "Cerrada")</span></td>
                                     <td>@(r.MontoReconocido is { } m ? "$" + m.ToString("N0") : "-")</td>
                                     <td>@if (r.Estado == EstadoReclamacion.Vigente) { <button class="seg-btn-ghost" @onclick="() => AbrirCerrar(rr)">Cerrar</button> }</td>
@@ -640,7 +644,7 @@
                         <div class="seg-grid-form">
                             <div><label class="seg-lbl">Fecha</label><input class="seg-input" type="date" @bind="_nrFecha" /></div>
                             <div><label class="seg-lbl">Monto a reclamar</label><input class="seg-input" type="number" step="any" @bind="_nrMonto" placeholder="0" /></div>
-                            <div class="seg-col-full"><label class="seg-lbl">Que va a reclamar</label><input class="seg-input" @bind="_nrDesc" @bind:event="oninput" placeholder="Descripción del siniestro" /></div>
+                            <div class="seg-col-full"><label class="seg-lbl">Qué va a reclamar</label><input class="seg-input" @bind="_nrDesc" @bind:event="oninput" placeholder="Descripción del siniestro" /></div>
                         </div>
                         <button class="seg-btn-brand" style="margin-top:8px;" @onclick="CrearReclamacion" disabled="@(_busy || string.IsNullOrWhiteSpace(_nrDesc))">Agregar reclamación</button>
                     </div>
@@ -678,7 +682,7 @@
         <div class="seg-ov seg-ov--top" @onclick="() => { if (!_eliminandoP) _confirmEliminarP = false; }"></div>
         <div class="seg-confirm" @onclick:stopPropagation="true">
             <div class="seg-confirm-t">Eliminar póliza</div>
-            <div class="seg-confirm-s">Se eliminará la póliza @(string.IsNullOrWhiteSpace(_f.NumeroPoliza) ? _f.Aseguradora : _f.NumeroPoliza) junto con sus reclamaciones y valores. Esta acción no se puede deshacer.</div>
+            <div class="seg-confirm-s">Se eliminará la póliza @(string.IsNullOrWhiteSpace(_f.NumeroPoliza) ? _f.Aseguradora : _f.NumeroPoliza) junto con sus reclamaciones y valores. Sus documentos se conservan en Documentos, marcados como de una póliza eliminada. Esta acción no se puede deshacer.</div>
             <div class="seg-confirm-acts">
                 <button class="seg-btn-ghost" @onclick="() => _confirmEliminarP = false" disabled="@_eliminandoP">Cancelar</button>
                 <button class="seg-btn-danger" @onclick="BorrarPolizaAsync" disabled="@_eliminandoP">@(_eliminandoP ? "Eliminando..." : "Sí, eliminar")</button>
@@ -738,7 +742,7 @@
         if (_selS.Count == 0) return;
         var n = _selS.Count;
         // Dialogo de la app (antes el confirm() nativo del navegador, que en vistas embebidas se queda colgado).
-        if (!await Modals.ConfirmAsync($"Se eliminarán {n} póliza{(n == 1 ? "" : "s")}. Esta acción no se puede deshacer.",
+        if (!await Modals.ConfirmAsync($"Se eliminar\u00e1n {n} p\u00f3liza{(n == 1 ? "" : "s")}. Sus documentos se conservan en Documentos. Esta acci\u00f3n no se puede deshacer.",
                 $"Eliminar {n} póliza{(n == 1 ? "" : "s")}", "Sí, eliminar")) return;
         _eliminandoP = true;
         try
@@ -899,16 +903,31 @@
 
     private void LimpiarDrafts() { _drafts = new(); _draftIdx = -1; _iaTokens = 0; }
 
+    // Ola B: el servidor acepta adjuntos de hasta ~10 MB y la IA solo lee PDF; antes la zona aceptaba imagenes y
+    // archivos de 20 MB que luego fallaban sin aviso.
+    private const int MaxPdfBytes = 10 * 1024 * 1024;
+    private static string? MotivoRechazoPdf(IBrowserFile f)
+    {
+        var esPdf = string.Equals(f.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase)
+            || f.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+        if (!esPdf) return f.Name + ": solo se aceptan PDF";
+        if (f.Size > MaxPdfBytes) return $"{f.Name}: pesa {f.Size / 1048576.0:0.#} MB y el l\u00edmite es 10 MB";
+        return null;
+    }
+
     private async Task OnFilesSelected(InputFileChangeEventArgs e)
     {
         _modalError = null;
         var nuevos = new List<PolizaDraft>();
+        var rechazados = new List<string>();
         foreach (var file in e.GetMultipleFiles(20))
         {
+            var motivo = MotivoRechazoPdf(file);
+            if (motivo is not null) { rechazados.Add(motivo); continue; }
             try
             {
                 byte[] bytes;
-                await using (var s = file.OpenReadStream(20 * 1024 * 1024))
+                await using (var s = file.OpenReadStream(MaxPdfBytes))
                 {
                     using var ms = new MemoryStream();
                     await s.CopyToAsync(ms);
@@ -923,8 +942,9 @@
                     F = new Form()
                 });
             }
-            catch { /* archivo ilegible: se omite */ }
+            catch { rechazados.Add(file.Name + ": no se pudo leer"); }
         }
+        if (rechazados.Count > 0) _modalError = "No se cargaron: " + string.Join("; ", rechazados) + ".";
         if (nuevos.Count == 0) return;
         var primeroNuevo = _drafts.Count;   // SeleccionarDraft persiste el draft actual antes de cambiar
         _drafts.AddRange(nuevos);
@@ -1032,6 +1052,33 @@
         catch { /* best-effort */ }
     }
 
+    // Ola B: el corredor escrito (o leido por la IA) se vincula/crea en el Directorio igual que la aseguradora.
+    private async Task AutoVincularCorredorAsync()
+    {
+        if (_f.CorredorEmpresaId is not null || _f.CorredorPersonaId is not null) return;
+        var nombre = _f.Corredor?.Trim();
+        if (string.IsNullOrWhiteSpace(nombre)) return;
+        try
+        {
+            var cands = await Auth().GetFromJsonAsync<List<PersonaCandidatoDto>>($"/api/directorio/personas/candidatos?q={Uri.EscapeDataString(nombre)}");
+            var match = cands?.FirstOrDefault(c => NombreParecido(c.NombreCompleto, nombre));
+            if (match is not null)
+            {
+                if (match.EntidadTipo == EntidadDirectorio.Empresa) { _f.CorredorEmpresaId = match.PersonaId; }
+                else { _f.CorredorPersonaId = match.PersonaId; }
+                return;
+            }
+            var req = new { Nit = "", RazonSocial = nombre, Email = (string?)null, Telefono = (string?)null, Contactos = new List<object>() };
+            var r = await Auth().PostAsJsonAsync("/api/directorio/empresas", req);
+            if (r.IsSuccessStatusCode)
+            {
+                var creada = await r.Content.ReadFromJsonAsync<TerceroCreadoMini>();
+                if (creada is { Id: var gid } && gid != Guid.Empty) { _f.CorredorEmpresaId = gid; }
+            }
+        }
+        catch { /* best-effort */ }
+    }
+
     private static bool NombreParecido(string? a, string b)
     {
         static string N(string? s) => new string((s ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
@@ -1056,7 +1103,7 @@
         try { id = (await resp.Content.ReadFromJsonAsync<PolizaDto>())?.Id; } catch { }
         if (id is { } pid)
         {
-            foreach (var cm in CamposActivos)
+            foreach (var cm in CamposActivos.Where(c => c.Tipo != TipoCampoTablero.Formula))
             {
                 var val = _campoValores.TryGetValue(cm.Id, out var vv) ? vv : null;
                 try { await Auth().PutAsJsonAsync($"/api/seguros/polizas/{pid}/campo-valor/{cm.Id}", new GuardarPolizaCampoValorRequest(val)); } catch { }
@@ -1075,6 +1122,7 @@
         try
         {
             await AutoVincularAseguradoraAsync();
+            await AutoVincularCorredorAsync();
             var (id, err) = await CrearPolizaActualAsync();
             if (id is null) { _modalError = err ?? "No se pudo crear la poliza."; d.Estado = DraftEstado.Error; d.Error = _modalError; return; }
             await AdjuntarPdfDraftAsync(id.Value, d);
@@ -1323,6 +1371,8 @@
             case "fechainicio": return p.FechaInicio?.ToString("yyyy-MM-dd", ci) ?? "";
             case "fechafin": return p.FechaFin?.ToString("yyyy-MM-dd", ci) ?? "";
             case "valorpoliza": return p.ValorPoliza?.ToString(ci) ?? "";
+            case "valorasegurado": return p.ValorAsegurado?.ToString(ci) ?? "";
+            case "prima": return p.Prima?.ToString(ci) ?? "";
             case "reclamaciones": return p.ReclamacionesCount > 0 ? p.ReclamacionesCount.ToString(ci) : "";
             case "formapagocuotas": return p.FormaPagoCuotas?.ToString(ci) ?? "";
             default:
@@ -1360,11 +1410,17 @@
         "fechafin" => p.FechaFin?.ToString("dd MMM yyyy") ?? "-",
         "vencimiento" => EstadoVencTextoS(p),
         "valorpoliza" => p.ValorPoliza is { } v ? "$" + v.ToString("N0") : "-",
+        "valorasegurado" => p.ValorAsegurado is { } va ? "$" + va.ToString("N0") : "-",
+        "prima" => p.Prima is { } pr ? "$" + pr.ToString("N0") : "-",
+        "nitaseguradora" => string.IsNullOrWhiteSpace(p.NitAseguradora) ? "-" : p.NitAseguradora!,
+        "tomador" => string.IsNullOrWhiteSpace(p.Tomador) ? "-" : p.Tomador!,
+        "asegurado" => string.IsNullOrWhiteSpace(p.Asegurado) ? "-" : p.Asegurado!,
+        "deducible" => string.IsNullOrWhiteSpace(p.Deducible) ? "-" : p.Deducible!,
         "reclamaciones" => p.ReclamacionesCount > 0 ? p.ReclamacionesCount.ToString() : "-",
         "formapagocuotas" => p.FormaPagoCuotas is { } fc ? fc.ToString() : "-",
-        "pagomensual" => p.PagoMensual ? "Si" : "No",
+        "pagomensual" => p.PagoMensual ? "S\u00ed" : "No",
         "cobertura" => string.IsNullOrWhiteSpace(p.Cobertura) ? "-" : p.Cobertura!,
-        "incluyezonasunidades" => p.IncluyeZonasUnidades ? "Si" : "No",
+        "incluyezonasunidades" => p.IncluyeZonasUnidades ? "S\u00ed" : "No",
         "valoresagregados" => string.IsNullOrWhiteSpace(p.ValoresAgregados) ? "-" : p.ValoresAgregados!,
         "observaciones" => string.IsNullOrWhiteSpace(p.Observaciones) ? "-" : p.Observaciones!,
         _ => CampoCustom(clave) is { } cm && ValorCampoTexto(p, cm) is { Length: > 0 } vv ? vv : "-"
@@ -1380,10 +1436,21 @@
         if (string.IsNullOrWhiteSpace(raw)) return "";
         return cm.Tipo switch
         {
-            TipoCampoTablero.Booleano => raw == "true" ? "Si" : "No",
+            TipoCampoTablero.Booleano => raw == "true" ? "S\u00ed" : "No",
             TipoCampoTablero.Moneda => decimal.TryParse(raw, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var m) ? "$" + m.ToString("N0") : raw,
+            TipoCampoTablero.Formula => FmtFormulaS(raw),
             _ => raw
         };
+    }
+
+    // Ola B: resultado numerico de una Formula con separador de miles y a lo sumo 2 decimales (antes "104166.6667").
+    private static string FmtFormulaS(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "";
+        if (!decimal.TryParse(raw, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var v)) return raw;
+        var es = new System.Globalization.CultureInfo("es-CO");
+        var r = Math.Round(v, 2, MidpointRounding.AwayFromZero);
+        return r == Math.Round(r) ? r.ToString("N0", es) : r.ToString("N2", es);
     }
 
     // grid-template dinamico: 34px (expander) + una pista por columna visible (ancho por clave).
@@ -1521,20 +1588,29 @@
     {
         "numeropoliza" => "numero", "aseguradora" => "aseguradora", "corredor" => "corredor", "vencimiento" or "estado" => "estado",
         "fechainicio" => "inicio", "fechafin" => "fin", "valorpoliza" => "valor", "reclamaciones" => "reclam",
+        "valorasegurado" => "valaseg", "prima" => "prima", "nitaseguradora" => "nit", "tomador" => "tomador",
+        "asegurado" => "asegurado", "deducible" => "deducible",
         _ when colKey.StartsWith("cd:", StringComparison.Ordinal) => colKey[3..],
         _ when Guid.TryParse(colKey, out _) => colKey,
         _ => null
     };
     private IEnumerable<(string Key, string Label)> CamposFiltroS()
     {
-        yield return ("numero", "N\u00b0 p\u00f3liza");
-        yield return ("aseguradora", "Aseguradora");
-        yield return ("corredor", "Corredor");
-        yield return ("estado", "Vencimiento");
-        yield return ("inicio", "Inicio");
-        yield return ("fin", "Finalizaci\u00f3n");
-        yield return ("valor", "Valor");
-        yield return ("reclam", "Reclamaciones");
+        // Ola B: con el nombre propio de la copropiedad (alias), igual que la columna.
+        yield return ("numero", ColLabel("numeropoliza"));
+        yield return ("aseguradora", ColLabel("aseguradora"));
+        yield return ("corredor", ColLabel("corredor"));
+        yield return ("estado", ColLabel("vencimiento"));
+        yield return ("inicio", ColLabel("fechainicio"));
+        yield return ("fin", ColLabel("fechafin"));
+        yield return ("valor", ColLabel("valorpoliza"));
+        yield return ("valaseg", ColLabel("valorasegurado"));
+        yield return ("prima", ColLabel("prima"));
+        yield return ("reclam", ColLabel("reclamaciones"));
+        yield return ("nit", ColLabel("nitaseguradora"));
+        yield return ("tomador", ColLabel("tomador"));
+        yield return ("asegurado", ColLabel("asegurado"));
+        yield return ("deducible", ColLabel("deducible"));
         foreach (var c in CamposActivos) yield return (c.Id.ToString(), c.Label);
     }
     private PolizaCampoDto? CampoDinS(string campo) => Guid.TryParse(campo, out var g) ? CamposActivos.FirstOrDefault(c => c.Id == g) : null;
@@ -1542,8 +1618,8 @@
     {
         "estado" => "sel-estado",
         "inicio" or "fin" => "fecha",
-        "valor" or "reclam" => "num",
-        "numero" or "aseguradora" or "corredor" => "texto",
+        "valor" or "reclam" or "valaseg" or "prima" => "num",
+        "numero" or "aseguradora" or "corredor" or "nit" or "tomador" or "asegurado" or "deducible" => "texto",
         _ => CampoDinS(campo)?.Tipo switch
         {
             TipoCampoTablero.Numero or TipoCampoTablero.Moneda => "num",
@@ -1602,6 +1678,12 @@
         "corredor" => p.Corredor ?? "",
         "estado" => EstadoSemanticS(p),
         "valor" => p.ValorPoliza?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+        "valaseg" => p.ValorAsegurado?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+        "prima" => p.Prima?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+        "nit" => p.NitAseguradora ?? "",
+        "tomador" => p.Tomador ?? "",
+        "asegurado" => p.Asegurado ?? "",
+        "deducible" => p.Deducible ?? "",
         "reclam" => p.ReclamacionesCount.ToString(),
         "inicio" => p.FechaInicio?.ToString("yyyy-MM-dd") ?? "",
         "fin" => p.FechaFin?.ToString("yyyy-MM-dd") ?? "",
@@ -1610,6 +1692,8 @@
     private decimal? ValorNumS(PolizaDto p, string campo)
     {
         if (campo == "valor") return p.ValorPoliza;
+        if (campo == "valaseg") return p.ValorAsegurado;
+        if (campo == "prima") return p.Prima;
         if (campo == "reclam") return p.ReclamacionesCount;
         return decimal.TryParse(CampoValorRawS(p, campo), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
     }
@@ -1784,8 +1868,8 @@
     private bool EsNumericaColS(string k)
     {
         var cm = CampoCustom(k);
-        if (cm is not null) return cm.Tipo is TipoCampoTablero.Numero or TipoCampoTablero.Moneda or TipoCampoTablero.Porcentaje;
-        return k is "valorpoliza" or "reclamaciones" or "formapagocuotas";
+        if (cm is not null) return cm.Tipo is TipoCampoTablero.Numero or TipoCampoTablero.Moneda or TipoCampoTablero.Porcentaje or TipoCampoTablero.Formula;
+        return k is "valorpoliza" or "valorasegurado" or "prima" or "reclamaciones" or "formapagocuotas";
     }
     private decimal? ValorNumColS(PolizaDto p, string k)
     {
@@ -1798,6 +1882,8 @@
         return k switch
         {
             "valorpoliza" => p.ValorPoliza,
+            "valorasegurado" => p.ValorAsegurado,
+            "prima" => p.Prima,
             "reclamaciones" => p.ReclamacionesCount,
             "formapagocuotas" => (decimal?)p.FormaPagoCuotas,
             _ => null
@@ -1821,6 +1907,12 @@
             "fechafin" => p.FechaFin?.ToString("yyyy-MM-dd") ?? "",
             "vencimiento" => p.FechaFin?.ToString("yyyy-MM-dd") ?? "",   // vencimiento ordena por la fecha fin
             "valorpoliza" => p.ValorPoliza?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+            "valorasegurado" => p.ValorAsegurado?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+            "prima" => p.Prima?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+            "nitaseguradora" => p.NitAseguradora ?? "",
+            "tomador" => p.Tomador ?? "",
+            "asegurado" => p.Asegurado ?? "",
+            "deducible" => p.Deducible ?? "",
             "reclamaciones" => p.ReclamacionesCount > 0 ? p.ReclamacionesCount.ToString() : "",
             "formapagocuotas" => p.FormaPagoCuotas?.ToString() ?? "",
             "pagomensual" => p.PagoMensual ? "Si" : "",
@@ -1858,7 +1950,8 @@
     {
         var es = new System.Globalization.CultureInfo("es-CO");
         var tipo = CampoCustom(k)?.Tipo;
-        if (k == "valorpoliza" || tipo == TipoCampoTablero.Moneda) return "$ " + Math.Round(v, 0, MidpointRounding.AwayFromZero).ToString("N0", es);
+        if (k is "valorpoliza" or "valorasegurado" or "prima" || tipo == TipoCampoTablero.Moneda) return "$ " + Math.Round(v, 0, MidpointRounding.AwayFromZero).ToString("N0", es);
+        if (tipo == TipoCampoTablero.Formula) return FmtFormulaS(v.ToString(System.Globalization.CultureInfo.InvariantCulture));
         if (tipo == TipoCampoTablero.Porcentaje) return Math.Round(v, 2, MidpointRounding.AwayFromZero).ToString("0.##", es) + "%";
         return Math.Round(v, 2, MidpointRounding.AwayFromZero).ToString("0.##", es);
     }
@@ -1963,7 +2056,7 @@
         => EsNumericaColS(k) || CampoCustom(k)?.Tipo is TipoCampoTablero.Total or TipoCampoTablero.Formula;
     // Formato de Excel: dinero con $ y miles (como "$" + N0 de la celda); resto General.
     private string FormatoExportS(string k)
-        => k == "valorpoliza" || CampoCustom(k)?.Tipo == TipoCampoTablero.Moneda ? "\"$\"#,##0" : "General";
+        => k is "valorpoliza" or "valorasegurado" or "prima" || CampoCustom(k)?.Tipo == TipoCampoTablero.Moneda ? "\"$\"#,##0" : "General";
     // Valor de una celda = lo que pinta la tabla: CeldaTextoP (sin el "-" de celda vacia), el texto del badge
     // de vencimiento y los numeros como numero.
     private object? CeldaExportS(PolizaDto p, string k)
@@ -2232,6 +2325,27 @@
         _f.PagoMensual = false; _f.Cobertura = null; _f.IncluyeZonasUnidades = false; _f.ValoresAgregados = null; _f.Observaciones = null; _f.ExpedienteId = null;
     }
 
+    // Ola B: el PUT es MERGE (null = no enviado); lo que el usuario dejo vacio se nombra para que el servidor lo borre.
+    private List<string> CamposVaciados(DateOnly? fin)
+    {
+        var l = new List<string>();
+        if (fin is null) l.Add(PolizaCamposLimpiables.FechaFin);
+        if (_f.ValorPoliza is null) l.Add(PolizaCamposLimpiables.ValorPoliza);
+        if (_f.ValorAsegurado is null) l.Add(PolizaCamposLimpiables.ValorAsegurado);
+        if (_f.Prima is null) l.Add(PolizaCamposLimpiables.Prima);
+        if (_f.FormaPagoCuotas is null) l.Add(PolizaCamposLimpiables.FormaPagoCuotas);
+        if (_f.AseguradoraPersonaId is null && _f.AseguradoraEmpresaId is null) l.Add(PolizaCamposLimpiables.Aseguradora);
+        if (_f.CorredorPersonaId is null && _f.CorredorEmpresaId is null) l.Add(PolizaCamposLimpiables.Corredor);
+        return l;
+    }
+
+    // Valor calculado de un campo Formula en la ficha (viene calculado en la lista; formateado como en la tabla).
+    private string ValFormulaFicha(Guid cid)
+    {
+        var v = _polizas.FirstOrDefault(x => x.Id == _editId)?.CamposValores?.FirstOrDefault(c => c.CampoId == cid)?.Valor;
+        return FmtFormulaS(v);
+    }
+
     private void CargarForm(PolizaDto p)
     {
         _f.Aseguradora = p.Aseguradora; _f.NumeroPoliza = p.NumeroPoliza;
@@ -2288,6 +2402,7 @@
             if (_editId is null)
             {
                 await AutoVincularAseguradoraAsync();
+                await AutoVincularCorredorAsync();
                 resp = await Auth().PostAsJsonAsync("/api/seguros/polizas", new CrearPolizaRequest(
                     _f.Aseguradora.Trim(), _f.NumeroPoliza, _f.AseguradoraPersonaId, _f.AseguradoraEmpresaId,
                     _f.Corredor, _f.CorredorPersonaId, _f.CorredorEmpresaId, ini, fin,
@@ -2303,7 +2418,8 @@
                     _f.ValorPoliza, _f.FormaPagoCuotas, _f.PagoMensual, _f.Cobertura, _f.IncluyeZonasUnidades,
                     _f.ValoresAgregados, _f.Observaciones, exp, LimpiarExpediente: exp is null, PdfOrigenKey: _f.PdfOrigenKey,
                     NitAseguradora: Limpio(_f.NitAseguradora) ?? "", Tomador: Limpio(_f.Tomador) ?? "", Asegurado: Limpio(_f.Asegurado) ?? "",
-                    ValorAsegurado: _f.ValorAsegurado, Prima: _f.Prima, Deducible: Limpio(_f.Deducible) ?? ""));
+                    ValorAsegurado: _f.ValorAsegurado, Prima: _f.Prima, Deducible: Limpio(_f.Deducible) ?? "",
+                    Limpiar: CamposVaciados(fin)));
             }
             if (!resp.IsSuccessStatusCode) { _modalError = await MensajeErrorAsync(resp); return; }
 
@@ -2315,7 +2431,7 @@
             }
             if (polizaId is { } pid)
             {
-                foreach (var cm in CamposActivos)
+                foreach (var cm in CamposActivos.Where(c => c.Tipo != TipoCampoTablero.Formula))
                 {
                     var val = _campoValores.TryGetValue(cm.Id, out var vv) ? vv : null;
                     try { await Auth().PutAsJsonAsync($"/api/seguros/polizas/{pid}/campo-valor/{cm.Id}", new GuardarPolizaCampoValorRequest(val)); } catch { }
@@ -2365,11 +2481,12 @@
         var file = e.File;
         if (file is null) return;
         _ocrMsg = null;
+        if (MotivoRechazoPdf(file) is { } motivo) { _ocrMsg = "No se carg\u00f3: " + motivo + "."; return; }
         _ocrDoc = new IaLectura(); _ocrDocNombre = file.Name;
         byte[] bytes;
         try
         {
-            await using var s = file.OpenReadStream(15 * 1024 * 1024);
+            await using var s = file.OpenReadStream(MaxPdfBytes);
             using var msb = new MemoryStream();
             await s.CopyToAsync(msb);
             bytes = msb.ToArray();
@@ -2424,7 +2541,10 @@
         Txt("tomador", v => f.Tomador = v);
         Txt("asegurado", v => f.Asegurado = v);
         Dec("valor_asegurado", v => f.ValorAsegurado = v);
-        if (Dec("prima", v => f.Prima = v) && f.ValorPoliza is null) { f.ValorPoliza = f.Prima; ok.Add("valor_poliza"); }
+        // Ola B: "Valor de poliza" = lo que cuesta. Se llena con la prima si estaba vacio O si era la prima anterior
+        // (renovacion con "Actualizar desde un PDF": antes quedaba el valor viejo con la prima nueva).
+        var primaAntes = f.Prima;
+        if (Dec("prima", v => f.Prima = v) && (f.ValorPoliza is null || f.ValorPoliza == primaAntes)) { f.ValorPoliza = f.Prima; ok.Add("valor_poliza"); }
         Dec("valor_poliza", v => f.ValorPoliza = v);   // perfil anterior (compatibilidad)
         Txt("deducible", v => f.Deducible = v);
         Dec("forma_pago_cuotas", v => f.FormaPagoCuotas = (int)v);
@@ -2442,9 +2562,11 @@
     {
         var res = await IaIngestaLector.LeerAsync(d.Ia, d.Bytes, d.Mime, d.FileName, "poliza", Js, Auth, AuthLong,
             campos => AplicarCamposPoliza(campos, d.F), EtiquetaCampoPoliza,
-            "La IA solo lee PDF con texto. Este archivo queda adjunto: llena los campos a mano.");
+            "La IA solo lee PDF con texto. Este archivo queda adjunto: llena los campos a mano.", guardarPdfOrigen: true);
         if (res is not null)
         {
+            // Ola B: la poliza creada desde el PDF guarda su "PDF origen" (antes solo lo tenia "Actualizar desde un PDF").
+            if (!string.IsNullOrEmpty(res.PdfOrigenKey)) d.F.PdfOrigenKey = res.PdfOrigenKey;
             d.IaClavesDudosas = res.Dudosas.Count > 0 ? res.Dudosas.ToHashSet() : null;
             _iaTokens += res.Tokens;
             if (ReferenceEquals(d, ActiveDraft)) _resaltarS = res;
@@ -2642,5 +2764,8 @@
     {
         try { _campos = await Auth().GetFromJsonAsync<List<PolizaCampoDto>>("/api/seguros/campos") ?? new(); } catch { }
         await CargarConfigAsync();
+        // Ola B: los campos Formula se calculan en el servidor al listar; sin recargar, una formula recien creada
+        // (o editada) se veia "-" hasta refrescar la pagina.
+        try { _polizas = await Auth().GetFromJsonAsync<List<PolizaDto>>("/api/seguros/polizas") ?? _polizas; } catch { }
     }
 }

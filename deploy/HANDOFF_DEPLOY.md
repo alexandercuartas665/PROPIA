@@ -1,5 +1,26 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **SEGUROS OLA B: DATOS, COLUMNAS NUEVAS, FORMULAS, EXPEDIENTE AL BORRAR, TAREA CON ENLACE, REPORTE (2026-12-08): 1 MIGRACION
+> NUEVA, SOLO DATOS. API y Web.**
+> - Migracion `20261208182220_TildesReportePolizas` (owner `propia`, `dotnet ef database update`): pone tildes al nombre y la
+>   descripcion del reporte global `seguros.polizas_por_vencer` ("Pólizas de seguro próximas a vencer"). Solo filas globales
+>   (tenant_id NULL, la policy las deja ver). Idempotente (filtra por el texto viejo). Sin cambio de modelo.
+> - El reporte `seguros.polizas_por_vencer` trae SOLO polizas (antes tambien contratos) y suma el VALOR ASEGURADO (antes el
+>   valor de la poliza). El indicador compartido Contratos/Seguros tambien suma el valor asegurado.
+> - /seguros: columnas nuevas Valor asegurado y Prima (visibles por defecto) y NIT aseguradora, Tomador, Asegurado, Deducible
+>   (ocultas; en Columnas), tambien en Filtros, Excel y como datos de formulas. En copropiedades con config de columnas guardada
+>   las nuevas aparecen al final.
+> - PUT `/api/seguros/polizas/{id}`: nuevo `limpiar: [...]` (fecha_fin, valor_poliza, valor_asegurado, prima, forma_pago_cuotas,
+>   aseguradora_directorio, corredor_directorio) para borrar opcionales; sin `limpiar` el MERGE sigue igual. Validacion: valor
+>   asegurado y prima no negativos (mensajes propios).
+> - Al eliminar una poliza su expediente se CONSERVA en Documentos con " (póliza eliminada)" en el nombre.
+> - Ficha de tarea: las tareas emitidas por Seguros/Contratos dicen "Viene de Seguros" con enlace "Abrir la póliza" (o "Abrir el
+>   contrato"). Zona de PDF de Seguros: solo PDF y hasta 10 MB, con aviso; la poliza creada desde PDF guarda su "PDF origen".
+> - Sin config nueva.
+> - Verificar en prod: (1) `select nombre from reporte_catalogo where clave='seguros.polizas_por_vencer' and tenant_id is null`
+>   = "Pólizas de seguro próximas a vencer"; (2) /seguros muestra las columnas Valor asegurado y Prima; (3) en una ficha, vaciar
+>   la fecha de finalización y guardar: la fila queda "Sin fin".
+
 > **SEGUROS OLA A: ENLACES A LA POLIZA, SEMAFORO UNICO, AVISO "POLIZA VENCIDA" + CAMPANA (2026-12-08): SIN MIGRACION. API y Web.**
 > - Job `ContratosVencimiento`: las polizas suman el nivel "vencida" (alerta "Poliza vencida" + campana) y avisan en la campana a
 >   los administradores (InApp, modulo `2.3.SEG`) al pasar a por vencer, critico y vencida. Las alertas llevan

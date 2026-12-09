@@ -7,13 +7,13 @@
 @if (Compacto)
 {
     <label class="iai-drop iai-drop--sm"><i class="fi fi-rr-cloud-upload"></i><span><b>@TituloCompacto</b> · @RestoCompacto</span>
-        <InputFile OnChange="OnChange" accept=".pdf,image/*" multiple="@Multiple" data-iai-input="" />
+        <InputFile OnChange="OnChange" accept="@Accept" multiple="@Multiple" data-iai-input="" />
     </label>
 }
 else
 {
     <label class="iai-drop"><span class="iai-drop-ic"><i class="fi fi-rr-sparkles"></i></span><span class="iai-drop-txt"><span class="iai-drop-t"><b>Arrastra @Que aquí</b> o toca para elegirlos</span><span class="iai-drop-s">@Sub</span></span><span class="iai-drop-f">@Formato</span>
-        <InputFile OnChange="OnChange" accept=".pdf,image/*" multiple="@Multiple" data-iai-input="" />
+        <InputFile OnChange="OnChange" accept="@Accept" multiple="@Multiple" data-iai-input="" />
     </label>
 }
 
@@ -27,5 +27,7 @@ else
     [Parameter] public string RestoCompacto { get; set; } = "arrástralos aquí o toca para elegir";
     /// <summary>Pildora de formatos ("PDF · máx. 20"; recibos: "PDF o foto · máx. 20").</summary>
     [Parameter] public string Formato { get; set; } = "PDF · máx. 20";
+    /// <summary>Tipos que ofrece el selector de archivos (Seguros: solo PDF; recibos: PDF o foto).</summary>
+    [Parameter] public string Accept { get; set; } = ".pdf,image/*";
     [Parameter] public EventCallback<InputFileChangeEventArgs> OnChange { get; set; }
 }

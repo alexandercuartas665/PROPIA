@@ -51,7 +51,21 @@ public record ActualizarPolizaRequest(
     Guid? ExpedienteId = null, bool LimpiarExpediente = false,
     string? PdfOrigenKey = null,
     string? NitAseguradora = null, string? Tomador = null, string? Asegurado = null,
-    decimal? ValorAsegurado = null, decimal? Prima = null, string? Deducible = null);
+    decimal? ValorAsegurado = null, decimal? Prima = null, string? Deducible = null,
+    IReadOnlyList<string>? Limpiar = null);
+
+/// <summary>Claves de <see cref="ActualizarPolizaRequest.Limpiar"/>: campos sin texto que el cliente vacio a proposito
+/// (en el MERGE, null = "no enviado"; para borrar un opcional hay que nombrarlo).</summary>
+public static class PolizaCamposLimpiables
+{
+    public const string FechaFin = "fecha_fin";
+    public const string ValorPoliza = "valor_poliza";
+    public const string ValorAsegurado = "valor_asegurado";
+    public const string Prima = "prima";
+    public const string FormaPagoCuotas = "forma_pago_cuotas";
+    public const string Aseguradora = "aseguradora_directorio";
+    public const string Corredor = "corredor_directorio";
+}
 
 // ----- Campos personalizados (EAV) de polizas -----
 public record PolizaCampoDto(Guid Id, string Label, int Orden, TipoCampoTablero Tipo, string? Opciones, string? Descripcion, bool Activo);

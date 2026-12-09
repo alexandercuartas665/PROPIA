@@ -981,6 +981,20 @@ else
                     </div>
 
                     <div class="tbc-sec-lbl">Origen de la tarea</div>
+                    @if (!string.IsNullOrEmpty(d.ModuloOrigenCodigo))
+                    {
+                        @* Seguros Ola B (2026-12-08): la tarea que emite un modulo (aviso de vencimiento de una poliza o un
+                           contrato) dice de donde viene y abre el registro de origen. *@
+                        var enlOrig = EnlaceOrigenModulo(d.ModuloOrigenCodigo, d.ModuloOrigenEntidadId);
+                        <div class="tbc-origen-mod" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 10px;font-size:12.5px;color:var(--propia-text-secondary);">
+                            <span>Viene de</span>
+                            <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--propia-brand-soft);color:var(--propia-brand-text);">@OrigenModulo.Etiqueta(d.ModuloOrigenCodigo)</span>
+                            @if (enlOrig is { } eo)
+                            {
+                                <a href="@eo.Url" style="color:var(--propia-brand);font-weight:600;text-decoration:none;">@eo.Texto ›</a>
+                            }
+                        </div>
+                    }
                     <div class="tbc-row2">
                         <div class="tbc-fld tbc-grow">
                             <label>Relacionado con</label>
@@ -3458,6 +3472,9 @@ else
         public TimeOnly? HoraFin { get; set; }
         public string? OrigenTipo { get; set; }
         public string? OrigenReferencia { get; set; }
+        // Modulo que emitio la tarea (inmutable): Seguros, Contratos, PQRSD... y el registro de origen.
+        public string? ModuloOrigenCodigo { get; set; }
+        public Guid? ModuloOrigenEntidadId { get; set; }
         public List<Guid> Responsables { get; set; } = new();
         public Guid? SolicitantePersonaId { get; set; }   // solicitante (persona del directorio); default = usuario actual
         public string? SolicitanteNombre { get; set; }
@@ -4811,6 +4828,14 @@ else
     };
 
     private void ToggleExp(Guid id) { if (!_expandidas.Add(id)) _expandidas.Remove(id); }
+
+    // Enlace al registro que emitio la tarea (mismas rutas que las notificaciones de la campana).
+    private static (string Url, string Texto)? EnlaceOrigenModulo(string? codigo, Guid? id) => (codigo, id) switch
+    {
+        (OrigenModulo.Seguro, { } i) => ($"/seguros#poliza-{i}", "Abrir la p\u00f3liza"),
+        (OrigenModulo.Contrato, { } i) => ($"/contratos#contrato-{i}", "Abrir el contrato"),
+        _ => null
+    };
 
     private void AbrirSubtareaDraft(TareaListaDto padre)
     {
@@ -6534,6 +6559,8 @@ else
                 HoraFin = det.HoraFin,
                 OrigenTipo = det.OrigenTipo,
                 OrigenReferencia = det.OrigenReferencia,
+                ModuloOrigenCodigo = det.ModuloOrigenCodigo,
+                ModuloOrigenEntidadId = det.ModuloOrigenEntidadId,
                 Responsables = responsables,
                 SolicitantePersonaId = det.SolicitantePersonaId,
                 SolicitanteNombre = det.SolicitanteNombre,

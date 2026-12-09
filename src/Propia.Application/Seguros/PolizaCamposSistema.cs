@@ -49,9 +49,17 @@ public static class PolizaCamposSistema
         // Semaforo de vencimiento: derivado por fecha, solo lectura.
         new PolizaCampoSistema("vencimiento", "Vencimiento", TipoCampoTablero.Texto, VisiblePorDefecto: true),
         new PolizaCampoSistema("valorpoliza", "Valor", TipoCampoTablero.Moneda, VisiblePorDefecto: true),
+        // Ola B (2026-12-08): los datos del formulario que no eran columnas. Prima y valor asegurado se ven por
+        // defecto; el resto se activa en Columnas (decision de Alex).
+        new PolizaCampoSistema("valorasegurado", "Valor asegurado", TipoCampoTablero.Moneda, VisiblePorDefecto: true),
+        new PolizaCampoSistema("prima", "Prima", TipoCampoTablero.Moneda, VisiblePorDefecto: true),
         // Numero de reclamaciones: derivado (conteo), solo lectura.
         new PolizaCampoSistema("reclamaciones", "Reclamaciones", TipoCampoTablero.Numero, VisiblePorDefecto: true),
         // No visibles por defecto:
+        new PolizaCampoSistema("nitaseguradora", "NIT aseguradora", TipoCampoTablero.Texto, VisiblePorDefecto: false),
+        new PolizaCampoSistema("tomador", "Tomador", TipoCampoTablero.Texto, VisiblePorDefecto: false),
+        new PolizaCampoSistema("asegurado", "Asegurado", TipoCampoTablero.Texto, VisiblePorDefecto: false),
+        new PolizaCampoSistema("deducible", "Deducible", TipoCampoTablero.Texto, VisiblePorDefecto: false),
         new PolizaCampoSistema("formapagocuotas", "Forma de pago", TipoCampoTablero.Numero, VisiblePorDefecto: false),
         new PolizaCampoSistema("pagomensual", "Pago mensual", TipoCampoTablero.Booleano, VisiblePorDefecto: false),
         new PolizaCampoSistema("cobertura", "Cobertura", TipoCampoTablero.AreaTexto, VisiblePorDefecto: false),

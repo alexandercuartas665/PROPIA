@@ -354,10 +354,16 @@ public class ReportesService : IReportesService
             "documentos.resumen" => await _indicadores.GetDocumentosAsync(desde, hasta, ct),
             "contratos.resumen" => await _indicadores.GetContratosSegurosAsync(desde, hasta, ct),
             "contratos.por_vencer" => await _indicadores.GetContratosSegurosAsync(desde, hasta, ct),
-            "seguros.polizas_por_vencer" => await _indicadores.GetContratosSegurosAsync(desde, hasta, ct),
+            // Seguros Ola B: el reporte de polizas trae solo las polizas (antes traia tambien los contratos).
+            "seguros.polizas_por_vencer" => SoloPolizas(await _indicadores.GetContratosSegurosAsync(desde, hasta, ct)),
             _ => throw new InvalidOperationException($"Clave de reporte no soportada en MVP: {clave}")
         };
     }
+
+    private static object SoloPolizas(IndicadoresContratosDto r) => new
+    {
+        r.PolizasActivas, r.PolizasPorVencer, r.PolizasVencidas, r.ValorAsegurado, r.PolizasProximas
+    };
 
     // ===========================================================================
     // Programaciones

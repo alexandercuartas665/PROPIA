@@ -331,7 +331,7 @@ public class IndicadoresService : IIndicadoresService
 
         // ----- Seguros (polizas) -----
         var polizas = await _db.Polizas.AsNoTracking()
-            .Select(p => new { p.Id, p.Aseguradora, p.NumeroPoliza, p.FechaInicio, p.FechaFin, p.ValorPoliza })
+            .Select(p => new { p.Id, p.Aseguradora, p.NumeroPoliza, p.FechaInicio, p.FechaFin, p.ValorAsegurado })
             .ToListAsync(ct);
 
         var polizasCalc = polizas.Select(p =>
@@ -345,7 +345,7 @@ public class IndicadoresService : IIndicadoresService
                 p.Aseguradora,
                 p.NumeroPoliza,
                 p.FechaFin,
-                p.ValorPoliza,
+                p.ValorAsegurado,
                 sem,
                 vencido,
                 dias = p.FechaFin is { } ff ? ff.DayNumber - hoy.DayNumber : (int?)null
@@ -355,13 +355,14 @@ public class IndicadoresService : IIndicadoresService
         var polizasActivas = polizasCalc.Count(p => !p.vencido);
         var polizasVencidas = polizasCalc.Count(p => p.vencido);
         var polizasPorVencer = polizasCalc.Count(p => !p.vencido && p.sem is SemaforoContrato.Amarillo or SemaforoContrato.Rojo);
-        var valorAsegurado = polizasCalc.Where(p => !p.vencido).Sum(p => p.ValorPoliza ?? 0m);
+        // Seguros Ola B: suma el VALOR ASEGURADO (antes sumaba el valor de la poliza, que es lo que cuesta).
+        var valorAsegurado = polizasCalc.Where(p => !p.vencido).Sum(p => p.ValorAsegurado ?? 0m);
         var polizasProximas = polizasCalc
             .Where(p => p.sem is SemaforoContrato.Amarillo or SemaforoContrato.Rojo)
             .OrderBy(p => p.dias ?? int.MaxValue)
             .Take(50)
             .Select(p => new ItemVencimientoDto(
-                p.Id, p.Aseguradora, p.NumeroPoliza, p.FechaFin, p.dias, SemStr(p.sem), p.ValorPoliza))
+                p.Id, p.Aseguradora, p.NumeroPoliza, p.FechaFin, p.dias, SemStr(p.sem), p.ValorAsegurado))
             .ToList();
 
         return new IndicadoresContratosDto(
