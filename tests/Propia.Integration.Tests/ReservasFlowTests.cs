@@ -235,15 +235,16 @@ public class ReservasFlowTests : IAsyncLifetime
         var (zonaId, _) = await SeedZonaAsync(tenantId, "Salon", reservable: true);
         var (svc, _, scope) = Build(tenantId);
         using var _ = scope;
-        await ConfigurarZonaConFranjasAsync(svc, zonaId);
+        // Minima de 72h y reserva para manana a las 10:00: falta tiempo a cualquier hora del dia en que corra la prueba
+        // (la regla compara en hora de la copropiedad; con "ahora + 10 min" en UTC la prueba dependia del reloj).
+        await ConfigurarZonaConFranjasAsync(svc, zonaId, anticipacionMinimaHoras: 72);
 
-        // Reserva en el mismo dia con tiempo insuficiente (anticipacion minima 1h)
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
-        var ahora = TimeOnly.FromDateTime(DateTime.UtcNow);
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var manana = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             svc.CrearReservaAsync(new CrearReservaRequest(
-                zonaId, _personaId, unidadId, hoy,
-                ahora.AddMinutes(10), ahora.AddMinutes(70), true), CancellationToken.None));
+                zonaId, _personaId, unidadId, manana,
+                new TimeOnly(10, 0), new TimeOnly(11, 0), true), CancellationToken.None));
+        Assert.Contains("RN-07: anticipacion minima 72h", ex.Message);
 
         await CleanTenant(tenantId);
     }
@@ -480,12 +481,12 @@ public class ReservasFlowTests : IAsyncLifetime
         return (scope.ServiceProvider.GetRequiredService<IReservasService>(), db, scope);
     }
 
-    private static async Task ConfigurarZonaConFranjasAsync(IReservasService svc, Guid zonaId)
+    private static async Task ConfigurarZonaConFranjasAsync(IReservasService svc, Guid zonaId, int anticipacionMinimaHoras = 1)
     {
         var franjas = Enum.GetValues<DiaSemanaReserva>()
             .Select(d => new FranjaInput(d, new TimeOnly(8, 0), new TimeOnly(22, 0), true)).ToList();
         await svc.GuardarConfigAsync(new GuardarConfigRequest(
-            zonaId, false, null, true, 1, 30, 60, 240, 60,
+            zonaId, false, null, true, anticipacionMinimaHoras, 30, 60, 240, 60,
             false, ModalidadCobroReserva.PorHora, 0, PoliticaReembolso.SinReembolso, 0,
             24, true, ComportamientoCancelacionTardia.ConPenalidad,
             null, false, true, franjas), CancellationToken.None);

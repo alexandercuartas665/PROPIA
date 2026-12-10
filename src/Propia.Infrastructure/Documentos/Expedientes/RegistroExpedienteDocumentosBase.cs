@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Propia.Application.Documentos;
+using Propia.Domain.Enums;
 using Propia.Infrastructure.Persistence;
 using Propia.Infrastructure.Pqrsd;
 using Propia.Infrastructure.Storage;
@@ -7,8 +8,14 @@ using Propia.Infrastructure.Tareas;
 
 namespace Propia.Infrastructure.Documentos.Expedientes;
 
-/// <summary>Archivo de la tabla vieja de adjuntos de un modulo, listo para reflejarse en el expediente.</summary>
-public sealed record ArchivoAReflejar(string? Url, string? Nombre, string? Mime, long? Tamano, Guid? SubidoPor, DateTimeOffset Fecha);
+/// <summary>
+/// Archivo de la tabla vieja de adjuntos de un modulo, listo para reflejarse en el expediente. Carpeta = nombre de la
+/// subcarpeta a la que va (null = la primera de la plantilla).
+/// </summary>
+public sealed record ArchivoAReflejar(string? Url, string? Nombre, string? Mime, long? Tamano, Guid? SubidoPor, DateTimeOffset Fecha)
+{
+    public string? Carpeta { get; init; }   // propiedad y no parametro: los modulos lo construyen dentro de consultas EF
+}
 
 /// <summary>
 /// Molde de <see cref="IRegistroExpedienteDocumentos"/> (Contrato, Poliza): expediente propio por registro bajo la raiz
@@ -78,7 +85,15 @@ public abstract class RegistroExpedienteDocumentosBase : IRegistroExpedienteDocu
 
         var pendientes = adjuntos.OrderBy(a => a.Fecha).Select(a => (a, key: PqrsdExpedienteDocumentosService.KeyDeUrl(a.Url)))
             .Where(x => x.key is not null).ToList();
-        var carpeta = exp.Subcarpetas.FirstOrDefault()?.Id ?? exp.FolderId;
+        // La subcarpeta pedida; si la copropiedad la quito de su plantilla, una Interna (no exponer de mas).
+        Guid CarpetaDe(string? pedida)
+        {
+            if (pedida is null) return exp.Subcarpetas.FirstOrDefault()?.Id ?? exp.FolderId;
+            var sub = exp.Subcarpetas.FirstOrDefault(x => string.Equals(x.Nombre, pedida, StringComparison.OrdinalIgnoreCase))
+                      ?? exp.Subcarpetas.FirstOrDefault(x => x.RolVista == RolVistaFolder.Interna)
+                      ?? exp.Subcarpetas.FirstOrDefault();
+            return sub?.Id ?? exp.FolderId;
+        }
         var n = 0;
         foreach (var (a, key) in pendientes)
         {
@@ -90,7 +105,7 @@ public abstract class RegistroExpedienteDocumentosBase : IRegistroExpedienteDocu
             if (tam <= 0) { try { tam = (await _storage.DownloadAsync(key!, ct))?.LongLength ?? 0; } catch { } }
             var mime = string.IsNullOrWhiteSpace(a.Mime) || a.Mime == "application/octet-stream"
                 ? TareaExpedienteDocumentosService.MimeDe(archivo) : a.Mime!;
-            await _folders.RegistrarDocumentoExistenteAsync(carpeta, new RegistrarDocumentoExistenteRequest(
+            await _folders.RegistrarDocumentoExistenteAsync(CarpetaDe(a.Carpeta), new RegistrarDocumentoExistenteRequest(
                 nombreDoc, key!, archivo, mime, tam, a.SubidoPor, null, a.Fecha, "Adjunto " + etiqueta), ct);
             n++;
         }
@@ -151,5 +166,69 @@ public sealed class PolizaExpedienteDocumentosService : RegistroExpedienteDocume
     // crear la poliza con otra llave, reflejarlo tambien lo duplicaria.
     protected override async Task<List<ArchivoAReflejar>> AdjuntosAsync(Guid id, CancellationToken ct)
         => await Db.PolizaDocumentos.AsNoTracking().Where(d => d.PolizaId == id)
+            .Select(d => new ArchivoAReflejar(d.Url, d.Nombre, null, null, d.CreatedBy, d.CreatedAt)).ToListAsync(ct);
+}
+
+/// <summary>Ver <see cref="IEquipoExpedienteDocumentos"/>. Refleja equipo_documentos (incluye los de sus facturas).</summary>
+public sealed class EquipoExpedienteDocumentosService : RegistroExpedienteDocumentosBase, IEquipoExpedienteDocumentos
+{
+    public EquipoExpedienteDocumentosService(PropiaDbContext db, IFoldersService folders, IBlobStorage storage) : base(db, folders, storage) { }
+
+    protected override string Sistema => ExpedienteReglas.SistemaEquipo;
+    protected override string OrigenTipo => ExpedienteReglas.OrigenEquipo;
+
+    protected override async Task<(string Nombre, string? Codigo, string Etiqueta)?> DatosAsync(Guid id, CancellationToken ct)
+    {
+        var e = await Db.EquiposActivos.AsNoTracking().Where(x => x.Id == id)
+            .Select(x => new { x.CodigoBarra, x.Nombre }).FirstOrDefaultAsync(ct);
+        if (e is null) return null;
+        var (nombre, codigo) = NombreYCodigo(e.CodigoBarra, e.Nombre, "Equipo");
+        return (nombre, codigo, "del equipo " + (e.Nombre ?? nombre));
+    }
+
+    protected override async Task<List<ArchivoAReflejar>> AdjuntosAsync(Guid id, CancellationToken ct)
+        => await Db.EquipoDocumentos.AsNoTracking().Where(d => d.EquipoActivoId == id)
+            .Select(d => new ArchivoAReflejar(d.Url, d.Nombre, null, null, d.CreatedBy, d.CreatedAt)).ToListAsync(ct);
+}
+
+/// <summary>Ver <see cref="IZonaExpedienteDocumentos"/>. Refleja zona_documentos (incluye los de sus facturas).</summary>
+public sealed class ZonaExpedienteDocumentosService : RegistroExpedienteDocumentosBase, IZonaExpedienteDocumentos
+{
+    public ZonaExpedienteDocumentosService(PropiaDbContext db, IFoldersService folders, IBlobStorage storage) : base(db, folders, storage) { }
+
+    protected override string Sistema => ExpedienteReglas.SistemaZona;
+    protected override string OrigenTipo => ExpedienteReglas.OrigenZona;
+
+    protected override async Task<(string Nombre, string? Codigo, string Etiqueta)?> DatosAsync(Guid id, CancellationToken ct)
+    {
+        var z = await Db.ZonasComunes.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Nombre }).FirstOrDefaultAsync(ct);
+        if (z is null) return null;
+        var (nombre, codigo) = NombreYCodigo(null, z.Nombre, "Zona com\u00fan");
+        return (nombre, codigo, "de la zona " + nombre);
+    }
+
+    protected override async Task<List<ArchivoAReflejar>> AdjuntosAsync(Guid id, CancellationToken ct)
+        => await Db.ZonaDocumentos.AsNoTracking().Where(d => d.ZonaComunId == id)
+            .Select(d => new ArchivoAReflejar(d.Url, d.Nombre, null, null, d.CreatedBy, d.CreatedAt)).ToListAsync(ct);
+}
+
+/// <summary>Ver <see cref="ISiniestroExpedienteDocumentos"/>. Refleja siniestro_documentos.</summary>
+public sealed class SiniestroExpedienteDocumentosService : RegistroExpedienteDocumentosBase, ISiniestroExpedienteDocumentos
+{
+    public SiniestroExpedienteDocumentosService(PropiaDbContext db, IFoldersService folders, IBlobStorage storage) : base(db, folders, storage) { }
+
+    protected override string Sistema => ExpedienteReglas.SistemaSiniestro;
+    protected override string OrigenTipo => ExpedienteReglas.OrigenSiniestro;
+
+    protected override async Task<(string Nombre, string? Codigo, string Etiqueta)?> DatosAsync(Guid id, CancellationToken ct)
+    {
+        var s = await Db.Siniestros.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Numero, x.Titulo }).FirstOrDefaultAsync(ct);
+        if (s is null) return null;
+        var (nombre, codigo) = NombreYCodigo(s.Numero, s.Titulo, "Siniestro");
+        return (nombre, codigo, "del siniestro " + (codigo ?? nombre));
+    }
+
+    protected override async Task<List<ArchivoAReflejar>> AdjuntosAsync(Guid id, CancellationToken ct)
+        => await Db.SiniestroDocumentos.AsNoTracking().Where(d => d.SiniestroId == id)
             .Select(d => new ArchivoAReflejar(d.Url, d.Nombre, null, null, d.CreatedBy, d.CreatedAt)).ToListAsync(ct);
 }

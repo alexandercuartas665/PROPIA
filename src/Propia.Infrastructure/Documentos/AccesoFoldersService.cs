@@ -57,7 +57,19 @@ public sealed class AccesoFoldersService : IAccesoFolders
 
         var usuario = reglas.Where(x => x.PersonaId != null).ToDictionary(x => x.FolderId, x => x.Nivel);
         var rol = reglas.Where(x => x.PersonaId == null).ToDictionary(x => x.FolderId, x => x.Nivel);
-        var padres = reglas.Count == 0
+
+        // Expedientes de los modulos (todos, Alex 2026-12-10): las cuentas externas (residentes, terceros o sin rol
+        // valido) no los ven; son del equipo de la copropiedad. Solo les quedan las carpetas comunes.
+        var externo = rolId is null || !await _db.RolesCopropiedad.AsNoTracking().AnyAsync(x => x.Id == rolId
+            && (x.Categoria == CategoriaRol.Administrativo || x.Categoria == CategoriaRol.PersonalOperativo), ct);
+        if (externo)
+        {
+            var ocultos = await _db.Folders.AsNoTracking()
+                .Where(f => f.Sistema != null || f.EsExpedienteRaiz).Select(f => f.Id).ToListAsync(ct);
+            foreach (var id in ocultos) rol[id] = NivelAccesoFolder.SinAcceso;
+        }
+
+        var padres = usuario.Count + rol.Count == 0
             ? new Dictionary<Guid, Guid?>()
             : await _db.Folders.AsNoTracking().Select(f => new { f.Id, f.ParentId }).ToDictionaryAsync(f => f.Id, f => f.ParentId, ct);
 

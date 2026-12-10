@@ -76,7 +76,7 @@ public class AdminModelosDirectorioHttpTests : IAsyncLifetime
         Assert.Equal(ModeloDirectorioGeneral.Nombre, general.Nombre);
 
         var sistemas = await api.GetFromJsonAsync<List<SistemaExpedienteDto>>("/api/admin/modelos-directorio/sistemas");
-        Assert.Equal(7, sistemas!.Count);
+        Assert.Equal(12, sistemas!.Count);
 
         var det = await api.GetFromJsonAsync<ModeloDirectorioDto>($"/api/admin/modelos-directorio/{general.Id}");
         Assert.Equal(9, det!.Carpetas.Count(c => c.ParentId == null));

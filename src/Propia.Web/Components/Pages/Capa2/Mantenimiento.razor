@@ -205,7 +205,7 @@
                 {
                     var p = fg.Fila!;
                     var pp = p;
-                    <div class="mtp-row @(_selProg.Contains(pp.Id) ? "mtp-row-sel" : "")" style="@ProgGrid"
+                    <div class="mtp-row @(_recienMant.Contains(pp.Id) ? "mtp-row--nuevo" : "") @(_selProg.Contains(pp.Id) ? "mtp-row-sel" : "")" style="@ProgGrid"
                          @oncontextmenu="e => AbrirCtxProg(e, pp)" @oncontextmenu:preventDefault="true">
                         <div class="mtp-sel-col"><label class="mtp-chk"><input type="checkbox" checked="@_selProg.Contains(pp.Id)" @onclick:stopPropagation="true" @onchange="e => ToggleSelProg(pp.Id, (bool)(e.Value ?? false))" /></label></div>
                         <div class="mtp-exp-col">
@@ -533,7 +533,7 @@
                 {
                     var i = fg.Fila!;
                     var iid = i.Id;
-                    <div class="mtp-row" style="@IntervGrid"
+                    <div class="mtp-row @(_recienMant.Contains(i.Id) ? "mtp-row--nuevo" : "")" style="@IntervGrid"
                          @oncontextmenu="e => AbrirCtxInterv(e, i)" @oncontextmenu:preventDefault="true">
                         <div class="mtp-exp-col">
                             <button type="button" class="mtp-exp" title="Abrir la ficha de la intervención" @onclick="() => MostrarFicha(iid)">
@@ -2196,11 +2196,13 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                 _iaTitulo!.Trim(), null, _iaPrioridad, null, null, _iaFecha, false);
             var resp = await Auth().PostAsJsonAsync("/api/mantenimiento/intervenciones", req);
             if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; return; }
+            IntervencionDetalleDto? creada = null;
+            try { creada = await resp.Content.ReadFromJsonAsync<IntervencionDetalleDto>(); } catch { }
+            if (creada is not null) _recienMant.Add(creada.Id);
             if (_nuCamposInterv.Any(x => !string.IsNullOrWhiteSpace(x.Value)))
             {
                 try
                 {
-                    var creada = await resp.Content.ReadFromJsonAsync<IntervencionDetalleDto>();
                     if (creada is not null)
                         foreach (var kv in _nuCamposInterv.Where(x => !string.IsNullOrWhiteSpace(x.Value)))
                         {
@@ -2349,11 +2351,13 @@ else if (_tab == "prog" && _vistaProg == "calendario")
             var r = await Auth().PostAsJsonAsync("/api/programaciones", req);
             if (!r.IsSuccessStatusCode) { _msg = await r.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; return; }
             // Campos propios (EAV) de la fila de alta: se guardan sobre la programacion recien creada.
+            ProgramacionTareaDto? creada = null;
+            try { creada = await r.Content.ReadFromJsonAsync<ProgramacionTareaDto>(); } catch { }
+            if (creada is not null) _recienMant.Add(creada.Id);
             if (_nuCamposProg.Any(x => !string.IsNullOrWhiteSpace(x.Value)))
             {
                 try
                 {
-                    var creada = await r.Content.ReadFromJsonAsync<ProgramacionTareaDto>();
                     if (creada is not null)
                         foreach (var kv in _nuCamposProg.Where(x => !string.IsNullOrWhiteSpace(x.Value)))
                         {
@@ -2906,6 +2910,8 @@ else if (_tab == "prog" && _vistaProg == "calendario")
     private const string PlanGrid = "grid-template-columns: 38px minmax(190px,1.6fr) minmax(150px,1.4fr) 150px minmax(150px,1.2fr) 130px minmax(110px,1fr) 116px 96px; gap: 10px; align-items: center;";
     private Guid? _planBusy;
     private Guid? _planRecienCreado;
+    // Programaciones e intervenciones recien creadas: fila resaltada en violeta hasta recargar la pagina.
+    private readonly HashSet<Guid> _recienMant = new();
     private static string ActivoTipoLabel(TipoActivoMantenimiento t) => t == TipoActivoMantenimiento.ZonaComun ? "Zona común" : "Equipo";
 
     // Edicion inline de la frecuencia de un plan existente (PUT MERGE: conserva el resto de campos).

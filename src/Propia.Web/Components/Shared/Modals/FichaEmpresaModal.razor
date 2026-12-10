@@ -59,35 +59,9 @@ else
     </div>
 
     <div class="fe-sectlbl fe-sectlbl--sep">DOCUMENTOS (RUT, CÁMARA DE COMERCIO, ETC.)</div>
-    @if (_adjuntos.Count == 0)
-    {
-        <div class="fe-empty">Sin documentos adjuntos.</div>
-    }
-    else
-    {
-        <div class="fe-doclist">
-            @foreach (var a in _adjuntos)
-            {
-                var adj = a;
-                <div class="fe-doc">
-                    <div class="fe-doc-ic">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>
-                    </div>
-                    <div class="fe-doc-txt">
-                        <a class="fe-doc-nom" href="@adj.Url" target="_blank" rel="noopener" title="Abrir">@adj.Nombre</a>
-                        <div class="fe-doc-meta">@FmtTam(adj.TamanoBytes) &middot; @adj.CreatedAt.ToCo().ToString("dd/MM/yyyy")</div>
-                    </div>
-                    <button class="fe-doc-del" type="button" title="Quitar" @onclick="() => EliminarAdjunto(adj.Id)">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                    </button>
-                </div>
-            }
-        </div>
-    }
-    <label class="fe-doc-add">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>@(_subiendoDoc ? "Subiendo..." : "Adjuntar documento")
-        <InputFile OnChange="SubirDocumento" accept=".pdf,.png,.jpg,.jpeg,.webp" hidden disabled="@_subiendoDoc" />
-    </label>
+    @* Expediente PROPIO del residente (empresa) en el modulo de Documentos (modo Plano). *@
+    <Propia.Web.Components.Shared.Folders.ExpedienteRegistro Jwt="@Jwt" Url="@($"/api/directorio/residentes/{EmpresaId}/expediente-documentos")"
+        Titulo="Expediente del residente" Texto="Los documentos de esta empresa viven en el módulo de Documentos: RUT, cámara de comercio y contratos." />
 </div>
 
 @if (!string.IsNullOrWhiteSpace(_msg))
@@ -118,18 +92,6 @@ else
     .fe-in { width: 100%; border: 1px solid var(--propia-border-card); border-radius: 9px; padding: 8px 10px; font-size: 12.5px; color: var(--propia-text-body); outline: none; background: var(--propia-bg-card); box-sizing: border-box; }
     .fe-in:focus { border-color: var(--propia-brand); box-shadow: 0 0 0 2px rgba(109,79,227,.12); }
 
-    .fe-empty { font-size: 12px; color: var(--propia-text-muted); padding: 6px 0; }
-    .fe-doclist { display: flex; flex-direction: column; gap: 7px; }
-    .fe-doc { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--propia-border-divider); border-radius: 10px; background: var(--propia-bg-card-soft); }
-    .fe-doc-ic { width: 30px; height: 30px; border-radius: 8px; background: #E6F2FB; color: #2563EB; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .fe-doc-txt { flex: 1; min-width: 0; }
-    .fe-doc-nom { font-size: 12.5px; font-weight: 700; color: var(--propia-text-body); text-decoration: none; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .fe-doc-nom:hover { color: var(--propia-brand); text-decoration: underline; }
-    .fe-doc-meta { font-size: 10.5px; color: var(--propia-text-faint); }
-    .fe-doc-del { width: 26px; height: 26px; border-radius: 7px; border: 0; background: transparent; color: var(--propia-text-faint); cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-    .fe-doc-del:hover { background: var(--propia-danger-soft); color: #D7263D; }
-    .fe-doc-add { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--propia-brand); background: var(--propia-brand-soft); border: 1px solid var(--propia-brand-border); border-radius: 8px; padding: 7px 12px; cursor: pointer; align-self: flex-start; }
-    .fe-doc-add:hover { background: var(--propia-brand-soft); }
 
     .fe-msg { margin: 0 20px; padding: 8px 12px; border-radius: 9px; font-size: 12px; }
     .fe-msg.ok { background: var(--propia-ok-soft); color: #1B7A44; }
@@ -154,7 +116,6 @@ else
 
     private bool _cargando = true;
     private bool _guardando;
-    private bool _subiendoDoc;
     private string? _msg;
     private bool _msgError;
     private bool _dirty;
@@ -174,7 +135,6 @@ else
     private string? _logoUrl;
     private Guid? _representanteLegalPersonaId;
 
-    private List<DirectorioAdjuntoDto> _adjuntos = new();
 
     private HttpClient Auth()
     {
@@ -205,7 +165,6 @@ else
                 _regimenTributario = e.RegimenTributario; _logoUrl = e.LogoUrl;
                 _representanteLegalPersonaId = e.RepresentanteLegalPersonaId;
             }
-            await CargarAdjuntosAsync();
         }
         catch (System.Net.Http.HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized && !reintento)
         {
@@ -214,12 +173,6 @@ else
         }
         catch (Exception ex) { _msg = ex.Message; _msgError = true; }
         finally { _cargando = false; }
-    }
-
-    private async Task CargarAdjuntosAsync()
-    {
-        try { _adjuntos = await Auth().GetFromJsonAsync<List<DirectorioAdjuntoDto>>($"/api/directorio/adjuntos/Empresa/{EmpresaId}") ?? new(); }
-        catch { _adjuntos = new(); }
     }
 
     private async Task GuardarAsync()
@@ -246,40 +199,5 @@ else
         finally { _guardando = false; }
     }
 
-    private async Task SubirDocumento(InputFileChangeEventArgs e)
-    {
-        if (e.File is null) return;
-        _subiendoDoc = true; _msg = "";
-        try
-        {
-            using var ms = new MemoryStream();
-            await e.File.OpenReadStream(10_500_000).CopyToAsync(ms);
-            ms.Position = 0;
-            using var content = new MultipartFormDataContent();
-            var sc = new StreamContent(ms);
-            sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
-                string.IsNullOrWhiteSpace(e.File.ContentType) ? "application/octet-stream" : e.File.ContentType);
-            content.Add(sc, "file", e.File.Name);
-            var resp = await Auth().PostAsync($"/api/directorio/adjuntos/Empresa/{EmpresaId}", content);
-            if (resp.IsSuccessStatusCode) { _dirty = true; _msg = "Documento adjuntado."; _msgError = false; await CargarAdjuntosAsync(); }
-            else { _msg = await resp.Content.ReadAsStringAsync(); _msgError = true; }
-        }
-        catch (Exception ex) { _msg = ex.Message; _msgError = true; }
-        finally { _subiendoDoc = false; }
-    }
-
-    private async Task EliminarAdjunto(Guid id)
-    {
-        try
-        {
-            var resp = await Auth().DeleteAsync($"/api/directorio/adjuntos/{id}");
-            if (resp.IsSuccessStatusCode) { _dirty = true; _adjuntos.RemoveAll(a => a.Id == id); }
-        }
-        catch (Exception ex) { _msg = ex.Message; _msgError = true; }
-    }
-
     private void Cerrar() => Close(_dirty);
-
-    private static string FmtTam(long b)
-        => b >= 1_048_576 ? $"{b / 1_048_576.0:0.0} MB" : $"{b / 1024.0:0} KB";
 }

@@ -48,7 +48,7 @@ else
 @* El lapiz del header alterna la pestana Ficha entre vista y edicion (canon). *@
 <div class="fz-tabs">
     <button class="fz-tab @(_tab == "ficha" ? "fz-tab--on" : "")" type="button" @onclick='() => _tab = "ficha"'>Ficha de la zona</button>
-    <button class="fz-tab @(_tab == "adjuntos" ? "fz-tab--on" : "")" type="button" @onclick='() => _tab = "adjuntos"'>Documentos@(_ficha.Documentos.Count > 0 ? $" ({_ficha.Documentos.Count})" : "")</button>
+    <button class="fz-tab @(_tab == "adjuntos" ? "fz-tab--on" : "")" type="button" @onclick="AbrirTabDocumentos">Documentos</button>
     <button class="fz-tab @(_tab == "historial" ? "fz-tab--on" : "")" type="button" @onclick='() => _tab = "historial"'>Historial</button>
 </div>
 @* Sin permiso de Editar (SoloLectura, Alex 2026-11-27): todo control de la ficha queda deshabilitado (imagen,
@@ -238,13 +238,7 @@ else if (_tab == "ficha" && _editMode)
 }
 else if (_tab == "adjuntos")
 {
-@* Canon de documentos compartido (miniaturas + visor inline + lightbox). Fill="true": ocupa el
-   alto del contenedor flex del modal, como el resto de la ficha. *@
-<DocumentosPanel Fill="true"
-                 Documentos="@DocItems()"
-                 Subiendo="_subiendoDoc"
-                 OnSubir="SubirAdjuntos"
-                 OnEliminar="EliminarDocumento" />
+@* El expediente va FUERA del fieldset (ver abajo): con SoloLectura el fieldset deshabilitaria "Abrir expediente". *@
 @if (!string.IsNullOrEmpty(_msg)) { <div class="fz-foot"><span class="fz-foot-msg">@_msg</span></div> }
 }
 else if (_tab == "historial")
@@ -254,6 +248,27 @@ else if (_tab == "historial")
 </div>
 }
 </fieldset>
+@if (_tab == "adjuntos")
+{
+@* Expediente PROPIO de la zona en el modulo de Documentos (modo Plano Ola 1): los documentos que ya tenia
+   quedan reflejados ahi; "Abrir expediente" monta el explorador encima del modal. *@
+<div class="fz-ebody">
+    <Propia.Web.Components.Shared.Folders.ExpedienteResumen Expediente="ExpDelRegistro" Error="@_expError"
+        Titulo="@ExpTitulo(ExpDelRegistro)" MostrarPermisos="false" OnAbrir="AbrirExpediente">
+        <Descripcion>Los documentos de esta zona viven en el módulo de Documentos: reglamento de uso, planos, fotos y soportes.</Descripcion>
+    </Propia.Web.Components.Shared.Folders.ExpedienteResumen>
+</div>
+}
+}
+
+@* Explorador de Documentos acotado al expediente, por ENCIMA del modal (.exp-detached aisla el apilamiento;
+   .xpd le da los estilos de la pagina de Documentos). Igual que PQRSD y Seguros. *@
+@if (_expAbierto && ExpDelRegistro is { } expx)
+{
+    <div class="xpd exp-detached">
+        <Propia.Web.Components.Shared.Folders.ExploradorFoldersModal Jwt="@Jwt" RaizFolderId="expx.FolderId" FolderInicial="@(_expSel ?? Guid.Empty)"
+            MostrarChat="false" Titulo="@ExpTitulo(expx)" Subtitulo="@expx.Nombre" Cerrado="CerrarExpediente" />
+    </div>
 }
 
 @* Confirmacion de borrado de la zona (type-to-confirm, patron compartido mha-cdel-*). *@
@@ -472,7 +487,6 @@ else if (_tab == "historial")
     private ZonaFichaDto? _ficha;
     private bool _busy;
     private bool _subiendoImg;
-    private bool _subiendoDoc;
     private bool _dirty;
     private string _msg = "";
 
@@ -536,6 +550,58 @@ else if (_tab == "historial")
         // Canon de fichas (v0.0.219): ABRE siempre en edicion (muestra el cluster completo ✓ 🗑 ↩ ×).
         // Cancelar vuelve a vista; el lapiz reedita. AbrirEnEdicion queda como no-op historico.
         if (_ficha is not null) { IniciarEdicion(); }
+    }
+
+
+    // ---- Pestana Documentos: expediente PROPIO del registro en Documentos (modo Plano Ola 1, como PQRSD, Tareas,
+    // Contratos y Seguros). _expRegistroId = registro al que pertenece lo cargado. ----
+    private Propia.Application.Documentos.ExpedienteDto? _expDocs;
+    private Guid? _expRegistroId;
+    private string? _expError;
+    private bool _expAbierto;
+    private Guid? _expSel;
+    private Propia.Application.Documentos.ExpedienteDto? ExpDelRegistro
+        => _expRegistroId is Guid rid && rid == ZonaId ? _expDocs : null;
+
+    private static string ExpTitulo(Propia.Application.Documentos.ExpedienteDto? e)
+        => e is null || string.IsNullOrWhiteSpace(e.Codigo) ? "Expediente de la zona" : $"Expediente {e.Codigo}";
+
+    private async Task AbrirTabDocumentos()
+    {
+        _tab = "adjuntos";
+        await CargarExpedienteDocsAsync();
+    }
+
+    private async Task CargarExpedienteDocsAsync()
+    {
+        var id = ZonaId;
+        if (id == Guid.Empty) return;
+        _expError = null;
+        try
+        {
+            var r = await Auth().GetAsync($"/api/mi-copropiedad/zonas/{id}/expediente-documentos");
+            if (ZonaId != id) return;   // se cambio de registro mientras cargaba
+            if (r.IsSuccessStatusCode)
+            {
+                _expDocs = await r.Content.ReadFromJsonAsync<Propia.Application.Documentos.ExpedienteDto>();
+                _expRegistroId = id;
+            }
+            else { _expError = "No se pudo cargar el expediente de documentos."; }
+        }
+        catch (Exception ex) { _expError = ex.Message; }
+    }
+
+    private void AbrirExpediente(Guid? carpeta)
+    {
+        if (ExpDelRegistro is null) return;
+        _expSel = carpeta;
+        _expAbierto = true;
+    }
+
+    private async Task CerrarExpediente()
+    {
+        _expAbierto = false;
+        await CargarExpedienteDocsAsync();   // contadores al dia (cargas hechas en el explorador)
     }
 
     private HttpClient Auth()
@@ -718,40 +784,6 @@ else if (_tab == "historial")
     private async Task EliminarFactura(Guid id)
     {
         var resp = await Auth().DeleteAsync($"/api/mi-copropiedad/zonas/facturas/{id}");
-        if (resp.IsSuccessStatusCode) { _dirty = true; await Recargar(); }
-    }
-
-    // Subida de adjuntos (uno o varios) desde la pestana "Adjuntos". Reusa el endpoint de documentos.
-    private async Task SubirAdjuntos(InputFileChangeEventArgs e)
-    {
-        if (Zona is null) return;
-        _subiendoDoc = true; _msg = "";
-        try
-        {
-            foreach (var file in e.GetMultipleFiles(20))
-            {
-                using var content = new MultipartFormDataContent();
-                var sc = new StreamContent(file.OpenReadStream(20_000_000));
-                sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(string.IsNullOrEmpty(file.ContentType) ? "application/octet-stream" : file.ContentType);
-                content.Add(sc, "file", file.Name);
-                var resp = await Auth().PostAsync($"/api/mi-copropiedad/zonas/{Zona.Id}/documentos", content);
-                if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); break; }
-                _dirty = true;
-            }
-            await Recargar();
-        }
-        catch (Exception ex) { _msg = ex.Message; }
-        finally { _subiendoDoc = false; }
-    }
-
-    // Proyecta los documentos de la zona al tipo neutro del panel compartido.
-    private List<DocumentosPanel.Item> DocItems() =>
-        _ficha?.Documentos.Select(d => new DocumentosPanel.Item(d.Id, d.Nombre, d.Url)).ToList()
-        ?? new List<DocumentosPanel.Item>();
-
-    private async Task EliminarDocumento(Guid id)
-    {
-        var resp = await Auth().DeleteAsync($"/api/mi-copropiedad/zonas/documentos/{id}");
         if (resp.IsSuccessStatusCode) { _dirty = true; await Recargar(); }
     }
 

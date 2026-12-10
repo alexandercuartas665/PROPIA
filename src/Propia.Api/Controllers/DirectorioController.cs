@@ -88,6 +88,19 @@ public class DirectorioController : ControllerBase
     public async Task<IActionResult> EliminarAdjunto(Guid adjuntoId, CancellationToken ct)
         => await _svc.EliminarAdjuntoAsync(adjuntoId, ct) ? NoContent() : NotFound();
 
+    // ---------- Expedientes en Documentos (modo Plano Ola 2): uno por residente y uno por tercero ----------
+    /// <summary>Expediente del residente (lo crea si falta y refleja los adjuntos de la persona).</summary>
+    [HttpGet("residentes/{personaId:guid}/expediente-documentos")]
+    public async Task<IActionResult> ResidenteExpedienteDocumentos(Guid personaId,
+        [FromServices] Propia.Application.Documentos.IResidenteExpedienteDocumentos expedientes, CancellationToken ct)
+        => await expedientes.AsegurarAsync(personaId, ct) is { } e ? Ok(e) : NotFound();
+
+    /// <summary>Expediente del tercero, persona o empresa (lo crea si falta y refleja sus adjuntos).</summary>
+    [HttpGet("terceros/{entidadId:guid}/expediente-documentos")]
+    public async Task<IActionResult> TerceroExpedienteDocumentos(Guid entidadId,
+        [FromServices] Propia.Application.Documentos.ITerceroExpedienteDocumentos expedientes, CancellationToken ct)
+        => await expedientes.AsegurarAsync(entidadId, ct) is { } e ? Ok(e) : NotFound();
+
     // ---------- Personas ----------
     [HttpGet("personas")]
     public async Task<IActionResult> ListarPersonas([FromQuery] string? q, CancellationToken ct, [FromQuery] bool ocultarUsuarios = false)

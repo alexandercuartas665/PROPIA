@@ -185,7 +185,8 @@ public class AsambleaController : ControllerBase
     [RequierePermiso(ModuloCodigo.Asambleas, AccionPermiso.Crear)]
     [HttpPost("{id:guid}/documentos/archivo")]
     [RequestSizeLimit(11_000_000)]
-    public async Task<IActionResult> SubirDocumento(Guid id, IFormFile file, [FromForm] TipoDocumentoSesion? tipo, CancellationToken ct)
+    public async Task<IActionResult> SubirDocumento(Guid id, IFormFile file, [FromForm] TipoDocumentoSesion? tipo,
+        [FromServices] Propia.Application.Documentos.IAsambleaExpedienteDocumentos expedientes, CancellationToken ct)
     {
         if (file is null || file.Length == 0) return BadRequest(new { error = "Archivo vacio." });
         if (file.Length > 10_000_000) return BadRequest(new { error = "Maximo 10 MB." });
@@ -201,10 +202,19 @@ public class AsambleaController : ControllerBase
             var url = await _storage.UploadAsync(key, stream, file.ContentType, ct);
             var dto = await _svc.AgregarDocumentoAsync(id, new AgregarDocumentoRequest(null, file.FileName, null, url,
                 file.ContentType, file.Length, VisibilidadDocumento.PreAsamblea, t), ct);
+            // Deja el archivo tambien en el expediente de la asamblea (best-effort: si falla, el documento ya quedo).
+            try { await expedientes.SincronizarAsync(id, ct); }
+            catch (Exception ex) { _log.LogWarning(ex, "No se pudo reflejar el documento de la sesion {SesionId} en su expediente", id); }
             return Ok(dto);
         }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
+
+    /// <summary>Expediente PROPIO de la sesion en Documentos (lo crea si falta y refleja sus documentos y poderes).</summary>
+    [HttpGet("{id:guid}/expediente-documentos")]
+    public async Task<IActionResult> ExpedienteDocumentos(Guid id,
+        [FromServices] Propia.Application.Documentos.IAsambleaExpedienteDocumentos expedientes, CancellationToken ct)
+        => await expedientes.AsegurarAsync(id, ct) is { } e ? Ok(e) : NotFound();
 
     [RequierePermiso(ModuloCodigo.Asambleas, AccionPermiso.Eliminar)]
     [HttpDelete("documentos/{id:guid}")]

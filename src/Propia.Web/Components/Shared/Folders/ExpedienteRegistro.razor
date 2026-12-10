@@ -1,0 +1,94 @@
+@using Propia.Application.Documentos
+@inject IHttpClientFactory HttpFactory
+@inject Microsoft.JSInterop.IJSRuntime Js
+@inject NavigationManager Nav
+@*
+    Pestana "Documentos" de la ficha de un registro con expediente propio (Unidades, Residentes, Terceros, Usuarios):
+    pide el expediente a Url (lo crea si falta y refleja los adjuntos viejos), muestra ExpedienteResumen y monta el
+    explorador de Documentos por ENCIMA del modal (.exp-detached aisla el apilamiento; .xpd le da sus estilos).
+    Ponerlo FUERA de un <fieldset disabled>: si no, "Abrir expediente" queda deshabilitado en solo lectura.
+*@
+<ExpedienteResumen Expediente="Actual" Error="@_error" Titulo="@TituloDe(Actual)" MostrarPermisos="false" OnAbrir="Abrir">
+    <Descripcion>@Texto</Descripcion>
+</ExpedienteResumen>
+
+@if (_abierto && Actual is { } exp)
+{
+    <div class="xpd exp-detached">
+        <ExploradorFoldersModal Jwt="@(_jwtNuevo ?? Jwt)" RaizFolderId="exp.FolderId" FolderInicial="@(_carpeta ?? Guid.Empty)"
+            MostrarChat="false" Titulo="@TituloDe(exp)" Subtitulo="@exp.Nombre" Cerrado="Cerrar" />
+    </div>
+}
+
+@code {
+    [Parameter] public string? Jwt { get; set; }
+    /// <summary>GET que devuelve el ExpedienteDto del registro. Al cambiar (navegar a otro registro) se recarga.</summary>
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+    /// <summary>Titulo cuando el expediente no tiene codigo (ej. "Expediente de la unidad").</summary>
+    [Parameter] public string Titulo { get; set; } = "Expediente";
+    /// <summary>Texto bajo el titulo en el modo por carpetas (el modo plano usa uno generico).</summary>
+    [Parameter] public string? Texto { get; set; }
+
+    private ExpedienteDto? _exp;
+    private string? _urlCargada;   // url a la que pertenece _exp
+    private string? _urlPedida;
+    private string? _error;
+    private bool _abierto;
+    private Guid? _carpeta;
+    private string? _jwtNuevo;     // sesion refrescada tras un 401
+
+    private ExpedienteDto? Actual => _urlCargada == Url ? _exp : null;
+
+    private string TituloDe(ExpedienteDto? e) => string.IsNullOrWhiteSpace(e?.Codigo) ? Titulo : $"Expediente {e.Codigo}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_urlPedida == Url) return;
+        _urlPedida = Url;
+        _abierto = false;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync(bool reintento = false)
+    {
+        var url = Url;
+        _error = null;
+        try
+        {
+            var http = HttpFactory.CreateClient("PropiaApi");
+            var jwt = _jwtNuevo ?? Jwt;
+            if (!string.IsNullOrEmpty(jwt)) http.DefaultRequestHeaders.Authorization = new("Bearer", jwt);
+            var r = await http.GetAsync(url);
+            if (url != Url) return;   // se cambio de registro mientras cargaba
+            if (r.IsSuccessStatusCode)
+            {
+                _exp = await r.Content.ReadFromJsonAsync<ExpedienteDto>();
+                _urlCargada = url;
+                return;
+            }
+            if (r.StatusCode == System.Net.HttpStatusCode.Unauthorized && !reintento)
+            {
+                var nuevo = await Propia.Web.Services.SessionHelper.HandleUnauthorizedAsync(Js, Nav);
+                if (string.IsNullOrEmpty(nuevo)) return;
+                _jwtNuevo = nuevo;
+                await CargarAsync(reintento: true);
+                return;
+            }
+            _error = "No se pudo cargar el expediente de documentos.";
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void Abrir(Guid? carpeta)
+    {
+        if (Actual is null) return;
+        _carpeta = carpeta;
+        _abierto = true;
+    }
+
+    private async Task Cerrar()
+    {
+        _abierto = false;
+        await CargarAsync();   // contadores al dia (cargas hechas en el explorador)
+    }
+}

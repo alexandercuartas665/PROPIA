@@ -64,6 +64,13 @@ public class ServiciosPublicosController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    [HttpPut("reclamaciones/{reclamacionId:guid}/estado")]
+    public async Task<IActionResult> CambiarEstadoReclamacion(Guid reclamacionId, [FromBody] CambiarEstadoReclamacionRequest req, CancellationToken ct)
+    {
+        try { return await _svc.CambiarEstadoReclamacionAsync(reclamacionId, req.Estado, ct) is { } r ? Ok(r) : NotFound(); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
     // ---- Recibos leidos con IA (la lectura es /api/ocr/extraer-agente con el perfil "recibo_servicio") ----
 
     /// <summary>Valida el recibo contra los servicios: cuenta ACTIVA por referencia, periodo duplicado y topes. NO guarda.</summary>

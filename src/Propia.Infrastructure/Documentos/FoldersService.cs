@@ -566,7 +566,9 @@ public class FoldersService : IFoldersService
             }
             subs.Add(new ExpedienteSubcarpetaDto(h.Id, h.Nombre, h.RolVista ?? RolVistaFolder.Escritura, total, carg));
         }
-        return new ExpedienteDto(exp.Id, exp.Nombre, exp.Codigo, exp.Sistema, exp.OrigenTipo, exp.OrigenId, subs);
+        var enRaiz = docsPor.TryGetValue(exp.Id, out var dr) ? dr : null;
+        return new ExpedienteDto(exp.Id, exp.Nombre, exp.Codigo, exp.Sistema, exp.OrigenTipo, exp.OrigenId, subs,
+            enRaiz?.Count ?? 0, enRaiz?.Count(d => d.Cargado) ?? 0);
     }
 
     /// <summary>Nombre visible de usuarios (persona vinculada o, si no, su email).</summary>

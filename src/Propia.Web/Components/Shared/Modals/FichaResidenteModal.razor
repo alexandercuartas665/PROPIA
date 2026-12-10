@@ -53,7 +53,7 @@ else
    (pedido de Alex: estaba mejor ahi que como pestana propia). *@
 <div class="fr-tabs">
     <button class="fr-tab @(_tab == "perfil" ? "fr-tab--on" : "")" type="button" @onclick='() => _tab = "perfil"'>Perfil</button>
-    <button class="fr-tab @(_tab == "documentos" ? "fr-tab--on" : "")" type="button" @onclick='() => _tab = "documentos"'>Documentos@(_adjuntos.Count > 0 ? $" ({_adjuntos.Count})" : "")</button>
+    <button class="fr-tab @(_tab == "documentos" ? "fr-tab--on" : "")" type="button" @onclick='() => _tab = "documentos"'>Documentos</button>
     <button class="fr-tab @(_tab == "comentarios" ? "fr-tab--on" : "")" type="button" @onclick='() => _tab = "comentarios"'>Comentarios@(_comentarios.Count > 0 ? $" ({_comentarios.Count})" : "")</button>
 </div>
 
@@ -183,17 +183,11 @@ else
 }
 else if (_tab == "documentos")
 {
-    @* Canon de documentos compartido (miniaturas + visor inline + lightbox). Fill="true": ocupa el
-       alto del contenedor flex del modal, igual que la pestana Documentos de Zonas. *@
-    <DocumentosPanel Fill="true"
-                     Documentos="@DocItems()"
-                     Subiendo="_subiendoDoc"
-                     EmptyHint="Sube la cedula, el RUT u otros documentos de identidad con el boton Subir archivo."
-                     OnSubir="SubirDocumento" OnEliminar="EliminarAdjunto" />
-    @if (!string.IsNullOrWhiteSpace(_msg))
-    {
-        <div class="fr-msg @(_msgError ? "err" : "ok")" style="margin:0 22px 14px">@_msg</div>
-    }
+    @* Expediente PROPIO del residente en el modulo de Documentos (modo Plano). *@
+    <div class="pm-body">
+        <Propia.Web.Components.Shared.Folders.ExpedienteRegistro Jwt="@Jwt" Url="@($"/api/directorio/residentes/{PersonaId}/expediente-documentos")"
+            Titulo="Expediente del residente" Texto="Los documentos de este residente viven en el módulo de Documentos: cédula, RUT, contratos y autorizaciones." />
+    </div>
 }
 else if (_tab == "comentarios")
 {
@@ -409,7 +403,6 @@ else if (_tab == "comentarios")
     private bool ConfirmCoincide => string.Equals(_confirmText?.Trim(), TituloNombre.Trim(), StringComparison.Ordinal);
     private bool _guardando;
     private bool _subiendoFoto;
-    private bool _subiendoDoc;
     private string? _msg;
     private bool _msgError;
     private bool _dirty;
@@ -431,8 +424,6 @@ else if (_tab == "comentarios")
     private List<RolDto> _roles = new();
     private readonly List<Guid> _rolIdsAsignados = new();
     private Guid? _usuarioTenantId;   // si la persona ya es usuario del tenant
-
-    private List<DirectorioAdjuntoDto> _adjuntos = new();
 
     // ----- Comentarios -----
     private List<PersonaComentarioDto> _comentarios = new();
@@ -500,7 +491,6 @@ else if (_tab == "comentarios")
                 _email = p.Email; _telefono = p.Telefono;
                 _fotoUrl = p.FotoUrl; _fechaNac = p.FechaNacimiento; _genero = p.Genero;
             }
-            await CargarAdjuntosAsync();
             await CargarRolesAsync();
             await CargarComentariosAsync();
             IniciarEdicion();   // abre directo en edicion (canon Unidades); ↩ Cancelar vuelve a vista
@@ -515,12 +505,6 @@ else if (_tab == "comentarios")
         // Si la carga aborto antes de CargarRolesAsync (p.ej. 404 de la persona), el spinner de roles no debe
         // quedar colgado: se libera aqui pase lo que pase.
         finally { _cargando = false; _rolesCargando = false; }
-    }
-
-    private async Task CargarAdjuntosAsync()
-    {
-        try { _adjuntos = await Auth().GetFromJsonAsync<List<DirectorioAdjuntoDto>>($"/api/directorio/adjuntos/Persona/{PersonaId}") ?? new(); }
-        catch { _adjuntos = new(); }
     }
 
     // Roles de acceso: catalogo del tenant + los que ya tiene la persona si es usuario del tenant.
@@ -711,49 +695,6 @@ else if (_tab == "comentarios")
         catch (Exception ex) { _msg = ex.Message; _msgError = true; }
         finally { _subiendoFoto = false; }
     }
-
-    // Proyeccion de los adjuntos de la persona al item del panel compartido (el tamano va en la miniatura).
-    private List<DocumentosPanel.Item> DocItems() =>
-        _adjuntos.Select(a => new DocumentosPanel.Item(a.Id, a.Nombre, a.Url, a.TamanoBytes)).ToList();
-
-    private async Task SubirDocumento(InputFileChangeEventArgs e)
-    {
-        var files = e.GetMultipleFiles(20);
-        if (files.Count == 0) return;
-        _subiendoDoc = true; _msg = "";
-        try
-        {
-            int ok = 0; string? err = null;
-            foreach (var f in files)
-            {
-                if (f.Size > 10_000_000) { err = $"{f.Name}: supera 10 MB."; continue; }
-                using var content = new MultipartFormDataContent();
-                var sc = new StreamContent(f.OpenReadStream(10_000_000));
-                sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
-                    string.IsNullOrWhiteSpace(f.ContentType) ? "application/octet-stream" : f.ContentType);
-                content.Add(sc, "file", f.Name);
-                var resp = await Auth().PostAsync($"/api/directorio/adjuntos/Persona/{PersonaId}", content);
-                if (resp.IsSuccessStatusCode) { ok++; }
-                else { err = await resp.Content.ReadAsStringAsync(); }
-            }
-            if (ok > 0) { _dirty = true; await CargarAdjuntosAsync(); }
-            if (err is not null) { _msg = "Error: " + err; _msgError = true; }
-            else { _msg = ok == 1 ? "Documento adjuntado." : $"{ok} documentos adjuntados."; _msgError = false; }
-        }
-        catch (Exception ex) { _msg = ex.Message; _msgError = true; }
-        finally { _subiendoDoc = false; }
-    }
-
-    private async Task EliminarAdjunto(Guid id)
-    {
-        try
-        {
-            var resp = await Auth().DeleteAsync($"/api/directorio/adjuntos/{id}");
-            if (resp.IsSuccessStatusCode) { _dirty = true; _adjuntos.RemoveAll(a => a.Id == id); }
-        }
-        catch (Exception ex) { _msg = ex.Message; _msgError = true; }
-    }
-
 
     private void Anterior()
     {

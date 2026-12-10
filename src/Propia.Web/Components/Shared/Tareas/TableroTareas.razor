@@ -8,6 +8,7 @@
 @using Propia.Domain.Enums
 @using Propia.Shared.Auth
 @inject IHttpClientFactory HttpFactory
+@inject IHttpMessageHandlerFactory HandlerFactory
 @inject IJSRuntime Js
 @inject NavigationManager Nav
 @inject IModalService Modals
@@ -945,7 +946,7 @@ else
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Sub-tareas @if (d.Id is not null) { var nk = Hijos(d.Id.Value).Count; if (nk > 0) { <span class="tbc-tab-badge">@nk</span> } }
                 </button>
                 <button type="button" class="tbc-tab @(_cardTab == "archivos" ? "on" : "")" @onclick="AbrirTabDocumentos">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15l-5-5L5 21M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>Documentos @{ var nDocs = ExpDeLaCard is { } edc ? edc.Subcarpetas.Sum(x => x.Cargados) : d.Adjuntos.Count; } @if (nDocs > 0) { <span class="tbc-tab-badge">@nDocs</span> }
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15l-5-5L5 21M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>Documentos @{ var nDocs = ExpDeLaCard is { } edc ? edc.TotalCargados : d.Adjuntos.Count; } @if (nDocs > 0) { <span class="tbc-tab-badge">@nDocs</span> }
                 </button>
                 <button type="button" class="tbc-tab @(_cardTab == "historial" ? "on" : "")" @onclick='() => _cardTab = "historial"'>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Historial @if (d.Historial.Count > 0) { <span class="tbc-tab-badge">@d.Historial.Count</span> }
@@ -3676,9 +3677,32 @@ else
 
     private HttpClient Auth()
     {
-        var http = HttpFactory.CreateClient("PropiaApi");
+        // Con la sesion vencida (tablero abierto mas de 8 h) la API responde 401: RenovarSesionHandler la renueva y
+        // reenvia la peticion, asi lo que el usuario estaba guardando no se pierde.
+        using var molde = HttpFactory.CreateClient("PropiaApi");
+        var http = new HttpClient(new Propia.Web.Services.RenovarSesionHandler(HandlerFactory.CreateHandler("PropiaApi"), RenovarSesionAsync), disposeHandler: false)
+        { BaseAddress = molde.BaseAddress, Timeout = molde.Timeout };
         http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _jwt!);
         return http;
+    }
+
+    private Task<string?>? _renovandoSesion;
+    // Varias peticiones a la vez pueden recibir 401: se renueva UNA vez y todas usan el JWT nuevo.
+    private async Task<string?> RenovarSesionAsync(string? rechazado)
+    {
+        string? vigente = null;
+        await InvokeAsync(async () =>
+        {
+            if (string.IsNullOrEmpty(_jwt) || _jwt == rechazado)
+            {
+                var nuevo = await (_renovandoSesion ??= Propia.Web.Services.SessionHelper.HandleUnauthorizedAsync(Js, Nav));
+                _renovandoSesion = null;
+                if (string.IsNullOrEmpty(nuevo)) return;
+                _jwt = nuevo;
+            }
+            vigente = _jwt;
+        });
+        return vigente;
     }
 
     // Lee el claim user_id (o sub) del payload del JWT sin dependencias externas.

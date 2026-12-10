@@ -145,7 +145,7 @@
     {
         <button type="button" role="tab" class="asm-tab @(_tab == "sala" ? "on" : "")" @onclick='() => _tab = "sala"'>Sala virtual @if (_s.Estado == EstadoSesion.EnCurso && _s.SalaPropia) { <span class="asm-live">EN VIVO</span> }</button>
     }
-    <button type="button" role="tab" class="asm-tab @(_tab == "documentos" ? "on" : "")" @onclick='() => _tab = "documentos"'>Documentos (@_s.Documentos.Count)</button>
+    <button type="button" role="tab" class="asm-tab @(_tab == "documentos" ? "on" : "")" @onclick='() => _tab = "documentos"'>Documentos</button>
     <button type="button" role="tab" class="asm-tab @(_tab == "acta" ? "on" : "")" @onclick='() => _tab = "acta"'>Acta @if (_s.Acta is not null) { @BadgeActa(_s.Acta.Estado) }</button>
 </div>
 
@@ -1695,96 +1695,25 @@
     }
 
     // ===================== Pestana Documentos =====================
-    private TipoDocumentoSesion _docTipo = TipoDocumentoSesion.Informe;
-    private bool _subiendo;
-    private async Task SubirDocumentoAsync(InputFileChangeEventArgs e)
-    {
-        var f = e.File;
-        if (f.Size > 10_000_000) { _msg = "Máximo 10 MB por documento."; _msgClass = "alert-danger"; return; }
-        _subiendo = true; _msg = null;
-        try
+    // Expediente PROPIO de la sesion en el modulo de Documentos (convocatoria, acta, poderes e informes). Las grabaciones
+    // viven en el almacenamiento del proveedor de la sala: se enlazan aparte.
+    private RenderFragment Documentos() => @<div class="asm-docs">
+        <Propia.Web.Components.Shared.Folders.ExpedienteRegistro Jwt="@Jwt" Url="@($"/api/asambleas/{_id}/expediente-documentos")"
+            Titulo="Expediente de la sesión" Texto="Los documentos de la sesión viven en el módulo de Documentos: convocatoria, acta firmada, listado de asistencia y poderes." />
+        @if (_s!.Documentos.Any(d => d.Tipo == TipoDocumentoSesion.Grabacion))
         {
-            // Bufferizar antes de cualquier await de red (InputFile se puede desmontar al re-renderizar).
-            using var ms = new MemoryStream();
-            await f.OpenReadStream(10_000_000).CopyToAsync(ms);
-            var bytes = ms.ToArray();
-            var tipoArchivo = string.IsNullOrEmpty(f.ContentType) ? "application/octet-stream" : f.ContentType;
-            var tipoDoc = ((int)_docTipo).ToString();
-            // El formulario se arma en cada intento: si hay 401 y se reintenta, no se reusa un contenido ya enviado.
-            var resp = await EnviarAsync(h =>
-            {
-                var form = new MultipartFormDataContent();
-                var file = new ByteArrayContent(bytes);
-                file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(tipoArchivo);
-                form.Add(file, "file", f.Name);
-                form.Add(new StringContent(tipoDoc), "tipo");
-                return h.PostAsync($"/api/asambleas/{_id}/documentos/archivo", form);
-            });
-            if (!resp.IsSuccessStatusCode) { _msg = await LeerErrorAsync(resp); _msgClass = "alert-danger"; return; }
-            MarcarCambio();
-            await CargarAsync();
+            <div class="card mt-3"><div class="card-body">
+                <h6 class="mb-2">Grabaciones de la sala</h6>
+                @foreach (var d in _s.Documentos.Where(d => d.Tipo == TipoDocumentoSesion.Grabacion))
+                {
+                    <div class="d-flex justify-content-between align-items-center small py-1">
+                        <span><i class="fi fi-rr-video-camera me-1"></i>@d.Nombre</span>
+                        <a href="@d.UrlStorage" target="_blank" rel="noopener">Ver</a>
+                    </div>
+                }
+            </div></div>
         }
-        catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
-        finally { _subiendo = false; }
-    }
-    private async Task EliminarDocumentoAsync(Guid docId)
-    {
-        if (!await Modals.ConfirmAsync("¿Eliminar este documento de la sesión?", confirmar: "Eliminar")) return;
-        await EjecutarAsync(h => h.DeleteAsync($"/api/asambleas/documentos/{docId}"));
-    }
-    private static bool Generado(TipoDocumentoSesion t) => t is TipoDocumentoSesion.Convocatoria or TipoDocumentoSesion.Acta or TipoDocumentoSesion.Grabacion;
-    private static string TipoDocTexto(TipoDocumentoSesion t) => t switch
-    {
-        TipoDocumentoSesion.Convocatoria => "Convocatoria",
-        TipoDocumentoSesion.Informe => "Informe",
-        TipoDocumentoSesion.Poder => "Poder",
-        TipoDocumentoSesion.Grabacion => "Grabación",
-        TipoDocumentoSesion.Acta => "Acta",
-        _ => "Soporte"
-    };
-
-    private RenderFragment Documentos() => @<div class="card"><div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-2 gap-2 flex-wrap">
-            <h6 class="mb-0">Documentos de la sesión</h6>
-            @if (_s!.Estado != EstadoSesion.Cerrada)
-            {
-                <div class="d-flex gap-2 align-items-center">
-                    <select class="form-select form-select-sm" style="width:auto" @bind="_docTipo">
-                        <option value="@TipoDocumentoSesion.Informe">Informe</option>
-                        <option value="@TipoDocumentoSesion.Poder">Poder escaneado</option>
-                        <option value="@TipoDocumentoSesion.Otro">Soporte</option>
-                    </select>
-                    <label class="btn btn-sm btn-outline-dark mb-0 @(_subiendo ? "disabled" : "")"><i class="fi fi-rr-upload me-1"></i>@(_subiendo ? "Subiendo..." : "Subir documento")<InputFile OnChange="SubirDocumentoAsync" hidden disabled="@_subiendo" /></label>
-                </div>
-            }
-        </div>
-        @if (_s.Documentos.Count == 0)
-        {
-            <div class="asm-empty"><i class="fi fi-rr-folder-open"></i><div class="asm-empty-t">Sin documentos.</div><div class="asm-empty-s">Al citar se genera la convocatoria; sube informes, cotizaciones o poderes escaneados.</div></div>
-        }
-        else
-        {
-            <table class="table table-sm small mb-0">
-                <thead class="text-muted"><tr><th>Documento</th><th>Tipo</th><th>Fecha</th><th class="text-end">Tamaño</th><th></th></tr></thead>
-                <tbody>
-                    @foreach (var d in _s.Documentos)
-                    {
-                        var did = d.Id;
-                        <tr>
-                            <td><i class="fi fi-rr-document me-1"></i>@d.Nombre @if (Generado(d.Tipo)) { <span class="badge bg-light text-dark border">Generado</span> }</td>
-                            <td>@TipoDocTexto(d.Tipo)</td>
-                            <td>@Local(d.CreatedAt).ToString("yyyy-MM-dd HH:mm")</td>
-                            <td class="text-end">@(d.TamanioBytes > 0 ? Math.Max(1, d.TamanioBytes / 1024).ToString("#,##0") + " KB" : "")</td>
-                            <td class="text-end">
-                                <a class="btn btn-link btn-sm p-0" href="@d.UrlStorage" target="_blank" rel="noopener">Ver</a>
-                                @if (!Generado(d.Tipo) && _s.Estado != EstadoSesion.Cerrada) { <button class="btn btn-link btn-sm p-0 ms-2 text-danger" @onclick="() => EliminarDocumentoAsync(did)" disabled="@_busy">Eliminar</button> }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        }
-    </div></div>;
+    </div>;
 
     // ===================== Pestana Acta (borrador por IA + doble firma + publicacion) =====================
     private RenderFragment Acta()

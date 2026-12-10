@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.358 (2026-12-10): URGENTE privacidad - cuentas Portal Residente/Terceros/sin rol ya NO ven expedientes de modulo en Documentos (PQRSD, contratos, polizas, tareas, asambleas, etc.) (commits 547ca804, d1b1f50f, f0cf19fb). Incluye Servicios publicos + Siniestros Ola 4 (gasto mensual, campana por recibo fuera de tope, estado Rechazada=5, totales al agrupar). Sin migracion ni config. API y Web.**
+
 > **v0.0.357 (2026-12-10): Seguros Olas A+B+C (commits 4e58bfd1, ec9b57bd, 17dce57b). 2 MIGRACIONES nuevas, solo datos: `20261208182220_TildesReportePolizas` (tildes al reporte global `seguros.polizas_por_vencer`, idempotente) + `20261209154115_SegurosPermisoPropio` (siembra permiso SEGUROS al rol base Administrador, copia de SINIESTROS, NOT EXISTS). CAMBIOS: Seguros pasa a permiso propio (16 escrituras piden [RequierePermiso(SEGUROS,...)] en vez de rol Administrador); job ContratosVencimiento avisa polizas con nivel "vencida" + campana (/seguros#poliza-{id}); columnas nuevas Valor asegurado/Prima/NIT aseguradora/Tomador/Asegurado/Deducible; expediente de poliza conservado al borrar; tareas emitidas por Seguros/Contratos traen enlace "Abrir la poliza/el contrato". Sin config. API y Web.**
 
 > **v0.0.356 (2026-12-08): Tareas 2a+2b - tableros solo para sus miembros + campo "Contratista" (commit 5339da68). 1 MIGRACION nueva, solo datos (`20261207214948_AddCampoContratistaTableros`, inserta campo Contratista tipo Directorio en todos los tableros sin FORCE RLS temporal). CAMBIO DE COMPORTAMIENTO: no-admin solo ve tablero General + tableros donde es miembro + tareas donde es responsable/colaborador. Mantenimiento: proveedor/tercero van a "Contratista", responsable pasa a interno. Sin config. API y Web.**
@@ -58,6 +60,21 @@
 >   chips pastel, fila recien creada violeta fuerte. Ficha de unidad muestra nombre en Directorio y Usuario (Formula
 >   es solo lectura). (3) Usuario no admin: sin Crear => sin fila de alta ni "Cargar plantilla" ni boton flotante;
 >   sin Editar => celdas y ficha solo lectura; menu oculta modulos sin permiso Ver.
+> **PRIVACIDAD DE EXPEDIENTES + SERVICIOS PUBLICOS Y SINIESTROS OLA 4 (2026-12-10): SIN MIGRACION. API y Web.**
+> - PRIVACIDAD (conviene subirla pronto): las cuentas Portal Residente, Terceros o sin rol ya NO ven en Documentos ningun
+>   expediente de modulo (PQRSD, contratos, polizas, tareas, asambleas, etc.); antes los veian. El equipo los ve igual.
+> - /servicios: el gasto es de un solo mes; aviso en la campana a los administradores por recibo fuera de tope; estado de la
+>   reclamacion (estado nuevo Rechazada = 5, entero, sin cambio de modelo); totales al agrupar; renombrar columnas.
+>   Endpoint nuevo: PUT /api/servicios-publicos/reclamaciones/{id}/estado.
+> - /siniestros: sale el menu "Campos" duplicado. El menu de columna (todos los modulos) ya no se sale de la pantalla.
+> - CSS con version nueva: tabla-base.css?v=17, servicios.css?v=41. Incluye tambien a28376ab (sesion vencida en Tareas).
+
+> **DOCUMENTOS: EXPEDIENTE EN TODOS LOS MODULOS (2026-12-10): SIN MIGRACION. API y Web.**
+> - La pestana Documentos de Equipos, Zonas, Siniestros, Unidades, Residentes, Terceros, Usuarios y Asambleas abre el
+>   expediente del registro (en copropiedades en Plano, la lista unica). Commits 9d2f9b2f, c28fb03f y el de Asambleas.
+> - Las carpetas raiz nuevas se crean solas al primer uso; los adjuntos viejos se reflejan sin copiar el archivo.
+> - Privacidad: las cuentas Portal Residente y Terceros no ven los expedientes de Unidades, Residentes, Terceros y Usuarios.
+
 > **SEGUROS OLA C: PERMISO PROPIO "SEGUROS" (2026-12-09): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
 > - Migracion `20261209154115_SegurosPermisoPropio` (owner `propia`, `dotnet ef database update`): siembra en `rol_permisos`
 >   las 6 acciones del modulo `SEGUROS` para el rol base Administrador (global), copiando las de `SINIESTROS`. Idempotente

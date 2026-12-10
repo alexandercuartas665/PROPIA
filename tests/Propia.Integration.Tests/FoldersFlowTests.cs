@@ -524,7 +524,10 @@ public class FoldersFlowTests : IAsyncLifetime
         var mPq = mods.Single(m => m.Sistema == pq);
         Assert.True(mPq.CreaExpedientes);
         Assert.True(mods.Single(m => m.Sistema == ExpedienteReglas.SistemaContrato).CreaExpedientes);
-        Assert.False(mods.Single(m => m.Sistema == ExpedienteReglas.SistemaEquipo).CreaExpedientes);
+        // Modo Plano Ola 1 (2026-12-10): Equipos, Zonas y Siniestros ya crean expediente; Asambleas todavia no.
+        Assert.True(mods.Single(m => m.Sistema == ExpedienteReglas.SistemaEquipo).CreaExpedientes);
+        Assert.True(mods.Single(m => m.Sistema == ExpedienteReglas.SistemaSiniestro).CreaExpedientes);
+        Assert.All(mods, m => Assert.True(m.CreaExpedientes, m.Sistema));   // Asambleas era el ultimo que faltaba
         Assert.NotNull(mPq.RaizId);
         Assert.Equal(new[] { "Soportes del solicitante", "Respuestas y oficios", "Anexos internos" }, mPq.Plantilla.Select(p => p.Nombre));
 

@@ -341,7 +341,7 @@
                 <UsuariosTablaVista @ref="_tablaU" Usuarios="lista" Grupos="_gruposU" Roles="_roles" CargoOpciones="_cargoOpciones" CargoColores="_cargoColores" RolColores="_rolColores" EstadoColores="_estadoColores"
                                     Total="lista.Count" CrearRolInline="CrearRolInlineAsync"
                                     OnEditar="AbrirEditar" OnReactivar="Reactivar" OnInvitar="InvitarUsuarioTabla"
-                                    OnCrearAbrir="CrearUsuarioAbrirTabla"
+                                    OnCrearAbrir="CrearUsuarioAbrirTabla" Recientes="_usuRecientes"
                                     SortKey="@_sortKeyU" SortDir="_sortDirU" OnOrdenar="OrdenarPorColumnaU"
                                     OnRevocar="RevocarAccesoAsync" OnMensaje="MostrarMensajeInfo"
                                     Columnas="ColsVisiblesU().ToList()" ColLabels="LabelsU()" GridStyle="@UtbGridStyleU"
@@ -508,7 +508,7 @@
                 <button class="usr-tab @(_tabUsuario == "perfil" ? "usr-tab--on" : "")" type="button" @onclick='() => _tabUsuario = "perfil"'>@(_creando ? "Nuevo usuario" : "Perfil")</button>
                 @if (!_creando)
                 {
-                    <button class="usr-tab @(_tabUsuario == "documentos" ? "usr-tab--on" : "")" type="button" @onclick='() => _tabUsuario = "documentos"'>Documentos@(_editAdjuntos.Count > 0 ? $" ({_editAdjuntos.Count})" : "")</button>
+                    <button class="usr-tab @(_tabUsuario == "documentos" ? "usr-tab--on" : "")" type="button" @onclick='() => _tabUsuario = "documentos"'>Documentos</button>
                     <button class="usr-tab @(_tabUsuario == "historial" ? "usr-tab--on" : "")" type="button" @onclick='() => _tabUsuario = "historial"'>Historial</button>
                 }
             </div>
@@ -713,14 +713,9 @@
             }
             else if (_tabUsuario == "documentos")
             {
-                @* Canon de documentos compartido (miniaturas + visor inline + lightbox), igual que Residentes/Terceros.
-                   Reusa el backend de adjuntos de Directorio por la PersonaId del usuario. Padding="0": el padding
-                   lo pone .usr-modal-body. *@
-                <DocumentosPanel Padding="0"
-                                 Documentos="@DocItemsUsuario()"
-                                 Subiendo="_subiendoDocUsuario"
-                                 EmptyHint="Sube la cedula, el contrato u otros documentos del usuario con el boton Subir archivo."
-                                 OnSubir="SubirDocumentoUsuario" OnEliminar="EliminarAdjuntoUsuario" />
+                @* Expediente PROPIO del usuario en el modulo de Documentos (modo Plano). *@
+                <Propia.Web.Components.Shared.Folders.ExpedienteRegistro Jwt="@_jwt" Url="@($"/api/usuarios/por-persona/{_editUser!.PersonaId}/expediente-documentos")"
+                    Titulo="Expediente del usuario" Texto="Los documentos de este usuario viven en el módulo de Documentos: cédula, contrato y soportes." />
             }
             else if (_tabUsuario == "historial")
             {
@@ -1465,9 +1460,6 @@
 
     // Pestanas del modal Editar usuario (canon fichas): "perfil" | "documentos" | "historial".
     private string _tabUsuario = "perfil";
-    // Documentos: reusa los adjuntos de Directorio por la PersonaId del usuario (igual que Residentes/Terceros).
-    private List<DirectorioAdjuntoDto> _editAdjuntos = new();
-    private bool _subiendoDocUsuario;
 
     // Identidad EDITABLE del usuario (se persiste en la Persona del Directorio, igual que la ficha de Residentes).
     // Documento queda de solo lectura; nombres/apellidos/correo/celular se editan aqui.
@@ -1852,6 +1844,7 @@
         _editCargos = d.Cargos?.ToList() ?? new List<string>();
     }
 
+    private readonly HashSet<Guid> _usuRecientes = new();
     private async Task CrearUsuarioTablaAsync(NuevoUsuarioInvitar d, bool abrir)
     {
         _msg = null;
@@ -1885,6 +1878,7 @@
         var cargos = d.Cargos?.ToList() ?? new List<string>();
         var alta = await http.PostAsJsonAsync("/api/usuarios/alta", new CrearUsuarioAltaRequest(personaId, rolIds, cargos));
         if (!alta.IsSuccessStatusCode) { _msg = "No se pudo crear el usuario: " + await alta.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; return; }
+        _usuRecientes.Add(personaId);
 
         if (abrir)
         {
@@ -1970,14 +1964,12 @@
         _editEstado = u.Estado;
         _editFotoUrl = u.FotoUrl;
         _tabUsuario = "perfil";
-        _editAdjuntos = new();
         // Indice en la lista mostrada (para la navegacion anterior/siguiente).
         _navIdxU = _listaNavU.FindIndex(x => x.UsuarioTenantId == u.UsuarioTenantId);
         // Identidad editable: parte el nombre completo como fallback y luego carga la persona real del Directorio.
         (_editNombres, _editApellidos) = PartirNombreU(u.NombreCompleto);
         _editEmail = u.Email; _editFechaNac = null; _editGenero = null;
         await CargarPersonaEditar();
-        await CargarAdjuntosUsuario();
     }
 
     // Carga la persona del Directorio para tener nombres/apellidos/correo/celular separados y preservar foto/fecha/genero.
@@ -2005,52 +1997,7 @@
     private async Task NavSiguienteU() { if (_navIdxU >= 0 && _navIdxU < _listaNavU.Count - 1) await AbrirEditar(_listaNavU[_navIdxU + 1]); }
 
     // Cierra el modal (crear o editar): resetea ambos modos.
-    private void CerrarEditar() { _editUser = null; _creando = false; _tabUsuario = "perfil"; _editAdjuntos = new(); _navIdxU = -1; }
-
-    // ---- Documentos del usuario: reusa los adjuntos de Directorio por PersonaId (canon Residentes/Terceros) ----
-    private async Task CargarAdjuntosUsuario()
-    {
-        if (_editUser is null) return;
-        try { _editAdjuntos = await Auth().GetFromJsonAsync<List<DirectorioAdjuntoDto>>($"/api/directorio/adjuntos/Persona/{_editUser.PersonaId}") ?? new(); }
-        catch { _editAdjuntos = new(); }
-    }
-
-    private List<DocumentosPanel.Item> DocItemsUsuario() =>
-        _editAdjuntos.Select(a => new DocumentosPanel.Item(a.Id, a.Nombre, a.Url, a.TamanoBytes)).ToList();
-
-    private async Task SubirDocumentoUsuario(InputFileChangeEventArgs e)
-    {
-        if (_editUser is null) return;
-        var files = e.GetMultipleFiles(20);
-        if (files.Count == 0) return;
-        _subiendoDocUsuario = true;
-        try
-        {
-            foreach (var f in files)
-            {
-                if (f.Size > 10_000_000) continue;
-                using var content = new MultipartFormDataContent();
-                var sc = new StreamContent(f.OpenReadStream(10_000_000));
-                sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
-                    string.IsNullOrWhiteSpace(f.ContentType) ? "application/octet-stream" : f.ContentType);
-                content.Add(sc, "file", f.Name);
-                await Auth().PostAsync($"/api/directorio/adjuntos/Persona/{_editUser.PersonaId}", content);
-            }
-            await CargarAdjuntosUsuario();
-        }
-        catch { /* el panel se queda como estaba */ }
-        finally { _subiendoDocUsuario = false; }
-    }
-
-    private async Task EliminarAdjuntoUsuario(Guid id)
-    {
-        try
-        {
-            var resp = await Auth().DeleteAsync($"/api/directorio/adjuntos/{id}");
-            if (resp.IsSuccessStatusCode) _editAdjuntos.RemoveAll(a => a.Id == id);
-        }
-        catch { /* no-op */ }
-    }
+    private void CerrarEditar() { _editUser = null; _creando = false; _tabUsuario = "perfil"; _navIdxU = -1; }
 
     // ---------------- Crear usuario (mismo modal, modo creacion) ----------------
     // Primera palabra = nombres, resto = apellidos (mismo criterio que la fila de alta, UsuariosTablaVista.PartirNombre).

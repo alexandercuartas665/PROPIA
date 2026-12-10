@@ -140,6 +140,8 @@
         if (modulo == "2.3.CTR") return id is null ? "/contratos" : $"/contratos#contrato-{id}";
         // Seguros (aviso de vencimiento de una poliza): abre la ficha de la poliza.
         if (modulo == "2.3.SEG") return id is null ? "/seguros" : $"/seguros#poliza-{id}";
+        // Servicios publicos (recibo fuera de tope): abre la ficha del servicio.
+        if (modulo.StartsWith("2.17")) return id is null ? "/servicios" : $"/servicios#{id}";
         if (modulo.StartsWith("2.9")) return id is null ? "/pqrs" : $"/pqrs?abrir={id}";
         if (modulo.StartsWith("2.10")) return id is null ? "/tareas" : $"/tareas?abrir={id}";
         if (modulo.StartsWith("2.11")) return id is null ? "/mantenimiento" : $"/mantenimiento?abrir={id}";

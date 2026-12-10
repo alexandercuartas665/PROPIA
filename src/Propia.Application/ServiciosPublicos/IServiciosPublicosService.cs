@@ -1,4 +1,5 @@
 using Propia.Application.MiCopropiedad;
+using Propia.Domain.Enums;
 
 namespace Propia.Application.ServiciosPublicos;
 
@@ -26,6 +27,8 @@ public interface IServiciosPublicosService
     Task<EvaluacionReciboDto> AgregarServicioDesdeReciboAsync(ReciboLeidoRequest req, CancellationToken ct);
 
     Task<ReclamacionServicioDto> AgregarReclamacionAsync(Guid cuentaId, CrearReclamacionRequest req, CancellationToken ct);
+    /// <summary>Null si la reclamacion no existe en la copropiedad.</summary>
+    Task<ReclamacionServicioDto?> CambiarEstadoReclamacionAsync(Guid reclamacionId, EstadoReclamacionServicio estado, CancellationToken ct);
 
     // ----- Campos propios (columna "+") -----
     Task<IReadOnlyList<ServicioPublicoCampoDefinicionDto>> ListarCamposAsync(CancellationToken ct);

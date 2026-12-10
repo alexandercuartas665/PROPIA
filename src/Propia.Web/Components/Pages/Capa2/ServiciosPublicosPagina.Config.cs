@@ -49,7 +49,60 @@ public partial class ServiciosPublicosPagina
     private static List<ColPref> ColsIniciales() => ColsDef.Select(c => new ColPref { Key = c.Key, Visible = c.Visible }).ToList();
     private List<ColPref> _cols = ColsIniciales();
     private static string LabelFija(string k) => ColsDef.FirstOrDefault(c => c.Key == k).Label ?? k;
-    private string LabelCol(string k) => CampoDe(k) is { } d ? d.Label.ToUpperInvariant() : LabelFija(k);
+    private string LabelSistema(string k) { var l = LabelFija(k).ToLower(Es); return l.Length == 0 ? k : char.ToUpper(l[0], Es) + l[1..]; }
+    private string LabelCol(string k) => CampoDe(k) is { } d ? d.Label.ToUpperInvariant()
+        : _alias.TryGetValue(k.ToLowerInvariant(), out var al) ? al.ToUpper(Es) : LabelFija(k);
+
+    // Nombre visible de las columnas del sistema, por copropiedad (config compartida, entidad "serviciopublico").
+    private Dictionary<string, string> _alias = new(StringComparer.Ordinal);
+    private string? _editSisClave;
+    private async Task CargarAliasAsync()
+    {
+        try
+        {
+            var cfg = await Auth().GetFromJsonAsync<List<UnidadCampoConfigDto>>("/api/mi-copropiedad/unidades-config?entidad=serviciopublico") ?? new();
+            _alias = cfg.Where(c => !string.IsNullOrWhiteSpace(c.Alias)).ToDictionary(c => c.CampoClave, c => c.Alias!.Trim(), StringComparer.Ordinal);
+        }
+        catch { _alias = new(StringComparer.Ordinal); }
+    }
+
+    // ===== Totales por columna al agrupar (TablaColMenu.ModoAgregado), como en los demas modulos =====
+    private const string AggKey = "propia_agregado_servicios_publicos";
+    private readonly Dictionary<string, string> _agg = new(StringComparer.Ordinal);
+    private bool EsNumericaCol(string k) => k == "ultimo" || ColsNumericas.Contains(k) || (CampoDe(k) is { } d && EsNumerico(d));
+    // Por defecto se suman los valores en pesos y los campos numericos propios; consumos (unidades distintas) y dia de pago no.
+    private string ModoActivo(string k) => _agg.TryGetValue(k, out var m) ? m
+        : k is "valorMin" or "valorMax" or "ultimo" || CampoDe(k)?.Tipo is TipoCampoTablero.Numero or TipoCampoTablero.Moneda ? "suma" : "off";
+    private TablaColMenu.AggOferta? AggOferta(string k) => new(EsNumericaCol(k),
+        ModoActivo(k) switch { "suma" => 1, "prom" => 2, "cont" => 3, "min" => 4, "max" => 5, _ => 0 });
+    private Task FijarAggAsync(string k, string modo)
+    {
+        _agg[k] = modo;
+        return GuardarLocalAsync(AggKey, string.Join(";", _agg.Select(kv => kv.Key + "=" + kv.Value)));
+    }
+    private static IReadOnlyList<CuentaServicioDto> TodasFilas(NodoGrupo<CuentaServicioDto> n)
+        => n.EsHoja ? n.Filas : n.Subgrupos.SelectMany(TodasFilas).ToList();
+    private (bool Hay, string Texto, string Tag) AggCelda(IReadOnlyList<CuentaServicioDto> filas, string k)
+    {
+        var modo = ModoActivo(k);
+        if (modo == "off") return (false, "", "");
+        if (modo == "cont") return (true, filas.Count(c => TextoCelda(c, k) is { Length: > 0 } t && t != "-").ToString(Es), "CONT");
+        var vals = filas.Select(c => Num(ValorCampo(c, k))).OfType<decimal>().ToList();
+        if (vals.Count == 0) return (false, "", "");
+        var (res, tag) = modo switch
+        {
+            "prom" => (vals.Average(), "PROM"), "min" => (vals.Min(), "MIN"), "max" => (vals.Max(), "MAX"), _ => (vals.Sum(), "")
+        };
+        var tipo = CampoDe(k)?.Tipo;
+        var txt = k is "valorMin" or "valorMax" or "ultimo" || tipo == TipoCampoTablero.Moneda ? ReglasServicioPublico.Plata(res)
+            : ReglasServicioPublico.Cant(res) + (tipo == TipoCampoTablero.Porcentaje ? "%" : "");
+        return (true, txt, tag);
+    }
+    private static string TituloAgg(string tag) => tag switch
+    {
+        "PROM" => "Promedio del grupo", "MIN" => "Mínimo del grupo", "MAX" => "Máximo del grupo",
+        "CONT" => "Conteo (no vacíos) del grupo", _ => "Suma del grupo"
+    };
     private List<(string Key, string Label)> ColsVis => _cols.Where(c => c.Visible).Select(c => (c.Key, LabelCol(c.Key))).ToList();
     private int ColSpanTotal => ColsVis.Count + 3;
     private string AnchoCol(string k) => _cols.FirstOrDefault(c => c.Key == k)?.W is { } w ? $"{w}px" : ColsDef.FirstOrDefault(c => c.Key == k).Ancho ?? "160px";
@@ -202,7 +255,7 @@ public partial class ServiciosPublicosPagina
         new() { Key = "consumoMax", Label = "CONSUMO MÁX.", Kind = "num" },
         new() { Key = "unidadMedida", Label = "UNIDAD", Kind = "texto" },
         new() { Key = "ultimo", Label = "ÚLTIMO RECIBO", Kind = "num" },
-    }.Concat(_defs.Select(d => new FiltroDinamico.CampoDef
+    }.Select(f => { f.Label = LabelCol(f.Key); return f; }).Concat(_defs.Select(d => new FiltroDinamico.CampoDef
     {
         Key = "cd:" + d.Id, Label = d.Label.ToUpperInvariant(),
         Kind = EsNumerico(d) ? "num" : d.Tipo == TipoCampoTablero.Fecha ? "fecha"
@@ -554,6 +607,12 @@ public partial class ServiciosPublicosPagina
                 if (_fd is not null && CamposFiltro.Any(c => c.Key == col.Key)) await _fd.AgregarReglaCampo(col.Key);
                 else Mensaje("Filtrar por este campo aún no está disponible; usa el botón Filtros.", false);
                 break;
+            case TablaColMenu.Accion.AgregarSuma: await FijarAggAsync(col.Key, "suma"); break;
+            case TablaColMenu.Accion.AgregarPromedio: await FijarAggAsync(col.Key, "prom"); break;
+            case TablaColMenu.Accion.AgregarMinimo: await FijarAggAsync(col.Key, "min"); break;
+            case TablaColMenu.Accion.AgregarMaximo: await FijarAggAsync(col.Key, "max"); break;
+            case TablaColMenu.Accion.AgregarConteo: await FijarAggAsync(col.Key, "cont"); break;
+            case TablaColMenu.Accion.AgregarNinguno: await FijarAggAsync(col.Key, "off"); break;
             case TablaColMenu.Accion.Agrupar: _grupos = new() { col.Key }; await OnGruposChanged(); break;
             case TablaColMenu.Accion.Ocultar:
                 if (_cols.FindIndex(c => c.Key == col.Key) == 0) Mensaje("Esta columna es fija y no se puede ocultar.", false);
@@ -565,7 +624,7 @@ public partial class ServiciosPublicosPagina
             case TablaColMenu.Accion.InsertarIzq or TablaColMenu.Accion.InsertarDer: AbrirCampo(null); break;
             case TablaColMenu.Accion.Duplicar: Mensaje("Solo se pueden duplicar los campos propios (los creados con +).", false); break;
             case TablaColMenu.Accion.Eliminar: Mensaje("Esta columna es del sistema: no se puede eliminar, pero puedes ocultarla.", false); break;
-            case TablaColMenu.Accion.Editar: Mensaje("Esta columna es del sistema: su nombre y su tipo no se editan. Puedes ocultarla o moverla desde Columnas.", false); break;
+            case TablaColMenu.Accion.Editar: _editSisClave = col.Key; break;
             default: Mensaje("Esta opción solo aplica a los campos propios (los creados con +).", false); break;
         }
         StateHasChanged();
@@ -642,6 +701,8 @@ public partial class ServiciosPublicosPagina
             _copropiedadNombre = await Js.InvokeAsync<string?>("localStorage.getItem", "propia_copropiedad_nombre");
             var g = await Js.InvokeAsync<string?>("localStorage.getItem", GruposKey);
             if (!string.IsNullOrWhiteSpace(g)) _grupos = System.Text.Json.JsonSerializer.Deserialize<List<string>>(g) ?? new();
+            foreach (var par in (await Js.InvokeAsync<string?>("localStorage.getItem", AggKey) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+                if (par.Split('=') is [var ak, var am]) _agg[ak] = am;
             var c = await Js.InvokeAsync<string?>("localStorage.getItem", ColsKey);
             if (!string.IsNullOrWhiteSpace(c) && System.Text.Json.JsonSerializer.Deserialize<List<ColPref>>(c) is { Count: > 0 } guard)
             {
@@ -677,6 +738,7 @@ public partial class ServiciosPublicosPagina
                     await CargarPreferenciasAsync();
                     await CargarAsync();
                     await CargarCamposAsync();
+                    await CargarAliasAsync();
                     // El enlace (#id) abre la ficha DESPUES de pintar la pagina: el ModalHost vive dentro de
                     // ella y abrir la ficha aqui (esperando a que se cierre) dejaba la pagina en el spinner.
                     _enlacePend = true;

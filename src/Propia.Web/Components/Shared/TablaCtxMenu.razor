@@ -11,7 +11,7 @@
 @if (Abierto && Items is not null)
 {
     <div class="ctx-bd" @onclick="CerrarAsync" @oncontextmenu="CerrarAsync" @oncontextmenu:preventDefault="true"></div>
-    <div class="ctx-menu" role="menu" style="left: min(@(X)px, calc(100vw - 232px)); top: min(@(Y)px, calc(100vh - 340px));">
+    <div class="ctx-menu" role="menu" style="left: min(@(X)px, calc(100vw - 232px)); top: max(8px, min(@(Y)px, calc(100vh - @(Alto + 8)px)));">
         @foreach (var it in Items)
         {
             if (it.Sep)
@@ -40,6 +40,10 @@
     [Parameter] public List<Item>? Items { get; set; }
     [Parameter] public EventCallback Cerrado { get; set; }
 
+    // Alto real del menu (36px por accion, 11px por separador, 12px de marco): con mas de 9 acciones (menu de columna con
+    // totales) el tope fijo de 340px lo dejaba saliendose por debajo de la pantalla. Si aun asi no cabe, hace scroll.
+    private int Alto => Items is null ? 0 : Items.Sum(i => i.Sep ? 11 : 36) + 12;
+
     private async Task CerrarAsync() => await Cerrado.InvokeAsync();
 
     private async Task EjecutarAsync(Item it)
@@ -51,7 +55,7 @@
 
 <style>
     .ctx-bd { position: fixed; inset: 0; z-index: 4200; background: transparent; }
-    .ctx-menu { position: fixed; z-index: 4201; min-width: 212px; background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 10px; box-shadow: 0 12px 34px rgba(30,40,60,.22); padding: 5px; }
+    .ctx-menu { position: fixed; z-index: 4201; min-width: 212px; background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 10px; box-shadow: 0 12px 34px rgba(30,40,60,.22); padding: 5px; max-height: calc(100vh - 16px); overflow-y: auto; }
     .ctx-it { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 7px; padding: 8px 10px; font-size: 12.5px; font-weight: 600; color: var(--propia-text-body); cursor: pointer; font-family: inherit; }
     .ctx-it .fi { font-size: 14px; color: var(--propia-text-muted); width: 16px; text-align: center; }
     .ctx-it:hover { background: var(--propia-brand-soft); color: var(--propia-brand); }

@@ -123,9 +123,8 @@
                 <CrearCampoModal Prefijo="siniestros" RutaCatalogo="/api/siniestros/campos" EntidadConfig="siniestro" TituloSingular="siniestro"
                                  Ejemplo="Ej. Perito asignado, Fecha de inspección"
                                  Jwt="@_jwt" TiposAvanzados="false" OfreceFuncion="true" Catalogo="@SiniestroCatalogo"
-                                 Guardado="RecargarCamposYConfigAsync"
-                                 Cerrado="() => _crearCampoAbierto = false"
-                                 AbrirGestorAvanzado="() => { _crearCampoAbierto = false; _showCampos = true; }" />
+                                 Editar="_campoEditar" Guardado="RecargarCamposYConfigAsync"
+                                 Cerrado="() => { _crearCampoAbierto = false; _campoEditar = null; }" />
             }
             @if (_campoAEliminarMenu is not null)
             {
@@ -139,28 +138,6 @@
                     </div>
                 </div>
             }
-            <div class="seg-menu-wrap">
-                <button type="button" class="seg-fsel @(_showCampos ? "on" : "")" @onclick="() => _showCampos = !_showCampos" title="Campos: orden, visibilidad y campos personalizados">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:5px;"><path d="M3 3h7v18H3zM14 3h7v18h-7z"/></svg>Campos
-                </button>
-                @if (_showCampos)
-                {
-                    <div class="seg-menu-bd" @onclick="() => _showCampos = false"></div>
-                    <div class="seg-campospop" @onclick:stopPropagation="true">
-                        <div class="seg-campospop-h">CAMPOS DEL SINIESTRO (orden, visibilidad y campos propios)</div>
-                        <ConfigCamposEntidad Prefijo="siniestros"
-                                             RutaCatalogo="/api/siniestros/campos"
-                                             EntidadConfig="siniestro"
-                                             Catalogo="@SiniestroCatalogo"
-                                             TituloSingular="siniestro"
-                                             TituloPlural="Siniestros"
-                                             Ejemplo="Ej. Perito asignado, Fecha de inspección"
-                                             TiposAvanzados="true"
-                                             Jwt="@_jwt"
-                                             Cambiado="RecargarCamposYConfigAsync" />
-                    </div>
-                }
-            </div>
             @if (_vista == "tabla")
             {
                 <TablaExportar Modulo="@Propia.Domain.Enums.ModuloCodigo.Siniestros" Vista="VistaExport" />
@@ -378,7 +355,7 @@
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
                         Agregar registro
                     </button>
-                    <div class="tbl-foot"><strong>@Filtradas.Count</strong>&nbsp;@(Filtradas.Count == 1 ? "siniestro" : "siniestros")</div>
+                    <div class="tbl-foot">@_items.Count registros &middot; mostrando @Filtradas.Count</div>
                 }
             </div>
         }
@@ -433,7 +410,7 @@
         {
             <div class="seg-tabs">
                 <button class="@(_tab == "siniestro" ? "on" : "")" @onclick='() => _tab = "siniestro"'>Siniestro</button>
-                <button class="@(_tab == "docs" ? "on" : "")" @onclick='() => _tab = "docs"'>Documentos <span class="seg-tab-n">@_docs.Count</span></button>
+                <button class="@(_tab == "docs" ? "on" : "")" @onclick="AbrirTabDocumentos">Documentos</button>
             </div>
         }
 
@@ -658,10 +635,13 @@
             }
             else if (_tab == "docs")
             {
-                <div class="seg-docpane">
-                    <DocumentosPanel Documentos="DocsItems()" Subiendo="_docsSubiendo" Fill="true" Padding="0"
-                                     EmptyHint="Sube fotos del daño, cotizaciones, el informe del perito y la respuesta de la aseguradora."
-                                     OnSubir="OnSubirDocumento" OnEliminar="OnEliminarDocumento" />
+                @* Expediente PROPIO del siniestro en el modulo de Documentos (modo Plano Ola 1, como PQRSD, Tareas, Contratos
+                   y Seguros): los documentos que ya tenia quedan reflejados ahi; "Abrir expediente" monta el explorador. *@
+                <div class="seg-docpane seg-docpane--exp">
+                    <Propia.Web.Components.Shared.Folders.ExpedienteResumen Expediente="ExpDelSiniestro" Error="@_expError"
+                        Titulo="@ExpTituloSiniestro(ExpDelSiniestro)" MostrarPermisos="false" OnAbrir="AbrirExpediente">
+                        <Descripcion>Los documentos de este siniestro viven en el módulo de Documentos: fotos del daño, cotizaciones, el informe del perito y la respuesta de la aseguradora.</Descripcion>
+                    </Propia.Web.Components.Shared.Folders.ExpedienteResumen>
                 </div>
             }
         </div>
@@ -697,6 +677,15 @@
 <ModalHost />
 
 <SegurosEstilos />
+@* Explorador de Documentos acotado al expediente del siniestro, por ENCIMA de todo (igual que Seguros). *@
+@if (_expAbierto && ExpDelSiniestro is { } expx)
+{
+    <div class="xpd exp-detached">
+        <Propia.Web.Components.Shared.Folders.ExploradorFoldersModal Jwt="@_jwt" RaizFolderId="expx.FolderId" FolderInicial="@(_expSel ?? Guid.Empty)"
+            MostrarChat="false" Titulo="@ExpTituloSiniestro(expx)" Subtitulo="@expx.Nombre" Cerrado="CerrarExpediente" />
+    </div>
+}
+
 <style>
     /* Extras de Siniestros sobre el canon seg-* (solo tokens). */
     .sin-est { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--propia-text-body); background: var(--propia-bg-card-soft); border: 1px solid var(--propia-border-card); border-radius: 999px; padding: 3px 10px 3px 8px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -978,7 +967,7 @@
     private SiniestroCampoDto? _campoAEliminarMenu;
     private bool _colBusyMenu;
     private bool _crearCampoAbierto;
-    private bool _showCampos;
+    private CampoDinDef? _campoEditar;
     private void PedirEliminarCol(string k) { if (CampoCustom(k) is { } cd) _campoAEliminarMenu = cd; }
     private async Task EliminarColConfirm()
     {
@@ -1061,7 +1050,8 @@
                 }
                 break;
             case TablaColMenu.Accion.Editar:
-                if (col.EsDinamico) { _showCampos = true; _colToast = "Edita el campo en el panel de Campos."; }
+                if (CampoCustom(col.Key) is { } ce)
+                { _campoEditar = new CampoDinDef(ce.Id, ce.Label, ce.Orden, ce.Tipo, ce.Opciones, ce.Descripcion); _crearCampoAbierto = true; }
                 else AbrirEditarCampoSistema(col.Key);
                 break;
             case TablaColMenu.Accion.Ocultar:
@@ -1758,6 +1748,56 @@
         return null;
     }
 
+    // ---- Pestana Documentos: expediente propio del siniestro en Documentos (modo Plano Ola 1). _expSiniestroId =
+    // siniestro al que pertenece lo cargado (al abrir otro no se muestra el expediente del anterior). ----
+    private Propia.Application.Documentos.ExpedienteDto? _expDocs;
+    private Guid? _expSiniestroId;
+    private string? _expError;
+    private bool _expAbierto;
+    private Guid? _expSel;
+    private Propia.Application.Documentos.ExpedienteDto? ExpDelSiniestro
+        => _editId is Guid sid && _expSiniestroId == sid ? _expDocs : null;
+
+    private static string ExpTituloSiniestro(Propia.Application.Documentos.ExpedienteDto? e)
+        => e is null || string.IsNullOrWhiteSpace(e.Codigo) ? "Expediente del siniestro" : $"Expediente {e.Codigo}";
+
+    private async Task AbrirTabDocumentos()
+    {
+        _tab = "docs";
+        await CargarExpedienteDocsAsync();
+    }
+
+    private async Task CargarExpedienteDocsAsync()
+    {
+        if (_editId is not Guid id) return;
+        _expError = null;
+        try
+        {
+            var r = await Auth().GetAsync($"/api/siniestros/{id}/expediente-documentos");
+            if (_editId != id) return;   // el usuario cambio de siniestro mientras cargaba
+            if (r.IsSuccessStatusCode)
+            {
+                _expDocs = await r.Content.ReadFromJsonAsync<Propia.Application.Documentos.ExpedienteDto>();
+                _expSiniestroId = id;
+            }
+            else { _expError = "No se pudo cargar el expediente de documentos."; }
+        }
+        catch (Exception ex) { _expError = ex.Message; }
+    }
+
+    private void AbrirExpediente(Guid? carpeta)
+    {
+        if (ExpDelSiniestro is null) return;
+        _expSel = carpeta;
+        _expAbierto = true;
+    }
+
+    private async Task CerrarExpediente()
+    {
+        _expAbierto = false;
+        await CargarExpedienteDocsAsync();   // contadores al dia (cargas hechas en el explorador)
+    }
+
     private HttpClient Auth()
     {
         var http = HttpFactory.CreateClient("PropiaApi");
@@ -1880,7 +1920,7 @@
 
     private async Task AbrirModal(Guid? id)
     {
-        _modalError = null; _tab = "siniestro"; _comentarios = new(); _docs = new(); _nuevoComentario = "";
+        _modalError = null; _tab = "siniestro"; _comentarios = new(); _nuevoComentario = "";
         _campoValores = new(); _f = new(); _dto = null; _responsableSel = null; _pideMonto = false; _estadoSel = null;
         await CargarApoyoAsync();
         if (id is null)
@@ -1902,7 +1942,6 @@
             }
             catch { }
             try { _comentarios = await Auth().GetFromJsonAsync<List<SiniestroComentarioDto>>($"/api/siniestros/{id}/comentarios") ?? new(); } catch { }
-            try { _docs = await Auth().GetFromJsonAsync<List<SiniestroDocumentoDto>>($"/api/siniestros/{id}/documentos") ?? new(); } catch { }
         }
         _modal = true;
     }
@@ -2111,34 +2150,4 @@
     }
     private async Task OnChatKey(KeyboardEventArgs e) { if (e.Key == "Enter") await EnviarComentario(null); }
 
-    // ---- Documentos ----
-    private List<SiniestroDocumentoDto> _docs = new();
-    private bool _docsSubiendo;
-    private List<DocumentosPanel.Item> DocsItems() => _docs.Select(d => new DocumentosPanel.Item(d.Id, d.Nombre, d.Url)).ToList();
-    private async Task OnSubirDocumento(InputFileChangeEventArgs e)
-    {
-        if (_editId is not { } id) return;
-        _docsSubiendo = true; _modalError = null;
-        try
-        {
-            foreach (var file in e.GetMultipleFiles(20))
-            {
-                using var content = new MultipartFormDataContent();
-                var sc = new StreamContent(file.OpenReadStream(10_000_000));
-                sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(string.IsNullOrEmpty(file.ContentType) ? "application/octet-stream" : file.ContentType);
-                content.Add(sc, "file", file.Name);
-                var resp = await Auth().PostAsync($"/api/siniestros/{id}/documentos", content);
-                if (!resp.IsSuccessStatusCode) { _modalError = await MensajeErrorAsync(resp); break; }
-            }
-            _docs = await Auth().GetFromJsonAsync<List<SiniestroDocumentoDto>>($"/api/siniestros/{id}/documentos") ?? _docs;
-        }
-        catch (Exception ex) { _modalError = ex.Message; }
-        finally { _docsSubiendo = false; }
-    }
-    private async Task OnEliminarDocumento(Guid docId)
-    {
-        var resp = await Auth().DeleteAsync($"/api/siniestros/documentos/{docId}");
-        if (resp.IsSuccessStatusCode) _docs.RemoveAll(d => d.Id == docId);
-        else _modalError = await MensajeErrorAsync(resp);
-    }
 }

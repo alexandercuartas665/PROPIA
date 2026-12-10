@@ -18,8 +18,29 @@ public static class ExpedienteReglas
     public const string SistemaTarea = "tarea";
     public const string OrigenTarea = "Tarea";
     public const string SistemaEquipo = "equipo";
+    /// <summary>Mismo origen que ya usa Canales al guardar una conversacion en el expediente del equipo.</summary>
+    public const string OrigenEquipo = "Equipo";
     public const string SistemaZona = "zona";
+    public const string OrigenZona = "Zona";
+    public const string SistemaSiniestro = "siniestro";
+    public const string OrigenSiniestro = "Siniestro";
     public const string SistemaAsamblea = "asamblea";
+    public const string OrigenAsamblea = "Asamblea";
+    // Subcarpetas del expediente de asamblea que el sistema busca por nombre (plantilla del modelo General).
+    public const string AsambleaConvocatoria = "Convocatoria";
+    public const string AsambleaActa = "Acta firmada";
+    public const string AsambleaAsistencia = "Listado de asistencia";
+    public const string AsambleaPoderes = "Poderes";
+    public const string SistemaUnidad = "unidad";
+    public const string OrigenUnidad = "Unidad";
+    // Residentes, Terceros y Usuarios llevan CADA UNO su expediente aunque sea la misma persona (Alex 2026-12-10):
+    // el origen distingue el modulo y el id es el de la persona o empresa.
+    public const string SistemaResidente = "residente";
+    public const string OrigenResidente = "Residente";
+    public const string SistemaTercero = "tercero";
+    public const string OrigenTercero = "Tercero";
+    public const string SistemaUsuario = "usuario";
+    public const string OrigenUsuario = "Usuario";
 
     /// <summary>Modulos a los que se puede ligar una carpeta raiz (modelos de directorio del Super Admin).</summary>
     public static readonly IReadOnlyList<SistemaExpedienteDto> Sistemas = new[]
@@ -30,11 +51,17 @@ public static class ExpedienteReglas
         new SistemaExpedienteDto(SistemaTarea, "Tareas"),
         new SistemaExpedienteDto(SistemaEquipo, "Equipos"),
         new SistemaExpedienteDto(SistemaZona, "Zonas comunes"),
-        new SistemaExpedienteDto(SistemaAsamblea, "Asambleas")
+        new SistemaExpedienteDto(SistemaSiniestro, "Siniestros"),
+        new SistemaExpedienteDto(SistemaAsamblea, "Asambleas"),
+        new SistemaExpedienteDto(SistemaUnidad, "Unidades"),
+        new SistemaExpedienteDto(SistemaResidente, "Residentes"),
+        new SistemaExpedienteDto(SistemaTercero, "Terceros"),
+        new SistemaExpedienteDto(SistemaUsuario, "Usuarios")
     };
 
-    /// <summary>Modulos que HOY crean un expediente por registro (los demas llegan en la Ola 4).</summary>
-    public static readonly IReadOnlySet<string> SistemasConExpediente = new HashSet<string> { SistemaPqrsd, SistemaTarea, SistemaContrato, SistemaPoliza };
+    /// <summary>Modulos que HOY crean un expediente por registro (todos desde 2026-12-10).</summary>
+    public static readonly IReadOnlySet<string> SistemasConExpediente = new HashSet<string> { SistemaPqrsd, SistemaTarea, SistemaContrato, SistemaPoliza, SistemaEquipo, SistemaZona, SistemaSiniestro,
+        SistemaAsamblea, SistemaUnidad, SistemaResidente, SistemaTercero, SistemaUsuario };
 
     public static bool EsSistema(string? clave) => Sistemas.Any(x => x.Clave == clave);
 
@@ -63,6 +90,14 @@ public static class ExpedienteReglas
             ("Respuestas y oficios", RolVistaFolder.Lectura),
             ("Anexos internos", RolVistaFolder.Interna)
         },
+        // Modulos que no estan en el modelo de directorio General: una subcarpeta Interna, para que el archivo nazca con
+        // su acceso (en el modo plano el acceso sale de la subcarpeta; en la raiz quedaria "Sin definir").
+        SistemaAsamblea => new[] { (AsambleaConvocatoria, RolVistaFolder.Lectura), (AsambleaActa, RolVistaFolder.Lectura), (AsambleaAsistencia, RolVistaFolder.Interna), (AsambleaPoderes, RolVistaFolder.Escritura) },
+        SistemaSiniestro => new[] { ("Soportes del siniestro", RolVistaFolder.Interna) },
+        SistemaUnidad => new[] { ("Documentos de la unidad", RolVistaFolder.Interna) },
+        SistemaResidente => new[] { ("Documentos del residente", RolVistaFolder.Interna) },
+        SistemaTercero => new[] { ("Documentos del tercero", RolVistaFolder.Interna) },
+        SistemaUsuario => new[] { ("Documentos del usuario", RolVistaFolder.Interna) },
         _ => Array.Empty<(string, RolVistaFolder)>()
     };
 

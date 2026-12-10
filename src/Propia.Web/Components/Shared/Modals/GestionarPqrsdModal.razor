@@ -60,7 +60,7 @@
         }
         <button type="button" class="gpq-tab @(_tab == "tareas" ? "active" : "")" @onclick="AbrirTabTareas">Tareas</button>
         <button type="button" class="gpq-tab @(_tab == "historial" ? "active" : "")" @onclick='@(() => _tab = "historial")'>Historial@(_detalle.Historial.Count > 0 ? $" ({_detalle.Historial.Count})" : "")</button>
-        <button type="button" class="gpq-tab @(_tab == "adjuntos" ? "active" : "")" @onclick="AbrirTabDocumentos">Documentos@(_expDocs is { } ed && ed.Subcarpetas.Sum(x => x.Cargados) > 0 ? $" ({ed.Subcarpetas.Sum(x => x.Cargados)})" : "")</button>
+        <button type="button" class="gpq-tab @(_tab == "adjuntos" ? "active" : "")" @onclick="AbrirTabDocumentos">Documentos@(_expDocs is { } ed && ed.TotalCargados > 0 ? $" ({ed.TotalCargados})" : "")</button>
     </div>
 }
 

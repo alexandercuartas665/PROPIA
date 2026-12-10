@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Propia.Application.Common;
 using Propia.Application.MiCopropiedad;
+using Propia.Application.Notificaciones;
 using Propia.Application.ServiciosPublicos;
 using Propia.Domain.Entities;
 using Propia.Domain.Enums;
@@ -19,7 +20,9 @@ public class ServiciosPublicosService : IServiciosPublicosService
     private readonly PropiaDbContext _db;
     private readonly ITenantContext _tenant;
     private readonly IBlobStorage _blob;
-    public ServiciosPublicosService(PropiaDbContext db, ITenantContext tenant, IBlobStorage blob) { _db = db; _tenant = tenant; _blob = blob; }
+    private readonly INotificacionDispatcher _noti;
+    public ServiciosPublicosService(PropiaDbContext db, ITenantContext tenant, IBlobStorage blob, INotificacionDispatcher noti)
+    { _db = db; _tenant = tenant; _blob = blob; _noti = noti; }
 
     private static int Orden(RegistroConsumoServicio r) => r.Anio * 100 + r.Mes;
     private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5));   // Colombia (UTC-5)
@@ -31,17 +34,17 @@ public class ServiciosPublicosService : IServiciosPublicosService
             .Include(c => c.Registros).ToListAsync(ct);
         var reclAbiertas = await _db.ReclamacionesServicio.AsNoTracking()
             .CountAsync(r => r.Estado != EstadoReclamacionServicio.Resuelta
+                          && r.Estado != EstadoReclamacionServicio.Rechazada
                           && r.Estado != EstadoReclamacionServicio.Cerrada, ct);
 
-        decimal gasto = 0; int conAlerta = 0;
-        foreach (var c in cuentas.Where(x => x.Activa))
-        {
-            var ords = c.Registros.OrderByDescending(Orden).ToList();
-            if (ords.Count > 0) gasto += ords[0].Valor;
-            if (TieneAlerta(c, ords)) conAlerta++;
-        }
+        var conAlerta = cuentas.Where(c => c.Activa).Count(c => TieneAlerta(c, c.Registros.OrderByDescending(Orden).ToList()));
+        // Gasto de UN solo mes (decision de Alex): el mas reciente con recibos. Sumar el ultimo de cada servicio
+        // mezclaba meses distintos.
+        var deActivas = cuentas.Where(c => c.Activa).SelectMany(c => c.Registros).ToList();
+        var ultimo = deActivas.OrderByDescending(Orden).FirstOrDefault();
+        var gasto = ultimo is null ? 0 : deActivas.Where(r => Orden(r) == Orden(ultimo)).Sum(r => r.Valor);
         var ia = cuentas.Sum(c => c.Registros.Count(r => r.Origen == OrigenRegistroConsumo.IA));
-        return new ServiciosPublicosResumenDto(cuentas.Count(c => c.Activa), gasto, conAlerta, reclAbiertas, ia);
+        return new ServiciosPublicosResumenDto(cuentas.Count(c => c.Activa), gasto, conAlerta, reclAbiertas, ia, ultimo?.Anio, ultimo?.Mes);
     }
 
     public async Task<IReadOnlyList<CuentaServicioDto>> ListCuentasAsync(CancellationToken ct)
@@ -346,7 +349,31 @@ public class ServiciosPublicosService : IServiciosPublicosService
         return ToReclDto(rc);
     }
 
+    public async Task<ReclamacionServicioDto?> CambiarEstadoReclamacionAsync(Guid reclamacionId, EstadoReclamacionServicio estado, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(estado)) throw new InvalidOperationException("Estado de reclamación no válido.");
+        var rc = await _db.ReclamacionesServicio.FirstOrDefaultAsync(x => x.Id == reclamacionId, ct);
+        if (rc is null) return null;
+        rc.Estado = estado;
+        await _db.SaveChangesAsync(ct);
+        return ToReclDto(rc);
+    }
+
     // ===================== Alertas =====================
+
+    /// <summary>Aviso en la campana (in-app) a los administradores activos de la copropiedad.</summary>
+    private async Task NotificarAdminsAsync(Guid cuentaId, string asunto, string cuerpo, bool critica, CancellationToken ct)
+    {
+        if (_tenant.CurrentTenantId is not Guid tenantId) return;
+        var personas = await _db.UsuariosTenant.AsNoTracking()
+            .Where(u => u.TenantId == tenantId && u.Estado == EstadoUsuarioTenant.Activo && u.Rol == "Administrador")
+            .Select(u => u.PersonaId).Distinct().Take(20).ToListAsync(ct);
+        if (personas.Count == 0) return;
+        await _noti.EnviarLoteAsync(personas.Select(pid => new EnviarNotificacionRequest(
+            Canal: CanalNotificacion.InApp, Cuerpo: cuerpo, TenantId: tenantId, PersonaDestinatariaId: pid, Asunto: asunto,
+            Prioridad: critica ? PrioridadNotificacion.Alta : PrioridadNotificacion.Normal,
+            ModuloOrigenCodigo: "2.17", EntidadOrigenId: cuentaId)), ct);
+    }
 
     /// <summary>
     /// Apaga (Activa = false) las alertas del Inicio de un servicio: todas (periodoTxt null, al borrar el servicio)
@@ -405,6 +432,7 @@ public class ServiciosPublicosService : IServiciosPublicosService
             Activa = true
         });
         await _db.SaveChangesAsync(ct);
+        await NotificarAdminsAsync(c.Id, Recortar(titulo, 200), Recortar(descripcion, 1000), sev == SeveridadAlerta.Critica, ct);
     }
 
     // ===================== Campos propios (columna "+"), espejo de Plantillas =====================
