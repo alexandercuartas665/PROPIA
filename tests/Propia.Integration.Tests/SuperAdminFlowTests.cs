@@ -102,7 +102,7 @@ public class SuperAdminFlowTests : IAsyncLifetime
         client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", login.AccessToken);
 
         // 2) Crear organizacion
-        var orgResp = await client.PostAsJsonAsync("/admin/organizaciones",
+        var orgResp = await client.PostAsJsonAsync("/api/admin/organizaciones",
             new CrearOrganizacionRequest($"Admin SAS {Guid.NewGuid():N}", TipoOrganizacion.Administradora, "900123456", "admin@empresa.com", null));
         Assert.Equal(HttpStatusCode.Created, orgResp.StatusCode);
         var org = await orgResp.Content.ReadFromJsonAsync<OrganizacionDto>();

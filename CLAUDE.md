@@ -145,9 +145,8 @@ archivos compartidos, como se va a verificar) y esperar OK. Si la tarea es ambig
 - Unitarios en `Propia.Application.Tests` (`Domain.Tests` no tiene pruebas); integracion con Testcontainers
   (PostgreSQL real, ~4 min la suite) en `Propia.Integration.Tests`. Aislamiento de tenant obligatorio por
   entidad nueva.
-- **Baseline 2026-11-11: unitarias 102/102; integracion 446 verdes / 5 rojos preexistentes** (4
-  `BillingFlowTests`, 1 `SuperAdminFlowTests`). Son deuda, NO excusa: cualquier rojo nuevo es una regresion
-  del cambio en curso. Meta: bajar ese numero, no normalizarlo.
+- **Baseline 2026-12-10: unitarias 189/189; integracion 610/610, sin rojos preexistentes** (los 6 que habia se
+  corrigieron ese dia). Cualquier rojo es una regresion del cambio en curso.
 - Con API/Web corriendo, `dotnet test` puede fallar por DLL bloqueadas (MSB3027): parar los propios procesos
   o usar `--artifacts-path` a una carpeta temporal.
 

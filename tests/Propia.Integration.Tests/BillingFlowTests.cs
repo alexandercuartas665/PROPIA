@@ -68,8 +68,8 @@ public class BillingFlowTests : IAsyncLifetime
             new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Assert.NotNull(plan);
 
-        // 2) Crear organizacion (via /admin/organizaciones que ya existe)
-        var orgResp = await _client.PostAsJsonAsync("/admin/organizaciones",
+        // 2) Crear organizacion (via /api/admin/organizaciones que ya existe)
+        var orgResp = await _client.PostAsJsonAsync("/api/admin/organizaciones",
             new CrearOrganizacionRequest($"Org Billing {Guid.NewGuid():N}", TipoOrganizacion.Administradora, $"9{Random.Shared.Next(100000000, 999999999)}", null, null));
         var org = await orgResp.Content.ReadFromJsonAsync<OrganizacionDto>();
 
@@ -114,7 +114,7 @@ public class BillingFlowTests : IAsyncLifetime
         var plan = await planResp.Content.ReadFromJsonAsync<PlanDto>();
 
         // Crear org y suscripcion
-        var orgResp = await _client.PostAsJsonAsync("/admin/organizaciones",
+        var orgResp = await _client.PostAsJsonAsync("/api/admin/organizaciones",
             new CrearOrganizacionRequest($"Org B {Guid.NewGuid():N}", TipoOrganizacion.Administradora, null, null, null));
         var org = await orgResp.Content.ReadFromJsonAsync<OrganizacionDto>();
         await _client.PostAsJsonAsync("/api/admin/billing/suscripciones",
@@ -139,7 +139,7 @@ public class BillingFlowTests : IAsyncLifetime
         var basico = await basicoResp.Content.ReadFromJsonAsync<PlanDto>();
         var premium = await premiumResp.Content.ReadFromJsonAsync<PlanDto>();
 
-        var orgResp = await _client.PostAsJsonAsync("/admin/organizaciones",
+        var orgResp = await _client.PostAsJsonAsync("/api/admin/organizaciones",
             new CrearOrganizacionRequest($"Org Up {Guid.NewGuid():N}", TipoOrganizacion.Administradora, null, null, null));
         var org = await orgResp.Content.ReadFromJsonAsync<OrganizacionDto>();
         var subResp = await _client.PostAsJsonAsync("/api/admin/billing/suscripciones",
@@ -180,7 +180,7 @@ public class BillingFlowTests : IAsyncLifetime
         var planResp = await _client.PostAsJsonAsync("/api/admin/billing/planes",
             new CrearPlanRequest("Plan Imm", null, 50000m, 0m, true, false, 0m, null, null, null, null, null, 0));
         var plan = await planResp.Content.ReadFromJsonAsync<PlanDto>();
-        var orgResp = await _client.PostAsJsonAsync("/admin/organizaciones",
+        var orgResp = await _client.PostAsJsonAsync("/api/admin/organizaciones",
             new CrearOrganizacionRequest($"Org Imm {Guid.NewGuid():N}", TipoOrganizacion.Administradora, null, null, null));
         var org = await orgResp.Content.ReadFromJsonAsync<OrganizacionDto>();
         await _client.PostAsJsonAsync("/api/admin/billing/suscripciones",
