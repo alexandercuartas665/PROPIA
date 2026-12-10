@@ -63,12 +63,6 @@ public static class ExpedienteReglas
     public static readonly IReadOnlySet<string> SistemasConExpediente = new HashSet<string> { SistemaPqrsd, SistemaTarea, SistemaContrato, SistemaPoliza, SistemaEquipo, SistemaZona, SistemaSiniestro,
         SistemaAsamblea, SistemaUnidad, SistemaResidente, SistemaTercero, SistemaUsuario };
 
-    /// <summary>
-    /// Expedientes con datos personales (cedulas, escrituras, contratos): solo los ve el equipo de la copropiedad. Las
-    /// cuentas externas (Portal Residente, Terceros) no, salvo excepcion por usuario en los permisos de la carpeta.
-    /// </summary>
-    public static readonly IReadOnlySet<string> SistemasSoloEquipo = new HashSet<string> { SistemaUnidad, SistemaResidente, SistemaTercero, SistemaUsuario };
-
     public static bool EsSistema(string? clave) => Sistemas.Any(x => x.Clave == clave);
 
     /// <summary>

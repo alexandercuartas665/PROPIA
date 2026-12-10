@@ -181,6 +181,9 @@ public class ExpedientePlanoOla2HttpTests : IAsyncLifetime
         await db.SaveChangesAsync();
         var (admEmail, adm) = await CrearUsuarioAsync(um, db, "Admin", "Asamblea");
         var (otroEmail, otroAdm) = await CrearUsuarioAsync(um, db, "Admin", "OtraAsamblea");
+        var (resEmail, res) = await CrearUsuarioAsync(um, db, "Rosa", "ResidenteAsamblea");
+        var rolResidente = await db.RolesCopropiedad.IgnoreQueryFilters().Where(x => x.TenantId == null && x.Nombre == "Portal Residente").Select(x => x.Id).SingleAsync();
+        await SqlTenantAsync(db, tenant.Id, $@"INSERT INTO usuarios_tenant (id, tenant_id, persona_id, rol, rol_id, estado, created_at) VALUES ('{Guid.NewGuid()}', '{tenant.Id}', '{res.Id}', 'Portal Residente', '{rolResidente}', 1, now());");
         foreach (var (t, p) in new[] { (tenant.Id, adm.Id), (otro.Id, otroAdm.Id) })
             await SqlTenantAsync(db, t, $@"INSERT INTO usuarios_tenant (id, tenant_id, persona_id, rol, estado, created_at) VALUES ('{Guid.NewGuid()}', '{t}', '{p}', 'Administrador', 1, now());");
         try
@@ -203,10 +206,23 @@ public class ExpedientePlanoOla2HttpTests : IAsyncLifetime
             Assert.Equal("poder.txt", Assert.Single(await DocsDe(admin, Sub("Poderes"))).ArchivoNombre);
             Assert.Equal(2, (await Expediente(admin, url)).TotalCargados);   // idempotente
 
+            // Cuenta externa (Portal Residente): no ve NINGUN expediente de modulo, pero si una carpeta comun.
+            var comun = await admin.PostAsJsonAsync("/api/folders", new CrearFolderRequest("Reglamentos"));
+            Assert.True(comun.IsSuccessStatusCode, await comun.Content.ReadAsStringAsync());
+            var residente = await LoginAsync(resEmail, tenant.Id);
+            var arbol = await residente.GetStringAsync("/api/folders/arbol");
+            Assert.Contains("Reglamentos", arbol);
+            Assert.DoesNotContain(exp.FolderId.ToString(), arbol);
+            Assert.DoesNotContain("poder.txt", await residente.GetStringAsync("/api/folders/lista"));
+            var poder = Assert.Single(await DocsDe(admin, Sub("Poderes")));
+            foreach (var ruta in new[] { $"/api/folders/{exp.FolderId}", $"/api/folders/{Sub("Poderes")}/plano", $"/api/folders/{Sub("Poderes")}/zip", $"/api/folders/documentos/{poder.Id}/descargar" })
+                Assert.Equal(HttpStatusCode.NotFound, (await residente.GetAsync(ruta)).StatusCode);
+            Assert.Contains(exp.FolderId.ToString(), await admin.GetStringAsync("/api/folders/arbol"));
+
             var ajeno = await LoginAsync(otroEmail, otro.Id);
             Assert.Equal(HttpStatusCode.NotFound, (await ajeno.GetAsync(url)).StatusCode);
         }
-        finally { await CleanAsync(new[] { tenant.Id, otro.Id }, new[] { adm.Id, otroAdm.Id }, Guid.Empty); }
+        finally { await CleanAsync(new[] { tenant.Id, otro.Id }, new[] { adm.Id, otroAdm.Id, res.Id }, Guid.Empty); }
     }
 
     private static async Task SubirAsync(HttpClient c, string url, string nombre, string? tipo = null)
