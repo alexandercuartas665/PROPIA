@@ -1,5 +1,10 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **TILDES EN LOS MENUS (2026-12-10): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
+> - Migracion `20261210221256_TildeMenuServiciosPublicos` (owner `propia`, `dotnet ef database update`): en `menu_overrides`
+>   (global, sin RLS) cambia "Servicios Publicos" por la misma palabra con tilde, solo si sigue sin tilde. Idempotente, sin cambio
+>   de modelo. El resto de las tildes (menu base, consola A&D, menu de usuario) va en el codigo.
+
 > **PRIVACIDAD DE EXPEDIENTES + SERVICIOS PUBLICOS Y SINIESTROS OLA 4 (2026-12-10): SIN MIGRACION. API y Web.**
 > - PRIVACIDAD (conviene subirla pronto): las cuentas Portal Residente, Terceros o sin rol ya NO ven en Documentos ningun
 >   expediente de modulo (PQRSD, contratos, polizas, tareas, asambleas, etc.); antes los veian. El equipo los ve igual.

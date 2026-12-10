@@ -15,21 +15,21 @@ public static class MenuCatalog
     public static readonly IReadOnlyList<MenuSectionDef> Sections = new[]
     {
         new MenuSectionDef("tabInicio", "Inicio", "fi-rr-house-blank",
-            "Tablero de arranque con los indicadores de la copropiedad y los accesos rapidos del dia.", 1),
+            "Tablero de arranque con los indicadores de la copropiedad y los accesos r\u00e1pidos del d\u00eda.", 1),
         new MenuSectionDef("tabMiPH", "Mi copropiedad", "fi-rr-building",
-            "La ficha viva de la PH: identidad, distribucion de unidades, directorio y usuarios con sus roles.", 2),
+            "La ficha viva de la PH: identidad, distribuci\u00f3n de unidades, directorio y usuarios con sus roles.", 2),
         new MenuSectionDef("tabFinanzas", "Finanzas", "fi-rr-usd-circle",
-            "Presupuesto y cuotas, cartera y estado de cuenta, servicios y contratos, y numeracion de documentos.", 3),
+            "Presupuesto y cuotas, cartera y estado de cuenta, servicios y contratos, y numeraci\u00f3n de documentos.", 3),
         new MenuSectionDef("tabGobierno", "Gobierno y convivencia", "fi-rr-podium-star",
-            "Asambleas y organos de la copropiedad: consejo, comites, convocatorias y decisiones.", 4),
-        new MenuSectionDef("tabOperacion", "Operacion", "fi-rr-list-check",
-            "El dia a dia: tareas y proyectos, mantenimiento de activos, porteria y accesos, y reservas de zonas comunes.", 5),
-        new MenuSectionDef("tabComunicacion", "Comunicacion y documentos", "fi-rr-megaphone",
+            "Asambleas y \u00f3rganos de la copropiedad: consejo, comit\u00e9s, convocatorias y decisiones.", 4),
+        new MenuSectionDef("tabOperacion", "Operaci\u00f3n", "fi-rr-list-check",
+            "El d\u00eda a d\u00eda: tareas y proyectos, mantenimiento de activos, porter\u00eda y accesos, y reservas de zonas comunes.", 5),
+        new MenuSectionDef("tabComunicacion", "Comunicaci\u00f3n y documentos", "fi-rr-megaphone",
             "Comunicados, documentos, reportes e indicadores, y el stack de WhatsApp con los agentes de IA.", 6),
-        new MenuSectionDef("tabOrg", "Organizacion (Capa 1)", "fi-rr-network",
+        new MenuSectionDef("tabOrg", "Organizaci\u00f3n (Capa 1)", "fi-rr-network",
             "Vista de todas tus copropiedades: panel consolidado, calendario multi-PH, equipo de trabajo y reportes cruzados.", 7, SeparatorBefore: true),
         new MenuSectionDef("tabCuenta", "Mi cuenta", "fi-rr-user",
-            "Tu perfil, la sesion activa y las preferencias personales de la plataforma.", 8),
+            "Tu perfil, la sesi\u00f3n activa y las preferencias personales de la plataforma.", 8),
     };
 
     public static readonly IReadOnlyList<MenuItemDef> Items = new[]
@@ -43,7 +43,7 @@ public static class MenuCatalog
         // Mi copropiedad
         // Hub que reune en pestañas todos los modulos de configuracion de la PH. Los accesos sueltos
         // de abajo (Unidades, Residentes, ...) siguen existiendo: conviven con el hub.
-        new MenuItemDef("mi-config-hub", "tabMiPH", "Configuracion Copropiedad", "/configuracion-copropiedad", "fi-rr-settings", 1),
+        new MenuItemDef("mi-config-hub", "tabMiPH", "Configuraci\u00f3n Copropiedad", "/configuracion-copropiedad", "fi-rr-settings", 1),
         // Catalogo central de plantillas de documentos. Donde exista la seccion "Configuracion" del Super Admin,
         // la migracion AddPlantillasDocumento lo ubica ahi, despues de "Copropiedad" (override en menu_overrides).
         new MenuItemDef("cfg-plantillas", "tabMiPH", "Plantillas de documentos", "/configuracion/plantillas", "fi-rr-document", 1),
@@ -56,7 +56,7 @@ public static class MenuCatalog
         new MenuItemDef("mi-residentes", "tabMiPH", "Residentes", "/residentes-hub", "fi-rr-users", 4),
         // Vehiculos y Mascotas: hermanos de Residentes. Antes solo se llegaba a ellos abriendo la
         // ficha de cada unidad y su configuracion de campos vivia en el panel de Unidades Privadas.
-        new MenuItemDef("mi-vehiculos", "tabMiPH", "Vehiculos", "/vehiculos", "fi-rr-car", 5),
+        new MenuItemDef("mi-vehiculos", "tabMiPH", "Veh\u00edculos", "/vehiculos", "fi-rr-car", 5),
         new MenuItemDef("mi-mascotas", "tabMiPH", "Mascotas", "/mascotas", "fi-rr-paw", 6),
         // Union de Zonas Comunes + Equipos y Activos en una sola pagina con dos tabs (/espacios).
         // Las rutas /zonas-comunes y /equipos-activos siguen existiendo (sus wrappers) pero salen del menu.
@@ -72,29 +72,29 @@ public static class MenuCatalog
         new MenuItemDef("fin-contratos", "tabFinanzas", "Contratos", "/contratos", "fi-rr-file-signature", 4),
         new MenuItemDef("fin-seguros", "tabFinanzas", "Seguros", "/seguros", "fi-rr-shield", 5),
         new MenuItemDef("fin-siniestros", "tabFinanzas", "Siniestros", "/siniestros", "fi-rr-house-crack", 6),
-        new MenuItemDef("fin-numeracion", "tabFinanzas", "Numeracion de documentos", "/finanzas/numeracion", "fi-rr-hashtag", 7),
+        new MenuItemDef("fin-numeracion", "tabFinanzas", "Numeraci\u00f3n de documentos", "/finanzas/numeracion", "fi-rr-hashtag", 7),
 
         // Gobierno y convivencia
-        new MenuItemDef("gob-asambleas", "tabGobierno", "Asambleas y organos", "/asambleas", "fi-rr-podium-star", 1),
+        new MenuItemDef("gob-asambleas", "tabGobierno", "Asambleas y \u00f3rganos", "/asambleas", "fi-rr-podium-star", 1),
         new MenuItemDef("gob-pqrs", "tabGobierno", "PQRSD", "/pqrs", "fi-rr-comments-question", 2),
 
         // Operacion
         new MenuItemDef("op-tareas", "tabOperacion", "Tareas", "/tareas", "fi-rr-list-check", 1),
         new MenuItemDef("op-tableros", "tabOperacion", "Tableros", "/tableros", "fi-rr-layout-fluid", 2),
         new MenuItemDef("op-mantenimiento", "tabOperacion", "Mantenimiento y activos", "/mantenimiento", "fi-rr-screwdriver", 3),
-        new MenuItemDef("op-porteria", "tabOperacion", "Porteria y accesos", "/porteria", "fi-rr-shield-check", 4),
+        new MenuItemDef("op-porteria", "tabOperacion", "Porter\u00eda y accesos", "/porteria", "fi-rr-shield-check", 4),
         new MenuItemDef("op-reservas", "tabOperacion", "Reservas zonas comunes", "/reservas", "fi-rr-calendar-check", 5),
 
         // Comunicacion y documentos
         new MenuItemDef("com-comunicaciones", "tabComunicacion", "Comunicaciones", "/comunicaciones", "fi-rr-megaphone", 1),
         new MenuItemDef("com-documentos", "tabComunicacion", "Documentos", "/documentos", "fi-rr-folder-open", 2),
         new MenuItemDef("com-reportes", "tabComunicacion", "Reportes e indicadores", "/reportes", "fi-rr-chart-line-up", 3),
-        new MenuItemDef("com-informes", "tabComunicacion", "Informes de gestion", "/informes", "fi-rr-document", 4),
+        new MenuItemDef("com-informes", "tabComunicacion", "Informes de gesti\u00f3n", "/informes", "fi-rr-document", 4),
         // (rotulo "Infraestructura & IA" retirado a peticion del usuario; los items quedan)
-        new MenuItemDef("ia-lineas", "tabComunicacion", "Lineas WhatsApp", "/ia/lineas", "fi-rr-comment-alt", 5),
+        new MenuItemDef("ia-lineas", "tabComunicacion", "L\u00edneas WhatsApp", "/ia/lineas", "fi-rr-comment-alt", 5),
         new MenuItemDef("ia-agentes", "tabComunicacion", "Agentes de IA", "/ia/agentes", "fi-rr-robot", 6),
         new MenuItemDef("ia-conversaciones", "tabComunicacion", "Conversaciones", "/ia/conversaciones", "fi-rr-comments", 7),
-        new MenuItemDef("ia-bitacora", "tabComunicacion", "Bitacora del agente", "/ia/bitacora", "fi-rr-time-past", 8),
+        new MenuItemDef("ia-bitacora", "tabComunicacion", "Bit\u00e1cora del agente", "/ia/bitacora", "fi-rr-time-past", 8),
         new MenuItemDef("ia-automatizaciones", "tabComunicacion", "Automatizaciones", "/ia/automatizaciones", "fi-rr-bolt", 9),
         new MenuItemDef("ia-lista-negra", "tabComunicacion", "Lista negra", "/ia/lista-negra", "fi-rr-ban", 10),
         new MenuItemDef("ia-plantillas", "tabComunicacion", "Plantillas de WhatsApp", "/ia/plantillas", "fi-rr-template", 11),
@@ -111,7 +111,7 @@ public static class MenuCatalog
 
         // Mi cuenta
         new MenuItemDef("cta-perfil", "tabCuenta", "Perfil", "/cuenta/perfil", "fi-rr-user", 1),
-        new MenuItemDef("cta-login", "tabCuenta", "Iniciar sesion", "/login", "fi-rr-sign-in-alt", 2),
+        new MenuItemDef("cta-login", "tabCuenta", "Iniciar sesi\u00f3n", "/login", "fi-rr-sign-in-alt", 2),
     };
 
     /// <summary>Aplica los overrides globales sobre el arbol base y devuelve el menu resuelto (para render + editor).</summary>
@@ -135,7 +135,7 @@ public static class MenuCatalog
             .Where(o => o.IsCustom && string.Equals(o.NodeType, "section", StringComparison.OrdinalIgnoreCase))
             .Select(o => new SectionShape(
                 o.NodeKey,
-                string.IsNullOrWhiteSpace(o.Label) ? "Seccion" : o.Label!,
+                string.IsNullOrWhiteSpace(o.Label) ? "Secci\u00f3n" : o.Label!,
                 string.IsNullOrWhiteSpace(o.Icon) ? "fi-rr-apps" : o.Icon!,
                 string.Empty, o.SortOrder ?? 999, false, true, o.Hidden));
 
