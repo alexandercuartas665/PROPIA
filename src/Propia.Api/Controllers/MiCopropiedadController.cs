@@ -1324,7 +1324,8 @@ public class MiCopropiedadController : ControllerBase
     [RequierePermiso(ModuloCodigo.MiCopropiedad, AccionPermiso.Crear)]
     [HttpPost("zonas/{id:guid}/documentos")]
     [RequestSizeLimit(11_000_000)]
-    public async Task<IActionResult> SubirZonaDocumento(Guid id, IFormFile file, CancellationToken ct)
+    public async Task<IActionResult> SubirZonaDocumento(Guid id, IFormFile file,
+        [FromServices] Propia.Application.Documentos.IZonaExpedienteDocumentos expedientes, CancellationToken ct)
     {
         var tenantId = GetTenantId();
         if (tenantId is null) return BadRequest(new { error = "no_active_tenant" });
@@ -1335,8 +1336,17 @@ public class MiCopropiedadController : ControllerBase
         await using var stream = file.OpenReadStream();
         var url = Absolutizar(await _storage.UploadAsync(key, stream, file.ContentType, ct));
         var dto = await _svc.AgregarZonaDocumentoAsync(id, file.FileName, url, ct);
-        return dto is null ? BadRequest(new { error = "No se pudo registrar el documento." }) : Ok(dto);
+        if (dto is null) return BadRequest(new { error = "No se pudo registrar el documento." });
+        // El documento tambien queda en el expediente del registro (best-effort: ya quedo guardado).
+        try { await expedientes.SincronizarAsync(id, ct); } catch { }
+        return Ok(dto);
     }
+
+    /// <summary>Expediente PROPIO del registro en Documentos (lo crea si falta y refleja sus documentos). Modo Plano Ola 1.</summary>
+    [HttpGet("zonas/{id:guid}/expediente-documentos")]
+    public async Task<IActionResult> ZonaExpedienteDocumentos(Guid id,
+        [FromServices] Propia.Application.Documentos.IZonaExpedienteDocumentos expedientes, CancellationToken ct)
+        => await expedientes.AsegurarAsync(id, ct) is { } e ? Ok(e) : NotFound();
 
     [RequierePermiso(ModuloCodigo.MiCopropiedad, AccionPermiso.Eliminar)]
     [HttpDelete("zonas/documentos/{docId:guid}")]
@@ -1347,7 +1357,8 @@ public class MiCopropiedadController : ControllerBase
     [RequierePermiso(ModuloCodigo.MiCopropiedad, AccionPermiso.Crear)]
     [HttpPost("equipos/{id:guid}/documentos")]
     [RequestSizeLimit(11_000_000)]
-    public async Task<IActionResult> SubirEquipoDocumento(Guid id, IFormFile file, CancellationToken ct)
+    public async Task<IActionResult> SubirEquipoDocumento(Guid id, IFormFile file,
+        [FromServices] Propia.Application.Documentos.IEquipoExpedienteDocumentos expedientes, CancellationToken ct)
     {
         var tenantId = GetTenantId();
         if (tenantId is null) return BadRequest(new { error = "no_active_tenant" });
@@ -1358,8 +1369,17 @@ public class MiCopropiedadController : ControllerBase
         await using var stream = file.OpenReadStream();
         var url = Absolutizar(await _storage.UploadAsync(key, stream, file.ContentType, ct));
         var dto = await _svc.AgregarEquipoDocumentoAsync(id, file.FileName, url, ct);
-        return dto is null ? BadRequest(new { error = "No se pudo registrar el documento." }) : Ok(dto);
+        if (dto is null) return BadRequest(new { error = "No se pudo registrar el documento." });
+        // El documento tambien queda en el expediente del registro (best-effort: ya quedo guardado).
+        try { await expedientes.SincronizarAsync(id, ct); } catch { }
+        return Ok(dto);
     }
+
+    /// <summary>Expediente PROPIO del registro en Documentos (lo crea si falta y refleja sus documentos). Modo Plano Ola 1.</summary>
+    [HttpGet("equipos/{id:guid}/expediente-documentos")]
+    public async Task<IActionResult> EquipoExpedienteDocumentos(Guid id,
+        [FromServices] Propia.Application.Documentos.IEquipoExpedienteDocumentos expedientes, CancellationToken ct)
+        => await expedientes.AsegurarAsync(id, ct) is { } e ? Ok(e) : NotFound();
 
     [RequierePermiso(ModuloCodigo.MiCopropiedad, AccionPermiso.Eliminar)]
     [HttpDelete("equipos/documentos/{docId:guid}")]

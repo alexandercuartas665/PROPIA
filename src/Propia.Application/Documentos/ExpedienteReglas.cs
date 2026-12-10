@@ -18,7 +18,12 @@ public static class ExpedienteReglas
     public const string SistemaTarea = "tarea";
     public const string OrigenTarea = "Tarea";
     public const string SistemaEquipo = "equipo";
+    /// <summary>Mismo origen que ya usa Canales al guardar una conversacion en el expediente del equipo.</summary>
+    public const string OrigenEquipo = "Equipo";
     public const string SistemaZona = "zona";
+    public const string OrigenZona = "Zona";
+    public const string SistemaSiniestro = "siniestro";
+    public const string OrigenSiniestro = "Siniestro";
     public const string SistemaAsamblea = "asamblea";
 
     /// <summary>Modulos a los que se puede ligar una carpeta raiz (modelos de directorio del Super Admin).</summary>
@@ -30,11 +35,12 @@ public static class ExpedienteReglas
         new SistemaExpedienteDto(SistemaTarea, "Tareas"),
         new SistemaExpedienteDto(SistemaEquipo, "Equipos"),
         new SistemaExpedienteDto(SistemaZona, "Zonas comunes"),
+        new SistemaExpedienteDto(SistemaSiniestro, "Siniestros"),
         new SistemaExpedienteDto(SistemaAsamblea, "Asambleas")
     };
 
     /// <summary>Modulos que HOY crean un expediente por registro (los demas llegan en la Ola 4).</summary>
-    public static readonly IReadOnlySet<string> SistemasConExpediente = new HashSet<string> { SistemaPqrsd, SistemaTarea, SistemaContrato, SistemaPoliza };
+    public static readonly IReadOnlySet<string> SistemasConExpediente = new HashSet<string> { SistemaPqrsd, SistemaTarea, SistemaContrato, SistemaPoliza, SistemaEquipo, SistemaZona, SistemaSiniestro };
 
     public static bool EsSistema(string? clave) => Sistemas.Any(x => x.Clave == clave);
 

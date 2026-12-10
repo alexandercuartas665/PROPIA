@@ -170,8 +170,8 @@ public class CanalAccionesService : ICanalAccionesService
             CanalModuloAncla.Pqrsd => await _expPqrsd.AsegurarAsync(a.RegistroId, ct),
             CanalModuloAncla.Tarea => await _expTarea.AsegurarAsync(a.RegistroId, ct),
             CanalModuloAncla.Contrato => await _expContrato.AsegurarAsync(a.RegistroId, ct),
-            CanalModuloAncla.Equipo => await _folders.ExpedientePorOrigenAsync("Equipo", a.RegistroId, ct)
-                ?? await _folders.AsegurarExpedienteAsync(ExpedienteReglas.SistemaEquipo, "Equipo", a.RegistroId,
+            CanalModuloAncla.Equipo => await _folders.ExpedientePorOrigenAsync(ExpedienteReglas.OrigenEquipo, a.RegistroId, ct)
+                ?? await _folders.AsegurarExpedienteAsync(ExpedienteReglas.SistemaEquipo, ExpedienteReglas.OrigenEquipo, a.RegistroId,
                     Titulo(a), Codigo(a) is { } cod && cod != "Equipo" ? cod : null, ct),
             _ => null,
         } ?? throw new InvalidOperationException("El registro ya no existe en esta copropiedad.");

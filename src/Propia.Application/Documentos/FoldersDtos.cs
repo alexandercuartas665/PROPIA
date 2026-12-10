@@ -154,10 +154,17 @@ public record ActualizarFolderCampoRequest(
 /// <summary>Subcarpeta de un expediente con su permiso para el solicitante y el conteo de documentos activos.</summary>
 public record ExpedienteSubcarpetaDto(Guid Id, string Nombre, RolVistaFolder RolVista, int Documentos, int Cargados);
 
-/// <summary>Expediente de un registro (ej. un PQR): su carpeta raiz y el resumen de subcarpetas.</summary>
+/// <summary>Expediente de un registro (ej. un PQR): su carpeta raiz y el resumen de subcarpetas. Los contadores *Raiz son
+/// los documentos puestos directo en la carpeta del expediente (unico lugar cuando el modulo no tiene plantilla).</summary>
 public record ExpedienteDto(
     Guid FolderId, string Nombre, string? Codigo, string? Sistema, string? OrigenTipo, Guid? OrigenId,
-    IReadOnlyList<ExpedienteSubcarpetaDto> Subcarpetas);
+    IReadOnlyList<ExpedienteSubcarpetaDto> Subcarpetas, int DocumentosRaiz = 0, int CargadosRaiz = 0)
+{
+    /// <summary>Archivos cargados en todo el expediente (raiz + subcarpetas).</summary>
+    public int TotalCargados => CargadosRaiz + Subcarpetas.Sum(x => x.Cargados);
+    /// <summary>Documentos (cargados o esperados) en todo el expediente.</summary>
+    public int TotalDocumentos => DocumentosRaiz + Subcarpetas.Sum(x => x.Documentos);
+}
 
 /// <summary>
 /// Registra en un folder un documento cuyo archivo YA existe en el storage (ej. un adjunto de PQR): no se sube ni se

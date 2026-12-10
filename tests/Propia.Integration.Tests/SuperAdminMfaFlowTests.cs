@@ -159,6 +159,10 @@ public class SuperAdminMfaFlowTests : IAsyncLifetime
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
+            // Con minimal hosting, ConfigureAppConfiguration llega tarde para la cadena de conexion (la API quedaba en
+            // propia_dev y dejaba datos de prueba ahi). UseSetting entra antes: la API usa el contenedor.
+            builder.UseSetting("ConnectionStrings:Propia", _connString);
+            builder.UseSetting("Jobs:Enabled", "false");
             builder.ConfigureAppConfiguration((ctx, conf) =>
             {
                 conf.AddInMemoryCollection(new Dictionary<string, string?>

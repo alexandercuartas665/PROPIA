@@ -855,7 +855,7 @@ else
             {
                 <div class="srv-modal-tabs">
                     <button class="@(_modalTab == "detalle" ? "on" : "")" @onclick='() => _modalTab = "detalle"'><i class="fi fi-rr-document"></i> Contrato</button>
-                    <button class="@(_modalTab == "archivos" ? "on" : "")" @onclick="AbrirTabDocumentos"><i class="fi fi-rr-folder"></i> Documentos <span class="srv-tab-n">@(ExpDelContrato is { } exn ? exn.Subcarpetas.Sum(x => x.Cargados) : _contratoAdjuntos.Count)</span></button>
+                    <button class="@(_modalTab == "archivos" ? "on" : "")" @onclick="AbrirTabDocumentos"><i class="fi fi-rr-folder"></i> Documentos <span class="srv-tab-n">@(ExpDelContrato is { } exn ? exn.TotalCargados : _contratoAdjuntos.Count)</span></button>
                     <button class="@(_modalTab == "historial" ? "on" : "")" @onclick='AbrirHistorialTab'><i class="fi fi-rr-time-past"></i> Historial</button>
                 </div>
             }

@@ -119,7 +119,8 @@ public class SiniestrosController : ControllerBase
     [HttpPost("{id:guid}/documentos")]
     [RequierePermiso(ModuloCodigo.Siniestros, AccionPermiso.Editar)]
     [RequestSizeLimit(11_000_000)]
-    public async Task<IActionResult> SubirDocumento(Guid id, IFormFile file, CancellationToken ct)
+    public async Task<IActionResult> SubirDocumento(Guid id, IFormFile file,
+        [FromServices] Propia.Application.Documentos.ISiniestroExpedienteDocumentos expedientes, CancellationToken ct)
     {
         if (!Guid.TryParse(User.FindFirstValue("tenant_id"), out var tenantId)) return BadRequest(new { error = "no_active_tenant" });
         if (file is null || file.Length == 0) return BadRequest(new { error = "Archivo vacio." });
@@ -131,8 +132,17 @@ public class SiniestrosController : ControllerBase
         await using var stream = file.OpenReadStream();
         var url = await _storage.UploadAsync(key, stream, file.ContentType, ct);
         var dto = await _svc.AgregarDocumentoAsync(id, file.FileName, url, ct);
-        return dto is null ? NotFound() : Ok(dto);
+        if (dto is null) return NotFound();
+        // El documento tambien queda en el expediente del siniestro (best-effort: ya quedo guardado).
+        try { await expedientes.SincronizarAsync(id, ct); } catch { }
+        return Ok(dto);
     }
+
+    /// <summary>Expediente PROPIO del siniestro en Documentos (lo crea si falta y refleja sus documentos). Modo Plano Ola 1.</summary>
+    [HttpGet("{id:guid}/expediente-documentos")]
+    public async Task<IActionResult> ExpedienteDocumentos(Guid id,
+        [FromServices] Propia.Application.Documentos.ISiniestroExpedienteDocumentos expedientes, CancellationToken ct)
+        => await expedientes.AsegurarAsync(id, ct) is { } e ? Ok(e) : NotFound();
 
     [HttpDelete("documentos/{docId:guid}")]
     [RequierePermiso(ModuloCodigo.Siniestros, AccionPermiso.Editar)]

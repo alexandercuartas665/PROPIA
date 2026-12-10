@@ -19,3 +19,12 @@ public interface IContratoExpedienteDocumentos : IRegistroExpedienteDocumentos {
 
 /// <summary>Expediente de una poliza (raiz "Seguros").</summary>
 public interface IPolizaExpedienteDocumentos : IRegistroExpedienteDocumentos { }
+
+/// <summary>Expediente de un equipo/activo (raiz "Equipos"). Modo Plano Ola 1 (2026-12-10).</summary>
+public interface IEquipoExpedienteDocumentos : IRegistroExpedienteDocumentos { }
+
+/// <summary>Expediente de una zona comun (raiz "Zonas comunes"). Modo Plano Ola 1 (2026-12-10).</summary>
+public interface IZonaExpedienteDocumentos : IRegistroExpedienteDocumentos { }
+
+/// <summary>Expediente de un siniestro (raiz "Siniestros"). Modo Plano Ola 1 (2026-12-10).</summary>
+public interface ISiniestroExpedienteDocumentos : IRegistroExpedienteDocumentos { }

@@ -309,6 +309,9 @@ public static class DependencyInjection
         services.AddScoped<Application.Tareas.ITareaExpedienteDocumentos, Tareas.TareaExpedienteDocumentosService>();
         services.AddScoped<Application.Documentos.IContratoExpedienteDocumentos, Documentos.Expedientes.ContratoExpedienteDocumentosService>();
         services.AddScoped<Application.Documentos.IPolizaExpedienteDocumentos, Documentos.Expedientes.PolizaExpedienteDocumentosService>();
+        services.AddScoped<Application.Documentos.IEquipoExpedienteDocumentos, Documentos.Expedientes.EquipoExpedienteDocumentosService>();
+        services.AddScoped<Application.Documentos.IZonaExpedienteDocumentos, Documentos.Expedientes.ZonaExpedienteDocumentosService>();
+        services.AddScoped<Application.Documentos.ISiniestroExpedienteDocumentos, Documentos.Expedientes.SiniestroExpedienteDocumentosService>();
         services.AddScoped<Application.Documentos.IModelosDirectorioAdmin, Documentos.ModelosDirectorioAdminService>();
         services.AddScoped<Application.Documentos.IFolderChatService, Documentos.FolderChatService>();
 

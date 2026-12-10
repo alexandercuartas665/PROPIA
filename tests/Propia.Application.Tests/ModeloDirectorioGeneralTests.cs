@@ -13,7 +13,8 @@ public class ModeloDirectorioGeneralTests
         var d = ModeloDirectorioGeneral.Definicion();
         Assert.Equal(9, d.Count);
         var conModulo = d.Where(c => c.Sistema != null).Select(c => c.Sistema!).ToList();
-        Assert.Equal(ExpedienteReglas.Sistemas.Select(s => s.Clave), conModulo);
+        // Siniestros no nace con el modelo: su raiz se crea sola con el primer siniestro.
+        Assert.Equal(ExpedienteReglas.Sistemas.Select(s => s.Clave).Where(c => c != ExpedienteReglas.SistemaSiniestro), conModulo);
         Assert.Equal(conModulo.Count, conModulo.Distinct().Count());
         Assert.Contains(d, c => c.Nombre == "Financieros" && c.Sistema == null);
     }

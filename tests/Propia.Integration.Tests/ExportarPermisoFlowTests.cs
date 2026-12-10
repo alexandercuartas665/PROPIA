@@ -43,6 +43,10 @@ public class ExportarPermisoFlowTests : IAsyncLifetime
         var userManager = sp.GetRequiredService<UserManager<ApplicationUser>>();
         var db = sp.GetRequiredService<PropiaDbContext>();
 
+        // Guarda: la API de la prueba debe estar en el contenedor, nunca en la base de desarrollo.
+        Assert.Equal(new Npgsql.NpgsqlConnectionStringBuilder(_fx.OwnerConnectionString).Port,
+            new Npgsql.NpgsqlConnectionStringBuilder(db.Database.GetConnectionString()).Port);
+
         var tenant = new Tenant { Nombre = "CP Exportar", Estado = EstadoCopropiedad.Activa, EstadoCustodia = EstadoCustodia.SinAdmin };
         db.Tenants.Add(tenant);
         await db.SaveChangesAsync();

@@ -153,3 +153,67 @@ public sealed class PolizaExpedienteDocumentosService : RegistroExpedienteDocume
         => await Db.PolizaDocumentos.AsNoTracking().Where(d => d.PolizaId == id)
             .Select(d => new ArchivoAReflejar(d.Url, d.Nombre, null, null, d.CreatedBy, d.CreatedAt)).ToListAsync(ct);
 }
+
+/// <summary>Ver <see cref="IEquipoExpedienteDocumentos"/>. Refleja equipo_documentos (incluye los de sus facturas).</summary>
+public sealed class EquipoExpedienteDocumentosService : RegistroExpedienteDocumentosBase, IEquipoExpedienteDocumentos
+{
+    public EquipoExpedienteDocumentosService(PropiaDbContext db, IFoldersService folders, IBlobStorage storage) : base(db, folders, storage) { }
+
+    protected override string Sistema => ExpedienteReglas.SistemaEquipo;
+    protected override string OrigenTipo => ExpedienteReglas.OrigenEquipo;
+
+    protected override async Task<(string Nombre, string? Codigo, string Etiqueta)?> DatosAsync(Guid id, CancellationToken ct)
+    {
+        var e = await Db.EquiposActivos.AsNoTracking().Where(x => x.Id == id)
+            .Select(x => new { x.CodigoBarra, x.Nombre }).FirstOrDefaultAsync(ct);
+        if (e is null) return null;
+        var (nombre, codigo) = NombreYCodigo(e.CodigoBarra, e.Nombre, "Equipo");
+        return (nombre, codigo, "del equipo " + (e.Nombre ?? nombre));
+    }
+
+    protected override async Task<List<ArchivoAReflejar>> AdjuntosAsync(Guid id, CancellationToken ct)
+        => await Db.EquipoDocumentos.AsNoTracking().Where(d => d.EquipoActivoId == id)
+            .Select(d => new ArchivoAReflejar(d.Url, d.Nombre, null, null, d.CreatedBy, d.CreatedAt)).ToListAsync(ct);
+}
+
+/// <summary>Ver <see cref="IZonaExpedienteDocumentos"/>. Refleja zona_documentos (incluye los de sus facturas).</summary>
+public sealed class ZonaExpedienteDocumentosService : RegistroExpedienteDocumentosBase, IZonaExpedienteDocumentos
+{
+    public ZonaExpedienteDocumentosService(PropiaDbContext db, IFoldersService folders, IBlobStorage storage) : base(db, folders, storage) { }
+
+    protected override string Sistema => ExpedienteReglas.SistemaZona;
+    protected override string OrigenTipo => ExpedienteReglas.OrigenZona;
+
+    protected override async Task<(string Nombre, string? Codigo, string Etiqueta)?> DatosAsync(Guid id, CancellationToken ct)
+    {
+        var z = await Db.ZonasComunes.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Nombre }).FirstOrDefaultAsync(ct);
+        if (z is null) return null;
+        var (nombre, codigo) = NombreYCodigo(null, z.Nombre, "Zona com\u00fan");
+        return (nombre, codigo, "de la zona " + nombre);
+    }
+
+    protected override async Task<List<ArchivoAReflejar>> AdjuntosAsync(Guid id, CancellationToken ct)
+        => await Db.ZonaDocumentos.AsNoTracking().Where(d => d.ZonaComunId == id)
+            .Select(d => new ArchivoAReflejar(d.Url, d.Nombre, null, null, d.CreatedBy, d.CreatedAt)).ToListAsync(ct);
+}
+
+/// <summary>Ver <see cref="ISiniestroExpedienteDocumentos"/>. Refleja siniestro_documentos.</summary>
+public sealed class SiniestroExpedienteDocumentosService : RegistroExpedienteDocumentosBase, ISiniestroExpedienteDocumentos
+{
+    public SiniestroExpedienteDocumentosService(PropiaDbContext db, IFoldersService folders, IBlobStorage storage) : base(db, folders, storage) { }
+
+    protected override string Sistema => ExpedienteReglas.SistemaSiniestro;
+    protected override string OrigenTipo => ExpedienteReglas.OrigenSiniestro;
+
+    protected override async Task<(string Nombre, string? Codigo, string Etiqueta)?> DatosAsync(Guid id, CancellationToken ct)
+    {
+        var s = await Db.Siniestros.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.Numero, x.Titulo }).FirstOrDefaultAsync(ct);
+        if (s is null) return null;
+        var (nombre, codigo) = NombreYCodigo(s.Numero, s.Titulo, "Siniestro");
+        return (nombre, codigo, "del siniestro " + (codigo ?? nombre));
+    }
+
+    protected override async Task<List<ArchivoAReflejar>> AdjuntosAsync(Guid id, CancellationToken ct)
+        => await Db.SiniestroDocumentos.AsNoTracking().Where(d => d.SiniestroId == id)
+            .Select(d => new ArchivoAReflejar(d.Url, d.Nombre, null, null, d.CreatedBy, d.CreatedAt)).ToListAsync(ct);
+}
