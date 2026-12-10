@@ -253,6 +253,8 @@
 
     // Seleccion multiple (revocar masivo): el HashSet vive en el padre; aqui solo se pintan checkboxes.
     [Parameter] public HashSet<Guid> Seleccion { get; set; } = new();
+    // PersonaId de los usuarios recien creados: fila resaltada en violeta hasta recargar la pagina.
+    [Parameter] public HashSet<Guid> Recientes { get; set; } = new();
     [Parameter] public bool TodasSel { get; set; }
     [Parameter] public EventCallback<(Guid id, bool on)> OnToggleSel { get; set; }
     [Parameter] public EventCallback<bool> OnToggleSelAll { get; set; }
@@ -295,7 +297,7 @@
     // (agrupado) o el foreach de la lista (no agrupado). El parametro es 'uu' (como la fila original);
     // 'u' es un alias para conservar verbatim las expresiones de lectura de columnas.
     private RenderFragment<UsuarioListaDto> FilaTpl => uu =>
-    @<div class="utb-row utb-grid @(Seleccion.Contains(uu.UsuarioTenantId) ? "utb-row-sel" : "")" style="@GridStyle" @oncontextmenu="e => AbrirCtxU(e, uu)" @oncontextmenu:preventDefault="true">
+    @<div class="utb-row utb-grid @(Recientes.Contains(uu.PersonaId) ? "utb-row-nuevo" : "") @(Seleccion.Contains(uu.UsuarioTenantId) ? "utb-row-sel" : "")" style="@GridStyle" @oncontextmenu="e => AbrirCtxU(e, uu)" @oncontextmenu:preventDefault="true">
         @{ var u = uu; }
         <div class="utb-sel-cell"><label class="utb-chk"><input type="checkbox" checked="@Seleccion.Contains(uu.UsuarioTenantId)" disabled="@(uu.Estado != EstadoUsuarioTenant.Activo)" @onclick:stopPropagation="true" @onchange="@(e => OnToggleSel.InvokeAsync((uu.UsuarioTenantId, (bool)(e.Value ?? false))))" /></label></div>
         <div class="utb-exp-col">

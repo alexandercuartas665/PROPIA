@@ -341,7 +341,7 @@
                 <UsuariosTablaVista @ref="_tablaU" Usuarios="lista" Grupos="_gruposU" Roles="_roles" CargoOpciones="_cargoOpciones" CargoColores="_cargoColores" RolColores="_rolColores" EstadoColores="_estadoColores"
                                     Total="lista.Count" CrearRolInline="CrearRolInlineAsync"
                                     OnEditar="AbrirEditar" OnReactivar="Reactivar" OnInvitar="InvitarUsuarioTabla"
-                                    OnCrearAbrir="CrearUsuarioAbrirTabla"
+                                    OnCrearAbrir="CrearUsuarioAbrirTabla" Recientes="_usuRecientes"
                                     SortKey="@_sortKeyU" SortDir="_sortDirU" OnOrdenar="OrdenarPorColumnaU"
                                     OnRevocar="RevocarAccesoAsync" OnMensaje="MostrarMensajeInfo"
                                     Columnas="ColsVisiblesU().ToList()" ColLabels="LabelsU()" GridStyle="@UtbGridStyleU"
@@ -1844,6 +1844,7 @@
         _editCargos = d.Cargos?.ToList() ?? new List<string>();
     }
 
+    private readonly HashSet<Guid> _usuRecientes = new();
     private async Task CrearUsuarioTablaAsync(NuevoUsuarioInvitar d, bool abrir)
     {
         _msg = null;
@@ -1877,6 +1878,7 @@
         var cargos = d.Cargos?.ToList() ?? new List<string>();
         var alta = await http.PostAsJsonAsync("/api/usuarios/alta", new CrearUsuarioAltaRequest(personaId, rolIds, cargos));
         if (!alta.IsSuccessStatusCode) { _msg = "No se pudo crear el usuario: " + await alta.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; return; }
+        _usuRecientes.Add(personaId);
 
         if (abrir)
         {

@@ -357,7 +357,7 @@
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
                         Agregar registro
                     </button>
-                    <div class="tbl-foot"><strong>@Filtradas.Count</strong>&nbsp;polizas</div>
+                    <div class="tbl-foot"><strong>@Filtradas.Count</strong>&nbsp;@(Filtradas.Count == 1 ? "póliza" : "pólizas")</div>
                 }
             </div>
         }
@@ -565,7 +565,7 @@
                         <div class="act-chat">
                             @if (_comentarios.Count == 0)
                             {
-                                <div class="act-empty">Aún no hay actividad. Escribe el primer mensaje sobre la póliza.</div>
+                                <div class="act-empty">Aún no hay actividad.@(_puedeEditar ? " Escribe el primer mensaje sobre la póliza." : "")</div>
                             }
                             else
                             {

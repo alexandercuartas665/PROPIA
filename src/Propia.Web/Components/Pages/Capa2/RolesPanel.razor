@@ -284,7 +284,7 @@ else
                                 </tr>
                             }
                         }
-                        <tr class="rol-tr @(rr.Activo ? "" : "rol-tr-off")" @onclick="() => EditarRol(rr.Id)" @oncontextmenu="e => AbrirCtxRol(e, rr)" @oncontextmenu:preventDefault="true">
+                        <tr class="rol-tr @(_recienRoles.Contains(rr.Id) ? "rol-tr-nuevo" : "") @(rr.Activo ? "" : "rol-tr-off")" @onclick="() => EditarRol(rr.Id)" @oncontextmenu="e => AbrirCtxRol(e, rr)" @oncontextmenu:preventDefault="true">
                             <td class="tbl-sel">
                                 <input type="checkbox" class="rol-chk-in" checked="@_sel.Contains(rr.Id)" disabled="@(!PuedeSeleccionar(rr))"
                                        @onclick:stopPropagation="true" @onchange="e => ToggleSel(rr.Id, (bool)(e.Value ?? false))" />
@@ -1331,6 +1331,7 @@ else
             var creado = await resp.Content.ReadFromJsonAsync<RolDto>();
             _msg = $"Rol '{_nuevoNombre}' creado."; _msgClass = "alert-success";
             _nuevoNombre = ""; _copiarDe = ""; _creandoRol = false;
+            if (creado is not null) _recienRoles.Add(creado.Id);
             await CargarRolesAsync();
             if (creado is not null) await EditarRol(creado.Id); // abre su ficha
             return true;
@@ -1393,6 +1394,7 @@ else
 
     // RL-1: el borrado de un rol personalizado pasa por una confirmacion (antes borraba al instante).
     private RolDto? _confirmDelRol;
+    private readonly HashSet<Guid> _recienRoles = new();   // fila resaltada en violeta hasta recargar la pagina
     private bool _eliminandoRol;
     private Task PedirEliminarRol(RolDto r) { _confirmDelRol = r; return Task.CompletedTask; }
 

@@ -8,6 +8,7 @@
 @using Propia.Domain.Enums
 @using Propia.Shared.Auth
 @inject IHttpClientFactory HttpFactory
+@inject IHttpMessageHandlerFactory HandlerFactory
 @inject IJSRuntime Js
 @inject NavigationManager Nav
 @inject IModalService Modals
@@ -3676,9 +3677,32 @@ else
 
     private HttpClient Auth()
     {
-        var http = HttpFactory.CreateClient("PropiaApi");
+        // Con la sesion vencida (tablero abierto mas de 8 h) la API responde 401: RenovarSesionHandler la renueva y
+        // reenvia la peticion, asi lo que el usuario estaba guardando no se pierde.
+        using var molde = HttpFactory.CreateClient("PropiaApi");
+        var http = new HttpClient(new Propia.Web.Services.RenovarSesionHandler(HandlerFactory.CreateHandler("PropiaApi"), RenovarSesionAsync), disposeHandler: false)
+        { BaseAddress = molde.BaseAddress, Timeout = molde.Timeout };
         http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _jwt!);
         return http;
+    }
+
+    private Task<string?>? _renovandoSesion;
+    // Varias peticiones a la vez pueden recibir 401: se renueva UNA vez y todas usan el JWT nuevo.
+    private async Task<string?> RenovarSesionAsync(string? rechazado)
+    {
+        string? vigente = null;
+        await InvokeAsync(async () =>
+        {
+            if (string.IsNullOrEmpty(_jwt) || _jwt == rechazado)
+            {
+                var nuevo = await (_renovandoSesion ??= Propia.Web.Services.SessionHelper.HandleUnauthorizedAsync(Js, Nav));
+                _renovandoSesion = null;
+                if (string.IsNullOrEmpty(nuevo)) return;
+                _jwt = nuevo;
+            }
+            vigente = _jwt;
+        });
+        return vigente;
     }
 
     // Lee el claim user_id (o sub) del payload del JWT sin dependencias externas.

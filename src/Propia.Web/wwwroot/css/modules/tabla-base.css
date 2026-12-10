@@ -120,15 +120,20 @@
 /* ---- Fila de alta inline (sin botones; nace vacia al final; guarda al blur/Enter) ---- */
 .tbl tr.newrow td { background:var(--propia-bg-table-head); border-top:1px solid var(--propia-border-card); }
 /* Alex 2026-11-26 (piloto Tareas replicado): la fila de alta abierta ya no lleva fondo violeta; recuadro gris
-   (text-secondary) + sombra mini. El recuadro se pinta con box-shadow inset en las celdas (no corre columnas).
+   (text-secondary) + sombra mini. El recuadro se pinta sobre las celdas (no corre columnas).
    Sin z-index en la fila: crearia un contexto de apilamiento y las cajas flotantes de la fila (listas, buscador de
    persona) quedarian debajo del encabezado fijo. */
-.tbl tr.newrow--edit { position:relative; box-shadow:0 1px 4px color-mix(in srgb, var(--propia-text-body) 16%, transparent); }
-.tbl tr.newrow--edit > td { background:var(--propia-bg-card); box-shadow:inset 0 1px 0 var(--tbl-alta-borde), inset 0 -1px 0 var(--tbl-alta-borde); }
-.tbl tr.newrow--edit > td:first-child { box-shadow:inset 1px 0 0 var(--tbl-alta-borde), inset 0 1px 0 var(--tbl-alta-borde), inset 0 -1px 0 var(--tbl-alta-borde); }
-.tbl tr.newrow--edit > td:last-child { box-shadow:inset -1px 0 0 var(--tbl-alta-borde), inset 0 1px 0 var(--tbl-alta-borde), inset 0 -1px 0 var(--tbl-alta-borde); }
-.tbl tr.newrow--edit { --tbl-alta-borde:var(--propia-borde-alta); }
-[data-bs-theme="dark"] .tbl tr.newrow--edit { --tbl-alta-borde:var(--propia-text-muted); box-shadow:0 1px 4px color-mix(in srgb, black 45%, transparent); }
+/* Una sola regla para todos los modulos: la fila de alta se marca con data-alta-fila (tabla <table> o grid de <div>).
+   El atributo va repetido para ganarle al hover de la fila de datos de cada modulo. */
+[data-alta-fila][data-alta-fila] { position:relative; }
+tr[data-alta-fila][data-alta-fila] { box-shadow:0 1px 4px color-mix(in srgb, var(--propia-text-body) 16%, transparent); }
+/* Lineas de arriba y abajo con gradiente (no box-shadow por celda: con el zoom del navegador se asomaban rayas verticales). */
+tr[data-alta-fila][data-alta-fila][data-alta-fila][data-alta-fila] > td { background:linear-gradient(var(--propia-borde-alta), var(--propia-borde-alta)) top / 100% 1px no-repeat, linear-gradient(var(--propia-borde-alta), var(--propia-borde-alta)) bottom / 100% 1px no-repeat, var(--propia-bg-card); border-top:0; border-bottom:0; box-shadow:none; }
+tr[data-alta-fila][data-alta-fila][data-alta-fila][data-alta-fila] > td:first-child { box-shadow:inset 1px 0 0 var(--propia-borde-alta); }
+tr[data-alta-fila][data-alta-fila][data-alta-fila][data-alta-fila] > td:last-child { box-shadow:inset -1px 0 0 var(--propia-borde-alta); }
+div[data-alta-fila][data-alta-fila] { background:var(--propia-bg-card); box-shadow:inset 0 0 0 1px var(--propia-borde-alta), 0 1px 4px color-mix(in srgb, var(--propia-text-body) 16%, transparent); }
+[data-bs-theme="dark"] tr[data-alta-fila][data-alta-fila] { box-shadow:0 1px 4px color-mix(in srgb, black 45%, transparent); }
+[data-bs-theme="dark"] div[data-alta-fila][data-alta-fila] { box-shadow:inset 0 0 0 1px var(--propia-borde-alta), 0 1px 4px color-mix(in srgb, black 45%, transparent); }
 /* Foco: borde VIOLETA sobre el propio input (abraza el campo), igual que Zonas/Equipos/Residentes.
    Antes era un anillo ::after inset:5px (recuadro flotante mas chico que el input) -> se veia distinto.
    El padding vertical 7px da aire para que la fila de alta respire y el glow 3px NO se recorte contra el
@@ -163,8 +168,7 @@
 
 /* ===== Fila-aviso del alta invisible (compartido): "Tab o clic fuera para guardar" ===== */
 /* La fila (.X-nf-hintrow) la pone cada modulo con su grid/estructura; aqui solo el contenido. */
-.tbl-nf-hintrow { background: var(--propia-brand-soft-2, var(--propia-bg-subtle)); }
-.tbl-nf-hintrow:hover { background: var(--propia-brand-soft-2, var(--propia-bg-subtle)); }
+.tbl-nf-hintrow.tbl-nf-hintrow, .tbl-nf-hintrow.tbl-nf-hintrow:hover, tr.tbl-nf-hintrow.tbl-nf-hintrow > td { background: var(--propia-bg-card); }
 .tbl-nf-hintrow > div { padding: 5px 16px; }
 .tbl-nf-hint-txt { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; color: var(--propia-text-faint); letter-spacing: .2px; }
 .tbl-nf-hint-sep { opacity: .5; }
