@@ -1,5 +1,11 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **DOCUMENTOS: EXPEDIENTE EN TODOS LOS MODULOS (2026-12-10): SIN MIGRACION. API y Web.**
+> - La pestana Documentos de Equipos, Zonas, Siniestros, Unidades, Residentes, Terceros, Usuarios y Asambleas abre el
+>   expediente del registro (en copropiedades en Plano, la lista unica). Commits 9d2f9b2f, c28fb03f y el de Asambleas.
+> - Las carpetas raiz nuevas se crean solas al primer uso; los adjuntos viejos se reflejan sin copiar el archivo.
+> - Privacidad: las cuentas Portal Residente y Terceros no ven los expedientes de Unidades, Residentes, Terceros y Usuarios.
+
 > **SEGUROS OLA C: PERMISO PROPIO "SEGUROS" (2026-12-09): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
 > - Migracion `20261209154115_SegurosPermisoPropio` (owner `propia`, `dotnet ef database update`): siembra en `rol_permisos`
 >   las 6 acciones del modulo `SEGUROS` para el rol base Administrador (global), copiando las de `SINIESTROS`. Idempotente

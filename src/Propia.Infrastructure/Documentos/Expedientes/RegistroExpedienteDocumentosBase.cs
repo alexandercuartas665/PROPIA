@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Propia.Application.Documentos;
+using Propia.Domain.Enums;
 using Propia.Infrastructure.Persistence;
 using Propia.Infrastructure.Pqrsd;
 using Propia.Infrastructure.Storage;
@@ -7,8 +8,14 @@ using Propia.Infrastructure.Tareas;
 
 namespace Propia.Infrastructure.Documentos.Expedientes;
 
-/// <summary>Archivo de la tabla vieja de adjuntos de un modulo, listo para reflejarse en el expediente.</summary>
-public sealed record ArchivoAReflejar(string? Url, string? Nombre, string? Mime, long? Tamano, Guid? SubidoPor, DateTimeOffset Fecha);
+/// <summary>
+/// Archivo de la tabla vieja de adjuntos de un modulo, listo para reflejarse en el expediente. Carpeta = nombre de la
+/// subcarpeta a la que va (null = la primera de la plantilla).
+/// </summary>
+public sealed record ArchivoAReflejar(string? Url, string? Nombre, string? Mime, long? Tamano, Guid? SubidoPor, DateTimeOffset Fecha)
+{
+    public string? Carpeta { get; init; }   // propiedad y no parametro: los modulos lo construyen dentro de consultas EF
+}
 
 /// <summary>
 /// Molde de <see cref="IRegistroExpedienteDocumentos"/> (Contrato, Poliza): expediente propio por registro bajo la raiz
@@ -78,7 +85,15 @@ public abstract class RegistroExpedienteDocumentosBase : IRegistroExpedienteDocu
 
         var pendientes = adjuntos.OrderBy(a => a.Fecha).Select(a => (a, key: PqrsdExpedienteDocumentosService.KeyDeUrl(a.Url)))
             .Where(x => x.key is not null).ToList();
-        var carpeta = exp.Subcarpetas.FirstOrDefault()?.Id ?? exp.FolderId;
+        // La subcarpeta pedida; si la copropiedad la quito de su plantilla, una Interna (no exponer de mas).
+        Guid CarpetaDe(string? pedida)
+        {
+            if (pedida is null) return exp.Subcarpetas.FirstOrDefault()?.Id ?? exp.FolderId;
+            var sub = exp.Subcarpetas.FirstOrDefault(x => string.Equals(x.Nombre, pedida, StringComparison.OrdinalIgnoreCase))
+                      ?? exp.Subcarpetas.FirstOrDefault(x => x.RolVista == RolVistaFolder.Interna)
+                      ?? exp.Subcarpetas.FirstOrDefault();
+            return sub?.Id ?? exp.FolderId;
+        }
         var n = 0;
         foreach (var (a, key) in pendientes)
         {
@@ -90,7 +105,7 @@ public abstract class RegistroExpedienteDocumentosBase : IRegistroExpedienteDocu
             if (tam <= 0) { try { tam = (await _storage.DownloadAsync(key!, ct))?.LongLength ?? 0; } catch { } }
             var mime = string.IsNullOrWhiteSpace(a.Mime) || a.Mime == "application/octet-stream"
                 ? TareaExpedienteDocumentosService.MimeDe(archivo) : a.Mime!;
-            await _folders.RegistrarDocumentoExistenteAsync(carpeta, new RegistrarDocumentoExistenteRequest(
+            await _folders.RegistrarDocumentoExistenteAsync(CarpetaDe(a.Carpeta), new RegistrarDocumentoExistenteRequest(
                 nombreDoc, key!, archivo, mime, tam, a.SubidoPor, null, a.Fecha, "Adjunto " + etiqueta), ct);
             n++;
         }

@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Propia.Application.Asambleas;
 using Propia.Application.Auth;
 using Propia.Application.Directorio;
 using Propia.Application.Documentos;
@@ -167,12 +168,54 @@ public class ExpedientePlanoOla2HttpTests : IAsyncLifetime
         }
     }
 
-    private static async Task SubirAsync(HttpClient c, string url, string nombre)
+    /// <summary>Asambleas: cada documento de la sesion entra a su subcarpeta (el poder a Poderes, el informe a Convocatoria).</summary>
+    [Fact]
+    public async Task Asamblea_tiene_expediente_y_cada_documento_va_a_su_subcarpeta()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var um = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var db = scope.ServiceProvider.GetRequiredService<PropiaDbContext>();
+        var tenant = new Tenant { Nombre = "CP Expediente Asamblea", Estado = EstadoCopropiedad.Activa, EstadoCustodia = EstadoCustodia.ConAdmin };
+        var otro = new Tenant { Nombre = "CP Expediente Asamblea Otro", Estado = EstadoCopropiedad.Activa, EstadoCustodia = EstadoCustodia.ConAdmin };
+        db.Tenants.AddRange(tenant, otro);
+        await db.SaveChangesAsync();
+        var (admEmail, adm) = await CrearUsuarioAsync(um, db, "Admin", "Asamblea");
+        var (otroEmail, otroAdm) = await CrearUsuarioAsync(um, db, "Admin", "OtraAsamblea");
+        foreach (var (t, p) in new[] { (tenant.Id, adm.Id), (otro.Id, otroAdm.Id) })
+            await SqlTenantAsync(db, t, $@"INSERT INTO usuarios_tenant (id, tenant_id, persona_id, rol, estado, created_at) VALUES ('{Guid.NewGuid()}', '{t}', '{p}', 'Administrador', 1, now());");
+        try
+        {
+            var admin = await LoginAsync(admEmail, tenant.Id);
+            var r = await admin.PostAsJsonAsync("/api/asambleas", new CrearSesionRequest(TipoSesion.AsambleaOrdinaria, ModalidadSesion.Presencial,
+                "Asamblea anual", new DateTimeOffset(2027, 3, 20, 3, 0, 0, TimeSpan.Zero), "Salon", null, new[] { new CrearPuntoRequest(1, "Orden del dia", null, false, TipoMayoria.Simple, 50m, ModalidadVoto.Publico, null) }));
+            Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync());
+            var id = (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+            await SubirAsync(admin, $"/api/asambleas/{id}/documentos/archivo", "informe.txt", "2");
+            await SubirAsync(admin, $"/api/asambleas/{id}/documentos/archivo", "poder.txt", "3");
+
+            var url = $"/api/asambleas/{id}/expediente-documentos";
+            var exp = await Expediente(admin, url);
+            Assert.Equal(ExpedienteReglas.SistemaAsamblea, exp.Sistema);
+            Assert.Equal("2027-03-19 \u00b7 Asamblea anual", exp.Nombre);   // hora de Colombia
+            Assert.Equal(2, exp.TotalCargados);
+            Guid Sub(string n) => exp.Subcarpetas.Single(x => x.Nombre == n).Id;
+            Assert.Equal("informe.txt", Assert.Single(await DocsDe(admin, Sub("Convocatoria"))).ArchivoNombre);
+            Assert.Equal("poder.txt", Assert.Single(await DocsDe(admin, Sub("Poderes"))).ArchivoNombre);
+            Assert.Equal(2, (await Expediente(admin, url)).TotalCargados);   // idempotente
+
+            var ajeno = await LoginAsync(otroEmail, otro.Id);
+            Assert.Equal(HttpStatusCode.NotFound, (await ajeno.GetAsync(url)).StatusCode);
+        }
+        finally { await CleanAsync(new[] { tenant.Id, otro.Id }, new[] { adm.Id, otroAdm.Id }, Guid.Empty); }
+    }
+
+    private static async Task SubirAsync(HttpClient c, string url, string nombre, string? tipo = null)
     {
         var content = new MultipartFormDataContent();
         var bytes = new ByteArrayContent(Encoding.UTF8.GetBytes("contenido de prueba " + nombre));
         bytes.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
         content.Add(bytes, "file", nombre);
+        if (tipo is not null) content.Add(new StringContent(tipo), "tipo");
         var r = await c.PostAsync(url, content);
         Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync());
     }

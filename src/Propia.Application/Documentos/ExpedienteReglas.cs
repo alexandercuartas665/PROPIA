@@ -25,6 +25,12 @@ public static class ExpedienteReglas
     public const string SistemaSiniestro = "siniestro";
     public const string OrigenSiniestro = "Siniestro";
     public const string SistemaAsamblea = "asamblea";
+    public const string OrigenAsamblea = "Asamblea";
+    // Subcarpetas del expediente de asamblea que el sistema busca por nombre (plantilla del modelo General).
+    public const string AsambleaConvocatoria = "Convocatoria";
+    public const string AsambleaActa = "Acta firmada";
+    public const string AsambleaAsistencia = "Listado de asistencia";
+    public const string AsambleaPoderes = "Poderes";
     public const string SistemaUnidad = "unidad";
     public const string OrigenUnidad = "Unidad";
     // Residentes, Terceros y Usuarios llevan CADA UNO su expediente aunque sea la misma persona (Alex 2026-12-10):
@@ -53,9 +59,9 @@ public static class ExpedienteReglas
         new SistemaExpedienteDto(SistemaUsuario, "Usuarios")
     };
 
-    /// <summary>Modulos que HOY crean un expediente por registro (los demas llegan en la Ola 4).</summary>
+    /// <summary>Modulos que HOY crean un expediente por registro (todos desde 2026-12-10).</summary>
     public static readonly IReadOnlySet<string> SistemasConExpediente = new HashSet<string> { SistemaPqrsd, SistemaTarea, SistemaContrato, SistemaPoliza, SistemaEquipo, SistemaZona, SistemaSiniestro,
-        SistemaUnidad, SistemaResidente, SistemaTercero, SistemaUsuario };
+        SistemaAsamblea, SistemaUnidad, SistemaResidente, SistemaTercero, SistemaUsuario };
 
     /// <summary>
     /// Expedientes con datos personales (cedulas, escrituras, contratos): solo los ve el equipo de la copropiedad. Las
@@ -92,6 +98,7 @@ public static class ExpedienteReglas
         },
         // Modulos que no estan en el modelo de directorio General: una subcarpeta Interna, para que el archivo nazca con
         // su acceso (en el modo plano el acceso sale de la subcarpeta; en la raiz quedaria "Sin definir").
+        SistemaAsamblea => new[] { (AsambleaConvocatoria, RolVistaFolder.Lectura), (AsambleaActa, RolVistaFolder.Lectura), (AsambleaAsistencia, RolVistaFolder.Interna), (AsambleaPoderes, RolVistaFolder.Escritura) },
         SistemaSiniestro => new[] { ("Soportes del siniestro", RolVistaFolder.Interna) },
         SistemaUnidad => new[] { ("Documentos de la unidad", RolVistaFolder.Interna) },
         SistemaResidente => new[] { ("Documentos del residente", RolVistaFolder.Interna) },

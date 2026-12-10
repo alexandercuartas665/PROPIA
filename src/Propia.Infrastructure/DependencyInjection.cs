@@ -316,6 +316,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Documentos.IResidenteExpedienteDocumentos, Documentos.Expedientes.ResidenteExpedienteDocumentosService>();
         services.AddScoped<Application.Documentos.ITerceroExpedienteDocumentos, Documentos.Expedientes.TerceroExpedienteDocumentosService>();
         services.AddScoped<Application.Documentos.IUsuarioExpedienteDocumentos, Documentos.Expedientes.UsuarioExpedienteDocumentosService>();
+        services.AddScoped<Application.Documentos.IAsambleaExpedienteDocumentos, Documentos.Expedientes.AsambleaExpedienteDocumentosService>();
         services.AddScoped<Application.Documentos.IModelosDirectorioAdmin, Documentos.ModelosDirectorioAdminService>();
         services.AddScoped<Application.Documentos.IFolderChatService, Documentos.FolderChatService>();
 

@@ -40,3 +40,6 @@ public interface ITerceroExpedienteDocumentos : IRegistroExpedienteDocumentos { 
 
 /// <summary>Expediente de un usuario (raiz "Usuarios"); id = persona.</summary>
 public interface IUsuarioExpedienteDocumentos : IRegistroExpedienteDocumentos { }
+
+/// <summary>Expediente de una asamblea o sesion (raiz "Asambleas"). Modo Plano (2026-12-10).</summary>
+public interface IAsambleaExpedienteDocumentos : IRegistroExpedienteDocumentos { }
