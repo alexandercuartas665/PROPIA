@@ -179,13 +179,9 @@ else
     }
     else if (_tab == "Documentos")
     {
-        @* Canon de documentos compartido (miniaturas + visor inline + lightbox), igual que Residentes/Zonas.
-           Padding="0": el padding exterior ya lo pone .pm-body; alto propio (60vh) dentro del scroll del body. *@
-        <DocumentosPanel Padding="0"
-                         Documentos="@DocItems()"
-                         Subiendo="_subiendoDoc"
-                         EmptyHint="Sube el RUT, la camara de comercio, certificados u otros documentos del tercero con el boton Subir archivo."
-                         OnSubir="SubirDocumento" OnEliminar="EliminarAdjunto" />
+        @* Expediente PROPIO del tercero en el modulo de Documentos (modo Plano). *@
+        <Propia.Web.Components.Shared.Folders.ExpedienteRegistro Jwt="@Jwt" Url="@($"/api/directorio/terceros/{EntidadId}/expediente-documentos")"
+            Titulo="Expediente del tercero" Texto="Los documentos de este tercero viven en el módulo de Documentos: RUT, cámara de comercio, certificados y contratos." />
     }
     else if (_tab == "Comentarios")
     {
@@ -453,7 +449,6 @@ else
     private bool _guardando;
     private bool _guardandoAcceso;
     private bool _subiendoImg;
-    private bool _subiendoDoc;
     // Confirmacion de "quitar de la copropiedad" (bote del cluster).
     private bool _confirmEliminar;
     private bool _eliminandoVinculo;
@@ -490,7 +485,6 @@ else
     private readonly List<EtiquetaAsignadaDto> _servicios = new();
     private List<string> _servOpciones = new();
 
-    private List<DirectorioAdjuntoDto> _adjuntos = new();
 
     // ----- Comentarios (solo persona) -----
     private List<PersonaComentarioDto> _comentarios = new();
@@ -589,7 +583,6 @@ else
                         .OrderBy(c => c.SubtipoLabel == "Facturación").ThenBy(c => c.SubtipoLabel).ThenByDescending(c => c.Tipo).ToList();
                 }
             }
-            await CargarAdjuntosAsync();
             await CargarServOpcionesAsync();
             if (!EsEmpresa) await CargarComentariosAsync();
             await CargarRolesAsync();
@@ -660,13 +653,6 @@ else
             _dirty = true;
         }
         catch (Exception ex) { _msg = ex.Message; _msgError = true; }
-    }
-
-    private async Task CargarAdjuntosAsync()
-    {
-        var tipo = EsEmpresa ? "Empresa" : "Persona";
-        try { _adjuntos = await Auth().GetFromJsonAsync<List<DirectorioAdjuntoDto>>($"/api/directorio/adjuntos/{tipo}/{EntidadId}") ?? new(); }
-        catch { _adjuntos = new(); }
     }
 
     private async Task CargarComentariosAsync()
@@ -872,49 +858,6 @@ else
         }
         catch (Exception ex) { _msg = ex.Message; _msgError = true; }
         finally { _subiendoImg = false; }
-    }
-
-    // Proyeccion de los adjuntos del tercero al item del panel compartido (el tamano va en la miniatura).
-    private List<DocumentosPanel.Item> DocItems() =>
-        _adjuntos.Select(a => new DocumentosPanel.Item(a.Id, a.Nombre, a.Url, a.TamanoBytes)).ToList();
-
-    private async Task SubirDocumento(InputFileChangeEventArgs e)
-    {
-        var files = e.GetMultipleFiles(20);
-        if (files.Count == 0) return;
-        _subiendoDoc = true; _msg = "";
-        var tipo = EsEmpresa ? "Empresa" : "Persona";
-        try
-        {
-            int ok = 0; string? err = null;
-            foreach (var f in files)
-            {
-                if (f.Size > 10_000_000) { err = $"{f.Name}: supera 10 MB."; continue; }
-                using var content = new MultipartFormDataContent();
-                var sc = new StreamContent(f.OpenReadStream(10_000_000));
-                sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
-                    string.IsNullOrWhiteSpace(f.ContentType) ? "application/octet-stream" : f.ContentType);
-                content.Add(sc, "file", f.Name);
-                var resp = await Auth().PostAsync($"/api/directorio/adjuntos/{tipo}/{EntidadId}", content);
-                if (resp.IsSuccessStatusCode) { ok++; }
-                else { err = await resp.Content.ReadAsStringAsync(); }
-            }
-            if (ok > 0) { _dirty = true; await CargarAdjuntosAsync(); }
-            if (err is not null) { _msg = "Error: " + err; _msgError = true; }
-            else { _msg = ok == 1 ? "Documento adjuntado." : $"{ok} documentos adjuntados."; _msgError = false; }
-        }
-        catch (Exception ex) { _msg = ex.Message; _msgError = true; }
-        finally { _subiendoDoc = false; }
-    }
-
-    private async Task EliminarAdjunto(Guid id)
-    {
-        try
-        {
-            var resp = await Auth().DeleteAsync($"/api/directorio/adjuntos/{id}");
-            if (resp.IsSuccessStatusCode) { _dirty = true; _adjuntos.RemoveAll(a => a.Id == id); }
-        }
-        catch (Exception ex) { _msg = ex.Message; _msgError = true; }
     }
 
     private void Anterior() { if (ListaIds is not null && _idx > 0) Close(new Resultado(_dirty, ListaIds[_idx - 1])); }

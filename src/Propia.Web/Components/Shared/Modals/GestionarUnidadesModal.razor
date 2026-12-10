@@ -420,19 +420,11 @@
                 </div>
                 }
 
-                @* === DOCUMENTOS: canon compartido (miniaturas + visor inline), igual que zonas comunes === *@
+                @* === DOCUMENTOS: expediente PROPIO de la unidad en el modulo de Documentos (modo Plano). Sin fieldset:
+                   con SoloLectura deshabilitaria "Abrir expediente" (el explorador aplica sus propios permisos). === *@
                 @if (_fichaTab == "documentos") {
-                    <fieldset disabled="@SoloLectura" style="display:contents">
-                <div class="gum-unit-card">
-                    <div class="gum-unit-eyebrow">DOCUMENTOS</div>
-                    <DocumentosPanel Documentos="@DocItems()"
-                                     Subiendo="_subiendoDoc"
-                                     Padding="0"
-                                     EmptyHint="Sube imagenes o documentos de la unidad con el boton Subir archivo."
-                                     OnSubir="SubirDocumento"
-                                     OnEliminar="EliminarDocumento" />
-                </div>
-                    </fieldset>
+                    <Propia.Web.Components.Shared.Folders.ExpedienteRegistro Jwt="@Jwt" Url="@($"/api/mi-copropiedad/unidades/{_selected.Id}/expediente-documentos")"
+                        Titulo="Expediente de la unidad" Texto="Los documentos de esta unidad viven en el módulo de Documentos: escrituras, planos, contratos y soportes." />
                 }
 
             </div>
@@ -543,8 +535,6 @@
     private string _cfLabel = "";
     private string _cfValor = "";
 
-    private List<UnidadDocumentoDto> _documentos = new();
-    private bool _subiendoDoc;
 
     // Prototipo v3 - bloques nuevos de la ficha de inmueble
     private List<UnidadArriendoDto> _arriendos = new();
@@ -716,8 +706,6 @@
         _vinculos.Clear();
         _cuota = null;
         _campos.Clear();
-        _documentos.Clear();
-        _subiendoDoc = false;
         _arriendos.Clear();
         _nuevoArrConcepto = ""; _nuevoArrValor = null; _nuevoArrRef = "";
         _cfLabel = ""; _cfValor = "";
@@ -735,11 +723,6 @@
         }
         catch { _cuota = null; }
         await CargarCamposAsync();
-        try
-        {
-            _documentos = await Auth().GetFromJsonAsync<List<UnidadDocumentoDto>>($"/api/mi-copropiedad/unidades/{u.Id}/documentos") ?? new();
-        }
-        catch { _documentos = new(); }
         try { _arriendos = await Auth().GetFromJsonAsync<List<UnidadArriendoDto>>($"/api/mi-copropiedad/unidades/{u.Id}/arriendos") ?? new(); }
         catch { _arriendos = new(); }
         try { _bitacora = await Auth().GetFromJsonAsync<List<BitacoraEntradaDto>>($"/api/mi-copropiedad/unidades/{u.Id}/bitacora") ?? new(); }
@@ -1155,50 +1138,6 @@
             _campos.RemoveAll(x => x.DefinicionId == c.DefinicionId);
             _huboCambios = true;
         }
-        else { ShowMsg("Error: " + await resp.Content.ReadAsStringAsync(), true); }
-    }
-
-    // Proyecta los documentos de la unidad al tipo neutro del panel compartido (incluye el tamano).
-    private List<DocumentosPanel.Item> DocItems() =>
-        _documentos.Select(d => new DocumentosPanel.Item(d.Id, d.Nombre, d.Url, d.Tamano)).ToList();
-
-    private async Task SubirDocumento(InputFileChangeEventArgs e)
-    {
-        if (_selected is null) return;
-        var files = e.GetMultipleFiles(20);
-        if (files.Count == 0) return;
-        _subiendoDoc = true;
-        try
-        {
-            int ok = 0; string? err = null;
-            foreach (var f in files)
-            {
-                if (f.Size > 10_000_000) { err = $"{f.Name}: supera 10 MB."; continue; }
-                using var content = new MultipartFormDataContent();
-                var sc = new StreamContent(f.OpenReadStream(10_000_000));
-                sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
-                    string.IsNullOrEmpty(f.ContentType) ? "application/octet-stream" : f.ContentType);
-                content.Add(sc, "file", f.Name);
-                var resp = await Auth().PostAsync($"/api/mi-copropiedad/unidades/{_selected.Id}/documentos", content);
-                if (resp.IsSuccessStatusCode)
-                {
-                    var dto = await resp.Content.ReadFromJsonAsync<UnidadDocumentoDto>();
-                    if (dto is not null) _documentos.Insert(0, dto);
-                    ok++;
-                }
-                else { err = await resp.Content.ReadAsStringAsync(); }
-            }
-            if (ok > 0) _huboCambios = true;
-            if (err is not null) ShowMsg("Error: " + err, true);
-            else ShowMsg(ok == 1 ? "Documento adjuntado." : $"{ok} documentos adjuntados.", false);
-        }
-        finally { _subiendoDoc = false; }
-    }
-
-    private async Task EliminarDocumento(Guid id)
-    {
-        var resp = await Auth().DeleteAsync($"/api/mi-copropiedad/unidades-documentos/{id}");
-        if (resp.IsSuccessStatusCode) { _documentos.RemoveAll(d => d.Id == id); _huboCambios = true; }
         else { ShowMsg("Error: " + await resp.Content.ReadAsStringAsync(), true); }
     }
 

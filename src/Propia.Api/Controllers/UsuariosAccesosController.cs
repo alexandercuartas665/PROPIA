@@ -49,6 +49,12 @@ public class UsuariosAccesosController : ControllerBase
     public async Task<IActionResult> ListarUsuarios([FromQuery] EstadoUsuarioTenant? estado, [FromQuery] string? q, CancellationToken ct)
         => Ok(await _svc.ListarUsuariosAsync(estado, q, ct));
 
+    /// <summary>Expediente del usuario en Documentos (lo crea si falta y refleja los adjuntos de la persona). Modo Plano Ola 2.</summary>
+    [HttpGet("por-persona/{personaId:guid}/expediente-documentos")]
+    public async Task<IActionResult> ExpedienteDocumentos(Guid personaId,
+        [FromServices] Propia.Application.Documentos.IUsuarioExpedienteDocumentos expedientes, CancellationToken ct)
+        => await expedientes.AsegurarAsync(personaId, ct) is { } e ? Ok(e) : NotFound();
+
     // -------- Etiquetas de usuario (2.5) --------
     [HttpGet("etiquetas")]
     public async Task<IActionResult> ListarEtiquetas(CancellationToken ct)

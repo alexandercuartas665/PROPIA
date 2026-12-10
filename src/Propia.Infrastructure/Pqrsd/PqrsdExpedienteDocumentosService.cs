@@ -126,7 +126,12 @@ public class PqrsdExpedienteDocumentosService : IPqrsdExpedienteDocumentos
         var q = v.IndexOf('?');
         if (q >= 0) v = v[..q];
         v = Uri.UnescapeDataString(v);
-        var i = v.IndexOf("tenants/", StringComparison.Ordinal);
-        return i < 0 ? null : v[i..];
+        // Los adjuntos del Directorio (globales) no llevan "tenants/": directorio/persona/{id}/... o directorio/empresa/{id}/...
+        foreach (var prefijo in new[] { "tenants/", "directorio/persona/", "directorio/empresa/" })
+        {
+            var i = v.IndexOf(prefijo, StringComparison.Ordinal);
+            if (i >= 0) return v[i..];
+        }
+        return null;
     }
 }

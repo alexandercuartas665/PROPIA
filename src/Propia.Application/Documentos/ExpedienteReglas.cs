@@ -25,6 +25,16 @@ public static class ExpedienteReglas
     public const string SistemaSiniestro = "siniestro";
     public const string OrigenSiniestro = "Siniestro";
     public const string SistemaAsamblea = "asamblea";
+    public const string SistemaUnidad = "unidad";
+    public const string OrigenUnidad = "Unidad";
+    // Residentes, Terceros y Usuarios llevan CADA UNO su expediente aunque sea la misma persona (Alex 2026-12-10):
+    // el origen distingue el modulo y el id es el de la persona o empresa.
+    public const string SistemaResidente = "residente";
+    public const string OrigenResidente = "Residente";
+    public const string SistemaTercero = "tercero";
+    public const string OrigenTercero = "Tercero";
+    public const string SistemaUsuario = "usuario";
+    public const string OrigenUsuario = "Usuario";
 
     /// <summary>Modulos a los que se puede ligar una carpeta raiz (modelos de directorio del Super Admin).</summary>
     public static readonly IReadOnlyList<SistemaExpedienteDto> Sistemas = new[]
@@ -36,11 +46,22 @@ public static class ExpedienteReglas
         new SistemaExpedienteDto(SistemaEquipo, "Equipos"),
         new SistemaExpedienteDto(SistemaZona, "Zonas comunes"),
         new SistemaExpedienteDto(SistemaSiniestro, "Siniestros"),
-        new SistemaExpedienteDto(SistemaAsamblea, "Asambleas")
+        new SistemaExpedienteDto(SistemaAsamblea, "Asambleas"),
+        new SistemaExpedienteDto(SistemaUnidad, "Unidades"),
+        new SistemaExpedienteDto(SistemaResidente, "Residentes"),
+        new SistemaExpedienteDto(SistemaTercero, "Terceros"),
+        new SistemaExpedienteDto(SistemaUsuario, "Usuarios")
     };
 
     /// <summary>Modulos que HOY crean un expediente por registro (los demas llegan en la Ola 4).</summary>
-    public static readonly IReadOnlySet<string> SistemasConExpediente = new HashSet<string> { SistemaPqrsd, SistemaTarea, SistemaContrato, SistemaPoliza, SistemaEquipo, SistemaZona, SistemaSiniestro };
+    public static readonly IReadOnlySet<string> SistemasConExpediente = new HashSet<string> { SistemaPqrsd, SistemaTarea, SistemaContrato, SistemaPoliza, SistemaEquipo, SistemaZona, SistemaSiniestro,
+        SistemaUnidad, SistemaResidente, SistemaTercero, SistemaUsuario };
+
+    /// <summary>
+    /// Expedientes con datos personales (cedulas, escrituras, contratos): solo los ve el equipo de la copropiedad. Las
+    /// cuentas externas (Portal Residente, Terceros) no, salvo excepcion por usuario en los permisos de la carpeta.
+    /// </summary>
+    public static readonly IReadOnlySet<string> SistemasSoloEquipo = new HashSet<string> { SistemaUnidad, SistemaResidente, SistemaTercero, SistemaUsuario };
 
     public static bool EsSistema(string? clave) => Sistemas.Any(x => x.Clave == clave);
 
@@ -69,6 +90,13 @@ public static class ExpedienteReglas
             ("Respuestas y oficios", RolVistaFolder.Lectura),
             ("Anexos internos", RolVistaFolder.Interna)
         },
+        // Modulos que no estan en el modelo de directorio General: una subcarpeta Interna, para que el archivo nazca con
+        // su acceso (en el modo plano el acceso sale de la subcarpeta; en la raiz quedaria "Sin definir").
+        SistemaSiniestro => new[] { ("Soportes del siniestro", RolVistaFolder.Interna) },
+        SistemaUnidad => new[] { ("Documentos de la unidad", RolVistaFolder.Interna) },
+        SistemaResidente => new[] { ("Documentos del residente", RolVistaFolder.Interna) },
+        SistemaTercero => new[] { ("Documentos del tercero", RolVistaFolder.Interna) },
+        SistemaUsuario => new[] { ("Documentos del usuario", RolVistaFolder.Interna) },
         _ => Array.Empty<(string, RolVistaFolder)>()
     };
 
