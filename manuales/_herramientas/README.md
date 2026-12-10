@@ -118,6 +118,32 @@ python manuales/_herramientas/build_manual_siniestros.py
 - Cambios de la app hechos DESPUÉS de capturar: textos en `TEXTOS` de `build_fr_siniestros.py` y CSS en el parche de
   `build_manual_siniestros.py` (las reglas viejas siguen en `rules-*.json`; se corrigen al armar).
 
+## Manual de Seguros (`manuales/seguros/manual-seguros.html`)
+
+22 escenarios / 104 pasos, mismo método que Siniestros (pantallas completas). Las pólizas de prueba salen de PDF
+ficticios (`capt-seguros/pdf/poliza-*.html` impresos a PDF con Chrome headless; base64 en `capt-seguros/*.b64`, que
+`wsrecv` sirve con `GET <nombre>.b64` y se cargan en el `<input type=file>` con `DataTransfer`). `build_fr_seguros.py`
+reemplaza las 6 pólizas de la demo (aseguradoras y corredores reales) por ficticias, quita el “de Prueba” de los PDF,
+deja del Dashboard solo la tarjeta «Contratos y pólizas por vencer», recorta la campana y cambia el JSON del reporte.
+
+```
+python manuales/_herramientas/wsrecv.py capt-seguros
+python manuales/_herramientas/build_fr_seguros.py
+python manuales/_herramientas/build_manual_seguros.py
+```
+
+- La campana abierta vive en el encabezado (fuera de `.app-wrapper`): `build_fr_seguros.py` la guarda en `FR.campana` y
+  la plantilla la inserta junto a la campana del shell en ese paso (`campana()`); `pant()` la quita en los demás.
+- Los avisos (`.seg-toast`) se ocultan solos antes de capturar: se reponen en `build_fr_seguros.py` (`TOAST`), y la regla
+  `.seg-toast--error` se suma en `build_manual_seguros.py`.
+- Sin recargar la app entre módulos: `Blazor.navigateTo('/ruta')` conserva las funciones de `captura.js` y `__rules`.
+- Recaptura completa el 2026-12-09 tras la Ola B (columnas Valor asegurado y Prima, textos de eliminar, tarea con
+  «Viene de Seguros», reporte solo de pólizas). Las capturas anteriores quedaron en `capt-seguros-v1/`. Los días que
+  cuenta el manual (11 días, 36 días, 387 días…) son los del día de la captura: al recapturar, revisar los textos.
+- El reporte de pólizas sale como JSON crudo con los ids internos: `build_fr_seguros.py` los quita.
+- El modo de Documentos de la demo estaba en Plano: se capturó Plano, se pasó a Carpetas en la base local para capturar
+  y se devolvió a Plano.
+
 ## Modo Plano de Documentos en los manuales (2026-12-07)
 
 Cada copropiedad ve Documentos en modo **Carpetas** o **Plano** (lo fija A&D en Super Admin › Copropiedades,

@@ -251,6 +251,88 @@ public class ContratoAlertaTests
         await CleanupTenantAsync(tenantId);
     }
 
+    // ----------------------------- Seguros: aviso al vencer + campana (Ola A, 2026-12-08) -----------------------------
+
+    [Fact]
+    public async Task Una_poliza_ya_avisada_en_rojo_vuelve_a_avisar_al_vencer_con_enlace_a_su_ficha()
+    {
+        var tenantId = await SeedTenantAsync("[SELLO] CP poliza vencida");
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var polizaId = await SeedPolizaAsync(tenantId, hoy.AddDays(-366), hoy.AddDays(-1));
+        await SetPolizaMarcaAsync(polizaId, 10);   // ya tuvo su aviso critico antes de vencer
+
+        await RunJobAsync();
+        await RunJobAsync();   // no repite
+
+        var alertas = await AlertasAsync(tenantId);
+        var a = Assert.Single(alertas);
+        Assert.Equal("P\u00f3liza vencida", a.Titulo);
+        Assert.Equal(SeveridadAlerta.Critica, a.Severidad);
+        Assert.Equal($"/seguros#poliza-{polizaId}", a.UrlAccion);
+        Assert.Equal(ContratosVencimientoJob.PolizaAvisoVencida, await GetPolizaMarcaAsync(polizaId));
+        await CleanupTenantAsync(tenantId);
+    }
+
+    [Fact]
+    public async Task Una_poliza_vencida_hace_tiempo_con_marca_anterior_no_genera_aviso_de_vencida()
+    {
+        // Al desplegar: las polizas vencidas hace tiempo ya avisaron en rojo; no debe salir de golpe un aviso por cada una.
+        var tenantId = await SeedTenantAsync("[SELLO] CP poliza vieja");
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var polizaId = await SeedPolizaAsync(tenantId, hoy.AddDays(-425), hoy.AddDays(-60));
+        await SetPolizaMarcaAsync(polizaId, 10);
+
+        await RunJobAsync();
+
+        Assert.Empty(await AlertasAsync(tenantId));
+        Assert.Equal(0, await CountTareasOrigenAsync(tenantId, OrigenModulo.Seguro));
+        Assert.Equal(ContratosVencimientoJob.PolizaAvisoVencida, await GetPolizaMarcaAsync(polizaId));
+        await CleanupTenantAsync(tenantId);
+    }
+
+    [Fact]
+    public async Task El_aviso_de_una_poliza_llega_a_la_campana_de_los_administradores()
+    {
+        var tenantId = await SeedTenantAsync("[SELLO] CP poliza campana");
+        var admin = await SeedUsuarioAsync(tenantId, "Administrador");
+        await SeedUsuarioAsync(tenantId, "Residente");
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var polizaId = await SeedPolizaAsync(tenantId, hoy.AddDays(-85), hoy.AddDays(15));   // amarillo
+        _notiJob = new FakeNotificacionDispatcher();
+
+        await RunJobAsync();
+
+        var n = Assert.Single(_notiJob.Enviadas.Where(x => x.TenantId == tenantId));
+        Assert.Equal(CanalNotificacion.InApp, n.Canal);
+        Assert.Equal(admin, n.PersonaDestinatariaId);
+        Assert.Equal(ContratosVencimientoJob.ModuloNotificacionPoliza, n.ModuloOrigenCodigo);
+        Assert.Equal(polizaId, n.EntidadOrigenId);
+        Assert.StartsWith("P\u00f3liza por vencer", n.Asunto);
+
+        _notiJob = new FakeNotificacionDispatcher();
+        await RunJobAsync();
+        Assert.Empty(_notiJob.Enviadas.Where(x => x.TenantId == tenantId));
+        await CleanupTenantAsync(tenantId);
+    }
+
+    private async Task SetPolizaMarcaAsync(Guid polizaId, int marca)
+    {
+        await using var ctx = OwnerDb();
+        await ctx.Database.ExecuteSqlAsync($"UPDATE polizas SET alerta_vencimiento_pct_notificado = {marca} WHERE id = {polizaId}");
+    }
+
+    private async Task<int?> GetPolizaMarcaAsync(Guid polizaId)
+    {
+        await using var ctx = OwnerDb();
+        return (await ctx.Polizas.IgnoreQueryFilters().AsNoTracking().FirstAsync(x => x.Id == polizaId)).AlertaVencimientoPctNotificado;
+    }
+
+    private async Task<List<AlertaCopropiedad>> AlertasAsync(Guid tenantId)
+    {
+        await using var ctx = OwnerDb();
+        return await ctx.AlertasCopropiedad.IgnoreQueryFilters().AsNoTracking().Where(a => a.TenantId == tenantId).ToListAsync();
+    }
+
     private async Task<Guid> SeedUsuarioAsync(Guid tenantId, string rol)
     {
         await using var ctx = OwnerDb();

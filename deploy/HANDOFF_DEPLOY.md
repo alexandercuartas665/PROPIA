@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.357 (2026-12-10): Seguros Olas A+B+C (commits 4e58bfd1, ec9b57bd, 17dce57b). 2 MIGRACIONES nuevas, solo datos: `20261208182220_TildesReportePolizas` (tildes al reporte global `seguros.polizas_por_vencer`, idempotente) + `20261209154115_SegurosPermisoPropio` (siembra permiso SEGUROS al rol base Administrador, copia de SINIESTROS, NOT EXISTS). CAMBIOS: Seguros pasa a permiso propio (16 escrituras piden [RequierePermiso(SEGUROS,...)] en vez de rol Administrador); job ContratosVencimiento avisa polizas con nivel "vencida" + campana (/seguros#poliza-{id}); columnas nuevas Valor asegurado/Prima/NIT aseguradora/Tomador/Asegurado/Deducible; expediente de poliza conservado al borrar; tareas emitidas por Seguros/Contratos traen enlace "Abrir la poliza/el contrato". Sin config. API y Web.**
+
 > **v0.0.356 (2026-12-08): Tareas 2a+2b - tableros solo para sus miembros + campo "Contratista" (commit 5339da68). 1 MIGRACION nueva, solo datos (`20261207214948_AddCampoContratistaTableros`, inserta campo Contratista tipo Directorio en todos los tableros sin FORCE RLS temporal). CAMBIO DE COMPORTAMIENTO: no-admin solo ve tablero General + tableros donde es miembro + tareas donde es responsable/colaborador. Mantenimiento: proveedor/tercero van a "Contratista", responsable pasa a interno. Sin config. API y Web.**
 
 > **v0.0.355 (2026-12-07): Canales - columna "Agentes PROPIA / IA trabajando" con actividad real (commit 18c1b3e5). Sin migracion ni config: usa `ai_usage_logs.source` (filas viejas quedan "test") como etiqueta de en-que-trabajaba (correo-entrante, ocr-poliza, canal-resumen, etc). CSS: `propia-tokens.css?v=16` + `canales.css?v=14`. API y Web.**
@@ -56,6 +58,51 @@
 >   chips pastel, fila recien creada violeta fuerte. Ficha de unidad muestra nombre en Directorio y Usuario (Formula
 >   es solo lectura). (3) Usuario no admin: sin Crear => sin fila de alta ni "Cargar plantilla" ni boton flotante;
 >   sin Editar => celdas y ficha solo lectura; menu oculta modulos sin permiso Ver.
+> **SEGUROS OLA C: PERMISO PROPIO "SEGUROS" (2026-12-09): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
+> - Migracion `20261209154115_SegurosPermisoPropio` (owner `propia`, `dotnet ef database update`): siembra en `rol_permisos`
+>   las 6 acciones del modulo `SEGUROS` para el rol base Administrador (global), copiando las de `SINIESTROS`. Idempotente
+>   (NOT EXISTS). Sin cambio de modelo. Los demas roles quedan sin permisos de Seguros (como antes: solo el admin escribia).
+> - Las 16 escrituras de `/api/seguros/*` dejan de pedir el rol Administrador y piden `[RequierePermiso(SEGUROS, ...)]`:
+>   POST polizas = Crear; DELETE polizas = Eliminar; el resto (editar, campos, reclamaciones, chat, documentos) = Editar.
+>   El 403 trae el mensaje "No tienes permiso para ... en Seguros". El Administrador sigue pasando por bypass.
+> - Roles y permisos: Seguros aparece como modulo en la matriz (Ver, Crear, Editar, Eliminar, Exportar) con su ayuda.
+>   El menu muestra Seguros a quien tenga Ver (antes solo al administrador). La descarga de /seguros exige Exportar de SEGUROS.
+> - /seguros oculta lo que el usuario no puede hacer (Nueva poliza, alta, FAB, Eliminar, Campos, editar/eliminar columnas,
+>   chat, reclamaciones, "Actualizar desde un PDF"); sin Editar la ficha queda de solo lectura.
+
+> **SEGUROS OLA B: DATOS, COLUMNAS NUEVAS, FORMULAS, EXPEDIENTE AL BORRAR, TAREA CON ENLACE, REPORTE (2026-12-08): 1 MIGRACION
+> NUEVA, SOLO DATOS. API y Web.**
+> - Migracion `20261208182220_TildesReportePolizas` (owner `propia`, `dotnet ef database update`): pone tildes al nombre y la
+>   descripcion del reporte global `seguros.polizas_por_vencer` ("Pólizas de seguro próximas a vencer"). Solo filas globales
+>   (tenant_id NULL, la policy las deja ver). Idempotente (filtra por el texto viejo). Sin cambio de modelo.
+> - El reporte `seguros.polizas_por_vencer` trae SOLO polizas (antes tambien contratos) y suma el VALOR ASEGURADO (antes el
+>   valor de la poliza). El indicador compartido Contratos/Seguros tambien suma el valor asegurado.
+> - /seguros: columnas nuevas Valor asegurado y Prima (visibles por defecto) y NIT aseguradora, Tomador, Asegurado, Deducible
+>   (ocultas; en Columnas), tambien en Filtros, Excel y como datos de formulas. En copropiedades con config de columnas guardada
+>   las nuevas aparecen al final.
+> - PUT `/api/seguros/polizas/{id}`: nuevo `limpiar: [...]` (fecha_fin, valor_poliza, valor_asegurado, prima, forma_pago_cuotas,
+>   aseguradora_directorio, corredor_directorio) para borrar opcionales; sin `limpiar` el MERGE sigue igual. Validacion: valor
+>   asegurado y prima no negativos (mensajes propios).
+> - Al eliminar una poliza su expediente se CONSERVA en Documentos con " (póliza eliminada)" en el nombre.
+> - Ficha de tarea: las tareas emitidas por Seguros/Contratos dicen "Viene de Seguros" con enlace "Abrir la póliza" (o "Abrir el
+>   contrato"). Zona de PDF de Seguros: solo PDF y hasta 10 MB, con aviso; la poliza creada desde PDF guarda su "PDF origen".
+> - Sin config nueva.
+> - Verificar en prod: (1) `select nombre from reporte_catalogo where clave='seguros.polizas_por_vencer' and tenant_id is null`
+>   = "Pólizas de seguro próximas a vencer"; (2) /seguros muestra las columnas Valor asegurado y Prima; (3) en una ficha, vaciar
+>   la fecha de finalización y guardar: la fila queda "Sin fin".
+
+> **SEGUROS OLA A: ENLACES A LA POLIZA, SEMAFORO UNICO, AVISO "POLIZA VENCIDA" + CAMPANA (2026-12-08): SIN MIGRACION. API y Web.**
+> - Job `ContratosVencimiento`: las polizas suman el nivel "vencida" (alerta "Poliza vencida" + campana) y avisan en la campana a
+>   los administradores (InApp, modulo `2.3.SEG`) al pasar a por vencer, critico y vencida. Las alertas llevan
+>   `/seguros#poliza-{id}`. **Primera corrida tras el deploy:** las polizas vencidas hace mas de un dia que ya tenian aviso
+>   (marca 10/20) se marcan como vencidas SIN alerta ni campana (no inunda el panel).
+> - /seguros abre la ficha con `#poliza-{id}` o `?abrir={id}`. Dashboard: tarjeta "Contratos y polizas por vencer" con enlaces
+>   "Contratos" y "Polizas"; cada poliza abre su ficha. Dashboard e indicadores usan el mismo semaforo que /seguros.
+> - Sin config nueva.
+> - Verificar en prod: (1) abrir /seguros, clic derecho en una poliza > "Copiar enlace del registro" y pegarlo en otra pestana:
+>   abre la ficha; (2) tras la primera corrida del job, `select count(*) from alertas_copropiedad where titulo like 'P%liza vencida'
+>   and created_at > <hora del deploy>` debe ser bajo (solo polizas que vencieron ese dia).
+
 > **TAREAS: SEGURIDAD DE TABLEROS + CAMPO "CONTRATISTA" (2026-12-07): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
 > - Migracion `20261207214948_AddCampoContratistaTableros` (owner `propia`, `dotnet ef database update`): inserta en
 >   `tablero_campos` un campo "Contratista" (tipo Directorio = 17) al final de cada tablero que no tenga uno con esa etiqueta.

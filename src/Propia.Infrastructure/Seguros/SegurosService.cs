@@ -57,6 +57,8 @@ public class SegurosService : ISegurosService
                     ["fechainicio"] = p.FechaInicio?.DayNumber,
                     ["fechafin"] = p.FechaFin?.DayNumber,
                     ["valorpoliza"] = p.ValorPoliza,
+                    ["valorasegurado"] = p.ValorAsegurado,
+                    ["prima"] = p.Prima,
                     ["formapagocuotas"] = p.FormaPagoCuotas,
                     ["reclamaciones"] = reclCount.GetValueOrDefault(p.Id),
                 };
@@ -84,7 +86,7 @@ public class SegurosService : ISegurosService
     public async Task<PolizaDto> CrearPolizaAsync(CrearPolizaRequest req, CancellationToken ct)
     {
         await ValidarPolizaAsync(req.Aseguradora, req.FechaInicio, req.FechaFin, req.ValorPoliza,
-            req.FormaPagoCuotas, req.PagoMensual, req.NumeroPoliza, null, ct);
+            req.ValorAsegurado, req.Prima, req.FormaPagoCuotas, req.PagoMensual, req.NumeroPoliza, null, ct);
         var p = new Poliza
         {
             NumeroPoliza = Limpio(req.NumeroPoliza),
@@ -131,12 +133,18 @@ public class SegurosService : ISegurosService
         // conserva. Se valida el ESTADO RESULTANTE (lo que llega o, si no, lo que ya estaba).
         var aseguradoraRes = string.IsNullOrWhiteSpace(req.Aseguradora) ? p.Aseguradora : req.Aseguradora.Trim();
         var numeroRes = req.NumeroPoliza is null ? p.NumeroPoliza : Limpio(req.NumeroPoliza);
+        // Ola B (2026-12-08): los opcionales sin texto (fechas, montos, cuotas, vinculos del Directorio) solo se
+        // borran si el cliente los NOMBRA en Limpiar; antes vaciar la fecha fin o el valor no borraba nada.
+        var limpiar = new HashSet<string>(req.Limpiar ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        bool L(string k) => limpiar.Contains(k);
         await ValidarPolizaAsync(
             aseguradoraRes,
             req.FechaInicio ?? p.FechaInicio,
-            req.FechaFin ?? p.FechaFin,
-            req.ValorPoliza ?? p.ValorPoliza,
-            req.FormaPagoCuotas ?? p.FormaPagoCuotas,
+            L(PolizaCamposLimpiables.FechaFin) ? null : req.FechaFin ?? p.FechaFin,
+            L(PolizaCamposLimpiables.ValorPoliza) ? null : req.ValorPoliza ?? p.ValorPoliza,
+            L(PolizaCamposLimpiables.ValorAsegurado) ? null : req.ValorAsegurado ?? p.ValorAsegurado,
+            L(PolizaCamposLimpiables.Prima) ? null : req.Prima ?? p.Prima,
+            L(PolizaCamposLimpiables.FormaPagoCuotas) ? null : req.FormaPagoCuotas ?? p.FormaPagoCuotas,
             req.PagoMensual ?? p.PagoMensual,
             numeroRes, p.Id, ct);
 
@@ -166,6 +174,13 @@ public class SegurosService : ISegurosService
         if (req.ValorAsegurado.HasValue) p.ValorAsegurado = req.ValorAsegurado;
         if (req.Prima.HasValue) p.Prima = req.Prima;
         if (req.Deducible is not null) p.Deducible = Limpio(req.Deducible);
+        if (L(PolizaCamposLimpiables.FechaFin)) p.FechaFin = null;
+        if (L(PolizaCamposLimpiables.ValorPoliza)) p.ValorPoliza = null;
+        if (L(PolizaCamposLimpiables.ValorAsegurado)) p.ValorAsegurado = null;
+        if (L(PolizaCamposLimpiables.Prima)) p.Prima = null;
+        if (L(PolizaCamposLimpiables.FormaPagoCuotas)) p.FormaPagoCuotas = null;
+        if (L(PolizaCamposLimpiables.Aseguradora)) { p.AseguradoraPersonaId = null; p.AseguradoraEmpresaId = null; }
+        if (L(PolizaCamposLimpiables.Corredor)) { p.CorredorPersonaId = null; p.CorredorEmpresaId = null; }
 
         // N-02: reinicia el control de alerta SOLO si cambio la vigencia (antes lo hacia en cada PUT).
         if (p.FechaInicio != fechaInicioAntes || p.FechaFin != fechaFinAntes)
@@ -180,10 +195,23 @@ public class SegurosService : ISegurosService
         if (p is null) return false;
         var valores = await _db.PolizaCampoValores.Where(v => v.PolizaId == id).ToListAsync(ct);
         if (valores.Count > 0) _db.PolizaCampoValores.RemoveRange(valores);
+        // Ola B (decision de Alex 2026-12-08): el expediente de la poliza (carpetas y documentos) se CONSERVA en
+        // Documentos, marcado en el nombre para que no parezca de una poliza vigente.
+        var exp = await _db.Folders.FirstOrDefaultAsync(f => f.OrigenTipo == Application.Documentos.ExpedienteReglas.OrigenPoliza
+            && f.OrigenId == id && f.ParentId != null, ct);
+        exp ??= await _db.Folders.FirstOrDefaultAsync(f => f.OrigenTipo == Application.Documentos.ExpedienteReglas.OrigenPoliza && f.OrigenId == id, ct);
+        if (exp is not null && !exp.Nombre.EndsWith(MarcaPolizaEliminada, StringComparison.Ordinal))
+        {
+            var nombre = exp.Nombre + MarcaPolizaEliminada;
+            exp.Nombre = nombre.Length <= 200 ? nombre : nombre[..200];
+        }
         _db.Polizas.Remove(p);   // reclamaciones caen por cascade
         await _db.SaveChangesAsync(ct);
         return true;
     }
+
+    /// <summary>Sufijo del expediente de una poliza eliminada (el expediente se conserva en Documentos).</summary>
+    public const string MarcaPolizaEliminada = " (p\u00f3liza eliminada)";
 
     public async Task<PdfOrigenDescarga?> DescargarPdfOrigenAsync(Guid polizaId, CancellationToken ct)
     {
@@ -209,7 +237,7 @@ public class SegurosService : ISegurosService
     /// </summary>
     private async Task ValidarPolizaAsync(
         string? aseguradora, DateOnly? fechaInicio, DateOnly? fechaFin,
-        decimal? valorPoliza, int? formaPagoCuotas, bool pagoMensual,
+        decimal? valorPoliza, decimal? valorAsegurado, decimal? prima, int? formaPagoCuotas, bool pagoMensual,
         string? numeroPoliza, Guid? polizaIdActual, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(aseguradora))
@@ -222,12 +250,18 @@ public class SegurosService : ISegurosService
             throw new InvalidOperationException(
                 $"La fecha de fin de la vigencia ({fin:dd/MM/yyyy}) no puede ser anterior a la de inicio ({ini:dd/MM/yyyy}).");
 
+        // Ola B: cada monto con su propio mensaje (antes el valor de la poliza decia "valor asegurado" y el valor
+        // asegurado y la prima no se validaban).
         if (valorPoliza is { } vp && vp < 0)
+            throw new InvalidOperationException("El valor de la p\u00f3liza no puede ser negativo.");
+        if (valorAsegurado is { } va && va < 0)
             throw new InvalidOperationException("El valor asegurado no puede ser negativo.");
+        if (prima is { } pr && pr < 0)
+            throw new InvalidOperationException("La prima no puede ser negativa.");
 
         // Si no se paga mes a mes, la prima se reparte en cuotas: al menos una.
         if (!pagoMensual && formaPagoCuotas is { } cuotas && cuotas < 1)
-            throw new InvalidOperationException("El numero de cuotas debe ser al menos 1.");
+            throw new InvalidOperationException("El n\u00famero de cuotas debe ser al menos 1.");
 
         // Unico por copropiedad (el HasQueryFilter ya acota al tenant actual), no global: dos
         // copropiedades distintas pueden tener el mismo numero de poliza.
@@ -237,7 +271,7 @@ public class SegurosService : ISegurosService
             var repetido = await _db.Polizas.AnyAsync(
                 x => x.NumeroPoliza == numero && (polizaIdActual == null || x.Id != polizaIdActual), ct);
             if (repetido)
-                throw new InvalidOperationException($"Ya existe una poliza con el numero '{numero}' en esta copropiedad.");
+                throw new InvalidOperationException($"Ya existe una p\u00f3liza con el n\u00famero '{numero}' en esta copropiedad.");
         }
     }
 
@@ -281,6 +315,8 @@ public class SegurosService : ISegurosService
             ["fechainicio"] = TipoCampoTablero.Fecha,
             ["fechafin"] = TipoCampoTablero.Fecha,
             ["valorpoliza"] = TipoCampoTablero.Moneda,
+            ["valorasegurado"] = TipoCampoTablero.Moneda,
+            ["prima"] = TipoCampoTablero.Moneda,
             ["formapagocuotas"] = TipoCampoTablero.Numero,
             ["reclamaciones"] = TipoCampoTablero.Numero,   // conteo derivado (se resuelve con reclCount)
         };
@@ -392,7 +428,7 @@ public class SegurosService : ISegurosService
         if (defs.Any(d => d.Tipo == TipoCampoTablero.Formula))
         {
             var formulaDefs = defs.Where(d => d.Tipo == TipoCampoTablero.Formula).ToList();
-            var polizas = await _db.Polizas.AsNoTracking().Select(p => new { p.Id, p.FechaInicio, p.FechaFin, p.ValorPoliza, p.FormaPagoCuotas }).ToListAsync(ct);
+            var polizas = await _db.Polizas.AsNoTracking().Select(p => new { p.Id, p.FechaInicio, p.FechaFin, p.ValorPoliza, p.ValorAsegurado, p.Prima, p.FormaPagoCuotas }).ToListAsync(ct);
             var porReg = valores.GroupBy(v => v.PolizaId).ToDictionary(g => g.Key, g => (IReadOnlyDictionary<Guid, string?>)g.ToDictionary(x => x.PolizaCampoId, x => x.Valor));
             IReadOnlyDictionary<Guid, string?> vacio = new Dictionary<Guid, string?>();
             foreach (var p in polizas)
@@ -403,6 +439,8 @@ public class SegurosService : ISegurosService
                     ["fechainicio"] = p.FechaInicio?.DayNumber,
                     ["fechafin"] = p.FechaFin?.DayNumber,
                     ["valorpoliza"] = p.ValorPoliza,
+                    ["valorasegurado"] = p.ValorAsegurado,
+                    ["prima"] = p.Prima,
                     ["formapagocuotas"] = p.FormaPagoCuotas,
                 };
                 foreach (var fd in formulaDefs)
@@ -429,6 +467,8 @@ public class SegurosService : ISegurosService
                 ["fechainicio"] = p.FechaInicio?.DayNumber,
                 ["fechafin"] = p.FechaFin?.DayNumber,
                 ["valorpoliza"] = p.ValorPoliza,
+                ["valorasegurado"] = p.ValorAsegurado,
+                ["prima"] = p.Prima,
                 ["formapagocuotas"] = p.FormaPagoCuotas,
             };
         }
@@ -459,11 +499,11 @@ public class SegurosService : ISegurosService
 
         if (poliza.FechaInicio is { } vIni && req.Fecha < vIni)
             throw new InvalidOperationException(
-                $"La fecha de la reclamacion ({req.Fecha:dd/MM/yyyy}) es anterior al inicio de la vigencia ({vIni:dd/MM/yyyy}).");
+                $"La fecha de la reclamaci\u00f3n ({req.Fecha:dd/MM/yyyy}) es anterior al inicio de la vigencia ({vIni:dd/MM/yyyy}).");
 
         if (poliza.FechaFin is { } vFin && req.Fecha > vFin)
             throw new InvalidOperationException(
-                $"La fecha de la reclamacion ({req.Fecha:dd/MM/yyyy}) es posterior al fin de la vigencia ({vFin:dd/MM/yyyy}).");
+                $"La fecha de la reclamaci\u00f3n ({req.Fecha:dd/MM/yyyy}) es posterior al fin de la vigencia ({vFin:dd/MM/yyyy}).");
         var r = new PolizaReclamacion
         {
             PolizaId = polizaId,

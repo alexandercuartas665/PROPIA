@@ -10,6 +10,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 @inject IModalService Modals
+@inject Propia.Web.Services.MisPermisos PermisosSeg
 @implements IDisposable
 
 <PageTitle>Seguros - PROPIA</PageTitle>
@@ -24,7 +25,7 @@
             <h1 class="mod-pagetitle">Seguros</h1>
             <p class="mod-pagesub">Pólizas de la copropiedad, su vigencia y reclamaciones.</p>
         </div>
-        @if (_authChecked && _jwt is not null)
+        @if (_authChecked && _jwt is not null && _puedeCrear)
         {
             <div class="seg-head-actions">
                 @* El selector Tarjetas/Tabla se movio a la barra de herramientas (TablaVistaToggle), como el resto. *@
@@ -146,6 +147,8 @@
                     </div>
                 </div>
             }
+            @if (_puedeEditar)
+            {
             <div class="seg-menu-wrap">
                 <button type="button" class="seg-fsel @(_showCampos ? "on" : "")" @onclick="() => _showCampos = !_showCampos" title="Campos: orden, visibilidad y campos personalizados">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:5px;"><path d="M3 3h7v18H3zM14 3h7v18h-7z"/></svg>Campos
@@ -171,10 +174,11 @@
                     </div>
                 }
             </div>
+            }
             @* Descargar la vista tabla tal como se ve (Excel con colores de la marca o CSV). Solo en Tabla. *@
             @if (_vista == "tabla")
             {
-                <TablaExportar Modulo="@Propia.Domain.Enums.ModuloCodigo.MiCopropiedad" Vista="VistaExport" />
+                <TablaExportar Modulo="@Propia.Domain.Enums.ModuloCodigo.Seguros" Vista="VistaExport" />
             }
             @* Selector de vista: al final de la barra, como en el resto de modulos (antes vivia en el encabezado
                de la pagina, junto a "Nueva poliza"). Componente compartido TablaVistaToggle. *@
@@ -184,7 +188,7 @@
         @* Menu de columna (estilo Airtable): lo abre la flecha del header de cada columna. Calca de Tareas.
            Los campos se gestionan por el boton "Campos" (ConfigCamposEntidad), asi que editar/duplicar/
            eliminar/ocultar abren ese gestor con un aviso; orden, copiar URL y agrupar actuan directo. *@
-        <TablaColMenu @ref="_colMenu" OnAccion="OnColAccion" ModoAgregado="AggOfertaS" />
+        <TablaColMenu @ref="_colMenu" OnAccion="OnColAccion" ModoAgregado="AggOfertaS" SoloLectura="@(!_puedeEditar)" />
 
         @if (_editSisClave is not null)
         {
@@ -212,10 +216,13 @@
                 <div class="seg-selbar">
                     <span class="seg-selbar-n">@_selS.Count seleccionado@(_selS.Count == 1 ? "" : "s")</span>
                     <div style="flex:1"></div>
+                    @if (_puedeEliminar)
+                    {
                     <button type="button" class="seg-selbar-del" @onclick="BulkEliminarS" disabled="@_eliminandoP">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
                         Eliminar (@_selS.Count)
                     </button>
+                    }
                     <button type="button" class="seg-selbar-x" @onclick="LimpiarSelS" disabled="@_eliminandoP">Deseleccionar</button>
                 </div>
             }
@@ -225,7 +232,7 @@
                         <div class="seg-sel"><input type="checkbox" class="seg-chk" title="Seleccionar todo" checked="@TodosSelS" @onchange="e => ToggleSelAllS((bool)(e.Value ?? false))" /></div>
                         <div></div>
                         @foreach (var clave in ColsVisibles()) { var ck = clave; <div class="seg-th" data-clave="@ck" data-minw="@(ColEsFechaS(ck) ? "150" : null)" title="Arrastra: mover columna" @onmousedown="e => IniciarReorderS(e, ck)"><span class="seg-th-lbl">@ColLabel(ck).ToUpperInvariant()</span>@ChevCol(ck, ColLabel(ck), ck.StartsWith("cd:", StringComparison.Ordinal))<span class="seg-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown="e => IniciarResizeS(e, ck)" @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick="() => ResetResizeS(ck)" @ondblclick:stopPropagation="true"></span></div> }
-                        <div class="seg-addcol-h"><button type="button" class="seg-addcol-btn" title="Crear campo nuevo (columna)" @onclick="() => _crearCampoSAbierto = true"><i class="fi fi-rr-plus"></i></button></div>
+                        <div class="seg-addcol-h">@if (_puedeEditar) { <button type="button" class="seg-addcol-btn" title="Crear campo nuevo (columna)" @onclick="() => _crearCampoSAbierto = true"><i class="fi fi-rr-plus"></i></button> }</div>
                     </div>
                     @foreach (var item in FilasRender())
                     {
@@ -282,7 +289,7 @@
                             }
                         </div>
                     }
-                    @if (_altaAbierta)
+                    @if (_altaAbierta && _puedeCrear)
                     {
                         @* Fila de alta inline: guardado invisible (Tab o clic fuera guarda; Esc cancela).
                            Sin boton de confirmacion; el expander es mudo (solo alineacion). *@
@@ -302,10 +309,10 @@
                                 <div class="@AltaCeldaClass(col)">
                                     @switch (col)
                                     {
-                                        case "numeropoliza": <input class="seg-nf-inp" @bind="_npNumero" @bind:event="oninput" placeholder="N póliza" /> break;
+                                        case "numeropoliza": <input class="seg-nf-inp" @bind="_npNumero" @bind:event="oninput" placeholder="N° póliza" /> break;
                                         case "aseguradora": <input class="seg-nf-inp" @bind="_npAseguradora" @bind:event="oninput" placeholder="Aseguradora *" /> break;
                                         case "corredor": <input class="seg-nf-inp" @bind="_npCorredor" @bind:event="oninput" placeholder="Corredor" /> break;
-                                        case "fechainicio": <input type="date" class="seg-nf-inp" value="@_npInicio" @oninput="e => _npInicio = e.Value?.ToString() ?? string.Empty" /> break;
+                                        case "fechainicio": <input type="date" class="seg-nf-inp" value="@_npInicio" @oninput="e => _npInicio = e.Value?.ToString() ?? string.Empty" title="Fecha de inicio (obligatoria)" aria-required="true" /> break;
                                         case "fechafin": <input type="date" class="seg-nf-inp" value="@_npFin" @oninput="e => _npFin = e.Value?.ToString() ?? string.Empty" /> break;
                                         case "valorpoliza": <input type="number" step="1000" class="seg-nf-inp" value="@_npValor" @oninput="e => _npValor = e.Value?.ToString() ?? string.Empty" placeholder="Valor" /> break;
                                         case "vencimiento": <span>(auto)</span> break;
@@ -327,7 +334,7 @@
                             </div>
                         </div>
                     }
-                    else
+                    else if (_puedeCrear)
                     {
                         @* CTA de alta canon (.row-add--sm): abre la fila de alta inline. *@
                         <div class="seg-row seg-cta-row seg-grid" style="@GridStyle()">
@@ -346,7 +353,7 @@
                 @* FAB flotante + footer de conteo (canon Unidades/Roles). Con agrupacion no van ni FAB ni footer. *@
                 @if (_gruposS.Count == 0)
                 {
-                    <button type="button" class="tbl-fab" hidden="@_ctaVisible" @onclick="FabNuevaPoliza" title="Agregar póliza">
+                    <button type="button" class="tbl-fab" hidden="@(_ctaVisible || !_puedeCrear)" @onclick="FabNuevaPoliza" title="Agregar póliza">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
                         Agregar registro
                     </button>
@@ -443,7 +450,7 @@
                 @if (_editId is null)
                 {
                     <div class="iai-zona">
-                        <IaDrop Compacto="@(_drafts.Count > 0)" Que="las pólizas" OnChange="OnFilesSelected"
+                        <IaDrop Compacto="@(_drafts.Count > 0)" Que="las pólizas" OnChange="OnFilesSelected" Accept=".pdf,application/pdf" Formato="PDF · hasta 10 MB"
                                 Sub="La IA lee cada PDF y llena la póliza por ti: aseguradora, corredor, número, valor y vigencia. Puedes subir varias: cada una queda como borrador para revisar." />
                         <div class="seg-ia-ctrl">
                             <label class="seg-ia-auto"><input type="checkbox" @bind="_iaAuto" /> Leer con IA automáticamente</label>
@@ -459,9 +466,9 @@
                 else
                 {
                     <div class="iai-zona iai-zona--row">
-                        @if (!OcrDocLeyendo)
+                        @if (!OcrDocLeyendo && _puedeEditar)
                         {
-                            <IaDrop Compacto="true" Multiple="false" TituloCompacto="Actualizar desde un PDF" RestoCompacto="la IA relee la póliza y completa lo que falte" OnChange="OnOcrFile" />
+                            <IaDrop Compacto="true" Multiple="false" Accept=".pdf,application/pdf" TituloCompacto="Actualizar desde un PDF" RestoCompacto="la IA relee la póliza y completa lo que falte" OnChange="OnOcrFile" />
                         }
                         @if (_f.TienePdfOrigen)
                         {
@@ -472,6 +479,8 @@
                     <IaPanel Lectura="_ocrDoc" FileName="@_ocrDocNombre" Doc="de la póliza" />
                 }
 
+                @* Ola C: sin permiso de Editar la ficha de una poliza existente queda de solo lectura (fieldset deshabilitado). *@
+                <fieldset class="seg-fs" disabled="@(_editId is not null && !_puedeEditar)">
                 <div class="seg-grid-form">
                     <div class="seg-col-full">
                         <label class="seg-lbl">Aseguradora * <span class="seg-hint">(busca en el Directorio o crea)</span></label>
@@ -524,6 +533,10 @@
                                     case TipoCampoTablero.Booleano:
                                         <label class="seg-check" style="margin-top:6px;"><input type="checkbox" checked="@(Val(cid) == "true")" @onchange='e => SetVal(cid, ((bool)(e.Value ?? false)) ? "true" : "false")' /> Si</label>
                                         break;
+                                    case TipoCampoTablero.Formula:
+                                        @* Ola B: la formula se calcula (no se escribe): solo lectura, con el valor de la tabla. *@
+                                        <input class="seg-input" readonly value="@ValFormulaFicha(cid)" placeholder="Se calcula al guardar" title="Se calcula con la fórmula del campo" />
+                                        break;
                                     case TipoCampoTablero.Seleccion:
                                         <select class="seg-input" value="@Val(cid)" @onchange="e => SetVal(cid, e.Value?.ToString())">
                                             <option value="">- Selecciona -</option>
@@ -541,6 +554,7 @@
                         }
                     }
                 </div>
+                </fieldset>
             </div>
             @* Panel de actividad (chat por-poliza), columna lateral como en la maqueta (.act-*). Solo sobre una poliza existente. *@
             @if (_editId is not null)
@@ -570,6 +584,8 @@
                                 }
                             }
                         </div>
+                        @if (_puedeEditar)
+                        {
                         <div class="act-qr-row">
                             <span class="act-qr-lbl">Respuesta rápida</span>
                             @foreach (var qr in _respuestasRapidas)
@@ -582,6 +598,7 @@
                             <input class="seg-input" @bind="_nuevoComentario" @bind:event="oninput" placeholder="Escribe un mensaje..." @onkeydown="OnChatKey" />
                             <button type="button" class="act-cbtn act-send" title="Enviar" @onclick="() => EnviarComentario(null)" disabled="@(_busy || string.IsNullOrWhiteSpace(_nuevoComentario))"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
                         </div>
+                        }
                     </div>
                 </aside>
             }
@@ -605,7 +622,7 @@
                 @if (_reclamaciones.Count > 0)
                 {
                     <table class="seg-recl-tbl">
-                        <thead><tr><th>Fecha</th><th>Que reclama</th><th>Reclamado</th><th>Estado</th><th>Reconocido</th><th></th></tr></thead>
+                        <thead><tr><th>Fecha</th><th>Qué reclama</th><th>Reclamado</th><th>Estado</th><th>Reconocido</th><th></th></tr></thead>
                         <tbody>
                             @foreach (var r in _reclamaciones)
                             {
@@ -613,10 +630,10 @@
                                 <tr>
                                     <td>@r.Fecha.ToString("dd MMM yyyy")</td>
                                     <td>@r.Descripcion</td>
-                                    <td>$ @r.MontoReclamado.ToString("N0")</td>
+                                    <td>$@r.MontoReclamado.ToString("N0")</td>
                                     <td><span class="seg-recl-badge @(r.Estado == EstadoReclamacion.Vigente ? "vig" : "cer")">@(r.Estado == EstadoReclamacion.Vigente ? "Vigente" : "Cerrada")</span></td>
                                     <td>@(r.MontoReconocido is { } m ? "$" + m.ToString("N0") : "-")</td>
-                                    <td>@if (r.Estado == EstadoReclamacion.Vigente) { <button class="seg-btn-ghost" @onclick="() => AbrirCerrar(rr)">Cerrar</button> }</td>
+                                    <td>@if (r.Estado == EstadoReclamacion.Vigente && _puedeEditar) { <button class="seg-btn-ghost" @onclick="() => AbrirCerrar(rr)">Cerrar</button> }</td>
                                 </tr>
                             }
                         </tbody>
@@ -633,14 +650,14 @@
                         <button class="seg-btn-ghost" @onclick="() => _cerrarId = null">Cancelar</button>
                     </div>
                 }
-                else
+                else if (_puedeEditar)
                 {
                     <div class="seg-recl-nueva">
                         <div class="seg-doc-h" style="margin-top:14px;">Nueva reclamación</div>
                         <div class="seg-grid-form">
                             <div><label class="seg-lbl">Fecha</label><input class="seg-input" type="date" @bind="_nrFecha" /></div>
                             <div><label class="seg-lbl">Monto a reclamar</label><input class="seg-input" type="number" step="any" @bind="_nrMonto" placeholder="0" /></div>
-                            <div class="seg-col-full"><label class="seg-lbl">Que va a reclamar</label><input class="seg-input" @bind="_nrDesc" @bind:event="oninput" placeholder="Descripción del siniestro" /></div>
+                            <div class="seg-col-full"><label class="seg-lbl">Qué va a reclamar</label><input class="seg-input" @bind="_nrDesc" @bind:event="oninput" placeholder="Descripción del siniestro" /></div>
                         </div>
                         <button class="seg-btn-brand" style="margin-top:8px;" @onclick="CrearReclamacion" disabled="@(_busy || string.IsNullOrWhiteSpace(_nrDesc))">Agregar reclamación</button>
                     </div>
@@ -653,7 +670,7 @@
         @if (_editId is null || _tab == "poliza")
         {
             <div class="seg-modal-foot">
-                @if (_editId is not null)
+                @if (_editId is not null && _puedeEliminar)
                 {
                     <button class="seg-btn-danger" style="margin-right:auto;" @onclick="() => _confirmEliminarP = true" disabled="@_busy">Eliminar</button>
                 }
@@ -665,8 +682,11 @@
                 }
                 else
                 {
-                    <button class="seg-btn-ghost" @onclick="() => _modal = false">Cancelar</button>
-                    <button class="seg-btn-brand" @onclick="GuardarAsync" disabled="@(_busy || string.IsNullOrWhiteSpace(_f.Aseguradora))">@(_editId is null ? "Crear póliza" : "Guardar póliza")</button>
+                    <button class="seg-btn-ghost" @onclick="() => _modal = false">@(_editId is not null && !_puedeEditar ? "Cerrar" : "Cancelar")</button>
+                    @if (_editId is null || _puedeEditar)
+                    {
+                        <button class="seg-btn-brand" @onclick="GuardarAsync" disabled="@(_busy || string.IsNullOrWhiteSpace(_f.Aseguradora))">@(_editId is null ? "Crear póliza" : "Guardar póliza")</button>
+                    }
                 }
             </div>
         }
@@ -678,7 +698,7 @@
         <div class="seg-ov seg-ov--top" @onclick="() => { if (!_eliminandoP) _confirmEliminarP = false; }"></div>
         <div class="seg-confirm" @onclick:stopPropagation="true">
             <div class="seg-confirm-t">Eliminar póliza</div>
-            <div class="seg-confirm-s">Se eliminará la póliza @(string.IsNullOrWhiteSpace(_f.NumeroPoliza) ? _f.Aseguradora : _f.NumeroPoliza) junto con sus reclamaciones y valores. Esta acción no se puede deshacer.</div>
+            <div class="seg-confirm-s">Se eliminará la póliza @(string.IsNullOrWhiteSpace(_f.NumeroPoliza) ? _f.Aseguradora : _f.NumeroPoliza) junto con sus reclamaciones y valores. Sus documentos se conservan en Documentos, marcados como de una póliza eliminada. Esta acción no se puede deshacer.</div>
             <div class="seg-confirm-acts">
                 <button class="seg-btn-ghost" @onclick="() => _confirmEliminarP = false" disabled="@_eliminandoP">Cancelar</button>
                 <button class="seg-btn-danger" @onclick="BorrarPolizaAsync" disabled="@_eliminandoP">@(_eliminandoP ? "Eliminando..." : "Sí, eliminar")</button>
@@ -738,7 +758,7 @@
         if (_selS.Count == 0) return;
         var n = _selS.Count;
         // Dialogo de la app (antes el confirm() nativo del navegador, que en vistas embebidas se queda colgado).
-        if (!await Modals.ConfirmAsync($"Se eliminarán {n} póliza{(n == 1 ? "" : "s")}. Esta acción no se puede deshacer.",
+        if (!await Modals.ConfirmAsync($"Se eliminar\u00e1n {n} p\u00f3liza{(n == 1 ? "" : "s")}. Sus documentos se conservan en Documentos. Esta acci\u00f3n no se puede deshacer.",
                 $"Eliminar {n} póliza{(n == 1 ? "" : "s")}", "Sí, eliminar")) return;
         _eliminandoP = true;
         try
@@ -781,19 +801,61 @@
     [JSInvokable] public Task CargarMas() => Task.CompletedTask;   // render-all: no hay lotes que pedir
     [JSInvokable] public void SetCtaVisible(bool visible) { if (_ctaVisible != visible) { _ctaVisible = visible; StateHasChanged(); } }
     // Clic del FAB / CTA "Agregar poliza": abre la fila de alta inline y baja hasta ella.
+    // Seguros Ola C (2026-12-09): permiso propio SEGUROS. Sin Crear no se ofrecen "Nueva poliza", la fila de alta ni el
+    // FAB; sin Editar la ficha queda de solo lectura y se ocultan campos, chat, reclamaciones y "Actualizar desde un PDF";
+    // sin Eliminar no hay boton Eliminar. Mientras no se leen (o si fallan) quedan habilitados: el API igual bloquea.
+    private bool _puedeCrear = true, _puedeEditar = true, _puedeEliminar = true;
+    private async Task CargarPermisosSegAsync()
+    {
+        var p = await PermisosSeg.ObtenerAsync();
+        if (p is null) return;
+        _puedeCrear = p.Puede(Propia.Domain.Enums.ModuloCodigo.Seguros, Propia.Domain.Enums.AccionPermiso.Crear);
+        _puedeEditar = p.Puede(Propia.Domain.Enums.ModuloCodigo.Seguros, Propia.Domain.Enums.AccionPermiso.Editar);
+        _puedeEliminar = p.Puede(Propia.Domain.Enums.ModuloCodigo.Seguros, Propia.Domain.Enums.AccionPermiso.Eliminar);
+    }
+
     private void FabNuevaPoliza() { _altaAbierta = true; LimpiarAlta(); _scrollCtaPend = true; _focoPrimerCampo = true; }
-    public void Dispose() { _self?.Dispose(); }
+    public void Dispose() { Nav.LocationChanged -= OnLocationChangedS; _self?.Dispose(); }
+
+    // "Copiar enlace del registro", las alertas, la campana y el Dashboard abren /seguros#poliza-{id} (o ?abrir={id}):
+    // abre la ficha de esa poliza al cargar la pagina o al llegar al enlace estando ya en ella (igual que Contratos).
+    protected override void OnInitialized() { Nav.LocationChanged += OnLocationChangedS; }
+    private void OnLocationChangedS(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        if (_jwt is null) return;
+        var rel = Nav.ToBaseRelativePath(e.Location).Split('?', '#')[0].TrimEnd('/').ToLowerInvariant();
+        if (rel == "seguros") _ = InvokeAsync(async () => { if (await AbrirDesdeEnlaceS(e.Location)) StateHasChanged(); });
+    }
+    private async Task<bool> AbrirDesdeEnlaceS(string uri)
+    {
+        var url = new Uri(uri);
+        var frag = url.Fragment;
+        Guid id;
+        if (frag.StartsWith("#poliza-", StringComparison.Ordinal) && Guid.TryParse(frag["#poliza-".Length..], out var fid)) id = fid;
+        else if (Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(url.Query).TryGetValue("abrir", out var qv) && Guid.TryParse(qv, out var qid)) id = qid;
+        else return false;
+        if (_modal && _editId == id) return false;
+        if (_polizas.All(x => x.Id != id)) { ColToast("La p\u00f3liza del enlace ya no existe."); return true; }
+        await AbrirModal(id);
+        return true;
+    }
 
     // ===== Alta inline: abrir/cerrar + guardado invisible (sin boton de confirmacion) =====
     private bool _altaAbierta;
-    private void LimpiarAlta() { _npNumero = _npAseguradora = _npCorredor = _npValor = _npInicio = _npFin = ""; }
+    // La fila abre con Inicio = hoy (igual que el formulario "Nueva poliza"): el servidor exige la fecha de inicio.
+    private void LimpiarAlta() { _npNumero = _npAseguradora = _npCorredor = _npValor = _npFin = ""; _npInicio = HoyAltaS; }
+    private static string HoyAltaS => DateTime.Today.ToString("yyyy-MM-dd");
+    // Hay algo escrito en la fila (la fecha de inicio por defecto no cuenta).
+    private bool AltaConDatosS => !string.IsNullOrWhiteSpace(_npNumero) || !string.IsNullOrWhiteSpace(_npAseguradora)
+        || !string.IsNullOrWhiteSpace(_npCorredor) || !string.IsNullOrWhiteSpace(_npValor) || !string.IsNullOrWhiteSpace(_npFin)
+        || (_npInicio != HoyAltaS && !string.IsNullOrWhiteSpace(_npInicio));
     private void CerrarAlta() { _altaAbierta = false; LimpiarAlta(); }
     private async Task OnAltaKeydownS(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
     {
         if (e.Key == "Escape") { CerrarAlta(); }
-        else if (e.Key == "Enter" && !e.ShiftKey && !string.IsNullOrWhiteSpace(_npAseguradora) && !_creandoInline)
+        else if (e.Key == "Enter" && !e.ShiftKey && !_creandoInline)
         {
-            await CrearPolizaDesdeAltaAsync();
+            await AltaBlurGuardar();   // mismo minimo y mismo aviso que al salir de la fila
             _focoCtaAlta = !_altaAbierta;   // como Tareas: guarda, cierra y foco en "Agregar registro"
         }
     }
@@ -813,9 +875,11 @@
     [JSInvokable] public async Task AltaBlurGuardar()
     {
         if (!_altaAbierta || _creandoInline) return;
-        // Chequeo silencioso del minimo que exige CrearPolizaDesdeAltaAsync (aseguradora + fecha inicio):
-        // si falta algo, descarta sin toast (no llama al create, que mostraria el mensaje de validacion).
-        if (string.IsNullOrWhiteSpace(_npAseguradora) || string.IsNullOrWhiteSpace(_npInicio)) { CerrarAlta(); StateHasChanged(); return; }
+        // Minimo que exige el servidor: aseguradora + fecha de inicio. Fila sin nada escrito: se cierra. Con datos
+        // pero sin el minimo: aviso y la fila SIGUE abierta (antes se descartaba en silencio y se perdia lo escrito).
+        if (!AltaConDatosS) { CerrarAlta(); StateHasChanged(); return; }
+        var falta = string.IsNullOrWhiteSpace(_npAseguradora) ? "la aseguradora" : string.IsNullOrWhiteSpace(_npInicio) ? "la fecha de inicio" : null;
+        if (falta is not null) { _inlineMsg = "Falta " + falta + " para guardar la p\u00f3liza (Esc cancela la fila)."; _inlineMsgEsError = true; StateHasChanged(); return; }
         await CrearPolizaDesdeAltaAsync();
         StateHasChanged();
     }
@@ -868,16 +932,31 @@
 
     private void LimpiarDrafts() { _drafts = new(); _draftIdx = -1; _iaTokens = 0; }
 
+    // Ola B: el servidor acepta adjuntos de hasta ~10 MB y la IA solo lee PDF; antes la zona aceptaba imagenes y
+    // archivos de 20 MB que luego fallaban sin aviso.
+    private const int MaxPdfBytes = 10 * 1024 * 1024;
+    private static string? MotivoRechazoPdf(IBrowserFile f)
+    {
+        var esPdf = string.Equals(f.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase)
+            || f.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+        if (!esPdf) return f.Name + ": solo se aceptan PDF";
+        if (f.Size > MaxPdfBytes) return $"{f.Name}: pesa {f.Size / 1048576.0:0.#} MB y el l\u00edmite es 10 MB";
+        return null;
+    }
+
     private async Task OnFilesSelected(InputFileChangeEventArgs e)
     {
         _modalError = null;
         var nuevos = new List<PolizaDraft>();
+        var rechazados = new List<string>();
         foreach (var file in e.GetMultipleFiles(20))
         {
+            var motivo = MotivoRechazoPdf(file);
+            if (motivo is not null) { rechazados.Add(motivo); continue; }
             try
             {
                 byte[] bytes;
-                await using (var s = file.OpenReadStream(20 * 1024 * 1024))
+                await using (var s = file.OpenReadStream(MaxPdfBytes))
                 {
                     using var ms = new MemoryStream();
                     await s.CopyToAsync(ms);
@@ -892,8 +971,9 @@
                     F = new Form()
                 });
             }
-            catch { /* archivo ilegible: se omite */ }
+            catch { rechazados.Add(file.Name + ": no se pudo leer"); }
         }
+        if (rechazados.Count > 0) _modalError = "No se cargaron: " + string.Join("; ", rechazados) + ".";
         if (nuevos.Count == 0) return;
         var primeroNuevo = _drafts.Count;   // SeleccionarDraft persiste el draft actual antes de cambiar
         _drafts.AddRange(nuevos);
@@ -1001,6 +1081,33 @@
         catch { /* best-effort */ }
     }
 
+    // Ola B: el corredor escrito (o leido por la IA) se vincula/crea en el Directorio igual que la aseguradora.
+    private async Task AutoVincularCorredorAsync()
+    {
+        if (_f.CorredorEmpresaId is not null || _f.CorredorPersonaId is not null) return;
+        var nombre = _f.Corredor?.Trim();
+        if (string.IsNullOrWhiteSpace(nombre)) return;
+        try
+        {
+            var cands = await Auth().GetFromJsonAsync<List<PersonaCandidatoDto>>($"/api/directorio/personas/candidatos?q={Uri.EscapeDataString(nombre)}");
+            var match = cands?.FirstOrDefault(c => NombreParecido(c.NombreCompleto, nombre));
+            if (match is not null)
+            {
+                if (match.EntidadTipo == EntidadDirectorio.Empresa) { _f.CorredorEmpresaId = match.PersonaId; }
+                else { _f.CorredorPersonaId = match.PersonaId; }
+                return;
+            }
+            var req = new { Nit = "", RazonSocial = nombre, Email = (string?)null, Telefono = (string?)null, Contactos = new List<object>() };
+            var r = await Auth().PostAsJsonAsync("/api/directorio/empresas", req);
+            if (r.IsSuccessStatusCode)
+            {
+                var creada = await r.Content.ReadFromJsonAsync<TerceroCreadoMini>();
+                if (creada is { Id: var gid } && gid != Guid.Empty) { _f.CorredorEmpresaId = gid; }
+            }
+        }
+        catch { /* best-effort */ }
+    }
+
     private static bool NombreParecido(string? a, string b)
     {
         static string N(string? s) => new string((s ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
@@ -1025,7 +1132,7 @@
         try { id = (await resp.Content.ReadFromJsonAsync<PolizaDto>())?.Id; } catch { }
         if (id is { } pid)
         {
-            foreach (var cm in CamposActivos)
+            foreach (var cm in CamposActivos.Where(c => c.Tipo != TipoCampoTablero.Formula))
             {
                 var val = _campoValores.TryGetValue(cm.Id, out var vv) ? vv : null;
                 try { await Auth().PutAsJsonAsync($"/api/seguros/polizas/{pid}/campo-valor/{cm.Id}", new GuardarPolizaCampoValorRequest(val)); } catch { }
@@ -1044,6 +1151,7 @@
         try
         {
             await AutoVincularAseguradoraAsync();
+            await AutoVincularCorredorAsync();
             var (id, err) = await CrearPolizaActualAsync();
             if (id is null) { _modalError = err ?? "No se pudo crear la poliza."; d.Estado = DraftEstado.Error; d.Error = _modalError; return; }
             await AdjuntarPdfDraftAsync(id.Value, d);
@@ -1210,20 +1318,19 @@
             case TablaColMenu.Accion.AgregarNinguno: await FijarAggS(col.Key, "off"); break;
             case TablaColMenu.Accion.Agrupar:
                 {
-                    if (col.EsDinamico)
-                    {
-                        // En Seguros la clave de columna dinamica ya es "cd:{guid}".
-                        var gk = col.Key.StartsWith("cd:", StringComparison.Ordinal) ? col.Key : "cd:" + col.Key;
-                        await SetGroupS(gk);
-                        break;
-                    }
-                    var g = col.Key switch { "aseguradora" => "aseguradora", "vencimiento" => "estado", "estado" => "estado", _ => (string?)null };
-                    if (g is null) { ColToast("Agrupar por este campo aun no esta disponible."); break; }
-                    await SetGroupS(g);
+                    // Mismo motor que el boton Agrupar: cualquier columna (las propias por "cd:{guid}").
+                    var gk = col.EsDinamico && !col.Key.StartsWith("cd:", StringComparison.Ordinal) ? "cd:" + col.Key : col.Key;
+                    await SetGroupS(gk);
                 }
                 break;
             case TablaColMenu.Accion.Filtrar:
-                ColToast("Usa el boton Filtros para filtrar por este campo.");
+                {
+                    // Abre Filtros con una condicion sobre esta columna (como Contratos).
+                    var fk = ClaveFiltroDeColS(col.Key);
+                    if (fk is null || !CamposFiltroS().Any(x => x.Key == fk)) { ColToast("Esta columna no se puede filtrar."); break; }
+                    _reglasS.Add(new ReglaS { Campo = fk, Op = OperadoresS(fk).First().Key, Valor = "" });
+                    _filtrosMenuS = true;
+                }
                 break;
             case TablaColMenu.Accion.Duplicar:
                 {
@@ -1272,8 +1379,8 @@
                 break;
             case TablaColMenu.Accion.InsertarIzq:
             case TablaColMenu.Accion.InsertarDer:
-                _showCampos = true;
-                ColToast("Crea el campo desde el panel de Campos.");
+                // Crea el campo nuevo (queda al final; se mueve arrastrando el encabezado o con Columnas), como Contratos.
+                _crearCampoSAbierto = true;
                 break;
             default:
                 ColToast("En construcción: " + accion + ".");
@@ -1293,6 +1400,8 @@
             case "fechainicio": return p.FechaInicio?.ToString("yyyy-MM-dd", ci) ?? "";
             case "fechafin": return p.FechaFin?.ToString("yyyy-MM-dd", ci) ?? "";
             case "valorpoliza": return p.ValorPoliza?.ToString(ci) ?? "";
+            case "valorasegurado": return p.ValorAsegurado?.ToString(ci) ?? "";
+            case "prima": return p.Prima?.ToString(ci) ?? "";
             case "reclamaciones": return p.ReclamacionesCount > 0 ? p.ReclamacionesCount.ToString(ci) : "";
             case "formapagocuotas": return p.FormaPagoCuotas?.ToString(ci) ?? "";
             default:
@@ -1328,13 +1437,19 @@
         "corredor" => string.IsNullOrWhiteSpace(p.Corredor) ? "-" : p.Corredor!,
         "fechainicio" => p.FechaInicio?.ToString("dd MMM yyyy") ?? "-",
         "fechafin" => p.FechaFin?.ToString("dd MMM yyyy") ?? "-",
-        "vencimiento" => SemaforoTexto(p.Semaforo),
+        "vencimiento" => EstadoVencTextoS(p),
         "valorpoliza" => p.ValorPoliza is { } v ? "$" + v.ToString("N0") : "-",
+        "valorasegurado" => p.ValorAsegurado is { } va ? "$" + va.ToString("N0") : "-",
+        "prima" => p.Prima is { } pr ? "$" + pr.ToString("N0") : "-",
+        "nitaseguradora" => string.IsNullOrWhiteSpace(p.NitAseguradora) ? "-" : p.NitAseguradora!,
+        "tomador" => string.IsNullOrWhiteSpace(p.Tomador) ? "-" : p.Tomador!,
+        "asegurado" => string.IsNullOrWhiteSpace(p.Asegurado) ? "-" : p.Asegurado!,
+        "deducible" => string.IsNullOrWhiteSpace(p.Deducible) ? "-" : p.Deducible!,
         "reclamaciones" => p.ReclamacionesCount > 0 ? p.ReclamacionesCount.ToString() : "-",
         "formapagocuotas" => p.FormaPagoCuotas is { } fc ? fc.ToString() : "-",
-        "pagomensual" => p.PagoMensual ? "Si" : "No",
+        "pagomensual" => p.PagoMensual ? "S\u00ed" : "No",
         "cobertura" => string.IsNullOrWhiteSpace(p.Cobertura) ? "-" : p.Cobertura!,
-        "incluyezonasunidades" => p.IncluyeZonasUnidades ? "Si" : "No",
+        "incluyezonasunidades" => p.IncluyeZonasUnidades ? "S\u00ed" : "No",
         "valoresagregados" => string.IsNullOrWhiteSpace(p.ValoresAgregados) ? "-" : p.ValoresAgregados!,
         "observaciones" => string.IsNullOrWhiteSpace(p.Observaciones) ? "-" : p.Observaciones!,
         _ => CampoCustom(clave) is { } cm && ValorCampoTexto(p, cm) is { Length: > 0 } vv ? vv : "-"
@@ -1350,10 +1465,21 @@
         if (string.IsNullOrWhiteSpace(raw)) return "";
         return cm.Tipo switch
         {
-            TipoCampoTablero.Booleano => raw == "true" ? "Si" : "No",
+            TipoCampoTablero.Booleano => raw == "true" ? "S\u00ed" : "No",
             TipoCampoTablero.Moneda => decimal.TryParse(raw, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var m) ? "$" + m.ToString("N0") : raw,
+            TipoCampoTablero.Formula => FmtFormulaS(raw),
             _ => raw
         };
+    }
+
+    // Ola B: resultado numerico de una Formula con separador de miles y a lo sumo 2 decimales (antes "104166.6667").
+    private static string FmtFormulaS(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "";
+        if (!decimal.TryParse(raw, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var v)) return raw;
+        var es = new System.Globalization.CultureInfo("es-CO");
+        var r = Math.Round(v, 2, MidpointRounding.AwayFromZero);
+        return r == Math.Round(r) ? r.ToString("N0", es) : r.ToString("N2", es);
     }
 
     // grid-template dinamico: 34px (expander) + una pista por columna visible (ancho por clave).
@@ -1486,16 +1612,34 @@
     private void SetReglaOpS(int idx, ChangeEventArgs e) { if (idx >= 0 && idx < _reglasS.Count) _reglasS[idx].Op = e.Value?.ToString() ?? "es"; }
     private void SetReglaValorS(int idx, ChangeEventArgs e) { if (idx >= 0 && idx < _reglasS.Count) _reglasS[idx].Valor = e.Value?.ToString() ?? ""; }
 
+    // Clave de Filtros que corresponde a una columna de la tabla (null = esa columna no se filtra).
+    private static string? ClaveFiltroDeColS(string colKey) => colKey switch
+    {
+        "numeropoliza" => "numero", "aseguradora" => "aseguradora", "corredor" => "corredor", "vencimiento" or "estado" => "estado",
+        "fechainicio" => "inicio", "fechafin" => "fin", "valorpoliza" => "valor", "reclamaciones" => "reclam",
+        "valorasegurado" => "valaseg", "prima" => "prima", "nitaseguradora" => "nit", "tomador" => "tomador",
+        "asegurado" => "asegurado", "deducible" => "deducible",
+        _ when colKey.StartsWith("cd:", StringComparison.Ordinal) => colKey[3..],
+        _ when Guid.TryParse(colKey, out _) => colKey,
+        _ => null
+    };
     private IEnumerable<(string Key, string Label)> CamposFiltroS()
     {
-        yield return ("numero", "N poliza");
-        yield return ("aseguradora", "Aseguradora");
-        yield return ("corredor", "Corredor");
-        yield return ("estado", "Vencimiento");
-        yield return ("inicio", "Inicio");
-        yield return ("fin", "Finalizacion");
-        yield return ("valor", "Valor");
-        yield return ("reclam", "Reclamaciones");
+        // Ola B: con el nombre propio de la copropiedad (alias), igual que la columna.
+        yield return ("numero", ColLabel("numeropoliza"));
+        yield return ("aseguradora", ColLabel("aseguradora"));
+        yield return ("corredor", ColLabel("corredor"));
+        yield return ("estado", ColLabel("vencimiento"));
+        yield return ("inicio", ColLabel("fechainicio"));
+        yield return ("fin", ColLabel("fechafin"));
+        yield return ("valor", ColLabel("valorpoliza"));
+        yield return ("valaseg", ColLabel("valorasegurado"));
+        yield return ("prima", ColLabel("prima"));
+        yield return ("reclam", ColLabel("reclamaciones"));
+        yield return ("nit", ColLabel("nitaseguradora"));
+        yield return ("tomador", ColLabel("tomador"));
+        yield return ("asegurado", ColLabel("asegurado"));
+        yield return ("deducible", ColLabel("deducible"));
         foreach (var c in CamposActivos) yield return (c.Id.ToString(), c.Label);
     }
     private PolizaCampoDto? CampoDinS(string campo) => Guid.TryParse(campo, out var g) ? CamposActivos.FirstOrDefault(c => c.Id == g) : null;
@@ -1503,8 +1647,8 @@
     {
         "estado" => "sel-estado",
         "inicio" or "fin" => "fecha",
-        "valor" or "reclam" => "num",
-        "numero" or "aseguradora" or "corredor" => "texto",
+        "valor" or "reclam" or "valaseg" or "prima" => "num",
+        "numero" or "aseguradora" or "corredor" or "nit" or "tomador" or "asegurado" or "deducible" => "texto",
         _ => CampoDinS(campo)?.Tipo switch
         {
             TipoCampoTablero.Numero or TipoCampoTablero.Moneda => "num",
@@ -1532,12 +1676,21 @@
                                ("vacio", "est\u00e1 vac\u00edo"), ("no_vacio", "no est\u00e1 vac\u00edo") };
         }
     }
+    // Estado de vencimiento de una poliza: las MISMAS cinco categorias del badge "Vencimiento" en el filtro, el
+    // agrupado, el orden y la descarga (antes el filtro y los grupos llamaban "Vencida" a las que el badge pinta "Critico").
     private static string EstadoSemanticS(PolizaDto p) => p.Semaforo switch
     {
-        SemaforoContrato.Rojo => "vencida",
+        SemaforoContrato.Rojo => p.DiasParaVencer is { } d && d < 0 ? "vencida" : "critico",
         SemaforoContrato.Amarillo => "por-vencer",
-        _ => "al-dia"
+        SemaforoContrato.Verde => "al-dia",
+        _ => "sin-fin"
     };
+    private static readonly (string Key, string Label)[] EstadosVencS =
+    {
+        ("vencida", "Vencida"), ("critico", "Cr\u00edtico"), ("por-vencer", "Por vencer"), ("al-dia", "Al d\u00eda"), ("sin-fin", "Sin fin")
+    };
+    private static string EstadoVencTextoS(PolizaDto p) { var k = EstadoSemanticS(p); return EstadosVencS.First(e => e.Key == k).Label; }
+    private static int EstadoVencOrdenS(PolizaDto p) { var k = EstadoSemanticS(p); return Array.FindIndex(EstadosVencS, e => e.Key == k); }
     private string CampoValorRawS(PolizaDto p, string campo)
     {
         if (!Guid.TryParse(campo, out var g)) return "";
@@ -1554,6 +1707,12 @@
         "corredor" => p.Corredor ?? "",
         "estado" => EstadoSemanticS(p),
         "valor" => p.ValorPoliza?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+        "valaseg" => p.ValorAsegurado?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+        "prima" => p.Prima?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+        "nit" => p.NitAseguradora ?? "",
+        "tomador" => p.Tomador ?? "",
+        "asegurado" => p.Asegurado ?? "",
+        "deducible" => p.Deducible ?? "",
         "reclam" => p.ReclamacionesCount.ToString(),
         "inicio" => p.FechaInicio?.ToString("yyyy-MM-dd") ?? "",
         "fin" => p.FechaFin?.ToString("yyyy-MM-dd") ?? "",
@@ -1562,6 +1721,8 @@
     private decimal? ValorNumS(PolizaDto p, string campo)
     {
         if (campo == "valor") return p.ValorPoliza;
+        if (campo == "valaseg") return p.ValorAsegurado;
+        if (campo == "prima") return p.Prima;
         if (campo == "reclam") return p.ReclamacionesCount;
         return decimal.TryParse(CampoValorRawS(p, campo), System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
     }
@@ -1646,7 +1807,7 @@
         }
         switch (kind)
         {
-            case "sel-estado": Sel(new[] { ("al-dia", "Al dia"), ("por-vencer", "Por vencer"), ("vencida", "Vencida") }, "Elegir estado..."); break;
+            case "sel-estado": Sel(EstadosVencS, "Elegir estado..."); break;
             case "sel-din": Sel(OpcionesDeS(CampoDinS(r.Campo)!).Select(o => (o, o)), "Elegir opcion..."); break;
             case "sel-bool": Sel(new[] { ("Si", "Si"), ("No", "No") }, "Elegir..."); break;
             case "num": Inp("number"); break;
@@ -1716,9 +1877,8 @@
     {
         if (clave is "vencimiento" or "estado")
         {
-            var s = SemaforoTexto(p.Semaforo);
-            var ord = p.Semaforo switch { SemaforoContrato.Rojo => 0, SemaforoContrato.Amarillo => 1, SemaforoContrato.Verde => 2, _ => 3 };
-            yield return new ValorGrupo(s, s, Orden: ord);
+            var s = EstadoVencTextoS(p);
+            yield return new ValorGrupo(s, s, Orden: EstadoVencOrdenS(p));
             yield break;
         }
         var v = ValorOrdenS(p, clave);
@@ -1737,8 +1897,8 @@
     private bool EsNumericaColS(string k)
     {
         var cm = CampoCustom(k);
-        if (cm is not null) return cm.Tipo is TipoCampoTablero.Numero or TipoCampoTablero.Moneda or TipoCampoTablero.Porcentaje;
-        return k is "valorpoliza" or "reclamaciones" or "formapagocuotas";
+        if (cm is not null) return cm.Tipo is TipoCampoTablero.Numero or TipoCampoTablero.Moneda or TipoCampoTablero.Porcentaje or TipoCampoTablero.Formula;
+        return k is "valorpoliza" or "valorasegurado" or "prima" or "reclamaciones" or "formapagocuotas";
     }
     private decimal? ValorNumColS(PolizaDto p, string k)
     {
@@ -1751,6 +1911,8 @@
         return k switch
         {
             "valorpoliza" => p.ValorPoliza,
+            "valorasegurado" => p.ValorAsegurado,
+            "prima" => p.Prima,
             "reclamaciones" => p.ReclamacionesCount,
             "formapagocuotas" => (decimal?)p.FormaPagoCuotas,
             _ => null
@@ -1772,8 +1934,14 @@
             "corredor" => p.Corredor ?? "",
             "fechainicio" => p.FechaInicio?.ToString("yyyy-MM-dd") ?? "",
             "fechafin" => p.FechaFin?.ToString("yyyy-MM-dd") ?? "",
-            "vencimiento" => SemaforoTexto(p.Semaforo),
+            "vencimiento" => p.FechaFin?.ToString("yyyy-MM-dd") ?? "",   // vencimiento ordena por la fecha fin
             "valorpoliza" => p.ValorPoliza?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+            "valorasegurado" => p.ValorAsegurado?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+            "prima" => p.Prima?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+            "nitaseguradora" => p.NitAseguradora ?? "",
+            "tomador" => p.Tomador ?? "",
+            "asegurado" => p.Asegurado ?? "",
+            "deducible" => p.Deducible ?? "",
             "reclamaciones" => p.ReclamacionesCount > 0 ? p.ReclamacionesCount.ToString() : "",
             "formapagocuotas" => p.FormaPagoCuotas?.ToString() ?? "",
             "pagomensual" => p.PagoMensual ? "Si" : "",
@@ -1811,7 +1979,8 @@
     {
         var es = new System.Globalization.CultureInfo("es-CO");
         var tipo = CampoCustom(k)?.Tipo;
-        if (k == "valorpoliza" || tipo == TipoCampoTablero.Moneda) return "$ " + Math.Round(v, 0, MidpointRounding.AwayFromZero).ToString("N0", es);
+        if (k is "valorpoliza" or "valorasegurado" or "prima" || tipo == TipoCampoTablero.Moneda) return "$ " + Math.Round(v, 0, MidpointRounding.AwayFromZero).ToString("N0", es);
+        if (tipo == TipoCampoTablero.Formula) return FmtFormulaS(v.ToString(System.Globalization.CultureInfo.InvariantCulture));
         if (tipo == TipoCampoTablero.Porcentaje) return Math.Round(v, 2, MidpointRounding.AwayFromZero).ToString("0.##", es) + "%";
         return Math.Round(v, 2, MidpointRounding.AwayFromZero).ToString("0.##", es);
     }
@@ -1905,7 +2074,7 @@
             var op = OperadoresS(r.Campo).FirstOrDefault(o => o.Key == r.Op).Label ?? r.Op;
             if (r.Op is "vacio" or "no_vacio") return $"{campo} {op}";
             var val = FiltroKindS(r.Campo) == "sel-estado"
-                ? r.Valor switch { "al-dia" => "Al dia", "por-vencer" => "Por vencer", "vencida" => "Vencida", _ => r.Valor }
+                ? (EstadosVencS.FirstOrDefault(e => e.Key == r.Valor).Label ?? r.Valor)
                 : r.Valor;
             return $"{campo} {op} {val}";
         }).ToList();
@@ -1916,7 +2085,7 @@
         => EsNumericaColS(k) || CampoCustom(k)?.Tipo is TipoCampoTablero.Total or TipoCampoTablero.Formula;
     // Formato de Excel: dinero con $ y miles (como "$" + N0 de la celda); resto General.
     private string FormatoExportS(string k)
-        => k == "valorpoliza" || CampoCustom(k)?.Tipo == TipoCampoTablero.Moneda ? "\"$\"#,##0" : "General";
+        => k is "valorpoliza" or "valorasegurado" or "prima" || CampoCustom(k)?.Tipo == TipoCampoTablero.Moneda ? "\"$\"#,##0" : "General";
     // Valor de una celda = lo que pinta la tabla: CeldaTextoP (sin el "-" de celda vacia), el texto del badge
     // de vencimiento y los numeros como numero.
     private object? CeldaExportS(PolizaDto p, string k)
@@ -1930,19 +2099,12 @@
     // Mismo texto que pinta SemaforoBadge (celda "Vencimiento").
     private static string TextoSemaforoBadgeS(PolizaDto p) => p.Semaforo switch
     {
-        SemaforoContrato.Rojo => p.DiasParaVencer is { } d && d < 0 ? "Vencida" : "Critico",
-        SemaforoContrato.Amarillo => p.DiasParaVencer is { } d ? $"{d} dias" : "Por vencer",
-        SemaforoContrato.Verde => p.DiasParaVencer is { } d ? $"{d} dias" : "Al dia",
+        SemaforoContrato.Rojo => p.DiasParaVencer is { } d && d < 0 ? "Vencida" : "Cr\u00edtico",
+        SemaforoContrato.Amarillo => p.DiasParaVencer is { } d ? DiasTextoS(d) : "Por vencer",
+        SemaforoContrato.Verde => p.DiasParaVencer is { } d ? DiasTextoS(d) : "Al d\u00eda",
         _ => "Sin fin"
     };
-
-    private static string SemaforoTexto(SemaforoContrato s) => s switch
-    {
-        SemaforoContrato.Verde => "Al dia",
-        SemaforoContrato.Amarillo => "Por vencer",
-        SemaforoContrato.Rojo => "Vencida",
-        _ => "Sin vigencia"
-    };
+    private static string DiasTextoS(int d) => d == 1 ? "1 d\u00eda" : $"{d} d\u00edas";
 
     private static RenderFragment SemaforoBadge(PolizaDto p) => builder =>
     {
@@ -1953,13 +2115,7 @@
             SemaforoContrato.Rojo => "rojo",
             _ => "none"
         };
-        var txt = p.Semaforo switch
-        {
-            SemaforoContrato.Rojo => p.DiasParaVencer is { } d && d < 0 ? "Vencida" : "Critico",
-            SemaforoContrato.Amarillo => p.DiasParaVencer is { } d ? $"{d} dias" : "Por vencer",
-            SemaforoContrato.Verde => p.DiasParaVencer is { } d ? $"{d} dias" : "Al dia",
-            _ => "Sin fin"
-        };
+        var txt = TextoSemaforoBadgeS(p);
         builder.OpenElement(0, "span");
         builder.AddAttribute(1, "class", $"seg-badge seg-badge--{cls}");
         builder.AddContent(2, txt);
@@ -1968,6 +2124,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender) { await CargarPermisosSegAsync(); StateHasChanged(); }
         // Modal de la poliza: soltar PDF en cualquier parte (velo "Suelta para que la IA los lea") y, tras una lectura
         // del documento que se esta viendo, iluminar en secuencia los campos que lleno la IA (Shared/IaIngesta).
         if (_modal)
@@ -2012,6 +2169,7 @@
                 try { CargarAggS(await Js.InvokeAsync<string?>("localStorage.getItem", AggKeyS)); } catch { }
                 try { _copropiedadNombreS = await Js.InvokeAsync<string?>("localStorage.getItem", "propia_copropiedad_nombre"); } catch { }
                 await CargarAsync();
+                await AbrirDesdeEnlaceS(Nav.Uri);
             }
             else { Nav.NavigateTo("/login?returnUrl=%2Fseguros", true); return; }
             StateHasChanged();
@@ -2197,6 +2355,27 @@
         _f.PagoMensual = false; _f.Cobertura = null; _f.IncluyeZonasUnidades = false; _f.ValoresAgregados = null; _f.Observaciones = null; _f.ExpedienteId = null;
     }
 
+    // Ola B: el PUT es MERGE (null = no enviado); lo que el usuario dejo vacio se nombra para que el servidor lo borre.
+    private List<string> CamposVaciados(DateOnly? fin)
+    {
+        var l = new List<string>();
+        if (fin is null) l.Add(PolizaCamposLimpiables.FechaFin);
+        if (_f.ValorPoliza is null) l.Add(PolizaCamposLimpiables.ValorPoliza);
+        if (_f.ValorAsegurado is null) l.Add(PolizaCamposLimpiables.ValorAsegurado);
+        if (_f.Prima is null) l.Add(PolizaCamposLimpiables.Prima);
+        if (_f.FormaPagoCuotas is null) l.Add(PolizaCamposLimpiables.FormaPagoCuotas);
+        if (_f.AseguradoraPersonaId is null && _f.AseguradoraEmpresaId is null) l.Add(PolizaCamposLimpiables.Aseguradora);
+        if (_f.CorredorPersonaId is null && _f.CorredorEmpresaId is null) l.Add(PolizaCamposLimpiables.Corredor);
+        return l;
+    }
+
+    // Valor calculado de un campo Formula en la ficha (viene calculado en la lista; formateado como en la tabla).
+    private string ValFormulaFicha(Guid cid)
+    {
+        var v = _polizas.FirstOrDefault(x => x.Id == _editId)?.CamposValores?.FirstOrDefault(c => c.CampoId == cid)?.Valor;
+        return FmtFormulaS(v);
+    }
+
     private void CargarForm(PolizaDto p)
     {
         _f.Aseguradora = p.Aseguradora; _f.NumeroPoliza = p.NumeroPoliza;
@@ -2253,6 +2432,7 @@
             if (_editId is null)
             {
                 await AutoVincularAseguradoraAsync();
+                await AutoVincularCorredorAsync();
                 resp = await Auth().PostAsJsonAsync("/api/seguros/polizas", new CrearPolizaRequest(
                     _f.Aseguradora.Trim(), _f.NumeroPoliza, _f.AseguradoraPersonaId, _f.AseguradoraEmpresaId,
                     _f.Corredor, _f.CorredorPersonaId, _f.CorredorEmpresaId, ini, fin,
@@ -2268,7 +2448,8 @@
                     _f.ValorPoliza, _f.FormaPagoCuotas, _f.PagoMensual, _f.Cobertura, _f.IncluyeZonasUnidades,
                     _f.ValoresAgregados, _f.Observaciones, exp, LimpiarExpediente: exp is null, PdfOrigenKey: _f.PdfOrigenKey,
                     NitAseguradora: Limpio(_f.NitAseguradora) ?? "", Tomador: Limpio(_f.Tomador) ?? "", Asegurado: Limpio(_f.Asegurado) ?? "",
-                    ValorAsegurado: _f.ValorAsegurado, Prima: _f.Prima, Deducible: Limpio(_f.Deducible) ?? ""));
+                    ValorAsegurado: _f.ValorAsegurado, Prima: _f.Prima, Deducible: Limpio(_f.Deducible) ?? "",
+                    Limpiar: CamposVaciados(fin)));
             }
             if (!resp.IsSuccessStatusCode) { _modalError = await MensajeErrorAsync(resp); return; }
 
@@ -2280,7 +2461,7 @@
             }
             if (polizaId is { } pid)
             {
-                foreach (var cm in CamposActivos)
+                foreach (var cm in CamposActivos.Where(c => c.Tipo != TipoCampoTablero.Formula))
                 {
                     var val = _campoValores.TryGetValue(cm.Id, out var vv) ? vv : null;
                     try { await Auth().PutAsJsonAsync($"/api/seguros/polizas/{pid}/campo-valor/{cm.Id}", new GuardarPolizaCampoValorRequest(val)); } catch { }
@@ -2330,11 +2511,12 @@
         var file = e.File;
         if (file is null) return;
         _ocrMsg = null;
+        if (MotivoRechazoPdf(file) is { } motivo) { _ocrMsg = "No se carg\u00f3: " + motivo + "."; return; }
         _ocrDoc = new IaLectura(); _ocrDocNombre = file.Name;
         byte[] bytes;
         try
         {
-            await using var s = file.OpenReadStream(15 * 1024 * 1024);
+            await using var s = file.OpenReadStream(MaxPdfBytes);
             using var msb = new MemoryStream();
             await s.CopyToAsync(msb);
             bytes = msb.ToArray();
@@ -2389,7 +2571,10 @@
         Txt("tomador", v => f.Tomador = v);
         Txt("asegurado", v => f.Asegurado = v);
         Dec("valor_asegurado", v => f.ValorAsegurado = v);
-        if (Dec("prima", v => f.Prima = v) && f.ValorPoliza is null) { f.ValorPoliza = f.Prima; ok.Add("valor_poliza"); }
+        // Ola B: "Valor de poliza" = lo que cuesta. Se llena con la prima si estaba vacio O si era la prima anterior
+        // (renovacion con "Actualizar desde un PDF": antes quedaba el valor viejo con la prima nueva).
+        var primaAntes = f.Prima;
+        if (Dec("prima", v => f.Prima = v) && (f.ValorPoliza is null || f.ValorPoliza == primaAntes)) { f.ValorPoliza = f.Prima; ok.Add("valor_poliza"); }
         Dec("valor_poliza", v => f.ValorPoliza = v);   // perfil anterior (compatibilidad)
         Txt("deducible", v => f.Deducible = v);
         Dec("forma_pago_cuotas", v => f.FormaPagoCuotas = (int)v);
@@ -2407,9 +2592,11 @@
     {
         var res = await IaIngestaLector.LeerAsync(d.Ia, d.Bytes, d.Mime, d.FileName, "poliza", Js, Auth, AuthLong,
             campos => AplicarCamposPoliza(campos, d.F), EtiquetaCampoPoliza,
-            "La IA solo lee PDF con texto. Este archivo queda adjunto: llena los campos a mano.");
+            "La IA solo lee PDF con texto. Este archivo queda adjunto: llena los campos a mano.", guardarPdfOrigen: true);
         if (res is not null)
         {
+            // Ola B: la poliza creada desde el PDF guarda su "PDF origen" (antes solo lo tenia "Actualizar desde un PDF").
+            if (!string.IsNullOrEmpty(res.PdfOrigenKey)) d.F.PdfOrigenKey = res.PdfOrigenKey;
             d.IaClavesDudosas = res.Dudosas.Count > 0 ? res.Dudosas.ToHashSet() : null;
             _iaTokens += res.Tokens;
             if (ReferenceEquals(d, ActiveDraft)) _resaltarS = res;
@@ -2439,7 +2626,7 @@
     // Etiqueta de cada clave del perfil "poliza" (chips de la transicion y del resumen).
     private static string? EtiquetaCampoPoliza(string clave) => clave switch
     {
-        "aseguradora" => "Aseguradora", "corredor" => "Corredor", "numero_poliza" => "N poliza",
+        "aseguradora" => "Aseguradora", "corredor" => "Corredor", "numero_poliza" => "N\u00b0 p\u00f3liza",
         "ramo" => "Ramo", "valor_poliza" => "Valor", "fecha_inicio" => "Inicio", "fecha_fin" => "Fin",
         "nit_aseguradora" => "NIT aseguradora", "tomador" => "Tomador", "asegurado" => "Asegurado",
         "valor_asegurado" => "Valor asegurado", "prima" => "Prima", "deducible" => "Deducible",
@@ -2607,5 +2794,8 @@
     {
         try { _campos = await Auth().GetFromJsonAsync<List<PolizaCampoDto>>("/api/seguros/campos") ?? new(); } catch { }
         await CargarConfigAsync();
+        // Ola B: los campos Formula se calculan en el servidor al listar; sin recargar, una formula recien creada
+        // (o editada) se veia "-" hasta refrescar la pagina.
+        try { _polizas = await Auth().GetFromJsonAsync<List<PolizaDto>>("/api/seguros/polizas") ?? _polizas; } catch { }
     }
 }

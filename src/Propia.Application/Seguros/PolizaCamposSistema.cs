@@ -41,17 +41,25 @@ public static class PolizaCamposSistema
     // la config (orden/visibilidad/alias) no se encontraria. Misma convencion que unidad/vehiculos.
     public static readonly IReadOnlyList<PolizaCampoSistema> Todos = new[]
     {
-        new PolizaCampoSistema("numeropoliza", "N poliza", TipoCampoTablero.Texto, VisiblePorDefecto: true, Fija: true),
+        new PolizaCampoSistema("numeropoliza", "N\u00b0 p\u00f3liza", TipoCampoTablero.Texto, VisiblePorDefecto: true, Fija: true),
         new PolizaCampoSistema("aseguradora", "Aseguradora", TipoCampoTablero.Texto, VisiblePorDefecto: true),
         new PolizaCampoSistema("corredor", "Corredor", TipoCampoTablero.Texto, VisiblePorDefecto: true),
         new PolizaCampoSistema("fechainicio", "Inicio", TipoCampoTablero.Fecha, VisiblePorDefecto: true),
-        new PolizaCampoSistema("fechafin", "Finalizacion", TipoCampoTablero.Fecha, VisiblePorDefecto: true),
+        new PolizaCampoSistema("fechafin", "Finalizaci\u00f3n", TipoCampoTablero.Fecha, VisiblePorDefecto: true),
         // Semaforo de vencimiento: derivado por fecha, solo lectura.
         new PolizaCampoSistema("vencimiento", "Vencimiento", TipoCampoTablero.Texto, VisiblePorDefecto: true),
         new PolizaCampoSistema("valorpoliza", "Valor", TipoCampoTablero.Moneda, VisiblePorDefecto: true),
+        // Ola B (2026-12-08): los datos del formulario que no eran columnas. Prima y valor asegurado se ven por
+        // defecto; el resto se activa en Columnas (decision de Alex).
+        new PolizaCampoSistema("valorasegurado", "Valor asegurado", TipoCampoTablero.Moneda, VisiblePorDefecto: true),
+        new PolizaCampoSistema("prima", "Prima", TipoCampoTablero.Moneda, VisiblePorDefecto: true),
         // Numero de reclamaciones: derivado (conteo), solo lectura.
         new PolizaCampoSistema("reclamaciones", "Reclamaciones", TipoCampoTablero.Numero, VisiblePorDefecto: true),
         // No visibles por defecto:
+        new PolizaCampoSistema("nitaseguradora", "NIT aseguradora", TipoCampoTablero.Texto, VisiblePorDefecto: false),
+        new PolizaCampoSistema("tomador", "Tomador", TipoCampoTablero.Texto, VisiblePorDefecto: false),
+        new PolizaCampoSistema("asegurado", "Asegurado", TipoCampoTablero.Texto, VisiblePorDefecto: false),
+        new PolizaCampoSistema("deducible", "Deducible", TipoCampoTablero.Texto, VisiblePorDefecto: false),
         new PolizaCampoSistema("formapagocuotas", "Forma de pago", TipoCampoTablero.Numero, VisiblePorDefecto: false),
         new PolizaCampoSistema("pagomensual", "Pago mensual", TipoCampoTablero.Booleano, VisiblePorDefecto: false),
         new PolizaCampoSistema("cobertura", "Cobertura", TipoCampoTablero.AreaTexto, VisiblePorDefecto: false),
