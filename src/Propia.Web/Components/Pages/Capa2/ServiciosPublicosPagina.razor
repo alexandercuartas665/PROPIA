@@ -214,7 +214,7 @@ else
                         <tbody>
                             @if (niveles.Count > 0)
                             {
-                                <TablaGruposRenderTr T="CuentaServicioDto" Nodos="@ArbolGrupos(niveles)" FilaTemplate="FilaTpl" Colspan="@ColSpanTotal" />
+                                <TablaGruposRenderTr T="CuentaServicioDto" Nodos="@ArbolGrupos(niveles)" FilaTemplate="FilaTpl" Colspan="@ColSpanTotal" CabeceraTemplate="CabeceraGrupo" />
                             }
                             else
                             {
@@ -279,9 +279,9 @@ else
     {
     @* ==================== Recibos y consumo ==================== *@
     <div class="spx-body spx-body--recibos" @ref="_recRef">
-        @{ var gasto = _cuentas.Sum(c => c.UltimoValor ?? 0); var nFueraR = _cuentas.Count(Fuera); }
+        @{ var nFueraR = _cuentas.Count(Fuera); }
         <div class="sp-kpis">
-            <div class="sp-kpi"><div class="sp-kpi-l">Gasto del último periodo</div><div class="sp-kpi-v">@ReglasServicioPublico.Plata(gasto)</div></div>
+            <div class="sp-kpi"><div class="sp-kpi-l">@GastoLabel()</div><div class="sp-kpi-v">@ReglasServicioPublico.Plata(_resumen?.GastoUltimoMes ?? 0)</div></div>
             <div class="sp-kpi"><div class="sp-kpi-l">Recibos leídos con IA</div><div class="sp-kpi-v">@(_resumen?.RecibosLeidosIa ?? 0)</div></div>
             <div class="sp-kpi @(nFueraR > 0 ? "danger" : "")"><div class="sp-kpi-l @(nFueraR > 0 ? "danger" : "")">Servicios fuera de tope</div><div class="sp-kpi-v @(nFueraR > 0 ? "danger" : "")">@nFueraR</div></div>
             <div class="sp-kpi"><div class="sp-kpi-l">Por revisar</div><div class="sp-kpi-v">@PorRevisar</div></div>
@@ -422,7 +422,14 @@ else
 }
 
 <TablaCtxMenu Abierto="_ctxOpen" X="_ctxX" Y="_ctxY" Items="_ctxItems" Cerrado="() => _ctxOpen = false" />
-<TablaColMenu @ref="_colMenu" OnAccion="OnColAccion" />
+<TablaColMenu @ref="_colMenu" OnAccion="OnColAccion" ModoAgregado="AggOferta" />
+@* "Editar campo" de una columna del sistema: nombre visible y descripcion por copropiedad. *@
+@if (_editSisClave is { } esc)
+{
+    <EditarCampoSistemaModal Clave="@esc.ToLowerInvariant()" DefLabel="@LabelSistema(esc)" EntidadConfig="serviciopublico"
+                             TituloSingular="servicio" MostrarVisibilidad="false" Jwt="@_jwt"
+                             Guardado="CargarAliasAsync" Cerrado="() => _editSisClave = null" />
+}
 @* El ModalHost vive en cada pagina (ver nota en MainLayout): ficha, desglose y confirmaciones. *@
 <ModalHost />
 
@@ -467,6 +474,30 @@ else
         @foreach (var col in ColsVis) { @Celda(c, col.Key) }
         <td class="tbl-addcol"></td>
     </tr>;
+
+    // Cabecera de grupo con el total de cada columna (modo por columna desde su menu), como en los demas modulos.
+    private RenderFragment<NodoGrupo<CuentaServicioDto>> CabeceraGrupo => nodo =>
+        @<tr class="tgrt-hd tgrt-l@(nodo.Nivel > 2 ? 2 : nodo.Nivel)">
+            @{
+                var colsG = ColsVis; var idxAgg = colsG.FindIndex(c => ModoActivo(c.Key) != "off"); var miembros = TodasFilas(nodo);
+            }
+            <td colspan="@(idxAgg < 0 ? ColSpanTotal : 2 + idxAgg)">
+                <span class="tgrt-lead" style="padding-left:@(14 + nodo.Nivel * 16)px;">
+                    @if (nodo.Color is not null) { <span class="tgrt-dot" style="background:@nodo.Color"></span> }
+                    <span class="tgrt-tit">@nodo.Titulo</span>
+                    <span class="tgrt-cnt">@nodo.Conteo</span>
+                </span>
+            </td>
+            @if (idxAgg >= 0)
+            {
+                @for (var ci = idxAgg; ci < colsG.Count; ci++)
+                {
+                    var (hay, txt, tag) = AggCelda(miembros, colsG[ci].Key);
+                    <td class="tgrt-agg">@if (hay) { <span class="tgrt-aggv" title="@TituloAgg(tag)">@txt@if (tag.Length > 0) { <span class="tgrt-aggtag">@tag</span> }</span> }</td>
+                }
+                <td class="tbl-addcol"></td>
+            }
+        </tr>;
 
     private RenderFragment Celda(CuentaServicioDto c, string k) => k switch
     {
@@ -707,7 +738,10 @@ else
                 <div class="sp-card"><div class="sp-recl-h">RECLAMACIONES ANTE EL PRESTADOR</div><div class="sp-recl-list">
                     @foreach (var rc in det.Reclamaciones)
                     {
-                        <div class="sp-recl-item"><div class="sp-recl-top"><span class="sp-recl-motivo">@rc.Motivo</span><span class="srv-badge warn">@EstadoRecl(rc.Estado)</span></div>
+                        <div class="sp-recl-item"><div class="sp-recl-top"><span class="sp-recl-motivo">@rc.Motivo</span><select class="srv-badge sp-recl-est @ClaseRecl(rc.Estado)" title="Cambiar el estado de la reclamación" @key="rc.Id" disabled="@_busy"
+                                        @onchange="e => CambiarEstadoReclAsync(rc, e.Value?.ToString())">
+                                    @foreach (var est in Enum.GetValues<EstadoReclamacionServicio>().Where(x => x != EstadoReclamacionServicio.Cerrada || rc.Estado == x)) { <option value="@est" selected="@(est == rc.Estado)">@EstadoRecl(est)</option> }
+                                </select></div>
                             <div class="sp-recl-meta">@((rc.Radicado is { Length: > 0 } rad ? "Radicado " + rad + " - " : "") + FechaRecl(rc.Fecha))</div>
                             @if (!string.IsNullOrEmpty(rc.Descripcion)) { <div class="sp-recl-desc">@rc.Descripcion</div> }</div>
                     }

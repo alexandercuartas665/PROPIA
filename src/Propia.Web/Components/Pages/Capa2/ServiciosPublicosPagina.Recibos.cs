@@ -599,7 +599,30 @@ public partial class ServiciosPublicosPagina
     private static string EstadoRecl(EstadoReclamacionServicio e) => e switch
     {
         EstadoReclamacionServicio.EnTramite => "En trámite", EstadoReclamacionServicio.Resuelta => "Resuelta",
-        EstadoReclamacionServicio.Cerrada => "Cerrada", _ => "Radicada"
+        EstadoReclamacionServicio.Rechazada => "Rechazada", EstadoReclamacionServicio.Cerrada => "Cerrada", _ => "Radicada"
     };
+    private static string ClaseRecl(EstadoReclamacionServicio e) => e switch
+    {
+        EstadoReclamacionServicio.Resuelta => "ok", EstadoReclamacionServicio.Rechazada => "danger",
+        EstadoReclamacionServicio.Cerrada => "muted", _ => "warn"
+    };
+    private async Task CambiarEstadoReclAsync(ReclamacionServicioDto rc, string? v)
+    {
+        if (!Enum.TryParse<EstadoReclamacionServicio>(v, out var est) || est == rc.Estado || SelCuenta is not { } c) return;
+        _busy = true;
+        try
+        {
+            var r = await Auth().PutAsJsonAsync($"/api/servicios-publicos/reclamaciones/{rc.Id}/estado", new CambiarEstadoReclamacionRequest(est));
+            if (r.IsSuccessStatusCode) Mensaje("La reclamación quedó en " + EstadoRecl(est) + ".", false);
+            else Mensaje(await SpxFormato.ErrorDeAsync(r, "No se pudo cambiar el estado."), true);
+            await CargarDetalleAsync(c.Id);
+        }
+        catch (Exception ex) { Mensaje(ex.Message, true); }
+        finally { _busy = false; }
+    }
+    // KPI del gasto: de UN solo mes (el mas reciente con recibos) y dice cual; el anio solo si no es el actual.
+    private string GastoLabel() => _resumen is { GastoMes: { } m, GastoAnio: { } a }
+        ? "Gasto de " + MesNombre(m).ToLower(Es) + (a == DateTime.UtcNow.AddHours(-5).Year ? "" : " de " + a)
+        : "Gasto del mes";
     private static string FechaRecl(DateOnly d) => ReglasServicioPublico.FechaCorta(d);
 }

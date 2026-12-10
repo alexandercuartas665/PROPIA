@@ -41,5 +41,6 @@ public enum EstadoReclamacionServicio
     Radicada = 1,
     EnTramite = 2,
     Resuelta = 3,
-    Cerrada = 4
+    Cerrada = 4,
+    Rechazada = 5
 }

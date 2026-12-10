@@ -75,6 +75,7 @@ public record ReclamacionServicioDto(
     string? Descripcion, EstadoReclamacionServicio Estado, DateOnly Fecha);
 
 public record CrearReclamacionRequest(string Motivo, string? Radicado, string? Descripcion);
+public record CambiarEstadoReclamacionRequest(EstadoReclamacionServicio Estado);
 
 // ----- Detalle 360 de una cuenta -----
 public record CuentaServicioDetalleDto(
@@ -84,9 +85,10 @@ public record CuentaServicioDetalleDto(
     decimal? PromedioConsumo);
 
 // ----- Resumen / KPIs -----
+/// <summary>GastoUltimoMes = recibos de los servicios activos en UN solo mes: el mas reciente con recibos (GastoAnio/GastoMes; null si no hay).</summary>
 public record ServiciosPublicosResumenDto(
     int CuentasActivas, decimal GastoUltimoMes, int CuentasConAlerta, int ReclamacionesAbiertas,
-    int RecibosLeidosIa = 0);
+    int RecibosLeidosIa = 0, int? GastoAnio = null, int? GastoMes = null);
 
 // ----- Campos propios (columna "+" de Configuracion). Misma forma que CampoDinDef de la Web. -----
 public sealed record ServicioPublicoCampoDefinicionDto(Guid Id, string Label, int Orden, TipoCampoTablero Tipo, string? Opciones, string? Descripcion);

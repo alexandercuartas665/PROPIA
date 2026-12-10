@@ -108,6 +108,8 @@
                           placeholder="Nota o ayuda del campo; se muestra en el menu de la columna"></textarea>
             </div>
 
+            @if (MostrarVisibilidad)
+            {
             <div class="ecs-fld">
                 <label>Visibilidad</label>
                 <label class="ecs-tog @(Requerido ? "off" : "")" title="@(Requerido ? "Campo obligatorio: no se puede ocultar" : "Mostrar u ocultar la columna en la tabla")">
@@ -117,6 +119,7 @@
                     @if (Requerido) { <span class="ecs-req">obligatorio</span> }
                 </label>
             </div>
+            }
 
             @* Formato (antes solo estaba en el gestor avanzado): decimales/miles en numericos, max en texto. *@
             @if (Tipo is TipoCampoTablero.Numero or TipoCampoTablero.Moneda or TipoCampoTablero.Porcentaje)
@@ -189,6 +192,8 @@
     [Parameter] public TipoCampoTablero? Tipo { get; set; }
     /// <summary>true = campo obligatorio: no se puede ocultar.</summary>
     [Parameter] public bool Requerido { get; set; }
+    /// <summary>false = el modulo guarda la visibilidad de sus columnas aparte (Servicios publicos): no se ofrece aqui.</summary>
+    [Parameter] public bool MostrarVisibilidad { get; set; } = true;
     /// <summary>Ruta base de la config (por defecto "unidades-config"; absoluta si empieza con /api/).</summary>
     [Parameter] public string RutaConfig { get; set; } = "unidades-config";
     /// <summary>Discriminador 'entidad' de la config (ej. "unidad", "personas", "poliza").</summary>

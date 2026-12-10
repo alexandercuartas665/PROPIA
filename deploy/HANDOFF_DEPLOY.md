@@ -1,5 +1,14 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **PRIVACIDAD DE EXPEDIENTES + SERVICIOS PUBLICOS Y SINIESTROS OLA 4 (2026-12-10): SIN MIGRACION. API y Web.**
+> - PRIVACIDAD (conviene subirla pronto): las cuentas Portal Residente, Terceros o sin rol ya NO ven en Documentos ningun
+>   expediente de modulo (PQRSD, contratos, polizas, tareas, asambleas, etc.); antes los veian. El equipo los ve igual.
+> - /servicios: el gasto es de un solo mes; aviso en la campana a los administradores por recibo fuera de tope; estado de la
+>   reclamacion (estado nuevo Rechazada = 5, entero, sin cambio de modelo); totales al agrupar; renombrar columnas.
+>   Endpoint nuevo: PUT /api/servicios-publicos/reclamaciones/{id}/estado.
+> - /siniestros: sale el menu "Campos" duplicado. El menu de columna (todos los modulos) ya no se sale de la pantalla.
+> - CSS con version nueva: tabla-base.css?v=17, servicios.css?v=41. Incluye tambien a28376ab (sesion vencida en Tareas).
+
 > **DOCUMENTOS: EXPEDIENTE EN TODOS LOS MODULOS (2026-12-10): SIN MIGRACION. API y Web.**
 > - La pestana Documentos de Equipos, Zonas, Siniestros, Unidades, Residentes, Terceros, Usuarios y Asambleas abre el
 >   expediente del registro (en copropiedades en Plano, la lista unica). Commits 9d2f9b2f, c28fb03f y el de Asambleas.

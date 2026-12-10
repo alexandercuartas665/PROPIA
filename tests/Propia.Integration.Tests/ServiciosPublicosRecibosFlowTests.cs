@@ -306,8 +306,101 @@ public class ServiciosPublicosRecibosFlowTests
         await CleanupTenantAsync(t);
     }
 
+    [Fact]
+    public async Task Recibo_fuera_de_tope_avisa_en_la_campana_solo_a_los_administradores_y_una_vez()
+    {
+        var t = await SeedTenantAsync("[SPX] campana");
+        Guid admin, consejero, retirado;
+        await using (var ctx = OwnerDb())
+        {
+            Persona P(string n) => new() { Nombres = n, Apellidos = "Prueba", Documento = Guid.NewGuid().ToString("N")[..12] };
+            var (a, c, r) = (P("Admin SPX"), P("Consejero SPX"), P("Retirado SPX"));
+            ctx.Personas.AddRange(a, c, r);
+            ctx.UsuariosTenant.AddRange(
+                new UsuarioTenant { TenantId = t, PersonaId = a.Id, Rol = "Administrador", Estado = EstadoUsuarioTenant.Activo },
+                new UsuarioTenant { TenantId = t, PersonaId = c.Id, Rol = "Consejero", Estado = EstadoUsuarioTenant.Activo },
+                new UsuarioTenant { TenantId = t, PersonaId = r.Id, Rol = "Administrador", Estado = EstadoUsuarioTenant.Inactivo });
+            await ctx.SaveChangesAsync();
+            (admin, consejero, retirado) = (a.Id, c.Id, r.Id);
+        }
+        var noti = new FakeNotificacionDispatcher();
+        var svc = Build(t, noti: noti);
+        var cta = await svc.CrearCuentaAsync(new CrearCuentaServicioRequest(TipoServicioPublico.EnergiaElectrica, "Energ\u00eda", "EPM",
+            "777", null, "kWh", 25, PeriodicidadServicio.Mensual, 15, null, 1_000_000m), default);
+
+        await svc.ConfirmarReciboAsync(Recibo("777", 900_000m, 100m, 9) with { CuentaId = cta.Id }, default);
+        Assert.Empty(noti.Enviadas);   // en rango: no avisa
+
+        await svc.ConfirmarReciboAsync(Recibo("777", 1_200_000m, 100m, 10) with { CuentaId = cta.Id }, default);
+        var aviso = Assert.Single(noti.Enviadas);
+        Assert.Equal(admin, aviso.PersonaDestinatariaId);
+        Assert.Equal(CanalNotificacion.InApp, aviso.Canal);
+        Assert.Equal("Recibo fuera de tope: Energ\u00eda", aviso.Asunto);
+        Assert.Equal("2.17", aviso.ModuloOrigenCodigo);
+        Assert.Equal(cta.Id, aviso.EntidadOrigenId);
+
+        // Volver a cargar el mismo mes no repite el aviso.
+        await svc.ConfirmarReciboAsync(Recibo("777", 1_300_000m, 100m, 10) with { CuentaId = cta.Id }, default);
+        Assert.Single(noti.Enviadas);
+
+        await using (var ctx = OwnerDb())
+        {
+            await ctx.Database.ExecuteSqlAsync($"DELETE FROM usuarios_tenant WHERE tenant_id = {t}");
+            await ctx.Personas.Where(p => p.Id == admin || p.Id == consejero || p.Id == retirado).ExecuteDeleteAsync();
+        }
+        await CleanupTenantAsync(t);
+    }
+
+    [Fact]
+    public async Task El_gasto_es_de_un_solo_mes_y_no_mezcla_meses()
+    {
+        var t = await SeedTenantAsync("[SPX] gasto");
+        var svc = Build(t);
+        var vacio = await svc.GetResumenAsync(default);
+        Assert.Equal(0m, vacio.GastoUltimoMes);
+        Assert.Null(vacio.GastoMes);
+        async Task<CuentaServicioDto> Cta(TipoServicioPublico tipo, string refe) => await svc.CrearCuentaAsync(
+            new CrearCuentaServicioRequest(tipo, "S " + refe, "EPM", refe, null, "kWh", 25, PeriodicidadServicio.Mensual, 15), default);
+        var luz = await Cta(TipoServicioPublico.EnergiaElectrica, "1");
+        var agua = await Cta(TipoServicioPublico.Acueducto, "2");
+        var gas = await Cta(TipoServicioPublico.Gas, "3");
+        async Task Reg(Guid id, int mes, decimal v) => await svc.AgregarRegistroAsync(id, new CrearRegistroConsumoRequest(2026, mes, 10m, v, EstadoRegistroConsumo.Confirmado, null), default);
+        await Reg(luz.Id, 10, 500m); await Reg(luz.Id, 11, 700m);
+        await Reg(agua.Id, 10, 300m);
+        await Reg(gas.Id, 11, 100m);
+
+        var r = await svc.GetResumenAsync(default);
+        Assert.Equal((2026, 11), (r.GastoAnio, r.GastoMes));
+        Assert.Equal(800m, r.GastoUltimoMes);   // luz + gas de noviembre; el agua de octubre no se suma
+
+        await CleanupTenantAsync(t);
+    }
+
+    [Fact]
+    public async Task La_reclamacion_cambia_de_estado_y_no_cruza_de_copropiedad()
+    {
+        var t = await SeedTenantAsync("[SPX] recl");
+        var otro = await SeedTenantAsync("[SPX] recl otro");
+        var svc = Build(t);
+        var cta = await svc.CrearCuentaAsync(new CrearCuentaServicioRequest(TipoServicioPublico.Gas, "Gas", "EPM", "9", null, "m3", 25, PeriodicidadServicio.Mensual, 15), default);
+        var rc = await svc.AgregarReclamacionAsync(cta.Id, new CrearReclamacionRequest("Cobro excesivo", "R-1", null), default);
+        Assert.Equal(EstadoReclamacionServicio.Radicada, rc.Estado);
+        Assert.Equal(1, (await svc.GetResumenAsync(default)).ReclamacionesAbiertas);
+
+        Assert.Null(await Build(otro).CambiarEstadoReclamacionAsync(rc.Id, EstadoReclamacionServicio.Resuelta, default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CambiarEstadoReclamacionAsync(rc.Id, (EstadoReclamacionServicio)99, default));
+
+        var ok = await svc.CambiarEstadoReclamacionAsync(rc.Id, EstadoReclamacionServicio.Rechazada, default);
+        Assert.Equal(EstadoReclamacionServicio.Rechazada, ok!.Estado);
+        Assert.Equal(EstadoReclamacionServicio.Rechazada, (await Build(t).GetCuentaAsync(cta.Id, default))!.Reclamaciones.Single().Estado);
+        Assert.Equal(0, (await svc.GetResumenAsync(default)).ReclamacionesAbiertas);
+
+        await CleanupTenantAsync(t);
+        await CleanupTenantAsync(otro);
+    }
+
     // ---------- helpers ----------
-    private IServiciosPublicosService Build(Guid tenantId, NoopBlobStorage? blob = null)
+    private IServiciosPublicosService Build(Guid tenantId, NoopBlobStorage? blob = null, FakeNotificacionDispatcher? noti = null)
     {
         var tenantCtx = new TenantContext();
         tenantCtx.SetTenant(tenantId);
@@ -315,7 +408,7 @@ public class ServiciosPublicosRecibosFlowTests
             .UseNpgsql(_fx.AppConnectionString)
             .AddInterceptors(new TenantConnectionInterceptor(tenantCtx))
             .Options;
-        return new ServiciosPublicosService(new PropiaDbContext(options, tenantCtx), tenantCtx, blob ?? new NoopBlobStorage());
+        return new ServiciosPublicosService(new PropiaDbContext(options, tenantCtx), tenantCtx, blob ?? new NoopBlobStorage(), noti ?? new FakeNotificacionDispatcher());
     }
     private IMiCopropiedadService BuildMiCopropiedad(Guid tenantId)
     {
@@ -351,6 +444,7 @@ public class ServiciosPublicosRecibosFlowTests
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM servicio_publico_campo_definiciones WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM registros_consumo_conceptos WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM registros_consumo_servicio WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM reclamaciones_servicio WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM cuentas_servicio_publico WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM tenants WHERE id = {tenantId}");
     }
