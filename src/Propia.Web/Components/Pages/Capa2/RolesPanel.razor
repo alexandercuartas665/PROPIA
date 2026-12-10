@@ -883,6 +883,8 @@ else
             [ModuloCodigo.Reportes] = new[] { AccionPermiso.Ver, AccionPermiso.Crear, AccionPermiso.Editar, AccionPermiso.Eliminar, AccionPermiso.Exportar },
             [ModuloCodigo.Plantillas] = new[] { AccionPermiso.Ver, AccionPermiso.Crear, AccionPermiso.Editar, AccionPermiso.Eliminar, AccionPermiso.Exportar },
             [ModuloCodigo.Siniestros] = new[] { AccionPermiso.Ver, AccionPermiso.Crear, AccionPermiso.Editar, AccionPermiso.Eliminar, AccionPermiso.Exportar },
+            // Seguros (Ola C, 2026-12-09): permiso propio; antes las escrituras pedian el rol Administrador.
+            [ModuloCodigo.Seguros] = new[] { AccionPermiso.Ver, AccionPermiso.Crear, AccionPermiso.Editar, AccionPermiso.Eliminar, AccionPermiso.Exportar },
             // Canales (2026-12-05): el API gatea Crear (canal nuevo) y Editar (invitar). Leer/escribir = ser miembro.
             [ModuloCodigo.Canales] = new[] { AccionPermiso.Ver, AccionPermiso.Crear, AccionPermiso.Editar },
         };
@@ -1034,6 +1036,14 @@ else
                 [AccionPermiso.Editar] = "Hacer el seguimiento: datos, estado, documentos, comentarios, tarea de reparación y configuración de estados y campos.",
                 [AccionPermiso.Eliminar] = "Borrar un siniestro.",
                 [AccionPermiso.Exportar] = "Descargar la tabla de siniestros en Excel o CSV.",
+            },
+            [ModuloCodigo.Seguros] = new()
+            {
+                [AccionPermiso.Ver] = "Ver el m\u00f3dulo Seguros en el men\u00fa y consultar las p\u00f3lizas, sus documentos y reclamaciones.",
+                [AccionPermiso.Crear] = "Registrar p\u00f3lizas nuevas (a mano o desde el PDF con IA).",
+                [AccionPermiso.Editar] = "Cambiar los datos de una p\u00f3liza, renovarla, sus campos y columnas, documentos, reclamaciones y el chat de la p\u00f3liza.",
+                [AccionPermiso.Eliminar] = "Borrar una p\u00f3liza (sus documentos se conservan en Documentos).",
+                [AccionPermiso.Exportar] = "Descargar la tabla de p\u00f3lizas en Excel o CSV.",
             },
             [ModuloCodigo.Canales] = new()
             {
@@ -1457,6 +1467,7 @@ else
         "PLANTILLAS" => "Plantillas de documentos",
         "SINIESTROS" => "Siniestros",
         "CANALES" => "Canales",
+        "SEGUROS" => "Seguros",
         _ => codigo
     };
 }

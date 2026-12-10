@@ -12,7 +12,7 @@ namespace Propia.Api.Controllers;
 [ApiController]
 [Route("api/seguros")]
 
-[Authorize]  // S-06: GET abiertos al tenant; escrituras gateadas a Administrador (ver metodos)
+[Authorize]  // GET abiertos al tenant; escrituras por permiso del modulo SEGUROS (Ola C, 2026-12-09)
 public class SegurosController : ControllerBase
 {
     private readonly ISegurosService _svc;
@@ -27,7 +27,7 @@ public class SegurosController : ControllerBase
         => await _svc.ObtenerPolizaAsync(id, ct) is { } p ? Ok(p) : NotFound();
 
     [HttpPost("polizas")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Crear)]
     public async Task<IActionResult> Crear([FromBody] CrearPolizaRequest req, CancellationToken ct)
     {
         try { return Created("", await _svc.CrearPolizaAsync(req, ct)); }
@@ -35,7 +35,7 @@ public class SegurosController : ControllerBase
     }
 
     [HttpPut("polizas/{id:guid}")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     public async Task<IActionResult> Actualizar(Guid id, [FromBody] ActualizarPolizaRequest req, CancellationToken ct)
     {
         try { return await _svc.ActualizarPolizaAsync(id, req, ct) ? NoContent() : NotFound(); }
@@ -43,7 +43,7 @@ public class SegurosController : ControllerBase
     }
 
     [HttpDelete("polizas/{id:guid}")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Eliminar)]
     public async Task<IActionResult> Eliminar(Guid id, CancellationToken ct)
         => await _svc.EliminarPolizaAsync(id, ct) ? NoContent() : NotFound();
 
@@ -61,7 +61,7 @@ public class SegurosController : ControllerBase
     [HttpGet("campos")] public async Task<IActionResult> ListCampos(CancellationToken ct) => Ok(await _svc.ListCamposAsync(ct));
 
     [HttpPost("campos")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     public async Task<IActionResult> CrearCampo([FromBody] CrearPolizaCampoRequest req, CancellationToken ct)
     {
         try { return Created("", await _svc.CrearCampoAsync(req, ct)); }
@@ -69,17 +69,17 @@ public class SegurosController : ControllerBase
     }
 
     [HttpPut("campos/{campoId:guid}")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     public async Task<IActionResult> ActualizarCampo(Guid campoId, [FromBody] ActualizarPolizaCampoRequest req, CancellationToken ct)
         => await _svc.ActualizarCampoAsync(campoId, req, ct) ? NoContent() : NotFound();
 
     [HttpDelete("campos/{campoId:guid}")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     public async Task<IActionResult> EliminarCampo(Guid campoId, CancellationToken ct)
         => await _svc.EliminarCampoAsync(campoId, ct) ? NoContent() : NotFound();
 
     [HttpPut("polizas/{id:guid}/campo-valor/{campoId:guid}")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     public async Task<IActionResult> GuardarCampoValor(Guid id, Guid campoId, [FromBody] GuardarPolizaCampoValorRequest req, CancellationToken ct)
         => await _svc.GuardarCampoValorAsync(id, campoId, req, ct) ? NoContent() : NotFound();
 
@@ -90,7 +90,7 @@ public class SegurosController : ControllerBase
     public async Task<IActionResult> ListPolizaCamposStd(CancellationToken ct) => Ok(await _svc.ListCamposAsync(ct));
 
     [HttpPost("polizas-campos")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     public async Task<IActionResult> CrearPolizaCampoStd([FromBody] CrearPolizaCampoRequest req, CancellationToken ct)
     {
         try { return Created("", await _svc.CrearCampoAsync(req, ct)); }
@@ -98,12 +98,12 @@ public class SegurosController : ControllerBase
     }
 
     [HttpPut("polizas-campos/{definicionId:guid}")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     public async Task<IActionResult> ActualizarPolizaCampoStd(Guid definicionId, [FromBody] ActualizarPolizaCampoRequest req, CancellationToken ct)
         => await _svc.ActualizarCampoAsync(definicionId, req, ct) ? NoContent() : NotFound();
 
     [HttpDelete("polizas-campos/{definicionId:guid}")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     public async Task<IActionResult> EliminarPolizaCampoStd(Guid definicionId, CancellationToken ct)
         => await _svc.EliminarCampoAsync(definicionId, ct) ? NoContent() : NotFound();
 
@@ -114,7 +114,7 @@ public class SegurosController : ControllerBase
     public async Task<IActionResult> ListCamposDinPoliza(Guid id, CancellationToken ct) => Ok(await _svc.ListCamposDinPolizaAsync(id, ct));
 
     [HttpPut("polizas/{id:guid}/campos/{definicionId:guid}")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     public async Task<IActionResult> SetPolizaCampoValorStd(Guid id, Guid definicionId, [FromBody] GuardarPolizaCampoValorRequest req, CancellationToken ct)
         => await _svc.GuardarCampoValorAsync(id, definicionId, req, ct) ? NoContent() : NotFound();
 
@@ -123,7 +123,7 @@ public class SegurosController : ControllerBase
     public async Task<IActionResult> ListReclamaciones(Guid id, CancellationToken ct) => Ok(await _svc.ListReclamacionesAsync(id, ct));
 
     [HttpPost("polizas/{id:guid}/reclamaciones")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     public async Task<IActionResult> CrearReclamacion(Guid id, [FromBody] CrearReclamacionRequest req, CancellationToken ct)
     {
         try { return Created("", await _svc.CrearReclamacionAsync(id, req, ct)); }
@@ -131,7 +131,7 @@ public class SegurosController : ControllerBase
     }
 
     [HttpPut("reclamaciones/{reclamacionId:guid}/cerrar")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     public async Task<IActionResult> CerrarReclamacion(Guid reclamacionId, [FromBody] CerrarReclamacionRequest req, CancellationToken ct)
     {
         // K-09: sin este catch la validacion del monto reconocido saldria como 500 en vez de 400
@@ -145,7 +145,7 @@ public class SegurosController : ControllerBase
     public async Task<IActionResult> ListComentarios(Guid id, CancellationToken ct) => Ok(await _svc.ListComentariosAsync(id, ct));
 
     [HttpPost("polizas/{id:guid}/comentarios")]
-    [RequiereRol("Administrador")]  // consistente con las escrituras de reclamaciones; RBAC de comentarios a revisar con Alex
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     public async Task<IActionResult> AgregarComentario(Guid id, [FromBody] AgregarComentarioPolizaRequest req, CancellationToken ct)
     {
         try { return Created("", await _svc.AgregarComentarioAsync(id, req, ct)); }
@@ -157,7 +157,7 @@ public class SegurosController : ControllerBase
     public async Task<IActionResult> ListDocumentos(Guid id, CancellationToken ct) => Ok(await _svc.ListDocumentosAsync(id, ct));
 
     [HttpPost("polizas/{id:guid}/documentos")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible (consistente con el resto del modulo)
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     [RequestSizeLimit(11_000_000)]
     public async Task<IActionResult> SubirDocumento(Guid id, IFormFile file,
         [FromServices] Propia.Application.Documentos.IPolizaExpedienteDocumentos expedientes, CancellationToken ct)
@@ -183,7 +183,7 @@ public class SegurosController : ControllerBase
         => await expedientes.AsegurarAsync(id, ct) is { } e ? Ok(e) : NotFound();
 
     [HttpDelete("polizas/documentos/{docId:guid}")]
-    [RequiereRol("Administrador")]  // S-06: escritura sensible
+    [RequierePermiso(ModuloCodigo.Seguros, AccionPermiso.Editar)]
     public async Task<IActionResult> EliminarDocumento(Guid docId, CancellationToken ct)
         => await _svc.EliminarDocumentoAsync(docId, ct) ? NoContent() : NotFound();
 

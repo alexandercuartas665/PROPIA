@@ -1,5 +1,17 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **SEGUROS OLA C: PERMISO PROPIO "SEGUROS" (2026-12-09): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
+> - Migracion `20261209154115_SegurosPermisoPropio` (owner `propia`, `dotnet ef database update`): siembra en `rol_permisos`
+>   las 6 acciones del modulo `SEGUROS` para el rol base Administrador (global), copiando las de `SINIESTROS`. Idempotente
+>   (NOT EXISTS). Sin cambio de modelo. Los demas roles quedan sin permisos de Seguros (como antes: solo el admin escribia).
+> - Las 16 escrituras de `/api/seguros/*` dejan de pedir el rol Administrador y piden `[RequierePermiso(SEGUROS, ...)]`:
+>   POST polizas = Crear; DELETE polizas = Eliminar; el resto (editar, campos, reclamaciones, chat, documentos) = Editar.
+>   El 403 trae el mensaje "No tienes permiso para ... en Seguros". El Administrador sigue pasando por bypass.
+> - Roles y permisos: Seguros aparece como modulo en la matriz (Ver, Crear, Editar, Eliminar, Exportar) con su ayuda.
+>   El menu muestra Seguros a quien tenga Ver (antes solo al administrador). La descarga de /seguros exige Exportar de SEGUROS.
+> - /seguros oculta lo que el usuario no puede hacer (Nueva poliza, alta, FAB, Eliminar, Campos, editar/eliminar columnas,
+>   chat, reclamaciones, "Actualizar desde un PDF"); sin Editar la ficha queda de solo lectura.
+
 > **SEGUROS OLA B: DATOS, COLUMNAS NUEVAS, FORMULAS, EXPEDIENTE AL BORRAR, TAREA CON ENLACE, REPORTE (2026-12-08): 1 MIGRACION
 > NUEVA, SOLO DATOS. API y Web.**
 > - Migracion `20261208182220_TildesReportePolizas` (owner `propia`, `dotnet ef database update`): pone tildes al nombre y la

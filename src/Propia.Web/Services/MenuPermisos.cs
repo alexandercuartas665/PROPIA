@@ -7,7 +7,7 @@ namespace Propia.Web.Services;
 /// Filtra el menu lateral por los permisos del usuario (Alex 2026-11-27): un modulo sin permiso de Ver no se
 /// ofrece en el menu. El mapa va por la CLAVE base del item (estable aunque el Super Admin lo renombre o lo mueva
 /// de seccion) y sale del permiso con el que el API del modulo protege sus escrituras. Los items que piden rol
-/// Administrador en el API (Servicios publicos, Seguros, IA, Informes) solo los ve el administrador. Los items
+/// Administrador en el API (Servicios publicos, IA, Informes) solo los ve el administrador. Los items
 /// sin mapa (propios del Super Admin, organizacion, cuenta) se ven siempre.
 /// </summary>
 public static class MenuPermisos
@@ -48,7 +48,7 @@ public static class MenuPermisos
         ["com-documentos"] = ModuloCodigo.Documentos,
         ["com-reportes"] = ModuloCodigo.Reportes,
         ["fin-servicios"] = SoloAdmin,
-        ["fin-seguros"] = SoloAdmin,
+        ["fin-seguros"] = ModuloCodigo.Seguros,
         ["com-informes"] = SoloAdmin,
         ["ia-lineas"] = SoloAdmin,
         ["ia-agentes"] = SoloAdmin,

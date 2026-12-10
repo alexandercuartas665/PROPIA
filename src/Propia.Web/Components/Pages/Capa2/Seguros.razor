@@ -10,6 +10,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 @inject IModalService Modals
+@inject Propia.Web.Services.MisPermisos PermisosSeg
 @implements IDisposable
 
 <PageTitle>Seguros - PROPIA</PageTitle>
@@ -24,7 +25,7 @@
             <h1 class="mod-pagetitle">Seguros</h1>
             <p class="mod-pagesub">Pólizas de la copropiedad, su vigencia y reclamaciones.</p>
         </div>
-        @if (_authChecked && _jwt is not null)
+        @if (_authChecked && _jwt is not null && _puedeCrear)
         {
             <div class="seg-head-actions">
                 @* El selector Tarjetas/Tabla se movio a la barra de herramientas (TablaVistaToggle), como el resto. *@
@@ -146,6 +147,8 @@
                     </div>
                 </div>
             }
+            @if (_puedeEditar)
+            {
             <div class="seg-menu-wrap">
                 <button type="button" class="seg-fsel @(_showCampos ? "on" : "")" @onclick="() => _showCampos = !_showCampos" title="Campos: orden, visibilidad y campos personalizados">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:5px;"><path d="M3 3h7v18H3zM14 3h7v18h-7z"/></svg>Campos
@@ -171,10 +174,11 @@
                     </div>
                 }
             </div>
+            }
             @* Descargar la vista tabla tal como se ve (Excel con colores de la marca o CSV). Solo en Tabla. *@
             @if (_vista == "tabla")
             {
-                <TablaExportar Modulo="@Propia.Domain.Enums.ModuloCodigo.MiCopropiedad" Vista="VistaExport" />
+                <TablaExportar Modulo="@Propia.Domain.Enums.ModuloCodigo.Seguros" Vista="VistaExport" />
             }
             @* Selector de vista: al final de la barra, como en el resto de modulos (antes vivia en el encabezado
                de la pagina, junto a "Nueva poliza"). Componente compartido TablaVistaToggle. *@
@@ -184,7 +188,7 @@
         @* Menu de columna (estilo Airtable): lo abre la flecha del header de cada columna. Calca de Tareas.
            Los campos se gestionan por el boton "Campos" (ConfigCamposEntidad), asi que editar/duplicar/
            eliminar/ocultar abren ese gestor con un aviso; orden, copiar URL y agrupar actuan directo. *@
-        <TablaColMenu @ref="_colMenu" OnAccion="OnColAccion" ModoAgregado="AggOfertaS" />
+        <TablaColMenu @ref="_colMenu" OnAccion="OnColAccion" ModoAgregado="AggOfertaS" SoloLectura="@(!_puedeEditar)" />
 
         @if (_editSisClave is not null)
         {
@@ -212,10 +216,13 @@
                 <div class="seg-selbar">
                     <span class="seg-selbar-n">@_selS.Count seleccionado@(_selS.Count == 1 ? "" : "s")</span>
                     <div style="flex:1"></div>
+                    @if (_puedeEliminar)
+                    {
                     <button type="button" class="seg-selbar-del" @onclick="BulkEliminarS" disabled="@_eliminandoP">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
                         Eliminar (@_selS.Count)
                     </button>
+                    }
                     <button type="button" class="seg-selbar-x" @onclick="LimpiarSelS" disabled="@_eliminandoP">Deseleccionar</button>
                 </div>
             }
@@ -225,7 +232,7 @@
                         <div class="seg-sel"><input type="checkbox" class="seg-chk" title="Seleccionar todo" checked="@TodosSelS" @onchange="e => ToggleSelAllS((bool)(e.Value ?? false))" /></div>
                         <div></div>
                         @foreach (var clave in ColsVisibles()) { var ck = clave; <div class="seg-th" data-clave="@ck" data-minw="@(ColEsFechaS(ck) ? "150" : null)" title="Arrastra: mover columna" @onmousedown="e => IniciarReorderS(e, ck)"><span class="seg-th-lbl">@ColLabel(ck).ToUpperInvariant()</span>@ChevCol(ck, ColLabel(ck), ck.StartsWith("cd:", StringComparison.Ordinal))<span class="seg-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown="e => IniciarResizeS(e, ck)" @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick="() => ResetResizeS(ck)" @ondblclick:stopPropagation="true"></span></div> }
-                        <div class="seg-addcol-h"><button type="button" class="seg-addcol-btn" title="Crear campo nuevo (columna)" @onclick="() => _crearCampoSAbierto = true"><i class="fi fi-rr-plus"></i></button></div>
+                        <div class="seg-addcol-h">@if (_puedeEditar) { <button type="button" class="seg-addcol-btn" title="Crear campo nuevo (columna)" @onclick="() => _crearCampoSAbierto = true"><i class="fi fi-rr-plus"></i></button> }</div>
                     </div>
                     @foreach (var item in FilasRender())
                     {
@@ -282,7 +289,7 @@
                             }
                         </div>
                     }
-                    @if (_altaAbierta)
+                    @if (_altaAbierta && _puedeCrear)
                     {
                         @* Fila de alta inline: guardado invisible (Tab o clic fuera guarda; Esc cancela).
                            Sin boton de confirmacion; el expander es mudo (solo alineacion). *@
@@ -327,7 +334,7 @@
                             </div>
                         </div>
                     }
-                    else
+                    else if (_puedeCrear)
                     {
                         @* CTA de alta canon (.row-add--sm): abre la fila de alta inline. *@
                         <div class="seg-row seg-cta-row seg-grid" style="@GridStyle()">
@@ -346,7 +353,7 @@
                 @* FAB flotante + footer de conteo (canon Unidades/Roles). Con agrupacion no van ni FAB ni footer. *@
                 @if (_gruposS.Count == 0)
                 {
-                    <button type="button" class="tbl-fab" hidden="@_ctaVisible" @onclick="FabNuevaPoliza" title="Agregar póliza">
+                    <button type="button" class="tbl-fab" hidden="@(_ctaVisible || !_puedeCrear)" @onclick="FabNuevaPoliza" title="Agregar póliza">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
                         Agregar registro
                     </button>
@@ -459,7 +466,7 @@
                 else
                 {
                     <div class="iai-zona iai-zona--row">
-                        @if (!OcrDocLeyendo)
+                        @if (!OcrDocLeyendo && _puedeEditar)
                         {
                             <IaDrop Compacto="true" Multiple="false" Accept=".pdf,application/pdf" TituloCompacto="Actualizar desde un PDF" RestoCompacto="la IA relee la póliza y completa lo que falte" OnChange="OnOcrFile" />
                         }
@@ -472,6 +479,8 @@
                     <IaPanel Lectura="_ocrDoc" FileName="@_ocrDocNombre" Doc="de la póliza" />
                 }
 
+                @* Ola C: sin permiso de Editar la ficha de una poliza existente queda de solo lectura (fieldset deshabilitado). *@
+                <fieldset class="seg-fs" disabled="@(_editId is not null && !_puedeEditar)">
                 <div class="seg-grid-form">
                     <div class="seg-col-full">
                         <label class="seg-lbl">Aseguradora * <span class="seg-hint">(busca en el Directorio o crea)</span></label>
@@ -545,6 +554,7 @@
                         }
                     }
                 </div>
+                </fieldset>
             </div>
             @* Panel de actividad (chat por-poliza), columna lateral como en la maqueta (.act-*). Solo sobre una poliza existente. *@
             @if (_editId is not null)
@@ -574,6 +584,8 @@
                                 }
                             }
                         </div>
+                        @if (_puedeEditar)
+                        {
                         <div class="act-qr-row">
                             <span class="act-qr-lbl">Respuesta rápida</span>
                             @foreach (var qr in _respuestasRapidas)
@@ -586,6 +598,7 @@
                             <input class="seg-input" @bind="_nuevoComentario" @bind:event="oninput" placeholder="Escribe un mensaje..." @onkeydown="OnChatKey" />
                             <button type="button" class="act-cbtn act-send" title="Enviar" @onclick="() => EnviarComentario(null)" disabled="@(_busy || string.IsNullOrWhiteSpace(_nuevoComentario))"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
                         </div>
+                        }
                     </div>
                 </aside>
             }
@@ -620,7 +633,7 @@
                                     <td>$@r.MontoReclamado.ToString("N0")</td>
                                     <td><span class="seg-recl-badge @(r.Estado == EstadoReclamacion.Vigente ? "vig" : "cer")">@(r.Estado == EstadoReclamacion.Vigente ? "Vigente" : "Cerrada")</span></td>
                                     <td>@(r.MontoReconocido is { } m ? "$" + m.ToString("N0") : "-")</td>
-                                    <td>@if (r.Estado == EstadoReclamacion.Vigente) { <button class="seg-btn-ghost" @onclick="() => AbrirCerrar(rr)">Cerrar</button> }</td>
+                                    <td>@if (r.Estado == EstadoReclamacion.Vigente && _puedeEditar) { <button class="seg-btn-ghost" @onclick="() => AbrirCerrar(rr)">Cerrar</button> }</td>
                                 </tr>
                             }
                         </tbody>
@@ -637,7 +650,7 @@
                         <button class="seg-btn-ghost" @onclick="() => _cerrarId = null">Cancelar</button>
                     </div>
                 }
-                else
+                else if (_puedeEditar)
                 {
                     <div class="seg-recl-nueva">
                         <div class="seg-doc-h" style="margin-top:14px;">Nueva reclamación</div>
@@ -657,7 +670,7 @@
         @if (_editId is null || _tab == "poliza")
         {
             <div class="seg-modal-foot">
-                @if (_editId is not null)
+                @if (_editId is not null && _puedeEliminar)
                 {
                     <button class="seg-btn-danger" style="margin-right:auto;" @onclick="() => _confirmEliminarP = true" disabled="@_busy">Eliminar</button>
                 }
@@ -669,8 +682,11 @@
                 }
                 else
                 {
-                    <button class="seg-btn-ghost" @onclick="() => _modal = false">Cancelar</button>
-                    <button class="seg-btn-brand" @onclick="GuardarAsync" disabled="@(_busy || string.IsNullOrWhiteSpace(_f.Aseguradora))">@(_editId is null ? "Crear póliza" : "Guardar póliza")</button>
+                    <button class="seg-btn-ghost" @onclick="() => _modal = false">@(_editId is not null && !_puedeEditar ? "Cerrar" : "Cancelar")</button>
+                    @if (_editId is null || _puedeEditar)
+                    {
+                        <button class="seg-btn-brand" @onclick="GuardarAsync" disabled="@(_busy || string.IsNullOrWhiteSpace(_f.Aseguradora))">@(_editId is null ? "Crear póliza" : "Guardar póliza")</button>
+                    }
                 }
             </div>
         }
@@ -785,6 +801,19 @@
     [JSInvokable] public Task CargarMas() => Task.CompletedTask;   // render-all: no hay lotes que pedir
     [JSInvokable] public void SetCtaVisible(bool visible) { if (_ctaVisible != visible) { _ctaVisible = visible; StateHasChanged(); } }
     // Clic del FAB / CTA "Agregar poliza": abre la fila de alta inline y baja hasta ella.
+    // Seguros Ola C (2026-12-09): permiso propio SEGUROS. Sin Crear no se ofrecen "Nueva poliza", la fila de alta ni el
+    // FAB; sin Editar la ficha queda de solo lectura y se ocultan campos, chat, reclamaciones y "Actualizar desde un PDF";
+    // sin Eliminar no hay boton Eliminar. Mientras no se leen (o si fallan) quedan habilitados: el API igual bloquea.
+    private bool _puedeCrear = true, _puedeEditar = true, _puedeEliminar = true;
+    private async Task CargarPermisosSegAsync()
+    {
+        var p = await PermisosSeg.ObtenerAsync();
+        if (p is null) return;
+        _puedeCrear = p.Puede(Propia.Domain.Enums.ModuloCodigo.Seguros, Propia.Domain.Enums.AccionPermiso.Crear);
+        _puedeEditar = p.Puede(Propia.Domain.Enums.ModuloCodigo.Seguros, Propia.Domain.Enums.AccionPermiso.Editar);
+        _puedeEliminar = p.Puede(Propia.Domain.Enums.ModuloCodigo.Seguros, Propia.Domain.Enums.AccionPermiso.Eliminar);
+    }
+
     private void FabNuevaPoliza() { _altaAbierta = true; LimpiarAlta(); _scrollCtaPend = true; _focoPrimerCampo = true; }
     public void Dispose() { Nav.LocationChanged -= OnLocationChangedS; _self?.Dispose(); }
 
@@ -2095,6 +2124,7 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender) { await CargarPermisosSegAsync(); StateHasChanged(); }
         // Modal de la poliza: soltar PDF en cualquier parte (velo "Suelta para que la IA los lea") y, tras una lectura
         // del documento que se esta viendo, iluminar en secuencia los campos que lleno la IA (Shared/IaIngesta).
         if (_modal)

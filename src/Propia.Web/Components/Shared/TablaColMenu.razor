@@ -35,6 +35,10 @@
     /// marcando con check el modo activo. "Contar" se ofrece siempre; Suma/Promedio/Min/Max solo si numerica.</summary>
     [Parameter] public Func<string, AggOferta?>? ModoAgregado { get; set; }
 
+    /// <summary>Opt-in (Seguros Ola C, 2026-12-09): sin permiso de Editar en el modulo no se ofrecen las acciones
+    /// que cambian los campos (editar, duplicar, insertar, eliminar). Por defecto false: el menu queda igual.</summary>
+    [Parameter] public bool SoloLectura { get; set; }
+
     private bool _abierto;
     private double _x, _y;
     private List<TablaCtxMenu.Item>? _items;
@@ -47,12 +51,15 @@
         var items = new List<TablaCtxMenu.Item>();
         // "Editar campo" SIEMPRE: en campo propio abre el editor del campo; en campo de sistema el modulo
         // abre el gestor de campos (alias/descripcion/visibilidad; tipo bloqueado).
-        items.Add(new("Editar campo", "fi-rr-pencil", OnClick: () => Emit(Accion.Editar)));
-        items.Add(new(Sep: true));
-        items.Add(new("Duplicar campo", "fi-rr-copy-alt", OnClick: () => Emit(Accion.Duplicar)));
-        items.Add(new("Insertar a la izquierda", "fi-rr-arrow-small-left", OnClick: () => Emit(Accion.InsertarIzq)));
-        items.Add(new("Insertar a la derecha", "fi-rr-arrow-small-right", OnClick: () => Emit(Accion.InsertarDer)));
-        items.Add(new(Sep: true));
+        if (!SoloLectura)
+        {
+            items.Add(new("Editar campo", "fi-rr-pencil", OnClick: () => Emit(Accion.Editar)));
+            items.Add(new(Sep: true));
+            items.Add(new("Duplicar campo", "fi-rr-copy-alt", OnClick: () => Emit(Accion.Duplicar)));
+            items.Add(new("Insertar a la izquierda", "fi-rr-arrow-small-left", OnClick: () => Emit(Accion.InsertarIzq)));
+            items.Add(new("Insertar a la derecha", "fi-rr-arrow-small-right", OnClick: () => Emit(Accion.InsertarDer)));
+            items.Add(new(Sep: true));
+        }
         // Quitados del menu por pedido de Alex: "Escribir un titulo para el campo" y "Copiar URL del campo"
         // (Ola 1/2, codigo muerto limpiado), y "Editar la descripcion del campo" (redundante: "Editar campo"
         // ya abre el editor del campo que incluye la descripcion; ambos iban al MISMO handler en cada modulo).
@@ -79,7 +86,7 @@
         }
         items.Add(new(Sep: true));
         items.Add(new("Ocultar el campo", "fi-rr-eye-crossed", OnClick: () => Emit(Accion.Ocultar)));
-        items.Add(new("Eliminar campo", "fi-rr-trash", Danger: true, OnClick: () => Emit(Accion.Eliminar)));
+        if (!SoloLectura) items.Add(new("Eliminar campo", "fi-rr-trash", Danger: true, OnClick: () => Emit(Accion.Eliminar)));
         _items = items;
         _abierto = true;
         StateHasChanged();
