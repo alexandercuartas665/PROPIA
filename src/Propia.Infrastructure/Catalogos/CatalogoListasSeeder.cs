@@ -224,7 +224,7 @@ public static class CatalogoListasSeeder
             ("En gestión", "#6D4FE3", false, (int)Propia.Domain.Enums.EstadoPqrsd.EnGestion),
             ("Respondida", "#0EA5E9", false, (int)Propia.Domain.Enums.EstadoPqrsd.Respondida),
             ("Cerrada", "#16A34A", true, (int)Propia.Domain.Enums.EstadoPqrsd.Cerrada),
-            ("Via interna agotada", "#DC2626", true, (int)Propia.Domain.Enums.EstadoPqrsd.ViaInternaAgotada),
+            ("V\u00eda interna agotada", "#DC2626", true, (int)Propia.Domain.Enums.EstadoPqrsd.ViaInternaAgotada),
         }.Select((e, i) =>
         {
             var sem = (Propia.Domain.Enums.EstadoPqrsd)e.Item4;
@@ -410,6 +410,11 @@ public static class CatalogoListasSeeder
     {
         var now = DateTimeOffset.UtcNow;
         var insertadas = 0;
+
+        // Semilla vieja sin tilde: se corrige solo si sigue con el texto de fabrica (A&D no la renombro).
+        await db.CatalogoOpciones
+            .Where(x => x.Lista == "pqrsd.estado" && x.Clave == "e:ViaInternaAgotada" && x.Label == "Via interna agotada")
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Label, "V\u00eda interna agotada"), ct);
 
         foreach (var (lista, opciones) in Registro())
         {

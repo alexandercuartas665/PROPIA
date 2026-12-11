@@ -33,7 +33,11 @@ public class DashboardCopropiedadService : IDashboardCopropiedadService
     {
         // 1. Alertas activas
         var alertas = (await _db.AlertasCopropiedad.AsNoTracking()
-            .Where(a => a.Activa).OrderByDescending(a => a.CreatedAt).Take(20)
+            // Una alerta de plazo de PQRSD se calla en cuanto el caso se responde o se cierra (el job la apaga despues).
+            .Where(a => a.Activa && (a.Tipo != TipoAlertaDashboard.PqrsdSinAtender || a.EntidadId == null
+                || _db.PqrsdExpedientes.Any(e => e.Id == a.EntidadId && !e.Archivado
+                    && (e.Estado == EstadoPqrsd.Recibida || e.Estado == EstadoPqrsd.EnGestion))))
+            .OrderByDescending(a => a.CreatedAt).Take(20)
             .Select(a => new AlertaDashboardDto(a.Id, a.Tipo, a.Severidad, a.Titulo, a.Descripcion, a.UrlAccion, a.CreatedAt))
             .ToListAsync(ct))
             // D-05: alertas de consumo guardadas con la cifra cruda ("subio 420952,6%") se muestran con el tope de 999 %.
@@ -170,8 +174,10 @@ public class DashboardCopropiedadService : IDashboardCopropiedadService
         var pqrsAbiertasQ = _db.PqrsdExpedientes.AsNoTracking()
             .Where(p => !p.Archivado && p.Estado != EstadoPqrsd.Cerrada && p.Estado != EstadoPqrsd.ViaInternaAgotada);
         var pqrsAbiertas = await pqrsAbiertasQ.CountAsync(ct);
-        var pqrsVencidas = await pqrsAbiertasQ.CountAsync(p => p.FechaVencimiento < hoy, ct);
-        var pqrsPorVencer = await pqrsAbiertasQ.CountAsync(p => p.FechaVencimiento >= hoy && p.FechaVencimiento.DayNumber - hoy.DayNumber <= 3, ct);
+        // Un caso ya respondido cumplio el plazo: no esta vencido ni por vencer.
+        var pqrsSinResponderQ = pqrsAbiertasQ.Where(p => p.Estado == EstadoPqrsd.Recibida || p.Estado == EstadoPqrsd.EnGestion);
+        var pqrsVencidas = await pqrsSinResponderQ.CountAsync(p => p.FechaVencimiento < hoy, ct);
+        var pqrsPorVencer = await pqrsSinResponderQ.CountAsync(p => p.FechaVencimiento >= hoy && p.FechaVencimiento <= hoy.AddDays(3), ct);
         var pqrsProximas = (await pqrsAbiertasQ
                 .OrderBy(p => p.FechaVencimiento)
                 .Take(6)
@@ -230,7 +236,7 @@ public class DashboardCopropiedadService : IDashboardCopropiedadService
                 .Select(g => new { Tipo = g.Key, C = g.Count() })
                 .ToListAsync(ct))
             .OrderByDescending(x => x.C)
-            .Select(x => new PqrsPorTipoDto(x.Tipo.ToString(), x.C))
+            .Select(x => new PqrsPorTipoDto(Pqrsd.PqrsdService.TipoNombreBase(x.Tipo), x.C))
             .ToList();
 
         // Heatmap: 8 semanas (56 dias) de actividad combinada tareas+pqrs+novedades por dia.

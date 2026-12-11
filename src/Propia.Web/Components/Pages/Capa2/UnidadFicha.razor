@@ -83,8 +83,8 @@ else
                     <div class="kpi-icon" style="background: linear-gradient(135deg, #3b82f6, #60a5fa);">P</div>
                     <div>
                         <div class="text-muted small">PQRSD abiertas</div>
-                        <h4 class="mb-0">0</h4>
-                        <small class="text-muted">2.9 PQRSD no disponible aun</small>
+                        <h4 class="mb-0">@(_pqrs is null ? "-" : _pqrs.Count)</h4>
+                        <small class="text-muted">@(_pqrs is null ? "No puedes ver PQRSD" : _pqrs.Count == 0 ? "Ninguna abierta" : "Ver abajo")</small>
                     </div>
                 </div>
             </div>
@@ -198,6 +198,24 @@ else
         </div>
     </div>
 
+    @if (_pqrs is { Count: > 0 })
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <h6 class="text-muted small mb-3">PQRSD ABIERTAS</h6>
+                <ul class="list-group">
+                    @foreach (var p in _pqrs)
+                    {
+                        <li class="list-group-item small">
+                            <a href="/pqrs?abrir=@p.Id"><strong>@p.NumeroRadicado</strong></a> · @p.TipoNombre · @p.DescripcionResumen
+                            <span class="text-muted"> · vence el @p.FechaVencimiento.ToString("dd/MM/yyyy")</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
+
     @* Acciones admin sobre la unidad *@
     <div class="card border-danger">
         <div class="card-body">
@@ -230,6 +248,7 @@ else
     private string? _loadError;
     private UnidadDto? _unidad;
     private CarteraUnidadDetalleDto? _cartera;
+    private List<Propia.Application.Pqrsd.PqrsdBandejaItemDto>? _pqrs;   // null = el rol no ve PQRSD
 
     // Vinculos entre unidades
     private List<UnidadVinculoDto> _vinculos = new();
@@ -286,6 +305,13 @@ else
                 _cartera = cResp.IsSuccessStatusCode ? await cResp.Content.ReadFromJsonAsync<CarteraUnidadDetalleDto>() : null;
             }
             catch { _cartera = null; }
+
+            try
+            {
+                var b = await http.GetFromJsonAsync<Propia.Application.Pqrsd.PqrsdBandejaDto>("/api/pqrsd/bandeja?archivados=false");
+                _pqrs = b?.Items.Where(p => p.UnidadPrivadaId == UnidadId).OrderBy(p => p.FechaVencimiento).ToList();
+            }
+            catch { _pqrs = null; }
 
             // Vinculos + catalogo de unidades para asociar
             _vinculos = await http.GetFromJsonAsync<List<UnidadVinculoDto>>($"/api/mi-copropiedad/unidades/{UnidadId}/vinculos") ?? new();

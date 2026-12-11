@@ -22,6 +22,8 @@ public sealed class MembreteDocumentBuilder : IMembreteDocumentBuilder
 
         var ciudad = string.IsNullOrWhiteSpace(t.Ciudad) ? "" : t.Ciudad!.Trim();
         var fechaTxt = (ciudad.Length > 0 ? ciudad + ", " : "") + MembreteTokens.FechaLarga(c.Fecha);
+        // El cuerpo ya trae la fecha (plantilla): no se repite en los datos del documento.
+        if (c.OmitirFecha) fechaTxt = "";
         var datosDoc = MembreteTokens.DocumentoDatosHtml(c.TipoBadge, c.RadicadoLabel, c.Radicado, fechaTxt, accent);
 
         // Destinatario (opcional).

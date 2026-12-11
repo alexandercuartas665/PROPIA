@@ -157,7 +157,7 @@ public partial class CanalesService
         switch (canal.AnclaModulo)
         {
             case CanalModuloAncla.Pqrsd:
-                foreach (var x in await _db.PqrsdExpedientes.AsNoTracking().Where(e => ids.Contains(e.Id) && e.RadicadorPersonaId != Guid.Empty)
+                foreach (var x in await _db.PqrsdExpedientes.AsNoTracking().Where(e => ids.Contains(e.Id) && e.RadicadorPersonaId != Guid.Empty && !e.IdentidadReservada)
                              .Select(e => new { e.Id, e.RadicadorPersonaId }).ToListAsync(ct))
                     r.Add(new Externo(EntidadPersona, x.RadicadorPersonaId, ClaseMiembroCanal.Residente, $"Radic\u00f3 {codigo[x.Id]}", x.Id, codigo[x.Id]));
                 break;

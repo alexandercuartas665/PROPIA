@@ -24,8 +24,9 @@ public record PermisoMatrizDto(
     string ModuloCodigo, AccionPermiso Accion, bool Habilitado, NivelDato NivelDato);
 
 /// <summary>Lo que puede hacer el usuario actual en la copropiedad activa (GET /api/mis-permisos).
-/// EsAdministrador = bypass: puede todo aunque Permisos no lo liste.</summary>
-public record MisPermisosDto(bool EsAdministrador, IReadOnlyList<PermisoMatrizDto> Permisos)
+/// EsAdministrador = bypass: puede todo aunque Permisos no lo liste. EsResidente = entra con un rol de residente
+/// (categoria PortalResidente): ve sus cosas, no las pantallas de la administracion.</summary>
+public record MisPermisosDto(bool EsAdministrador, IReadOnlyList<PermisoMatrizDto> Permisos, bool EsResidente = false)
 {
     public bool Puede(string modulo, AccionPermiso accion)
         => EsAdministrador || Permisos.Any(p => p.ModuloCodigo == modulo && p.Accion == accion && p.Habilitado);

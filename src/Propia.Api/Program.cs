@@ -1,3 +1,4 @@
+using Propia.Api.Security;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -55,26 +56,9 @@ builder.Host.UseSerilog((ctx, lc) =>
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
-// S-03: rate limiting en endpoints anonimos sensibles (login, token, mfa, OTP, invitacion, PQRSD publico).
-// Politica "auth" particionada por IP real (normalizada por UseForwardedHeaders). Complementa el lockout
-// por cuenta: frena fuerza bruta distribuida y enumeracion. 429 al exceder.
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    // Limite configurable (alto en pruebas de integracion para no interferir): RateLimit:AuthPermitPerMinute.
-    var authPermit = int.TryParse(builder.Configuration["RateLimit:AuthPermitPerMinute"], out var lim) ? lim : 15;
-    options.AddPolicy("auth", httpContext =>
-    {
-        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        return System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(ip, _ =>
-            new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
-            {
-                PermitLimit = authPermit,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0
-            });
-    });
-});
+// S-03: limite de intentos en endpoints anonimos sensibles (login, token, mfa, OTP, invitacion, PQRSD publico),
+// contado por persona. Complementa el lockout por cuenta. 429 al exceder. Ver Security/LimiteIntentos.
+builder.Services.AddLimiteIntentos(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddSignalR();
 builder.Services.AddScoped<Propia.Application.InfraestructuraIa.IChatBroadcaster, Propia.Api.Hubs.ChatBroadcaster>();
@@ -282,11 +266,26 @@ app.UseExceptionHandler(errApp => errApp.Run(async ctx =>
 {
     var ex = ctx.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
     app.Logger.LogError(ex, "Excepcion no controlada en {Method} {Path}", ctx.Request.Method, ctx.Request.Path);
+    // Lo que el usuario puede arreglar se le dice: texto que no cabe, caracter raro o registro repetido.
+    var pg = ex as Npgsql.PostgresException ?? ex?.InnerException as Npgsql.PostgresException;
+    var claro = pg?.SqlState switch
+    {
+        "22001" => "Uno de los textos es demasiado largo. Ac\u00f3rtalo e intenta de nuevo.",
+        "22021" => "El texto tiene un car\u00e1cter que no se puede guardar. Qu\u00edtalo e intenta de nuevo.",
+        "23505" => "Ya existe un registro igual. Recarga la p\u00e1gina e intenta de nuevo.",
+        _ => null
+    };
+    if (claro is not null)
+    {
+        ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+        await ctx.Response.WriteAsJsonAsync(new { error = claro });
+        return;
+    }
     ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
     ctx.Response.ContentType = "application/json";
     var msg = app.Environment.IsDevelopment() && ex is not null
         ? $"[dev] {ex.GetType().Name}: {ex.Message}"
-        : "Ocurrio un error procesando la solicitud.";
+        : "Ocurri\u00f3 un error procesando la solicitud.";
     await ctx.Response.WriteAsJsonAsync(new { error = msg });
 }));
 
@@ -349,6 +348,8 @@ app.UseWhen(
     branch =>
     {
         branch.UseMiddleware<TenantMiddleware>();
+        // Rol de residente: solo PQRSD y su cuenta (necesita el tenant ya fijado para leer su rol).
+        branch.UseMiddleware<Propia.Api.Middleware.ResidenteSoloPqrsdMiddleware>();
         // Lee X-Contact-Phone / X-Conversation-Id (server-set por el McpGateway) para las tools MCP.
         branch.UseMiddleware<Propia.Api.Middleware.AgentCallContextMiddleware>();
     });

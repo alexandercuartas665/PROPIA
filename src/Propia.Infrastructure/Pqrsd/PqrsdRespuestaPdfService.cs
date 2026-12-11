@@ -47,7 +47,7 @@ public class PqrsdRespuestaPdfService : IPqrsdRespuestaPdfService
         var textMid = "#516F90";
         var textLow = "#7C98B6";
 
-        var respondidoAt = (exp.RespuestaAdminAt ?? DateTimeOffset.UtcNow).ToLocalTime();
+        var respondidoAt = (exp.RespuestaAdminAt ?? DateTimeOffset.UtcNow).ToOffset(Propia.Application.Porteria.PorteriaFechas.OffsetColombia);
 
         var doc = Document.Create(container =>
         {
@@ -105,7 +105,7 @@ public class PqrsdRespuestaPdfService : IPqrsdRespuestaPdfService
                             r.RelativeItem().Column(d =>
                             {
                                 Kv(d, "Solicitante", solicitante, textMid);
-                                Kv(d, "Radicado el", exp.CreatedAt.ToLocalTime().ToString("dd MMM yyyy"), textMid);
+                                Kv(d, "Radicado el", exp.CreatedAt.ToOffset(Propia.Application.Porteria.PorteriaFechas.OffsetColombia).ToString("dd MMM yyyy"), textMid);
                                 Kv(d, "Estado", exp.Estado.ToString(), textMid);
                             });
                         });
@@ -121,7 +121,7 @@ public class PqrsdRespuestaPdfService : IPqrsdRespuestaPdfService
                     {
                         d.Item().Text("Constancia").FontSize(8).Bold().FontColor(textLow).LetterSpacing(0.05f);
                         d.Item().Text("Este documento es la respuesta oficial de la copropiedad al expediente indicado. "
-                            + "Se genera automaticamente al enviar la respuesta y es valido sin firma manuscrita.")
+                            + "Se genera autom\u00e1ticamente al enviar la respuesta y es v\u00e1lido sin firma manuscrita.")
                             .FontSize(8).FontColor(textLow);
                     });
                 });

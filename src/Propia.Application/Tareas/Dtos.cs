@@ -57,7 +57,9 @@ public record TareaListaDto(
     Guid? PrioridadId = null,
     string? PrioridadNombre = null,
     string? PrioridadColor = null,
-    int? PrioridadOrden = null);
+    int? PrioridadOrden = null,
+    // Registro del modulo que emitio la tarea (PQRSD: el numero del caso, ej. "PQRSD-2026-0144"). Solo lectura.
+    string? ModuloOrigenTexto = null);
 
 // Responsable de una tarea (asignado principal + colaboradores) con foto para la vista tabla.
 public record ResponsableMiniDto(Guid PersonaId, string Nombre, string? FotoUrl);
@@ -117,7 +119,8 @@ public record TareaDetalleDto(
     Guid? PrioridadId = null,
     string? PrioridadNombre = null,
     string? PrioridadColor = null,
-    int? PrioridadOrden = null);
+    int? PrioridadOrden = null,
+    string? ModuloOrigenTexto = null);
 
 /// <summary>Opciones para copiar una tarea (mini-modal). La copia es independiente, no subtarea.</summary>
 public record CopiarTareaRequest(

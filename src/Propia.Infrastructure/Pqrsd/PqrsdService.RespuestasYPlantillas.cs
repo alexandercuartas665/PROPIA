@@ -210,7 +210,13 @@ public partial class PqrsdService
         {
             _db.PqrsdRespuestaDestinatarios.RemoveRange(r.Destinatarios);
             r.Destinatarios.Clear();
-            foreach (var dst in MapDestinatarios(req.Destinatarios)) r.Destinatarios.Add(dst);
+            // Por el DbSet y no por la navegacion: el Id ya viene asignado (BaseEntity) y, colgado de una respuesta que
+            // YA existe, EF lo tomaba como modificado (UPDATE de 0 filas) y guardar la respuesta fallaba siempre.
+            foreach (var dst in MapDestinatarios(req.Destinatarios))
+            {
+                dst.RespuestaId = r.Id;
+                _db.PqrsdRespuestaDestinatarios.Add(dst);
+            }
         }
 
         await _db.SaveChangesAsync(ct);
@@ -263,6 +269,14 @@ public partial class PqrsdService
                 ? null
                 : $"{exp.RadicadorPersona.Nombres} {exp.RadicadorPersona.Apellidos}".Trim();
 
+        // Las plantillas suelen empezar con "Ciudad, fecha" y "Senor(a) Nombre": si la carta ya los trae, el membrete
+        // no los repite.
+        var inicio = ResumenPlano(cuerpoHtml, 400);
+        var traeFecha = System.Text.RegularExpressions.Regex.IsMatch(inicio, @"\b\d{1,2} de \p{L}+ (de|del) \d{4}\b");
+        var saluda = System.Text.RegularExpressions.Regex.IsMatch(inicio, @"\b(Se\u00f1or|Se\u00f1ora|Se\u00f1ores|Se\u00f1or\(a\))(?![\p{L}])",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (destinatario is not null && (saluda || inicio.Contains(destinatario, StringComparison.OrdinalIgnoreCase))) destinatario = null;
+
         var contenido = new Propia.Application.Documents.MembreteDocContenido(
             TipoBadge: "Respuesta PQRSD",
             RadicadoLabel: "Radicado",
@@ -271,9 +285,10 @@ public partial class PqrsdService
             CuerpoHtml: cuerpoHtml ?? "",
             DestinatarioNombre: destinatario,
             // Referencia del expediente (tipo) como linea del destinatario; el badge dice "Respuesta PQRSD".
-            DestinatarioLinea: string.IsNullOrWhiteSpace(tipoNombre) ? null : $"Ref. {tipoNombre} - {exp.NumeroRadicado}");
+            DestinatarioLinea: string.IsNullOrWhiteSpace(tipoNombre) ? null : $"Ref. {tipoNombre} - {exp.NumeroRadicado}",
+            OmitirFecha: traeFecha);
 
-        var (_, gestorNombre) = ActorActual();
+        var gestorNombre = await ResolverNombreActorAsync(ct);
         // Mismo contexto (db + tenant) que este servicio: sin inyectarlo, para no cambiar su constructor.
         var membretes = new Plantillas.MembretesService(_db, _tenantContext);
         var (enc, pie) = await membretes.ParaDocumentoAsync(null,
@@ -295,13 +310,14 @@ public partial class PqrsdService
             .FirstOrDefaultAsync(e => e.Id == expedienteId, ct);
         if (exp is null) return null;
         var tenant = await _db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == exp.TenantId, ct);
-        var (_, gestorNombre) = ActorActual();
+        var gestorNombre = await ResolverNombreActorAsync(ct);
         var esCO = new System.Globalization.CultureInfo("es-CO");
 
         // 'unidadTorre' queda siempre vacio: ya no existe la entidad Torre. La variable de plantilla
         // {unidad.torre} sigue declarada por compatibilidad, pero resuelve a cadena vacia.
         string unidadNum = "", unidadTorre = "", propietario = "";
-        if (exp.UnidadPrivadaId is { } uid)
+        // Identidad reservada: la unidad y su propietario delatan a quien denuncia; no salen en el documento.
+        if (exp.UnidadPrivadaId is { } uid && !exp.IdentidadReservada)
         {
             var unidad = await _db.UnidadesPrivadas.AsNoTracking().FirstOrDefaultAsync(u => u.Id == uid, ct);
             if (unidad is not null) { unidadNum = unidad.Numero; }
@@ -330,7 +346,7 @@ public partial class PqrsdService
             ["radicado.numero"] = exp.NumeroRadicado,
             ["radicado.tipo"] = exp.TipoConfig?.Nombre ?? exp.Tipo.ToString(),
             ["radicado.categoria"] = exp.Categoria?.Nombre ?? "",
-            ["radicado.fecha"] = exp.CreatedAt.ToLocalTime().ToString("dd 'de' MMMM 'de' yyyy", esCO),
+            ["radicado.fecha"] = HoraColombia(exp.CreatedAt).ToString("dd 'de' MMMM 'de' yyyy", esCO),
             ["radicado.estado"] = exp.Estado.ToString(),
             ["radicado.vencimiento"] = exp.FechaVencimiento.ToString("dd 'de' MMMM 'de' yyyy", esCO),
             ["solicitante.nombre"] = solNombre,
@@ -346,7 +362,7 @@ public partial class PqrsdService
             ["gestor.nombre"] = gestorNombre ?? "",
             // Dato comun del catalogo central: firmante del membrete; si no hay, quien responde.
             ["administrador.nombre"] = string.IsNullOrWhiteSpace(tenant?.MembreteFirmanteNombre) ? (gestorNombre ?? "") : tenant!.MembreteFirmanteNombre!,
-            ["fecha.hoy"] = DateTimeOffset.Now.ToLocalTime().ToString("dd 'de' MMMM 'de' yyyy", esCO),
+            ["fecha.hoy"] = HoraColombia(DateTimeOffset.UtcNow).ToString("dd 'de' MMMM 'de' yyyy", esCO),
         };
 
         return System.Text.RegularExpressions.Regex.Replace(plantilla.CuerpoHtml, @"\{([a-zA-Z_]+\.[a-zA-Z_]+)\}", m =>
@@ -457,22 +473,22 @@ public partial class PqrsdService
         if (!req.AceptaTratamiento)
             throw new InvalidOperationException("Debes autorizar el tratamiento de tus datos personales para radicar.");
         if (string.IsNullOrWhiteSpace(req.Documento))
-            throw new InvalidOperationException("El numero de identificacion es obligatorio.");
+            throw new InvalidOperationException("El n\u00famero de identificaci\u00f3n es obligatorio.");
         if (string.IsNullOrWhiteSpace(req.Nombres))
             throw new InvalidOperationException("El nombre es obligatorio.");
         if (string.IsNullOrWhiteSpace(req.UnidadTexto))
             throw new InvalidOperationException("Debes indicar tu unidad (ej. 101, A-203).");
         var descr = (req.Descripcion ?? "").Trim();
         if (descr.Length < 20)
-            throw new InvalidOperationException("La descripcion es obligatoria (minimo 20 caracteres).");
+            throw new InvalidOperationException("La descripci\u00f3n debe tener al menos 20 caracteres.");
 
         await ActivarTenantPublicoAsync(tenantId);
         await AsegurarCatalogoBaseAsync(ct);
 
         var tipo = await _db.PqrsdTipos.AsNoTracking().FirstOrDefaultAsync(t => t.Id == req.TipoId && t.Activo, ct)
-            ?? throw new InvalidOperationException("El tipo de solicitud seleccionado no es valido.");
+            ?? throw new InvalidOperationException("El tipo de solicitud seleccionado no es v\u00e1lido.");
         var categoria = await _db.PqrsdCategorias.AsNoTracking().FirstOrDefaultAsync(c => c.Id == req.CategoriaId && c.Activa, ct)
-            ?? throw new InvalidOperationException("La categoria seleccionada no es valida.");
+            ?? throw new InvalidOperationException("La categor\u00eda seleccionada no es v\u00e1lida.");
 
         // --- Radicador: resolver/crear la Persona GLOBAL por (tipoDocumento, documento) ---
         var doc = req.Documento.Trim();
@@ -524,7 +540,10 @@ public partial class PqrsdService
         // Si no se pudo enlazar la unidad, conservamos el dato escrito al inicio de la descripcion (no se pierde).
         if (unidadId is null)
         {
-            var encab = string.IsNullOrWhiteSpace(torreTxt)
+            // Con identidad reservada la unidad escrita delataria al denunciante: no se pone en la descripcion.
+            var encab = req.IdentidadReservada && tipo.Legal == TipoPqrsd.Denuncia
+                ? "[Radicado externo] La unidad que indic\u00f3 el solicitante no existe en la copropiedad (dato reservado)."
+                : string.IsNullOrWhiteSpace(torreTxt)
                 ? $"[Radicado externo] Unidad indicada por el solicitante: {unidadTxt}"
                 : $"[Radicado externo] Unidad indicada por el solicitante: {torreTxt} - {unidadTxt}";
             descr = (encab + "\n\n" + descr);
@@ -578,7 +597,7 @@ public partial class PqrsdService
         if (cfg is not null) return cfg;
 
         var tenantId = _tenantContext.CurrentTenantId ?? throw new InvalidOperationException("No hay copropiedad activa.");
-        var year = DateTime.UtcNow.Year;
+        var year = HoyColombia().Year;
         var maxExp = await MaxRadicadoExpedienteDelAnioAsync(year, ct);
         cfg = new PqrsdConsecutivoConfig
         {
@@ -625,7 +644,7 @@ public partial class PqrsdService
 
     private async Task<string> GenerarNumeroRadicadoAsync(CancellationToken ct)
     {
-        var year = DateTime.UtcNow.Year;
+        var year = HoyColombia().Year;
         await TomarLockConsecutivoAsync(LockClassRadicadoExpediente, year, ct);   // G-13: antes de leer/incrementar
         var cfg = await EnsureConsecutivoConfigAsync(ct);
         if (cfg.ExpedienteReinicioAnual && cfg.ExpedienteAnio != year)
@@ -633,14 +652,23 @@ public partial class PqrsdService
             cfg.ExpedienteAnio = year;
             cfg.ExpedienteProximo = 1;
         }
+        // Si alguien bajo el "proximo numero" a uno ya usado, se salta hasta el primero libre: antes el numero
+        // repetido reventaba el guardado y NADIE podia volver a radicar.
         var seq = cfg.ExpedienteProximo;
+        string numero;
+        while (true)
+        {
+            numero = FormatRadicado(cfg.ExpedientePrefijo, cfg.ExpedienteIncluirAnio, cfg.ExpedientePadding, seq, year);
+            if (!await _db.PqrsdExpedientes.AsNoTracking().AnyAsync(x => x.NumeroRadicado == numero, ct)) break;
+            seq++;
+        }
         cfg.ExpedienteProximo = seq + 1;   // se persiste en el SaveChanges del llamador (radicacion)
-        return FormatRadicado(cfg.ExpedientePrefijo, cfg.ExpedienteIncluirAnio, cfg.ExpedientePadding, seq, year);
+        return numero;
     }
 
     private async Task<string> GenerarNumeroRadicadoRespuestaAsync(CancellationToken ct)
     {
-        var year = DateTime.UtcNow.Year;
+        var year = HoyColombia().Year;
         await TomarLockConsecutivoAsync(LockClassRadicadoRespuesta, year, ct);   // G-13: antes de leer/incrementar
         var cfg = await EnsureConsecutivoConfigAsync(ct);
         if (cfg.RespuestaReinicioAnual && cfg.RespuestaAnio != year)
@@ -649,8 +677,15 @@ public partial class PqrsdService
             cfg.RespuestaProximo = 1;
         }
         var seq = cfg.RespuestaProximo;
+        string numero;
+        while (true)
+        {
+            numero = FormatRadicado(cfg.RespuestaPrefijo, cfg.RespuestaIncluirAnio, cfg.RespuestaPadding, seq, year);
+            if (!await _db.PqrsdRespuestas.AsNoTracking().AnyAsync(x => x.NumeroRadicado == numero, ct)) break;
+            seq++;
+        }
         cfg.RespuestaProximo = seq + 1;
-        return FormatRadicado(cfg.RespuestaPrefijo, cfg.RespuestaIncluirAnio, cfg.RespuestaPadding, seq, year);
+        return numero;
     }
 
     public async Task<PqrsdConsecutivoConfigDto> GetConsecutivoConfigAsync(CancellationToken ct)
@@ -667,18 +702,19 @@ public partial class PqrsdService
         static string Pref(string? p, string def)
         {
             var v = (p ?? "").Trim().ToUpperInvariant();
-            // Solo letras/numeros/guion; sin espacios. Si queda vacio, usa el default.
+            // Solo letras/numeros/guion; sin espacios. Si queda vacio, usa el default. Maximo 12: con el anio y las
+            // cifras, un prefijo mas largo no cabia en el numero de radicado y no dejaba radicar.
             v = new string(v.Where(ch => char.IsLetterOrDigit(ch) || ch == '-').ToArray());
-            return string.IsNullOrWhiteSpace(v) ? def : (v.Length > 20 ? v[..20] : v);
+            return string.IsNullOrWhiteSpace(v) ? def : (v.Length > 12 ? v[..12] : v);
         }
         c.ExpedientePrefijo = Pref(req.ExpedientePrefijo, "PQRSD");
         c.ExpedienteIncluirAnio = req.ExpedienteIncluirAnio;
-        c.ExpedientePadding = Math.Clamp(req.ExpedientePadding, 1, 10);
+        c.ExpedientePadding = Math.Clamp(req.ExpedientePadding, 1, 8);
         c.ExpedienteReinicioAnual = req.ExpedienteReinicioAnual;
         c.ExpedienteProximo = Math.Max(1, req.ExpedienteProximo);
         c.RespuestaPrefijo = Pref(req.RespuestaPrefijo, "RESP");
         c.RespuestaIncluirAnio = req.RespuestaIncluirAnio;
-        c.RespuestaPadding = Math.Clamp(req.RespuestaPadding, 1, 10);
+        c.RespuestaPadding = Math.Clamp(req.RespuestaPadding, 1, 8);
         c.RespuestaReinicioAnual = req.RespuestaReinicioAnual;
         c.RespuestaProximo = Math.Max(1, req.RespuestaProximo);
         await _db.SaveChangesAsync(ct);

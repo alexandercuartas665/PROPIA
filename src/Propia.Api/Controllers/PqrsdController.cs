@@ -14,6 +14,9 @@ namespace Propia.Api.Controllers;
 
 /// <summary>Endpoints del modulo 2.9 PQRSD y Convivencia (spec v1.0).</summary>
 [ApiController]
+[Propia.Api.Authorization.ReglaComoErrorClaro]
+[Propia.Api.Authorization.UnCasoALaVez]
+[Propia.Api.Authorization.ResidenteSoloSusCasos]
 [Route("api/pqrsd")]
 
 [Authorize]
@@ -43,6 +46,8 @@ public class PqrsdController : ControllerBase
     {
         try { await _expedienteDocs.SincronizarAsync(pqrsdId, ct); } catch { }
     }
+
+    private const string ArchivoAjeno = "El archivo no es v\u00e1lido. S\u00fabelo de nuevo.";
 
     private Guid? GetTenantId()
     {
@@ -85,6 +90,11 @@ public class PqrsdController : ControllerBase
     public async Task<IActionResult> ActualizarPlazo(TipoPqrsd tipo, [FromBody] ActualizarPlazoRequest req, CancellationToken ct)
         => await _svc.ActualizarPlazoAsync(tipo, req, ct) ? NoContent() : NotFound();
 
+    /// <summary>Fecha en que venceria un caso radicado hoy con ese plazo en dias habiles (salta festivos).</summary>
+    [HttpGet("vencimiento")]
+    public async Task<IActionResult> Vencimiento([FromQuery] int dias, [FromServices] Propia.Application.Common.ICalendarioHabilService calendario, CancellationToken ct)
+        => Ok(await calendario.SumarDiasHabilesAsync(Propia.Application.Porteria.PorteriaFechas.HoyColombia(), Math.Clamp(dias, 1, 365), ct));
+
     // --- Tipos configurables (catalogo editable por copropiedad) ---
     [HttpGet("tipos")]
     public async Task<IActionResult> ListarTipos([FromQuery] bool incluirInactivos, CancellationToken ct)
@@ -121,7 +131,8 @@ public class PqrsdController : ControllerBase
         [FromQuery] EstadoPqrsd? estado, [FromQuery] TipoPqrsd? tipo,
         [FromQuery] Guid? categoriaId, [FromQuery] string? q,
         [FromQuery] bool archivados, CancellationToken ct)
-        => Ok(await _svc.GetBandejaAsync(estado, tipo, categoriaId, q, archivados, ct));
+        => Ok(await _svc.GetBandejaAsync(estado, tipo, categoriaId, q, archivados, ct,
+            HttpContext.Items[ResidenteSoloSusCasosFilter.SoloDe] as Guid?));
 
     /// <summary>Texto COMPLETO del asunto de los radicados pedidos (la bandeja lo trae resumido a 100). Lo usa la
     /// descarga de la vista tabla. Es lectura: POST solo para no poner cientos de ids en la URL. Tenant por
@@ -131,7 +142,7 @@ public class PqrsdController : ControllerBase
     public async Task<IActionResult> Descripciones([FromBody] List<Guid> ids, CancellationToken ct)
     {
         if (ids is null || ids.Count == 0) return Ok(new Dictionary<Guid, string>());
-        var lote = ids.Distinct().Take(1000).ToList();
+        var lote = ids.Distinct().Take(10000).ToList();
         var res = await _db.PqrsdExpedientes.AsNoTracking().Where(x => lote.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => x.Descripcion, ct);
         return Ok(res);
@@ -343,8 +354,9 @@ public class PqrsdController : ControllerBase
 
     /// <summary>
     /// Expediente del PQR en el modulo de Documentos (carpeta del PQR + subcarpetas de la plantilla con su permiso
-    /// para el solicitante). Lo crea la primera vez que se pide (idempotente). GET abierto al tenant como el detalle.
+    /// para el solicitante). Lo crea la primera vez que se pide (idempotente). Mismo permiso que el detalle.
     /// </summary>
+    [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Ver)]
     [HttpGet("{id:guid}/expediente-documentos")]
     public async Task<IActionResult> ExpedienteDocumentos(Guid id, CancellationToken ct)
     {
@@ -378,6 +390,9 @@ public class PqrsdController : ControllerBase
     {
         try
         {
+            await _svc.ValidarSolicitanteAsync(req.RadicadorPersonaId, ct);   // personas es global
+            if (req.Adjuntos?.Any(a => a is not null && !PqrsdReglas.EsAdjuntoPropio(a.UrlStorage, GetTenantId())) == true)
+                return BadRequest(new { error = ArchivoAjeno });
             var dto = await _svc.RadicarAsync(req, ct);
             if (req.Adjuntos is { Count: > 0 }) await ReflejarEnExpedienteAsync(dto.Id, ct);
             return Created("", dto);
@@ -388,6 +403,50 @@ public class PqrsdController : ControllerBase
     // --- Vista del residente ---
     [HttpGet("mis-pqrsd")]
     public async Task<IActionResult> MisPqrsd(CancellationToken ct) => Ok(await _svc.ListarMisPqrsdAsync(ct));
+
+    // --- El caso como lo ve quien lo radico (lo mismo que su enlace de seguimiento), entrando con su usuario ---
+    [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Ver)]
+    [HttpGet("{id:guid}/mi-seguimiento")]
+    public async Task<IActionResult> MiSeguimiento(Guid id, CancellationToken ct)
+    {
+        if (GetTenantId() is not { } tenantId || await TokenSiEsMioAsync(id, ct) is not { } token) return NotFound();
+        var dto = await _svc.GetSeguimientoPublicoAsync(tenantId, token, ct);
+        return dto is null ? NotFound() : Ok(dto);
+    }
+
+    [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Crear)]
+    [HttpPost("{id:guid}/mi-seguimiento/documentos")]
+    [RequestSizeLimit(27_000_000)]
+    public async Task<IActionResult> SubirMiDocumento(Guid id, IFormFile file, CancellationToken ct)
+    {
+        if (GetTenantId() is not { } tenantId || await TokenSiEsMioAsync(id, ct) is not { } token) return NotFound();
+        if (await Propia.Api.Security.AdjuntoPqrsdValidation.ValidarAsync(file, ct) is { } err) return BadRequest(new { error = err });
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            if (await _svc.SubirDesdeSeguimientoAsync(tenantId, token, PqrsdReglas.NombreArchivoSeguro(file.FileName),
+                string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType, file.Length, stream, ct) is null) return NotFound();
+            await ReflejarEnExpedienteAsync(id, ct);
+            return Ok(await _svc.GetSeguimientoPublicoAsync(tenantId, token, ct));
+        }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
+    private async Task<Guid?> TokenSiEsMioAsync(Guid id, CancellationToken ct)
+        => Guid.TryParse(User.FindFirstValue("persona_id"), out var personaId)
+            && await _db.PqrsdExpedientes.AsNoTracking().AnyAsync(e => e.Id == id && e.RadicadorPersonaId == personaId, ct)
+            ? await _svc.ObtenerOCrearShareTokenAsync(id, ct) : null;
+
+    [HttpGet("mis-unidades")]
+    public async Task<IActionResult> MisUnidades(CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue("persona_id"), out var personaId)) return Ok(Array.Empty<PqrsdMiUnidadDto>());
+        var unidades = await _db.UnidadPersonas.AsNoTracking()
+            .Where(u => u.PersonaId == personaId && u.Activo && u.Unidad != null)
+            .Select(u => new { u.UnidadId, u.Unidad!.Numero })
+            .Distinct().ToListAsync(ct);
+        return Ok(unidades.Select(u => new PqrsdMiUnidadDto(u.UnidadId, u.Numero)).OrderBy(u => u.Nombre).ToList());
+    }
 
     // --- Ciclo de gestion ---
     [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Editar)]
@@ -434,7 +493,7 @@ public class PqrsdController : ControllerBase
                 TamanioBytes = pdf.Value.Pdf.LongLength,
                 UrlStorage = url,
                 SubidoPorUsuarioId = uid,
-                Texto = "Respuesta oficial (PDF generado automaticamente)",
+                Texto = "Respuesta oficial (PDF generado autom\u00e1ticamente)",
                 Compartido = true
             });
             await _db.SaveChangesAsync(ct);
@@ -481,7 +540,15 @@ public class PqrsdController : ControllerBase
     [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Editar)]
     [HttpPut("{id:guid}/archivar")]
     public async Task<IActionResult> Archivar(Guid id, [FromQuery] bool archivar, CancellationToken ct)
-        => await _svc.ArchivarExpedienteAsync(id, archivar, ct) ? NoContent() : NotFound();
+    {
+        try { return await _svc.ArchivarExpedienteAsync(id, archivar, ct) ? NoContent() : NotFound(); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
+    /// <summary>A quien se le puede asignar un caso (usuarios activos, con la marca de si su rol abre PQRSD).</summary>
+    [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Ver)]
+    [HttpGet("responsables")]
+    public async Task<IActionResult> Responsables(CancellationToken ct) => Ok(await _svc.ListarResponsablesAsync(ct));
 
     [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Editar)]
     [HttpPut("{id:guid}/actualizar")]
@@ -595,12 +662,13 @@ public class PqrsdController : ControllerBase
     {
         var exp = await _db.PqrsdExpedientes.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (exp is null) return NotFound();
-        if (string.IsNullOrWhiteSpace(req.NombreArchivo)) return BadRequest(new { error = "NombreArchivo requerido." });
+        if (string.IsNullOrWhiteSpace(req.NombreArchivo)) return BadRequest(new { error = "Falta el nombre del archivo." });
+        if (!PqrsdReglas.EsAdjuntoPropio(req.UrlStorage, GetTenantId())) return BadRequest(new { error = ArchivoAjeno });
         var uid2 = Guid.TryParse(User.FindFirstValue("user_id"), out var u2) ? u2 : Guid.Empty;
         var adj = new PqrsdAdjunto
         {
             ExpedienteId = id,
-            NombreArchivo = req.NombreArchivo.Trim(),
+            NombreArchivo = PqrsdReglas.NombreArchivoSeguro(req.NombreArchivo),
             TipoMime = req.TipoMime,
             TamanioBytes = req.TamanioBytes,
             UrlStorage = req.UrlStorage,
@@ -609,7 +677,7 @@ public class PqrsdController : ControllerBase
         _db.PqrsdAdjuntos.Add(adj);
         await _db.SaveChangesAsync(ct);
         await ReflejarEnExpedienteAsync(id, ct);
-        var nombre2 = User.FindFirstValue("name") ?? User.FindFirstValue(System.Security.Claims.ClaimTypes.Name) ?? User.FindFirstValue("email");
+        var nombre2 = await _svc.NombreUsuarioAsync(uid2, ct);
         return Created("", new PqrsdAdjuntoDto(adj.Id, adj.NombreArchivo, adj.TipoMime, adj.TamanioBytes, adj.UrlStorage, adj.CreatedAt,
             nombre2, uid2 == Guid.Empty ? null : uid2, adj.Texto));
     }
@@ -632,9 +700,10 @@ public class PqrsdController : ControllerBase
         // spec 14: maximo 5 adjuntos propios del expediente (los de una respuesta oficial no cuentan).
         if (respuestaId is null)
         {
-            var actuales = await _db.PqrsdAdjuntos.CountAsync(a => a.ExpedienteId == id && a.RespuestaId == null, ct);
+            var actuales = await _db.PqrsdAdjuntos.CountAsync(a => a.ExpedienteId == id && a.RespuestaId == null
+                && a.Texto != PqrsdReglas.EnviadoDesdeLink, ct);   // lo que manda el solicitante no gasta el cupo del equipo
             if (actuales >= Propia.Api.Security.AdjuntoPqrsdValidation.MaxPorExpediente)
-                return BadRequest(new { error = "Maximo 5 archivos por PQRSD. Elimina alguno para poder subir otro." });
+                return BadRequest(new { error = "El m\u00e1ximo es de 5 archivos por caso. Borra alguno para poder subir otro." });
         }
 
         var ext = System.IO.Path.GetExtension(file.FileName);
@@ -647,7 +716,7 @@ public class PqrsdController : ControllerBase
         var adj = new PqrsdAdjunto
         {
             ExpedienteId = id,
-            NombreArchivo = file.FileName,
+            NombreArchivo = PqrsdReglas.NombreArchivoSeguro(file.FileName),
             TipoMime = file.ContentType ?? "application/octet-stream",
             TamanioBytes = file.Length,
             UrlStorage = url,
@@ -660,7 +729,7 @@ public class PqrsdController : ControllerBase
         await ReflejarEnExpedienteAsync(id, ct);
         await _svc.NotificarMencionComentarioAsync(id, texto, ct);
 
-        var nombre = User.FindFirstValue("name") ?? User.FindFirstValue(System.Security.Claims.ClaimTypes.Name) ?? User.FindFirstValue("email");
+        var nombre = await _svc.NombreUsuarioAsync(uid, ct);
         return Created("", new PqrsdAdjuntoDto(adj.Id, adj.NombreArchivo, adj.TipoMime, adj.TamanioBytes, adj.UrlStorage, adj.CreatedAt,
             nombre, uid == Guid.Empty ? null : uid, adj.Texto));
     }
@@ -690,6 +759,45 @@ public class PqrsdController : ControllerBase
     {
         var token = await _svc.ObtenerOCrearShareTokenAsync(id, ct);
         return token is null ? NotFound() : Ok(new PqrsdShareLinkDto(token.Value));
+    }
+
+    // --- Enviar el link de seguimiento por correo al solicitante (sale por el buzon de PQRSD o por Gmail) ---
+    [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Crear)]
+    [HttpPost("{id:guid}/compartir/enviar")]
+    public async Task<IActionResult> EnviarSeguimiento(Guid id, [FromBody] EnviarSeguimientoRequest req, CancellationToken ct)
+    {
+        var tenantId = GetTenantId();
+        if (tenantId is null) return Unauthorized();
+        var x = await (from e in _db.PqrsdExpedientes.AsNoTracking()
+                       join p in _db.Personas.AsNoTracking() on e.RadicadorPersonaId equals p.Id
+                       where e.Id == id
+                       select new { e.NumeroRadicado, e.IdentidadReservada, p.Email }).FirstOrDefaultAsync(ct);
+        if (x is null) return NotFound();
+        if (string.IsNullOrWhiteSpace(x.Email))
+            return BadRequest(new { error = "El solicitante no tiene correo registrado. Copia el enlace y m\u00e1ndaselo por otro medio." });
+        var token = await _svc.ObtenerOCrearShareTokenAsync(id, ct);
+        if (token is null) return NotFound();
+        var baseUrl = (req?.BaseUrl ?? $"{Request.Scheme}://{Request.Host}").TrimEnd('/');
+        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps))
+            return BadRequest(new { error = "Direcci\u00f3n inv\u00e1lida." });
+        var link = System.Net.WebUtility.HtmlEncode($"{baseUrl}/pqr-seguimiento/{tenantId}/{token}");
+        var asunto = $"Seguimiento de su solicitud {x.NumeroRadicado}";
+        var cuerpo = "<html><body style=\"font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1B2A3A;line-height:1.6\">"
+            + $"<p>Puede ver c\u00f3mo va su solicitud <strong>{x.NumeroRadicado}</strong> y leer la respuesta aqu\u00ed:</p>"
+            + $"<p><a href=\"{link}\">{link}</a></p></body></html>";
+        var para = new List<string> { x.Email! };
+        var sinAdjuntos = Array.Empty<Propia.Application.Common.CorreoAdjunto>();
+        var porBuzon = await _buzonEnvio.EnviarRespuestaPqrsdAsync(null, para, asunto, cuerpo, sinAdjuntos, ct);
+        var (ok, error) = porBuzon.HayBuzon ? (porBuzon.Ok, porBuzon.Error) : await EnviarPorGmailSinAdjuntoAsync(tenantId.Value, para, asunto, cuerpo, ct);
+        // Con identidad reservada no se le muestra al equipo a que correo salio.
+        return ok ? Ok(new { para = x.IdentidadReservada ? null : x.Email })
+            : BadRequest(new { error = error ?? "No se pudo enviar el correo." });
+    }
+
+    private async Task<(bool Ok, string? Error)> EnviarPorGmailSinAdjuntoAsync(Guid tenantId, List<string> para, string asunto, string cuerpo, CancellationToken ct)
+    {
+        var r = await _gmail.SendAsync(tenantId, para, asunto, cuerpo, Array.Empty<Propia.Application.Common.CorreoAdjunto>(), ct);
+        return (r.Success, r.Error);
     }
 
     // --- Regenerar el link publico: el anterior deja de funcionar (antes "Regenerar" devolvia el mismo) ---
@@ -767,7 +875,7 @@ public class PqrsdController : ControllerBase
         var url = await _storage.UploadAsync(key, stream, "application/pdf", ct);
 
         var uid = Guid.TryParse(User.FindFirstValue("user_id"), out var u) ? u : Guid.Empty;
-        var nombre = $"documento-oficial-{respuestaId:N}.pdf";
+        var nombre = $"documento-oficial-{(string.IsNullOrWhiteSpace(r.NumeroRadicado) ? respuestaId.ToString("N") : r.NumeroRadicado)}.pdf";
         _db.PqrsdAdjuntos.Add(new PqrsdAdjunto
         {
             ExpedienteId = id,
@@ -777,7 +885,7 @@ public class PqrsdController : ControllerBase
             TamanioBytes = pdf.LongLength,
             UrlStorage = url,
             SubidoPorUsuarioId = uid,
-            Texto = "Documento oficial (PDF con membrete)",
+            Texto = TextoPdfOficial,
             Compartido = true
         });
         await _db.SaveChangesAsync(ct);
@@ -789,10 +897,15 @@ public class PqrsdController : ControllerBase
     /// null = el predeterminado. Si PQRSD no tiene buzones, sale por la conexion Gmail como antes.</param>
     public record EnviarRespuestaRequest(string? SeguimientoBaseUrl, Guid? BuzonId = null);
 
+    private const string TextoPdfOficial = "Documento oficial (PDF con membrete)";
+    private const string TextoPdfEnviado = "Respuesta enviada por correo (PDF)";
+    // Los proveedores de correo rechazan mensajes de mas de 25 MB; el adjunto crece ~33% al codificarse.
+    private const long MaxPesoCorreo = 18L * 1024 * 1024;
+
     private async Task<(bool Success, string? Error)> EnviarPorGmailAsync(Guid tenantId, List<string> emails, string asunto,
-        string cuerpo, Propia.Application.Common.CorreoAdjunto adj, CancellationToken ct)
+        string cuerpo, IReadOnlyList<Propia.Application.Common.CorreoAdjunto> adjuntos, CancellationToken ct)
     {
-        var r = await _gmail.SendAsync(tenantId, emails, asunto, cuerpo, new[] { adj }, ct);
+        var r = await _gmail.SendAsync(tenantId, emails, asunto, cuerpo, adjuntos, ct);
         return (r.Success, r.Error);
     }
 
@@ -817,8 +930,16 @@ public class PqrsdController : ControllerBase
         if (emails.Count == 0 && wapp.Count == 0)
             return BadRequest(new { error = "Agrega al menos un destinatario (correo o WhatsApp)." });
 
+        // Una plantilla sin terminar no le puede llegar al solicitante.
+        var hueco = PqrsdReglas.EspacioSinLlenar(r.CuerpoHtml);
+        if (hueco is not null)
+            return BadRequest(new { error = $"La carta todav\u00eda tiene un espacio sin llenar: {hueco}. Ed\u00edtala antes de enviarla." });
+
         var exp = await _db.PqrsdExpedientes.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, ct);
         var radicado = exp?.NumeroRadicado ?? "";
+        // Archivos que el equipo le puso a ESTA respuesta (los PDF generados se vuelven a armar abajo).
+        var propios = await _db.PqrsdAdjuntos.Where(a => a.ExpedienteId == id && a.RespuestaId == respuestaId
+            && a.Texto != TextoPdfOficial && a.Texto != TextoPdfEnviado).ToListAsync(ct);
         var uid = Guid.TryParse(User.FindFirstValue("user_id"), out var u) ? u : Guid.Empty;
 
         var errores = new List<string>();
@@ -841,11 +962,29 @@ public class PqrsdController : ControllerBase
                          + "</body></html>";
             var adjPdf = new Propia.Application.Common.CorreoAdjunto($"respuesta-{radicado}.pdf", "application/pdf", pdf);
 
+            var adjuntos = new List<Propia.Application.Common.CorreoAdjunto> { adjPdf };
+            var peso = pdf.LongLength;
+            foreach (var a in propios)
+            {
+                var llave = Propia.Infrastructure.Pqrsd.PqrsdExpedienteDocumentosService.KeyDeUrl(a.UrlStorage);
+                byte[]? bytes = null;
+                if (llave is not null && peso + a.TamanioBytes <= MaxPesoCorreo)
+                    try { bytes = await _storage.DownloadAsync(llave, ct); } catch { bytes = null; }
+                if (bytes is null)
+                {
+                    errores.Add($"Correo: {a.NombreArchivo} no cupo en el correo; el solicitante lo ve en su enlace de seguimiento.");
+                    continue;
+                }
+                peso += bytes.LongLength;
+                adjuntos.Add(new Propia.Application.Common.CorreoAdjunto(a.NombreArchivo,
+                    string.IsNullOrWhiteSpace(a.TipoMime) ? "application/octet-stream" : a.TipoMime, bytes));
+            }
+
             // Modulo Buzones: si PQRSD eligio buzones para responder, sale por el buzon (SMTP de esa cuenta); si no, Gmail.
-            var porBuzon = await _buzonEnvio.EnviarRespuestaPqrsdAsync(req?.BuzonId, emails, asunto, cuerpo, new[] { adjPdf }, ct);
+            var porBuzon = await _buzonEnvio.EnviarRespuestaPqrsdAsync(req?.BuzonId, emails, asunto, cuerpo, adjuntos, ct);
             var envio = porBuzon.HayBuzon
                 ? (Success: porBuzon.Ok, Error: porBuzon.Error)
-                : await EnviarPorGmailAsync(tenantId.Value, emails, asunto, cuerpo, adjPdf, ct);
+                : await EnviarPorGmailAsync(tenantId.Value, emails, asunto, cuerpo, adjuntos, ct);
             if (envio.Success)
             {
                 enviadosCorreo = emails.Count;
@@ -861,7 +1000,7 @@ public class PqrsdController : ControllerBase
                     TamanioBytes = pdf.LongLength,
                     UrlStorage = url,
                     SubidoPorUsuarioId = uid,
-                    Texto = "Respuesta enviada por correo (PDF)",
+                    Texto = TextoPdfEnviado,
                     Compartido = true
                 });
             }
@@ -879,14 +1018,14 @@ public class PqrsdController : ControllerBase
                     .Where(l => l.Status == Propia.Domain.Enums.WhatsAppLineStatus.Connected)
                     .Select(l => (Guid?)l.Id).FirstOrDefaultAsync(ct);
                 if (lineId is null)
-                    errores.Add("WhatsApp: no hay una linea de WhatsApp conectada (o configurala en Configurar PQRSD > WhatsApp).");
+                    errores.Add("WhatsApp: no hay una l\u00ednea de WhatsApp conectada. Con\u00e9ctala en Canales o el\u00edgela en Configurar PQRSD > WhatsApp.");
                 else
                 {
                     // Link publico de seguimiento (la Web pasa su base URL; fallback a la del request).
                     var token = await _svc.ObtenerOCrearShareTokenAsync(id, ct);
                     var baseUrl = (req?.SeguimientoBaseUrl ?? $"{Request.Scheme}://{Request.Host}").TrimEnd('/');
                     var link = token is null ? baseUrl : $"{baseUrl}/pqr-seguimiento/{tenantId}/{token}";
-                    var fallback = $"Respuesta a su PQRSD {radicado}. Consulte el detalle aqui: {link}";
+                    var fallback = $"Respuesta a su PQRSD {radicado}. Consulte el detalle aqu\u00ed: {link}";
 
                     foreach (var d in wapp)
                     {
@@ -906,6 +1045,9 @@ public class PqrsdController : ControllerBase
 
         if (enviadosCorreo == 0 && enviadosWa == 0)
             return BadRequest(new { error = string.Join(" | ", errores.DefaultIfEmpty("No se pudo enviar la respuesta.")) });
+
+        // Lo que acompana la carta ya es del solicitante: se ve tambien en su enlace de seguimiento.
+        foreach (var a in propios) a.Compartido = true;
 
         // G-07: enviar la respuesta oficial pasa el expediente a Respondida (o lo cierra si ya hubo
         // inconformidad), fija RespuestaAdminAt y registra historial. Sin esto el expediente se quedaba
@@ -927,8 +1069,8 @@ public class PqrsdController : ControllerBase
         {
             return StatusCode(500, new
             {
-                error = "La respuesta SE ENVIO a los destinatarios, pero no se pudo actualizar el estado del " +
-                        "expediente. No la reenvies: el estado quedo sin cambiar; avisa a soporte para completarlo.",
+                error = "La respuesta s\u00ed se envi\u00f3 a los destinatarios, pero no se pudo actualizar el estado del " +
+                        "expediente. No la reenv\u00edes: el estado qued\u00f3 sin cambiar; avisa a soporte para completarlo.",
                 detalle = ex.Message,
                 enviadosCorreo,
                 enviadosWhatsapp = enviadosWa

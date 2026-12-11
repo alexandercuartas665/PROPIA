@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.360 (2026-12-11): paquete PQRSD + privacidad Portal Residente + rate limit (commit eed93f56). 1 MIGRACION, solo datos (`20261211182603_TildesPlantillasPqrsd`, tildes en 5 cartas semilla + copia por copropiedad en plantillas_documento + 4 reportes PQRSD; idempotente, suspende FORCE RLS en plantillas_documento y reporte_catalogo mientras actualiza). PRIVACIDAD: Portal Residente responde 403 fuera de /api/pqrsd, /api/mis-permisos, /api/mi-perfil, /api/preferencias y /api/notificaciones (ResidenteSoloPqrsdMiddleware en Api y Web; en Web solo ve PQRSD en el menu). RATE LIMIT: AddLimiteIntentos+UseRateLimiter en host unificado (16 intentos de auth fallidos por persona desde un navegador, con X-Propia-Cliente-Ip). PQRSD: pantalla "Mis solicitudes" del vecino + reportes legibles (pantalla+PDF Chromium+Excel) + correcciones manual (reserva oculta unidad, editar respuestas, enlace solicitante con docs, hora Colombia, responsables con permiso, subir docs desde enlace 25MB, enlace por correo/WhatsApp, motivo al archivar varios, columna Responsable, historial con autor, tarea abre caso). Al arrancar: UPDATE idempotente "Via interna agotada" con tilde. CSS: pqrs.css?v=36. Sin config. API y Web.**
+
 > **v0.0.359 (2026-12-10): tildes en menus (commit 9fc7eb5f). 1 MIGRACION, solo datos (`20261210221256_TildeMenuServiciosPublicos`, en menu_overrides pone tilde a "Servicios Publicos" -> "Servicios Públicos"; idempotente). Resto de tildes del menu base + consola A&D + menu de usuario va en codigo. Sin config. API y Web.**
 
 > **v0.0.358 (2026-12-10): URGENTE privacidad - cuentas Portal Residente/Terceros/sin rol ya NO ven expedientes de modulo en Documentos (PQRSD, contratos, polizas, tareas, asambleas, etc.) (commits 547ca804, d1b1f50f, f0cf19fb). Incluye Servicios publicos + Siniestros Ola 4 (gasto mensual, campana por recibo fuera de tope, estado Rechazada=5, totales al agrupar). Sin migracion ni config. API y Web.**
@@ -62,6 +64,38 @@
 >   chips pastel, fila recien creada violeta fuerte. Ficha de unidad muestra nombre en Directorio y Usuario (Formula
 >   es solo lectura). (3) Usuario no admin: sin Crear => sin fila de alta ni "Cargar plantilla" ni boton flotante;
 >   sin Editar => celdas y ficha solo lectura; menu oculta modulos sin permiso Ver.
+> **SEGURIDAD: RESIDENTE SOLO PQRSD + LIMITE DE INTENTOS POR PERSONA (2026-12-11): SIN MIGRACION, SIN CONFIG NUEVA. API y Web.**
+> - PRIVACIDAD (conviene subirla pronto): quien entra con rol Portal Residente veia el directorio (documentos, correos,
+>   telefonos), contratos, porteria, correos recibidos y polizas. Ahora el API le responde 403 en todo /api, /hubs y /mcp
+>   salvo /api/pqrsd, /api/mis-permisos, /api/mi-perfil, /api/preferencias y /api/notificaciones
+>   (`ResidenteSoloPqrsdMiddleware`, registrado en Propia.Api Y en Propia.Web). En la Web solo ve PQRSD en el menu.
+> - LIMITE DE INTENTOS (login, OTP, onboarding, PQRSD publico; politica "auth"): el host unificado (Propia.Web) NO tenia
+>   limitador; ahora si (`AddLimiteIntentos` + `UseRateLimiter`). Cuenta por persona: la Web manda la IP del navegador
+>   (`X-Propia-Cliente-Ip`, tomada de la conexion de Blazor) y la API solo la cree en llamadas internas (clave del proceso o
+>   loopback sin proxy). VERIFICAR EN PROD: 16 intentos de login fallidos seguidos desde un navegador -> el 16 dice "Hiciste
+>   muchos intentos seguidos"; desde otro navegador/celular (otra red) se puede entrar normal en ese mismo minuto.
+>   Si prod corre la API como servicio APARTE (no dentro de la Web), el limite vuelve a ser compartido: avisar.
+
+> **PQRSD: PANTALLA DEL VECINO, REPORTES LEGIBLES Y TILDES DE LAS CARTAS (2026-12-11): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
+> - Migracion `20261211182603_TildesPlantillasPqrsd` (owner `propia`, `dotnet ef database update`): pone las tildes en las 5
+>   cartas de PQRSD que vienen de fabrica (`pqrsd_plantillas_semilla` y la copia de cada copropiedad en `plantillas_documento`)
+>   y en los 4 reportes de PQRSD de `reporte_catalogo`. Cambia frases puntuales: lo que cada copropiedad escribio se conserva.
+>   Idempotente, sin cambio de modelo. Las dos ultimas tablas tienen RLS FORCE: la migracion lo quita solo mientras actualiza.
+> - Portal Residente: al entrar a PQRSD ve "Mis solicitudes" (sus casos y radicar), no el tablero. Solo radica por sus unidades.
+> - Reportes de PQRSD: cifras y tablas en pantalla, PDF con membrete (Chromium) y Excel. Los ya generados piden "Regenerar".
+> - CSS con version nueva: pqrs.css?v=36.
+
+> **PQRSD: CORRECCIONES DEL MANUAL (2026-12-11): SIN MIGRACION. API y Web.**
+> - Graves (7aebb5be): reserva oculta el apartamento, editar respuestas, documentos compartidos en el enlace del solicitante,
+>   hora de Colombia, responsables solo con permiso de PQRSD.
+> - Medianos y leves: el solicitante sube documentos desde su enlace (hasta 25 MB), el enlace se envia por correo o WhatsApp,
+>   archivar varios pide motivo, columna Responsable, historial con autor, la tarea abre el caso, botones segun permisos.
+> - Olas 1 a 4: PRIVACIDAD (conviene desplegar pronto): quien entra como Portal Residente veia las PQRSD de todos los
+>   vecinos y podia contestarlas; ahora solo ve las suyas. La conversacion interna del canal quedaba en una carpeta visible
+>   para el solicitante. Un caso ya no puede apuntar a un archivo de otra copropiedad.
+> - Tambien: modo oscuro y celular, doble clic sin duplicados, carta con espacios sin llenar no sale, alertas de plazo que se apagan.
+> - Al arrancar corrige solo el texto "Via interna agotada" (le pone la tilde) en los catalogos ya sembrados. Idempotente.
+
 > **TILDES EN LOS MENUS (2026-12-10): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
 > - Migracion `20261210221256_TildeMenuServiciosPublicos` (owner `propia`, `dotnet ef database update`): en `menu_overrides`
 >   (global, sin RLS) cambia "Servicios Publicos" por la misma palabra con tilde, solo si sigue sin tilde. Idempotente, sin cambio

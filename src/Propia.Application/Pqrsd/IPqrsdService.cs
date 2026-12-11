@@ -30,6 +30,9 @@ public interface IPqrsdService
 
     // Expediente: archivar, asignar unidad/persona, campos dinamicos
     Task<bool> ArchivarExpedienteAsync(Guid id, bool archivar, CancellationToken ct);
+    /// <summary>Usuarios activos a los que se les puede asignar un caso; TieneAcceso = su rol ve el modulo PQRSD.</summary>
+    Task<IReadOnlyList<PqrsdResponsableDto>> ListarResponsablesAsync(CancellationToken ct);
+
     Task<bool> ActualizarExpedienteAsync(Guid id, ActualizarExpedienteRequest req, CancellationToken ct);
 
     /// <summary>Agrega un reporte de actividad (comentario libre) al expediente. Devuelve el comentario creado o null si el expediente no existe.</summary>
@@ -58,11 +61,13 @@ public interface IPqrsdService
     Task<bool> EliminarTipoAsync(Guid id, CancellationToken ct);
 
     // Bandeja + ficha
-    Task<PqrsdBandejaDto> GetBandejaAsync(EstadoPqrsd? estado, TipoPqrsd? tipo, Guid? categoriaId, string? query, bool incluirArchivados, CancellationToken ct);
+    Task<PqrsdBandejaDto> GetBandejaAsync(EstadoPqrsd? estado, TipoPqrsd? tipo, Guid? categoriaId, string? query, bool incluirArchivados, CancellationToken ct, Guid? soloRadicadorId = null);
     Task<PqrsdExpedienteDetalleDto?> GetExpedienteAsync(Guid id, CancellationToken ct);
 
     // Radicacion (residente o admin)
     Task<PqrsdExpedienteDetalleDto> RadicarAsync(RadicarPqrsdRequest req, CancellationToken ct);
+    /// <summary>Lanza si la persona no es de la copropiedad actual (personas es global).</summary>
+    Task ValidarSolicitanteAsync(Guid? personaId, CancellationToken ct);
 
     /// <summary>Confirmacion de radicado al radicador por sus canales (la misma que manda RadicarAsync). Para cuando se
     /// radico con OmitirConfirmacionRadicador y el acuse por el buzon no salio. False si el expediente no existe.</summary>
@@ -114,6 +119,13 @@ public interface IPqrsdService
     Task<Guid?> RegenerarShareTokenAsync(Guid expedienteId, CancellationToken ct);
     /// <summary>Vista publica del seguimiento resuelta por (tenant, token). Null si no matchea. Solo adjuntos compartidos.</summary>
     Task<PqrsdSeguimientoPublicoDto?> GetSeguimientoPublicoAsync(Guid tenantId, Guid token, CancellationToken ct);
+
+    /// <summary>Documento que el solicitante envia desde su link. Valida que el caso siga abierto y el tope de archivos.
+    /// Null = el link no existe; devuelve el id del expediente.</summary>
+    Task<Guid?> SubirDesdeSeguimientoAsync(Guid tenantId, Guid token, string nombreArchivo, string tipoMime, long tamanio, Stream contenido, CancellationToken ct);
+
+    /// <summary>Nombre y apellido de un usuario (null si no se puede resolver).</summary>
+    Task<string?> NombreUsuarioAsync(Guid usuarioId, CancellationToken ct);
 
     // Respuestas tipo correo (borradores con editor enriquecido)
     /// <summary>Lista las respuestas (borradores) del expediente, mas recientes primero, con sus adjuntos.</summary>

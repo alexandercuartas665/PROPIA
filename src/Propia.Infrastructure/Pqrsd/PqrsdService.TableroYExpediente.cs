@@ -34,7 +34,7 @@ public partial class PqrsdService
         await AsegurarTableroBaseAsync(ct);
         if (string.IsNullOrWhiteSpace(req.Nombre)) throw new InvalidOperationException("Nombre obligatorio.");
         var nom = req.Nombre.Trim();
-        if (await _db.PqrsdEstados.AnyAsync(e => e.Nombre == nom, ct))
+        if (await _db.PqrsdEstados.AnyAsync(e => e.Nombre.ToLower() == nom.ToLower(), ct))
             throw new InvalidOperationException("Ya existe una columna con este nombre.");
         var maxOrden = await _db.PqrsdEstados.AnyAsync(ct) ? await _db.PqrsdEstados.MaxAsync(e => e.Orden, ct) : 0;
         var estado = new PqrsdEstado
@@ -58,7 +58,7 @@ public partial class PqrsdService
         if (e is null) return false;
         if (string.IsNullOrWhiteSpace(req.Nombre)) throw new InvalidOperationException("Nombre obligatorio.");
         var nom = req.Nombre.Trim();
-        if (await _db.PqrsdEstados.AnyAsync(x => x.Id != id && x.Nombre == nom, ct))
+        if (await _db.PqrsdEstados.AnyAsync(x => x.Id != id && x.Nombre.ToLower() == nom.ToLower(), ct))
             throw new InvalidOperationException("Ya existe una columna con este nombre.");
         e.Nombre = nom;
         if (!string.IsNullOrWhiteSpace(req.Color)) e.Color = req.Color!.Trim();
@@ -76,8 +76,14 @@ public partial class PqrsdService
         if (e is null) return false;
         var total = await _db.PqrsdEstados.CountAsync(ct);
         if (total <= 1) throw new InvalidOperationException("El tablero debe tener al menos una columna.");
-        var enUso = await _db.PqrsdExpedientes.AnyAsync(x => x.EstadoId == id, ct);
-        if (enUso) throw new InvalidOperationException("Hay PQR en esta columna. Muevelos a otra columna antes de eliminarla.");
+        // Las etapas base sostienen el plazo legal: sin ellas los casos se quedarian en la columna equivocada.
+        if (e.SemanticaLegal is not null)
+            throw new InvalidOperationException($"\u00ab{e.Nombre}\u00bb es una etapa base y no se puede borrar. Puedes cambiarle el nombre o desactivarla.");
+        var enUso = await _db.PqrsdExpedientes.Where(x => x.EstadoId == id).Select(x => x.Archivado).ToListAsync(ct);
+        if (enUso.Count > 0)
+            throw new InvalidOperationException(enUso.All(a => a)
+                ? "Hay casos cerrados que terminaron en esta columna, por eso no se puede borrar. Puedes desactivarla."
+                : "Hay casos en esta columna. P\u00e1salos a otra columna antes de borrarla.");
         _db.PqrsdEstados.Remove(e);
         await _db.SaveChangesAsync(ct);
         return true;
@@ -103,6 +109,15 @@ public partial class PqrsdService
         if (x is null) return false;
         var col = await _db.PqrsdEstados.FirstOrDefaultAsync(e => e.Id == estadoId, ct)
             ?? throw new InvalidOperationException("Columna no encontrada.");
+        var terminado = await EstaTerminadoAsync(x, ct);
+        // Cerrar pide motivo y respuesta: no se llega a una columna final arrastrando la tarjeta.
+        if (!terminado && (col.EsTerminal || col.SemanticaLegal is EstadoPqrsd.Cerrada or EstadoPqrsd.ViaInternaAgotada))
+            throw new InvalidOperationException("Para cerrar el caso usa \u00abCerrar caso\u00bb: ah\u00ed se elige el motivo y se escribe la respuesta.");
+        if (terminado && !col.EsTerminal)
+        {
+            await ReabrirAsync(x, col, ct);
+            return true;
+        }
         x.EstadoId = col.Id;
         bool huboCambioLegal = false;
         // Si la columna arrastrada tiene semantica legal, sincronizar el enum legal (plazos/semaforo).
@@ -110,11 +125,6 @@ public partial class PqrsdService
         {
             var anterior = x.Estado;
             x.Estado = sem;
-            if (sem == EstadoPqrsd.Cerrada || sem == EstadoPqrsd.ViaInternaAgotada)
-            {
-                x.FechaCierre ??= DateTimeOffset.UtcNow;
-                x.CerradoPorUsuarioId ??= GetUsuarioActualId();
-            }
             _db.PqrsdHistorialEstados.Add(new PqrsdHistorialEstado
             {
                 ExpedienteId = x.Id,
@@ -122,7 +132,7 @@ public partial class PqrsdService
                 EstadoNuevo = sem,
                 ActorUsuarioId = GetUsuarioActualId(),
                 Origen = OrigenCambioEstado.Manual,
-                Nota = $"Movido a columna '{col.Nombre}'"
+                Nota = $"Pas\u00f3 a \u00ab{col.Nombre}\u00bb"
             });
             huboCambioLegal = true;
         }
@@ -135,8 +145,8 @@ public partial class PqrsdService
             try
             {
                 await _noti.EnviarEventoUsuarioAsync(x.RadicadorPersonaId,
-                    $"Tu PQRSD {x.NumeroRadicado} cambio de estado",
-                    $"Tu solicitud {x.NumeroRadicado} paso a la etapa '{col.Nombre}'.",
+                    $"Tu PQRSD {x.NumeroRadicado} cambi\u00f3 de estado",
+                    $"Tu solicitud {x.NumeroRadicado} pas\u00f3 a \u00ab{col.Nombre}\u00bb.",
                     "2.9", x.Id, _tenantContext.CurrentTenantId, Domain.Enums.PrioridadNotificacion.Normal, ct);
             }
             catch { /* no bloquear el cambio de estado */ }
@@ -159,7 +169,7 @@ public partial class PqrsdService
     {
         if (tipo != TipoCampoTablero.Formula) return opciones;
         var cfg = CampoFormulaConfig.Parse(opciones)
-            ?? throw new InvalidOperationException("La formula necesita una operacion y al menos un campo fuente.");
+            ?? throw new InvalidOperationException("La f\u00f3rmula necesita una operaci\u00f3n y al menos un campo fuente.");
         var defs = (await _db.PqrsdCampos.AsNoTracking().Where(c => c.Activo && (excluirId == null || c.Id != excluirId))
             .Select(c => new { c.Id, c.Tipo }).ToListAsync(ct)).ToDictionary(c => c.Id, c => c.Tipo);
         var err = CampoFormulaConfig.Validar(cfg, clave =>
@@ -218,7 +228,7 @@ public partial class PqrsdService
     {
         if (string.IsNullOrWhiteSpace(req.Label)) throw new InvalidOperationException("La etiqueta del campo es obligatoria.");
         var label = req.Label.Trim();
-        if (await _db.PqrsdCampos.AnyAsync(c => c.Activo && c.Label == label, ct))
+        if (await _db.PqrsdCampos.AnyAsync(c => c.Activo && c.Label.ToLower() == label.ToLower(), ct))
             throw new InvalidOperationException("Ya existe un campo activo con esta etiqueta.");
         var maxOrden = await _db.PqrsdCampos.AnyAsync(ct) ? await _db.PqrsdCampos.MaxAsync(c => c.Orden, ct) : 0;
         var c = new PqrsdCampo
@@ -247,7 +257,7 @@ public partial class PqrsdService
         if (c is null) return false;
         if (string.IsNullOrWhiteSpace(req.Label)) throw new InvalidOperationException("La etiqueta del campo es obligatoria.");
         var label = req.Label.Trim();
-        if (await _db.PqrsdCampos.AnyAsync(x => x.Id != id && x.Activo && x.Label == label, ct))
+        if (await _db.PqrsdCampos.AnyAsync(x => x.Id != id && x.Activo && x.Label.ToLower() == label.ToLower(), ct))
             throw new InvalidOperationException("Ya existe un campo activo con esta etiqueta.");
         c.Label = label;
         c.Tipo = req.Tipo;
@@ -281,7 +291,7 @@ public partial class PqrsdService
         if (c is null) return false;
         if (string.IsNullOrWhiteSpace(req.Label)) throw new InvalidOperationException("La etiqueta del campo es obligatoria.");
         var label = req.Label.Trim();
-        if (await _db.PqrsdCampos.AnyAsync(x => x.Id != id && x.Activo && x.Label == label, ct))
+        if (await _db.PqrsdCampos.AnyAsync(x => x.Id != id && x.Activo && x.Label.ToLower() == label.ToLower(), ct))
             throw new InvalidOperationException("Ya existe un campo activo con esta etiqueta.");
         c.Label = label;
         c.Tipo = req.Tipo;
@@ -305,7 +315,7 @@ public partial class PqrsdService
     {
         var c = await _db.PqrsdCampos.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null) return false;
-        if (activo && await _db.PqrsdCampos.AnyAsync(x => x.Id != id && x.Activo && x.Label == c.Label, ct))
+        if (activo && await _db.PqrsdCampos.AnyAsync(x => x.Id != id && x.Activo && x.Label.ToLower() == c.Label.ToLower(), ct))
             throw new InvalidOperationException("Ya existe un campo activo con esta etiqueta. Renombra antes de restaurar.");
         c.Activo = activo;
         c.UpdatedAt = DateTimeOffset.UtcNow;
@@ -332,6 +342,11 @@ public partial class PqrsdService
     {
         var x = await _db.PqrsdExpedientes.FirstOrDefaultAsync(e => e.Id == id, ct);
         if (x is null) return false;
+        // Archivar saca el caso del tablero: solo si ya termino. Un caso abierto se cierra con su motivo.
+        if (archivar && !await EstaTerminadoAsync(x, ct))
+            throw new InvalidOperationException($"El caso {x.NumeroRadicado} sigue abierto. Ci\u00e9rralo con su motivo antes de archivarlo.");
+        // Sacar de Cerrados un caso terminado es REABRIRLO: antes volvia a la lista activa pero seguia "Cerrada".
+        if (!archivar && await EstaTerminadoAsync(x, ct)) { await ReabrirAsync(x, null, ct); return true; }
         x.Archivado = archivar;
         x.ArchivadoAt = archivar ? DateTimeOffset.UtcNow : null;
         x.ArchivadoPorUsuarioId = archivar ? GetUsuarioActualId() : null;
@@ -349,6 +364,48 @@ public partial class PqrsdService
         return true;
     }
 
+    // Terminado = estado legal cerrado, o una columna propia marcada como final sin significado legal.
+    private async Task<bool> EstaTerminadoAsync(PqrsdExpediente x, CancellationToken ct)
+        => x.Estado is EstadoPqrsd.Cerrada or EstadoPqrsd.ViaInternaAgotada
+           || (x.EstadoId is { } col && await _db.PqrsdEstados.AnyAsync(e => e.Id == col && e.EsTerminal, ct));
+
+    /// <summary>Reabre un caso terminado: vuelve a la lista activa en la columna dada (o En gestion), se le quita el
+    /// cierre y queda en el historial. La respuesta que ya se dio no se borra.</summary>
+    private async Task ReabrirAsync(PqrsdExpediente x, PqrsdEstado? destino, CancellationToken ct)
+    {
+        var anterior = x.Estado;
+        x.Estado = destino?.SemanticaLegal ?? EstadoPqrsd.EnGestion;
+        if (destino is not null) x.EstadoId = destino.Id;
+        else await SincronizarColumnaLegalAsync(x, x.Estado, ct);
+        x.FechaCierre = null;
+        x.CerradoPorUsuarioId = null;
+        x.MotivoCierreId = null;
+        x.Archivado = false;
+        x.ArchivadoAt = null;
+        x.ArchivadoPorUsuarioId = null;
+        x.AlertaPlazoNotificada = null;
+        x.UpdatedAt = DateTimeOffset.UtcNow;
+        _db.PqrsdHistorialEstados.Add(new PqrsdHistorialEstado
+        {
+            ExpedienteId = x.Id,
+            EstadoAnterior = anterior,
+            EstadoNuevo = x.Estado,
+            ActorUsuarioId = GetUsuarioActualId(),
+            Origen = OrigenCambioEstado.Manual,
+            Nota = "Caso reabierto"
+        });
+        await _db.SaveChangesAsync(ct);
+        if (x.RadicadorPersonaId == Guid.Empty) return;
+        try
+        {
+            await _noti.EnviarEventoUsuarioAsync(x.RadicadorPersonaId,
+                $"Tu PQRSD {x.NumeroRadicado} se reabri\u00f3",
+                $"La administraci\u00f3n volvi\u00f3 a abrir tu solicitud {x.NumeroRadicado}. Te avisaremos cuando tengas respuesta.",
+                "2.9", x.Id, _tenantContext.CurrentTenantId, Domain.Enums.PrioridadNotificacion.Normal, ct);
+        }
+        catch { /* el aviso no bloquea la reapertura */ }
+    }
+
     // Reportar actividad: agrega un comentario libre al expediente (chat estilo Tareas).
     // Devuelve el comentario creado para que la UI lo agregue sin recargar, y notifica @menciones.
     public async Task<PqrsdComentarioDto?> ReportarActividadAsync(Guid id, ReportarActividadPqrsdRequest req, CancellationToken ct)
@@ -356,7 +413,8 @@ public partial class PqrsdService
         if (string.IsNullOrWhiteSpace(req.Texto)) throw new InvalidOperationException("El texto de la actividad es obligatorio.");
         var exp = await _db.PqrsdExpedientes.FirstOrDefaultAsync(e => e.Id == id, ct);
         if (exp is null) return null;
-        var (uid, nombre) = ActorActual();
+        var uid = ActorActual().UsuarioId;
+        var nombre = await ResolverNombreActorAsync(ct);
         var c = new PqrsdComentario
         {
             PqrsdExpedienteId = id,
@@ -403,8 +461,8 @@ public partial class PqrsdService
         var resumen = texto.Length > 120 ? texto[..120] + "..." : texto;
         foreach (var pid in destinatarios)
             await _noti.EnviarEventoUsuarioAsync(pid,
-                $"Mencion en PQR {exp.NumeroRadicado}",
-                $"Te mencionaron en el PQR {exp.NumeroRadicado}: {resumen}",
+                $"Te mencionaron en {exp.NumeroRadicado}",
+                $"Te mencionaron en el caso {exp.NumeroRadicado}: {resumen}",
                 "2.9", exp.Id, tenantId, Domain.Enums.PrioridadNotificacion.Normal, ct);
     }
 
@@ -413,7 +471,8 @@ public partial class PqrsdService
     {
         var x = await _db.PqrsdExpedientes.FirstOrDefaultAsync(e => e.Id == id, ct);
         if (x is null) return null;
-        if (x.TareaId is { } yaExiste) return yaExiste;
+        // Si la tarea se borro, el caso puede generar otra (antes devolvia un id muerto).
+        if (x.TareaId is { } yaExiste && await _db.Tareas.AsNoTracking().AnyAsync(t => t.Id == yaExiste, ct)) return yaExiste;
 
         var resumen = x.Descripcion.Length > 60 ? x.Descripcion[..60] + "..." : x.Descripcion;
         var tarea = await _tareas.CrearTareaAsync(new Propia.Application.Tareas.CrearTareaRequest(
@@ -443,7 +502,14 @@ public partial class PqrsdService
         var x = await _db.PqrsdExpedientes.FirstOrDefaultAsync(e => e.Id == id, ct);
         if (x is null) return false;
 
-        x.UnidadPrivadaId = req.UnidadPrivadaId;
+        if (req.UnidadPrivadaId is { } uniId && uniId != x.UnidadPrivadaId
+            && !await _db.UnidadesPrivadas.AsNoTracking().AnyAsync(u => u.Id == uniId, ct))
+            throw new InvalidOperationException("La unidad elegida no existe en esta copropiedad.");
+
+        var antes = (x.UnidadPrivadaId, x.AsignadoPersonaId, x.RadicadorPersonaId, x.Descripcion, x.MedioRecepcion, x.FechaRecibido);
+
+        // Con identidad reservada el detalle no muestra la unidad, asi que el cliente manda null sin querer borrarla.
+        if (!x.IdentidadReservada || req.UnidadPrivadaId is not null) x.UnidadPrivadaId = req.UnidadPrivadaId;
 
         // Persona asignada (Guid.Empty = quitar; null = no tocar; otro = asignar validando)
         var prevAsignado = x.AsignadoPersonaId;
@@ -453,6 +519,7 @@ public partial class PqrsdService
             if (aPid == Guid.Empty) x.AsignadoPersonaId = null;
             else if (await _db.Personas.AsNoTracking().AnyAsync(p => p.Id == aPid, ct))
             {
+                if (aPid != prevAsignado) await ExigirAccesoPqrsdAsync(aPid, ct);
                 x.AsignadoPersonaId = aPid;
                 if (aPid != prevAsignado) asignadoNuevo = aPid;
             }
@@ -460,17 +527,16 @@ public partial class PqrsdService
         }
         if (req.Progreso is { } prog) x.Progreso = Math.Clamp(prog, 0, 100);
 
-        if (req.RadicadorPersonaId is { } radPid && radPid != x.RadicadorPersonaId)
+        if (req.RadicadorPersonaId is { } radPid && radPid != Guid.Empty && radPid != x.RadicadorPersonaId)
         {
-            if (!await _db.Personas.AsNoTracking().AnyAsync(p => p.Id == radPid, ct))
-                throw new InvalidOperationException("La persona seleccionada no existe.");
+            await ValidarSolicitanteAsync(radPid, ct);
             x.RadicadorPersonaId = radPid;
         }
 
         if (!string.IsNullOrWhiteSpace(req.Descripcion))
         {
             var desc = req.Descripcion.Trim();
-            if (desc.Length > 2000) throw new InvalidOperationException("Descripcion maxima 2000 caracteres.");
+            if (desc.Length > 2000) throw new InvalidOperationException("La descripci\u00f3n no puede pasar de 2000 caracteres.");
             x.Descripcion = desc;
         }
 
@@ -482,16 +548,37 @@ public partial class PqrsdService
             x.Administrador = string.IsNullOrWhiteSpace(req.Administrador) ? null : req.Administrador.Trim();
             if (req.FechaRecibido != x.FechaRecibido)
             {
+                ValidarFechaRecibido(req.FechaRecibido);
+                if (await EstaTerminadoAsync(x, ct))
+                    throw new InvalidOperationException("El caso est\u00e1 cerrado. Re\u00e1brelo para cambiar la fecha de recibido.");
                 x.FechaRecibido = req.FechaRecibido;
                 // Recalcular el plazo legal desde la nueva fecha de recibido (o desde la radicacion si se limpia).
-                int diasHabiles = 0;
-                if (x.TipoId is { } tid)
-                    diasHabiles = await _db.PqrsdTipos.AsNoTracking().Where(t => t.Id == tid).Select(t => t.DiasHabiles).FirstOrDefaultAsync(ct);
-                if (diasHabiles == 0)
-                    diasHabiles = (await _db.PqrsdConfiguracionPlazos.AsNoTracking().FirstOrDefaultAsync(p => p.Tipo == x.Tipo, ct))?.DiasHabiles ?? 15;
-                var baseDate = req.FechaRecibido ?? DateOnly.FromDateTime(x.CreatedAt.UtcDateTime);
-                x.FechaVencimiento = await _calendario.SumarDiasHabilesAsync(baseDate, diasHabiles + x.ProrrogaDias, ct);
+                await RecalcularPlazoAsync(x, ct);
             }
+        }
+
+        // Corregir el tipo o la categoria de un caso mal radicado.
+        if (req.TipoId is { } tipoNuevo && tipoNuevo != x.TipoId)
+        {
+            var t = await _db.PqrsdTipos.AsNoTracking().FirstOrDefaultAsync(q => q.Id == tipoNuevo && q.Activo, ct)
+                ?? throw new InvalidOperationException("El tipo seleccionado no existe o est\u00e1 desactivado.");
+            if (await EstaTerminadoAsync(x, ct))
+                throw new InvalidOperationException("El caso est\u00e1 cerrado. Re\u00e1brelo para cambiarle el tipo.");
+            if (x.IdentidadReservada && t.Legal != TipoPqrsd.Denuncia)
+                throw new InvalidOperationException("Este caso tiene la identidad reservada: solo puede ser una denuncia.");
+            var deTipo = x.TipoId is { } tv ? await _db.PqrsdTipos.AsNoTracking().Where(q => q.Id == tv).Select(q => q.Nombre).FirstOrDefaultAsync(ct) : null;
+            x.TipoId = t.Id;
+            x.Tipo = t.Legal;
+            await RecalcularPlazoAsync(x, ct);
+            AnotarHistorial(x, $"Tipo: {deTipo ?? "-"} \u2192 {t.Nombre}. Vence el {x.FechaVencimiento:dd/MM/yyyy}");
+        }
+        if (req.CategoriaId is { } catNueva && catNueva != x.CategoriaId)
+        {
+            var c = await _db.PqrsdCategorias.AsNoTracking().FirstOrDefaultAsync(q => q.Id == catNueva && q.Activa, ct)
+                ?? throw new InvalidOperationException("La categor\u00eda seleccionada no existe o est\u00e1 desactivada.");
+            var deCat = await _db.PqrsdCategorias.AsNoTracking().Where(q => q.Id == x.CategoriaId).Select(q => q.Nombre).FirstOrDefaultAsync(ct);
+            x.CategoriaId = c.Id;
+            AnotarHistorial(x, $"Categor\u00eda: {deCat ?? "-"} \u2192 {c.Nombre}");
         }
 
         // Upsert de campos dinamicos.
@@ -499,7 +586,7 @@ public partial class PqrsdService
         {
             var existentes = await _db.PqrsdCampoValores.Where(v => v.ExpedienteId == id).ToListAsync(ct);
             var camposActivos = await _db.PqrsdCampos.AsNoTracking().Where(c => c.Activo).Select(c => c.Id).ToHashSetAsync(ct);
-            foreach (var cv in req.Campos)
+            foreach (var cv in req.Campos.Where(c => c is not null))
             {
                 if (!camposActivos.Contains(cv.CampoId)) continue;
                 var actual = existentes.FirstOrDefault(v => v.PqrsdCampoId == cv.CampoId);
@@ -519,17 +606,66 @@ public partial class PqrsdService
             }
         }
 
+        await AnotarCambiosAsync(x, antes, ct);
         x.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
 
         // Notificar al nuevo responsable del expediente (todos sus canales configurados).
         if (asignadoNuevo is { } respPid)
-            await _noti.EnviarEventoUsuarioAsync(respPid, $"PQR asignado: {x.NumeroRadicado}",
-                $"Te asignaron como responsable del PQR {x.NumeroRadicado}", "2.9", x.Id,
+            await _noti.EnviarEventoUsuarioAsync(respPid, $"Caso asignado: {x.NumeroRadicado}",
+                $"Te asignaron como responsable del caso {x.NumeroRadicado}. Vence el {FechaTexto(x.FechaVencimiento)}.", "2.9", x.Id,
                 _tenantContext.CurrentTenantId, Domain.Enums.PrioridadNotificacion.Normal, ct);
 
         return true;
     }
+
+    // Plazo = dia de recibido (o de radicado) + dias habiles del tipo + prorrogas ya dadas.
+    private async Task RecalcularPlazoAsync(PqrsdExpediente x, CancellationToken ct)
+    {
+        int dias = 0;
+        if (x.TipoId is { } tid)
+            dias = await _db.PqrsdTipos.AsNoTracking().Where(t => t.Id == tid).Select(t => t.DiasHabiles).FirstOrDefaultAsync(ct);
+        if (dias == 0)
+            dias = (await _db.PqrsdConfiguracionPlazos.AsNoTracking().FirstOrDefaultAsync(p => p.Tipo == x.Tipo, ct))?.DiasHabiles ?? 15;
+        x.FechaVencimiento = await _calendario.SumarDiasHabilesAsync(InicioPlazo(x), dias + x.ProrrogaDias, ct);
+    }
+
+    // Historial: quien cambio el responsable, la unidad, el solicitante, la descripcion o los datos de recepcion.
+    // Con identidad reservada no se escribe ningun nombre ni unidad (delatarian a quien denuncia).
+    private async Task AnotarCambiosAsync(PqrsdExpediente x,
+        (Guid? Unidad, Guid? Asignado, Guid Radicador, string Descripcion, MedioRecepcionPqrsd? Medio, DateOnly? Recibido) antes,
+        CancellationToken ct)
+    {
+        var notas = new List<string>();
+        async Task<string> Persona(Guid? id) => id is not { } g || g == Guid.Empty ? "sin asignar"
+            : (await _db.Personas.AsNoTracking().Where(p => p.Id == g).Select(p => (p.Nombres + " " + p.Apellidos).Trim()).FirstOrDefaultAsync(ct)) ?? "-";
+        async Task<string> Unidad(Guid? id) => id is not { } g ? "sin unidad"
+            : (await _db.UnidadesPrivadas.AsNoTracking().Where(u => u.Id == g).Select(u => u.Numero).FirstOrDefaultAsync(ct)) ?? "-";
+
+        if (antes.Asignado != x.AsignadoPersonaId)
+            notas.Add($"Responsable: {await Persona(antes.Asignado)} \u2192 {await Persona(x.AsignadoPersonaId)}");
+        if (antes.Unidad != x.UnidadPrivadaId)
+            notas.Add(x.IdentidadReservada ? "Unidad: cambio reservado" : $"Unidad: {await Unidad(antes.Unidad)} \u2192 {await Unidad(x.UnidadPrivadaId)}");
+        if (antes.Radicador != x.RadicadorPersonaId)
+            notas.Add(x.IdentidadReservada ? "Solicitante: cambio reservado" : $"Solicitante: {await Persona(antes.Radicador)} \u2192 {await Persona(x.RadicadorPersonaId)}");
+        if (antes.Descripcion != x.Descripcion) notas.Add("Se edit\u00f3 la descripci\u00f3n");
+        if (antes.Medio != x.MedioRecepcion) notas.Add("Se cambi\u00f3 el medio de recibido");
+        if (antes.Recibido != x.FechaRecibido)
+            notas.Add($"Fecha de recibido: {(x.FechaRecibido is { } fr ? fr.ToString("dd/MM/yyyy") : "sin fecha")}. Vence el {x.FechaVencimiento:dd/MM/yyyy}");
+        foreach (var n in notas) AnotarHistorial(x, n);
+    }
+
+    // Anotacion sin cambio de estado (misma etapa antes y despues).
+    private void AnotarHistorial(PqrsdExpediente x, string nota)
+        => _db.PqrsdHistorialEstados.Add(new PqrsdHistorialEstado
+        {
+            ExpedienteId = x.Id,
+            EstadoAnterior = x.Estado,
+            EstadoNuevo = x.Estado,
+            ActorUsuarioId = GetUsuarioActualId(),
+            Origen = OrigenCambioEstado.Manual,
+            Nota = nota.Length > 500 ? nota[..500] : nota
+        });
 
     // ===================== Tareas enlazadas al PQR =====================
     // Decision (a42b3d6b): las tareas creadas desde un PQR viven en el tablero GENERAL del modulo Tareas,

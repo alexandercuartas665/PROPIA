@@ -31,13 +31,13 @@ public partial class PqrsdService
             .Where(s => s.Resultado == null && rows.Select(r => r.Id).Contains(s.ExpedienteId))
             .Select(s => s.ExpedienteId).ToHashSetAsync(ct);
 
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = HoyColombia();
         var plazos = await _db.PqrsdConfiguracionPlazos.AsNoTracking().ToDictionaryAsync(p => p.Tipo, ct);
         var festivos = await _calendario.FestivosAsync(ct);
 
         return rows.Select(x =>
         {
-            var fechaCreacion = DateOnly.FromDateTime(x.CreatedAt.UtcDateTime);
+            var fechaCreacion = InicioPlazo(x);
             var semaforo = CalcularSemaforo(x.Estado, x.TutelaActiva, fechaCreacion, x.FechaVencimiento, hoy, festivos);
             var diasHasta = ContarDiasHabilesEntre(hoy, x.FechaVencimiento, festivos);
             var urgencia = plazos.TryGetValue(x.Tipo, out var pl) ? pl.NivelUrgencia : NivelUrgenciaPqrsd.Media;
@@ -68,7 +68,7 @@ public partial class PqrsdService
             EstadoNuevo = EstadoPqrsd.EnGestion,
             ActorUsuarioId = GetUsuarioActualId(),
             Origen = OrigenCambioEstado.Manual,
-            Nota = string.IsNullOrWhiteSpace(req.Nota) ? "Admin tomo el expediente" : req.Nota
+            Nota = string.IsNullOrWhiteSpace(req.Nota) ? "Tom\u00f3 el caso" : req.Nota
         });
         await _db.SaveChangesAsync(ct);
         return true;
@@ -77,11 +77,15 @@ public partial class PqrsdService
     public async Task<bool> ResponderAsync(Guid id, ResponderExpedienteRequest req, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.Texto) || req.Texto.Trim().Length < 20)
-            throw new InvalidOperationException("Respuesta minima 20 caracteres.");
+            throw new InvalidOperationException("La respuesta debe tener al menos 20 caracteres.");
         var x = await _db.PqrsdExpedientes.FirstOrDefaultAsync(e => e.Id == id, ct);
         if (x is null) return false;
         if (x.Estado == EstadoPqrsd.Cerrada || x.Estado == EstadoPqrsd.ViaInternaAgotada)
-            throw new InvalidOperationException("No se puede responder un expediente cerrado.");
+            throw new InvalidOperationException("El caso est\u00e1 cerrado. Re\u00e1brelo para responder.");
+
+        // Doble clic: la misma respuesta, ya registrada hace un momento, no se repite (ni se vuelve a avisar).
+        var ultima = x.RespuestaDefinitiva ?? x.RespuestaAdmin;
+        if (x.Estado == EstadoPqrsd.Respondida && ultima == req.Texto.Trim() && x.UpdatedAt > DateTimeOffset.UtcNow.AddMinutes(-1)) return true;
 
         var esRespuestaDefinitiva = x.InconformidadTexto != null;
         await AplicarRespuestaOficialAsync(x, req.Texto.Trim(), esRespuestaDefinitiva, ct);
@@ -145,7 +149,7 @@ public partial class PqrsdService
             EstadoNuevo = x.Estado,
             ActorUsuarioId = GetUsuarioActualId(),
             Origen = OrigenCambioEstado.Manual,
-            Nota = esRespuestaDefinitiva ? "Respuesta definitiva - cierre" : "Respuesta del admin"
+            Nota = esRespuestaDefinitiva ? "Respuesta definitiva" : "Respuesta enviada"
         });
         await _db.SaveChangesAsync(ct);
 
@@ -154,8 +158,8 @@ public partial class PqrsdService
             : $"PQRSD respondido: {x.NumeroRadicado}";
         await NotificarAdminsTenantAsync("2.9", x.Id, asunto,
             esRespuestaDefinitiva
-                ? "El expediente quedo cerrado tras la respuesta definitiva."
-                : "El admin respondio el expediente. Si el ciudadano queda inconforme tiene una oportunidad de inconformidad (RN-06).",
+                ? "El caso qued\u00f3 cerrado con la respuesta definitiva."
+                : "Ya se respondi\u00f3 el caso. Si el solicitante no queda conforme, puede decirlo una vez.",
             Domain.Enums.PrioridadNotificacion.Normal, ct);
     }
 
@@ -207,9 +211,9 @@ public partial class PqrsdService
         var x = await _db.PqrsdExpedientes.FirstOrDefaultAsync(e => e.Id == id, ct);
         if (x is null) return false;
         if (x.Estado != EstadoPqrsd.Respondida)
-            throw new InvalidOperationException("Solo se puede manifestar inconformidad sobre expedientes Respondidos.");
+            throw new InvalidOperationException("La inconformidad solo se registra cuando el caso ya fue respondido.");
         if (x.InconformidadTexto != null)
-            throw new InvalidOperationException("RN-06: solo se permite una inconformidad por expediente.");
+            throw new InvalidOperationException("El solicitante ya manifest\u00f3 inconformidad una vez: solo se permite una por caso.");
 
         var anterior = x.Estado;
         x.InconformidadTexto = req.Texto.Trim();
@@ -224,14 +228,14 @@ public partial class PqrsdService
             EstadoNuevo = EstadoPqrsd.EnGestion,
             ActorUsuarioId = GetUsuarioActualId(),
             Origen = OrigenCambioEstado.Manual,
-            Nota = "Radicador manifesto inconformidad"
+            Nota = "El solicitante manifest\u00f3 inconformidad"
         });
         await _db.SaveChangesAsync(ct);
 
         // G-02: avisar a la administracion que el radicador manifesto inconformidad (reabre gestion).
         await NotificarAdminsTenantAsync("2.9", id,
             $"Inconformidad en PQRSD {x.NumeroRadicado}",
-            $"El radicador manifesto inconformidad sobre la respuesta de {x.NumeroRadicado}. El expediente volvio a En gestion; revisa y responde.",
+            $"El solicitante manifest\u00f3 inconformidad con la respuesta de {x.NumeroRadicado}. El caso volvi\u00f3 a En gesti\u00f3n; revisa y responde.",
             Domain.Enums.PrioridadNotificacion.Alta, ct);
         return true;
     }
@@ -242,12 +246,12 @@ public partial class PqrsdService
         if (x is null) return false;
         if (x.Estado == EstadoPqrsd.Cerrada || x.Estado == EstadoPqrsd.ViaInternaAgotada) return true;
         if (string.IsNullOrWhiteSpace(req.RespuestaDefinitiva))
-            throw new InvalidOperationException("Respuesta definitiva obligatoria al cerrar.");
+            throw new InvalidOperationException("Escribe la respuesta definitiva para cerrar el caso.");
         if (req.MotivoCierreId is not Guid motivoId)
             throw new InvalidOperationException("Debes elegir un motivo de cierre.");
         var motivo = await _db.MotivosCierre.AsNoTracking()
             .FirstOrDefaultAsync(m => m.Id == motivoId && m.Modulo == "pqrsd", ct)
-            ?? throw new InvalidOperationException("Motivo de cierre invalido.");
+            ?? throw new InvalidOperationException("El motivo de cierre no es v\u00e1lido.");
 
         // La clasificacion del motivo define el estado legal terminal.
         var estadoDestino = motivo.Clasificacion == ClasificacionCierre.ViaInternaAgotada
@@ -273,7 +277,7 @@ public partial class PqrsdService
             EstadoNuevo = estadoDestino,
             ActorUsuarioId = GetUsuarioActualId(),
             Origen = OrigenCambioEstado.Manual,
-            Nota = $"Cierre por admin - motivo: {motivo.Nombre}"
+            Nota = $"Motivo de cierre: {motivo.Nombre}"
         });
         await _db.SaveChangesAsync(ct);
 
@@ -297,7 +301,7 @@ public partial class PqrsdService
     public async Task<bool> ActivarTutelaAsync(Guid id, ActivarTutelaRequest req, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.Justificacion))
-            throw new InvalidOperationException("Justificacion obligatoria al activar Tutela (RN-11).");
+            throw new InvalidOperationException("Escribe la justificaci\u00f3n para activar la tutela.");
         var x = await _db.PqrsdExpedientes.FirstOrDefaultAsync(e => e.Id == id, ct);
         if (x is null) return false;
         if (x.TutelaActiva) return true;
@@ -312,7 +316,7 @@ public partial class PqrsdService
             EstadoNuevo = x.Estado,
             ActorUsuarioId = GetUsuarioActualId(),
             Origen = OrigenCambioEstado.Manual,
-            Nota = $"Tutela activada - {req.Justificacion}"
+            Nota = $"Tutela activada: {req.Justificacion}"
         });
         await _db.SaveChangesAsync(ct);
 
@@ -320,7 +324,7 @@ public partial class PqrsdService
         // historial (arriba) para auditoria.
         await NotificarAdminsTenantAsync("2.9", id,
             $"TUTELA marcada: {x.NumeroRadicado}",
-            "Se marco tutela activa sobre el expediente. Atender con prioridad maxima; el detalle esta en la traza del expediente.",
+            "Se marc\u00f3 tutela activa sobre el caso. Ati\u00e9ndelo con prioridad m\u00e1xima; el detalle est\u00e1 en su historial.",
             Domain.Enums.PrioridadNotificacion.Critica, ct);
 
         return true;
@@ -330,15 +334,21 @@ public partial class PqrsdService
 
     public async Task<bool> AmpliarPlazoAsync(Guid id, AmpliarPlazoRequest req, CancellationToken ct)
     {
-        if (req.Dias < 1) throw new InvalidOperationException("La prorroga debe ser de al menos 1 dia habil.");
-        if (req.Dias > 60) throw new InvalidOperationException("La prorroga no puede superar 60 dias habiles.");
+        if (req.Dias < 1) throw new InvalidOperationException("La pr\u00f3rroga debe ser de al menos 1 d\u00eda h\u00e1bil.");
+        if (req.Dias > 60) throw new InvalidOperationException("La pr\u00f3rroga no puede superar 60 d\u00edas h\u00e1biles.");
         if (string.IsNullOrWhiteSpace(req.Motivo))
-            throw new InvalidOperationException("Debes indicar el motivo de la prorroga (queda registrado en la traza).");
+            throw new InvalidOperationException("Escribe el motivo de la pr\u00f3rroga (queda en el historial).");
 
         var x = await _db.PqrsdExpedientes.FirstOrDefaultAsync(e => e.Id == id, ct);
         if (x is null) return false;
         if (x.Estado is EstadoPqrsd.Cerrada or EstadoPqrsd.ViaInternaAgotada)
-            throw new InvalidOperationException("No se puede prorrogar un expediente cerrado.");
+            throw new InvalidOperationException("El caso est\u00e1 cerrado: no se le puede ampliar el plazo.");
+
+        // Doble clic: la misma prorroga, dada hace un momento, no se suma dos veces.
+        var haceUnMomento = DateTimeOffset.UtcNow.AddSeconds(-30);
+        var sufijo = $"Motivo: {req.Motivo.Trim()}";
+        if (await _db.PqrsdHistorialEstados.AsNoTracking().AnyAsync(h => h.ExpedienteId == id && h.CreatedAt > haceUnMomento
+            && h.Nota != null && h.Origen == OrigenCambioEstado.Prorroga && h.Nota.EndsWith(sufijo), ct)) return true;
 
         var anterior = x.FechaVencimiento;
         // La prorroga se suma en dias habiles a la fecha de vencimiento vigente (aumenta el tiempo de entrega).
@@ -354,15 +364,15 @@ public partial class PqrsdService
             EstadoNuevo = x.Estado,
             ActorUsuarioId = GetUsuarioActualId(),
             Origen = OrigenCambioEstado.Prorroga,
-            Nota = $"Prorroga de {req.Dias} dia(s) habil(es). Vencimiento {anterior:yyyy-MM-dd} -> {x.FechaVencimiento:yyyy-MM-dd}. Motivo: {motivo}"
+            Nota = $"Pr\u00f3rroga de {req.Dias} {(req.Dias == 1 ? "d\u00eda h\u00e1bil" : "d\u00edas h\u00e1biles")}. Venc\u00eda el {anterior:dd/MM/yyyy}, ahora vence el {x.FechaVencimiento:dd/MM/yyyy}. Motivo: {motivo}"
         });
         await _db.SaveChangesAsync(ct);
 
         // G-11 (privacidad): el motivo literal NO va en el cuerpo del aviso; queda en la traza del historial
         // (arriba). Los datos operativos (dias, nueva fecha) si son utiles en el aviso.
         await NotificarAdminsTenantAsync("2.9", id,
-            $"Prorroga PQRSD: {x.NumeroRadicado}",
-            $"Se amplio el plazo en {req.Dias} dia(s) habil(es). Nueva fecha de vencimiento: {x.FechaVencimiento:yyyy-MM-dd}. El motivo queda en la traza del expediente.",
+            $"Pr\u00f3rroga en {x.NumeroRadicado}",
+            $"Se ampli\u00f3 el plazo {req.Dias} {(req.Dias == 1 ? "d\u00eda h\u00e1bil" : "d\u00edas h\u00e1biles")}. Ahora vence el {FechaTexto(x.FechaVencimiento)}. El motivo est\u00e1 en el historial del caso.",
             Domain.Enums.PrioridadNotificacion.Normal, ct);
 
         return true;
@@ -374,10 +384,15 @@ public partial class PqrsdService
     {
         var x = await _db.PqrsdExpedientes.FirstOrDefaultAsync(e => e.Id == expedienteId, ct)
             ?? throw new InvalidOperationException("Expediente no encontrado.");
+        if (x.Estado is EstadoPqrsd.Cerrada or EstadoPqrsd.ViaInternaAgotada)
+            throw new InvalidOperationException("El caso est\u00e1 cerrado: no se puede llevar al Comit\u00e9.");
         if (x.Tipo != TipoPqrsd.Denuncia)
-            throw new InvalidOperationException("Solo se puede escalar al Comite de Convivencia un expediente de tipo Denuncia (Ley 675 Art. 58).");
+            throw new InvalidOperationException("Al Comit\u00e9 de Convivencia solo se llevan las denuncias (Ley 675, Art. 58).");
         if (req.PersonaIds is null || req.PersonaIds.Count == 0)
-            throw new InvalidOperationException("Debes seleccionar al menos un miembro del Comite.");
+            throw new InvalidOperationException("Debes seleccionar al menos un miembro del Comit\u00e9.");
+
+        if (await _db.PqrsdComiteSesiones.AnyAsync(q => q.ExpedienteId == expedienteId && q.Resultado == null, ct))
+            throw new InvalidOperationException("El caso ya est\u00e1 en el Comit\u00e9. Registra el resultado de esa sesi\u00f3n antes de citar otra.");
 
         // Validar que las personas existan Y pertenezcan a esta copropiedad (personas es global): vinculo de
         // directorio, unidad o usuario del tenant. Las tres tablas son TenantEntity (filtro + RLS del tenant actual).
@@ -392,7 +407,7 @@ public partial class PqrsdService
             .ToHashSet();
         var personasValidas = existentes.Where(delTenant.Contains).ToList();
         if (personasValidas.Count != pedidas.Count)
-            throw new InvalidOperationException("Una o mas personas seleccionadas no existen o no pertenecen a esta copropiedad.");
+            throw new InvalidOperationException("Una o m\u00e1s de las personas elegidas no pertenecen a esta copropiedad.");
 
         var sesion = new PqrsdComiteSesion
         {
@@ -400,7 +415,7 @@ public partial class PqrsdService
             // Npgsql solo escribe timestamptz en UTC: normalizar (el cliente puede mandar hora de Colombia, -05:00).
             FechaSesion = req.FechaPropuestaSesion?.ToUniversalTime(),
             Modalidad = req.Modalidad,
-            EnlaceReunion = req.EnlaceReunion,
+            EnlaceReunion = EnlaceSeguro(req.EnlaceReunion),
             ActivadaPorUsuarioId = GetUsuarioActualId()
         };
         _db.PqrsdComiteSesiones.Add(sesion);
@@ -414,14 +429,23 @@ public partial class PqrsdService
             });
         }
 
+        // Un caso en Comite ya se esta atendiendo: si seguia en Recibida pasa a En gestion.
+        var estadoAntes = x.Estado;
+        if (x.Estado == EstadoPqrsd.Recibida)
+        {
+            x.Estado = EstadoPqrsd.EnGestion;
+            await SincronizarColumnaLegalAsync(x, EstadoPqrsd.EnGestion, ct);
+            x.UpdatedAt = DateTimeOffset.UtcNow;
+        }
+
         _db.PqrsdHistorialEstados.Add(new PqrsdHistorialEstado
         {
             ExpedienteId = expedienteId,
-            EstadoAnterior = x.Estado,
+            EstadoAnterior = estadoAntes,
             EstadoNuevo = x.Estado,
             ActorUsuarioId = GetUsuarioActualId(),
             Origen = OrigenCambioEstado.Manual,
-            Nota = $"Escalado al Comite de Convivencia ({req.Modalidad}, {personasValidas.Count} miembros)"
+            Nota = $"Escalado al Comit\u00e9 de Convivencia ({req.Modalidad}, {personasValidas.Count} miembros)"
         });
 
         await _db.SaveChangesAsync(ct);
@@ -437,12 +461,25 @@ public partial class PqrsdService
             sesion.ActivadaPorUsuarioId, sesion.CreatedAt, miembrosDto);
     }
 
+    // El enlace se abre con un clic en la ficha: solo direcciones web (nada de "javascript:" ni archivos locales).
+    private static string? EnlaceSeguro(string? enlace)
+    {
+        if (string.IsNullOrWhiteSpace(enlace)) return null;
+        var t = enlace.Trim();
+        if (!t.Contains(':')) t = "https://" + t;
+        if (Uri.TryCreate(t, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)
+            && u.Host.Contains('.')) return t;
+        throw new InvalidOperationException("El enlace de la reuni\u00f3n no es una direcci\u00f3n web v\u00e1lida. Ejemplo: https://meet.google.com/abc");
+    }
+
     public async Task<bool> RegistrarSesionComiteAsync(Guid sesionId, RegistrarSesionComiteRequest req, CancellationToken ct)
     {
         var s = await _db.PqrsdComiteSesiones.Include(x => x.Expediente).FirstOrDefaultAsync(x => x.Id == sesionId, ct);
         if (s is null) return false;
         if (s.Resultado != null)
-            throw new InvalidOperationException("La sesion ya fue cerrada con resultado registrado.");
+            throw new InvalidOperationException("La sesi\u00f3n ya tiene su resultado registrado.");
+        if (s.Expediente is { Estado: EstadoPqrsd.Cerrada or EstadoPqrsd.ViaInternaAgotada })
+            throw new InvalidOperationException("El caso ya est\u00e1 cerrado: no se puede registrar el resultado del Comit\u00e9.");
 
         s.FechaSesion = req.FechaSesion.ToUniversalTime();
         s.ActaFinal = req.Acta;
@@ -458,6 +495,10 @@ public partial class PqrsdService
             await SincronizarColumnaLegalAsync(x, EstadoPqrsd.ViaInternaAgotada, ct);
             x.FechaCierre = DateTimeOffset.UtcNow;
             x.CerradoPorUsuarioId = GetUsuarioActualId();
+            // Terminar = salir del tablero, igual que cualquier cierre.
+            x.Archivado = true;
+            x.ArchivadoAt = DateTimeOffset.UtcNow;
+            x.ArchivadoPorUsuarioId = GetUsuarioActualId();
             x.UpdatedAt = DateTimeOffset.UtcNow;
             _db.PqrsdHistorialEstados.Add(new PqrsdHistorialEstado
             {
@@ -466,7 +507,7 @@ public partial class PqrsdService
                 EstadoNuevo = EstadoPqrsd.ViaInternaAgotada,
                 ActorUsuarioId = GetUsuarioActualId(),
                 Origen = OrigenCambioEstado.Sistema,
-                Nota = "Comite: sin acuerdo - via interna agotada (Ley 675 Art. 58)"
+                Nota = "Comit\u00e9: sin acuerdo. V\u00eda interna agotada (Ley 675, Art. 58)"
             });
         }
         else
@@ -479,10 +520,21 @@ public partial class PqrsdService
                 EstadoNuevo = s.Expediente.Estado,
                 ActorUsuarioId = GetUsuarioActualId(),
                 Origen = OrigenCambioEstado.Sistema,
-                Nota = "Comite: acuerdo alcanzado - admin debe cerrar con respuesta definitiva"
+                Nota = "Comit\u00e9: acuerdo alcanzado. Falta cerrar con la respuesta definitiva"
             });
         }
         await _db.SaveChangesAsync(ct);
+        if (req.Resultado == ResultadoComite.SinAcuerdo && s.Expediente!.RadicadorPersonaId != Guid.Empty)
+        {
+            try
+            {
+                await _noti.EnviarEventoUsuarioAsync(s.Expediente.RadicadorPersonaId,
+                    $"Tu PQRSD {s.Expediente.NumeroRadicado} fue cerrada",
+                    $"El Comit\u00e9 de Convivencia no logr\u00f3 un acuerdo en tu caso {s.Expediente.NumeroRadicado}. Con esto termina el tr\u00e1mite dentro de la copropiedad.",
+                    "2.9", s.ExpedienteId, _tenantContext.CurrentTenantId, Domain.Enums.PrioridadNotificacion.Normal, ct);
+            }
+            catch { /* el aviso no bloquea el cierre */ }
+        }
         return true;
     }
 

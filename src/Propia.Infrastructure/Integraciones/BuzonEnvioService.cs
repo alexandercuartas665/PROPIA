@@ -62,7 +62,9 @@ public sealed class BuzonEnvioService : IBuzonEnvioService
         }
         catch (Exception ex)
         {
-            return new EnvioBuzonResultado(true, false, buzon.Id, buzon.Cuenta, $"No se pudo enviar por el buzón {buzon.Nombre}: {ex.Message}");
+            return new EnvioBuzonResultado(true, false, buzon.Id, buzon.Cuenta, ex is SmtpCommandException
+                ? $"El correo {buzon.Cuenta} no pudo enviar el mensaje: {ex.Message}"
+                : $"El correo del conjunto ({buzon.Cuenta}) no responde. Revisa su configuraci\u00f3n en Buzones de correo o intenta m\u00e1s tarde.");
         }
     }
 }

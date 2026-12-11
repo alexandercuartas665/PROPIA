@@ -4,9 +4,9 @@
 @layout Propia.Web.Components.Layout.PublicLayout
 @inject IHttpClientFactory HttpFactory
 
-<PageTitle>Seguimiento PQRSD - PROPIA</PageTitle>
+@if (!Incrustado) { <PageTitle>Seguimiento PQRSD - PROPIA</PageTitle> }
 
-<div class="pqrseg-wrap">
+<div class="pqrseg-wrap @(Incrustado ? "pqrseg-wrap--dentro" : "")">
 @if (_cargando)
 {
     <div class="text-center py-5">
@@ -23,6 +23,8 @@ else if (_error is not null)
 }
 else if (_dto is not null)
 {
+    @if (!Incrustado)
+    {
     <div class="pqrseg-hero">
         @if (!string.IsNullOrWhiteSpace(_dto.LogoUrl))
         {
@@ -31,6 +33,7 @@ else if (_dto is not null)
         <div class="pqrseg-hero-name">@_dto.CopropiedadNombre</div>
         <div class="pqrseg-hero-sub">Seguimiento de tu solicitud</div>
     </div>
+    }
 
     <div class="pqrseg-card">
         <div class="pqrseg-radicado-row">
@@ -45,6 +48,10 @@ else if (_dto is not null)
             <div><span class="pqrseg-k">Tipo</span><span class="pqrseg-v">@_dto.TipoNombre</span></div>
             <div><span class="pqrseg-k">Categoría</span><span class="pqrseg-v">@_dto.CategoriaNombre</span></div>
             <div><span class="pqrseg-k">Radicado el</span><span class="pqrseg-v">@_dto.RadicadoAt.ToCo().ToString("dd MMM yyyy")</span></div>
+            @if (_dto.FechaLimite is DateOnly limite)
+            {
+                <div><span class="pqrseg-k">Te respondemos antes del</span><span class="pqrseg-v">@limite.ToString("dd MMM yyyy")</span></div>
+            }
         </div>
 
         @if (!string.IsNullOrWhiteSpace(_dto.Descripcion))
@@ -59,7 +66,7 @@ else if (_dto is not null)
     @if (_dto.Respuestas is { Count: > 0 })
     {
         <div class="pqrseg-card">
-            <div class="pqrseg-eyebrow">RESPUESTAS DE LA ADMINISTRACION (@_dto.Respuestas.Count)</div>
+            <div class="pqrseg-eyebrow">RESPUESTAS DE LA ADMINISTRACIÓN (@_dto.Respuestas.Count)</div>
             @foreach (var r in _dto.Respuestas)
             {
                 <div class="pqrseg-rta">
@@ -89,7 +96,7 @@ else if (_dto is not null)
         <div class="pqrseg-eyebrow">DOCUMENTOS COMPARTIDOS (@_dto.Adjuntos.Count)</div>
         @if (_dto.Adjuntos.Count == 0)
         {
-            <div class="pqrseg-empty">La administración aun no ha compartido documentos.</div>
+            <div class="pqrseg-empty">La administración aún no ha compartido documentos.</div>
         }
         else
         {
@@ -115,17 +122,34 @@ else if (_dto is not null)
         }
     </div>
 
-    <div class="pqrseg-foot">Operado por A&amp;D GROUP S.A.S. &middot; PROPIA</div>
+    @if (_dto.PuedeSubir)
+    {
+        <div class="pqrseg-card">
+            <div class="pqrseg-eyebrow">ENVIAR UN DOCUMENTO</div>
+            <div class="pqrseg-up-txt">¿Necesitas mandarnos una foto o un papel de este caso? Súbelo aquí. Puede ser imagen, video, PDF o Word, de hasta 25 MB.</div>
+            <label class="pqrseg-up-btn @(_subiendo ? "is-busy" : "")">
+                @(_subiendo ? "Enviando..." : "Elegir archivo")
+                <InputFile OnChange="SubirAsync" accept=".jpg,.jpeg,.png,.mp4,.pdf,.docx" disabled="@_subiendo" style="display:none" />
+            </label>
+            @if (!string.IsNullOrEmpty(_upMsg))
+            {
+                <div class="pqrseg-up-msg @(_upError ? "err" : "")" role="status">@_upMsg</div>
+            }
+        </div>
+    }
+
+    @if (!Incrustado) { <div class="pqrseg-foot">Operado por A&amp;D GROUP S.A.S. &middot; PROPIA</div> }
 }
 </div>
 
 <style>
     .pqrseg-wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+    .pqrseg-wrap--dentro { margin: 0; padding: 6px 0 24px; }
     .pqrseg-hero { text-align: center; margin-bottom: 18px; }
     .pqrseg-logo { max-height: 62px; max-width: 220px; object-fit: contain; margin-bottom: 10px; }
     .pqrseg-hero-name { font-size: 19px; font-weight: 800; color: var(--propia-text-h1); }
-    .pqrseg-hero-sub { font-size: 13px; color: #64798F; margin-top: 2px; }
-    .pqrseg-card { background: var(--propia-bg-card); border: 1px solid #E7EDF3; border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; box-shadow: 0 2px 10px rgba(27,42,58,.04); }
+    .pqrseg-hero-sub { font-size: 13px; color: var(--propia-text-secondary); margin-top: 2px; }
+    .pqrseg-card { background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; box-shadow: 0 2px 10px rgba(27,42,58,.04); }
     .pqrseg-eyebrow { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; color: var(--propia-text-muted); margin-bottom: 8px; }
     .pqrseg-radicado-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .pqrseg-radicado { font-size: 20px; font-weight: 800; color: var(--propia-brand); }
@@ -146,22 +170,41 @@ else if (_dto is not null)
     .pqrseg-rta-at { font-size: 11px; color: var(--propia-text-muted); margin-left: auto; }
     .pqrseg-rta-body { font-size: 14px; line-height: 1.55; color: var(--propia-text-h1); }
     .pqrseg-rta-body img { max-width: 100%; height: auto; }
-    .pqrseg-empty { font-size: 13px; color: #94A3B8; }
+    .pqrseg-empty { font-size: 13px; color: var(--propia-text-muted); }
     .pqrseg-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
-    .pqrseg-file { display: flex; align-items: center; gap: 10px; border: 1px solid #E7EDF3; border-radius: 10px; padding: 9px 11px; text-decoration: none; background: var(--propia-bg-hover); transition: background .12s, border-color .12s; }
-    .pqrseg-file:hover { background: var(--propia-brand-soft); border-color: #D8CCF7; }
+    .pqrseg-file { display: flex; align-items: center; gap: 10px; border: 1px solid var(--propia-border-card); border-radius: 10px; padding: 9px 11px; text-decoration: none; background: var(--propia-bg-hover); transition: background .12s, border-color .12s; }
+    .pqrseg-file:hover { background: var(--propia-brand-soft); border-color: var(--propia-brand-border); }
     .pqrseg-file-thumb { width: 42px; height: 42px; border-radius: 8px; overflow: hidden; flex: 0 0 auto; background: var(--propia-border-divider); }
     .pqrseg-file-thumb img { width: 100%; height: 100%; object-fit: cover; }
     .pqrseg-file-ic { width: 42px; height: 42px; border-radius: 8px; flex: 0 0 auto; background: var(--propia-brand); color: var(--propia-text-inverse); font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-transform: uppercase; }
     .pqrseg-file-meta { display: flex; flex-direction: column; min-width: 0; }
     .pqrseg-file-nm { font-size: 12.5px; font-weight: 700; color: var(--propia-text-h1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pqrseg-file-sz { font-size: 11px; color: var(--propia-text-muted); }
+    .pqrseg-up-txt { font-size: 13px; line-height: 1.5; color: var(--propia-text-body); margin-bottom: 12px; }
+    .pqrseg-up-btn { display: inline-flex; align-items: center; padding: 10px 18px; border-radius: 9px; background: var(--propia-brand); color: var(--propia-text-inverse); font-size: 13px; font-weight: 700; cursor: pointer; }
+    .pqrseg-up-btn:hover { background: var(--propia-brand-hover, var(--propia-brand)); }
+    .pqrseg-up-btn.is-busy { opacity: .6; cursor: default; }
+    .pqrseg-up-msg { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--propia-success-hover); }
+    .pqrseg-up-msg.err { color: var(--propia-error-strong); }
     .pqrseg-foot { text-align: center; font-size: 11px; color: var(--propia-text-faint); margin-top: 18px; }
 </style>
 
 @code {
     [Parameter] public Guid TenantId { get; set; }
     [Parameter] public Guid Token { get; set; }
+    /// <summary>Dentro de la app (Mis solicitudes del residente): el caso, con la sesion de quien entro. Sin el
+    /// encabezado de la copropiedad ni el pie. Null = pagina publica del enlace.</summary>
+    [Parameter] public Guid? Caso { get; set; }
+    [Parameter] public string? Jwt { get; set; }
+    private bool Incrustado => Caso is not null;
+    private string Base => Caso is { } id ? $"/api/pqrsd/{id}/mi-seguimiento" : $"/api/publico/pqrsd/{TenantId}/seguimiento/{Token}";
+
+    private HttpClient Cliente()
+    {
+        var http = HttpFactory.CreateClient("PropiaApi");
+        if (!string.IsNullOrEmpty(Jwt)) http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", Jwt);
+        return http;
+    }
 
     private bool _cargando = true;
     private string? _error;
@@ -171,15 +214,49 @@ else if (_dto is not null)
     {
         try
         {
-            var http = HttpFactory.CreateClient("PropiaApi");
-            var resp = await http.GetAsync($"/api/publico/pqrsd/{TenantId}/seguimiento/{Token}");
-            if (!resp.IsSuccessStatusCode)
-                _error = "Este enlace no es valido o el seguimiento no esta disponible.";
+            var resp = await Cliente().GetAsync(Base);
+            if (resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+                _error = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp);
+            else if (!resp.IsSuccessStatusCode)
+                _error = "Este enlace no es v\u00e1lido o el seguimiento no est\u00e1 disponible.";
             else
                 _dto = await resp.Content.ReadFromJsonAsync<PqrsdSeguimientoPublicoDto>();
         }
-        catch (Exception ex) { _error = ex.Message; }
+        catch { _error = "No pudimos abrir el seguimiento. Intenta de nuevo en unos minutos."; }
         finally { _cargando = false; }
+    }
+
+    private const long MaxBytes = 25L * 1024 * 1024;
+    private bool _subiendo, _upError;
+    private string? _upMsg;
+
+    private async Task SubirAsync(InputFileChangeEventArgs e)
+    {
+        if (_subiendo) return;
+        var f = e.File;
+        _upMsg = null; _upError = false;
+        if (f.Size > MaxBytes) { _upError = true; _upMsg = "El archivo pesa m\u00e1s de 25 MB."; return; }
+        _subiendo = true;
+        try
+        {
+            // A memoria antes de enviar: el archivo del navegador deja de existir si la pagina se repinta.
+            using var ms = new MemoryStream();
+            await using (var s = f.OpenReadStream(MaxBytes)) await s.CopyToAsync(ms);
+            using var content = new MultipartFormDataContent();
+            var parte = new ByteArrayContent(ms.ToArray());
+            parte.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+                string.IsNullOrEmpty(f.ContentType) ? "application/octet-stream" : f.ContentType);
+            content.Add(parte, "file", f.Name);
+            var resp = await Cliente().PostAsync($"{Base}/documentos", content);
+            if (resp.IsSuccessStatusCode)
+            {
+                _dto = await resp.Content.ReadFromJsonAsync<PqrsdSeguimientoPublicoDto>() ?? _dto;
+                _upMsg = $"Recibimos \u00ab{f.Name}\u00bb. Gracias.";
+            }
+            else { _upError = true; _upMsg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); }
+        }
+        catch { _upError = true; _upMsg = "No pudimos recibir el archivo. Intenta de nuevo."; }
+        finally { _subiendo = false; }
     }
 
     private static bool EsImagen(string mime, string nombre)

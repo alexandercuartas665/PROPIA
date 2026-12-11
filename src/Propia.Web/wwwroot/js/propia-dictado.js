@@ -123,7 +123,22 @@ window.propiaDictado = (function () {
                 if (x < c.left || x > c.right || y < c.top || y > c.bottom) return false;
             }
         }
-        return x >= 0 && y >= 0 && x <= window.innerWidth && y <= window.innerHeight;
+        if (!(x >= 0 && y >= 0 && x <= window.innerWidth && y <= window.innerHeight)) return false;
+        return !tapada(ta, x, y);
+    }
+
+    // Hay una ventana emergente encima de la caja (una capa fija que no la contiene): el microfono no debe asomarse.
+    function tapada(ta, x, y) {
+        var pila = document.elementsFromPoint(x, y);
+        for (var i = 0; i < pila.length; i++) {
+            if (pila[i] === ta) return false;
+            if (pila[i].closest('[class^="pd-"], [class*=" pd-"]')) continue;
+            for (var el = pila[i]; el && el !== document.body; el = el.parentElement) {
+                if (el.contains(ta)) break;
+                if (getComputedStyle(el).position === 'fixed') return true;
+            }
+        }
+        return false;
     }
 
     function posicionar(it) {
@@ -144,7 +159,7 @@ window.propiaDictado = (function () {
         it.btn.style.zIndex = String(z + 2);
         // Boton "Mejorar redaccion": encima del microfono (o a su izquierda si la caja es baja). Solo con sesion, con
         // suficiente texto y cuando no se esta dictando en esta caja.
-        var conTexto = it.ta.value.trim().length >= 15 && !!token();
+        var conTexto = it.ta.value.trim().length >= 15 && !!token() && !it.ta.hasAttribute('data-sin-mejora');
         if (conTexto && activo !== it && panelIt !== it) {
             var alta = r.height >= 80;
             it.mej.style.display = 'flex';
@@ -221,7 +236,7 @@ window.propiaDictado = (function () {
 
     function ofrecerMejora(it) {
         // Solo con sesion (las paginas publicas no tienen agente) y con algo que valga la pena corregir.
-        if (!token() || it.ta.value.trim().length < 15) return;
+        if (!token() || it.ta.hasAttribute('data-sin-mejora') || it.ta.value.trim().length < 15) return;
         it.mej.style.display = 'none';   // el chip ocupa ese lugar mientras se ofrece
         abrirPanel(it, 'pd-oferta',
             '<button type="button" class="pd-of-btn" data-a="mejorar">' + CHISPA + '<span>Mejorar redacción</span></button>'

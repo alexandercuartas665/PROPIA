@@ -24,7 +24,7 @@ namespace Propia.Integration.Tests;
 /// - Comite de Convivencia: solo miembros de la copropiedad; sin acuerdo deja la denuncia en Via interna agotada.
 /// </summary>
 [Collection(nameof(PostgresCollection))]
-public class PqrsdArreglosHttpTests : IAsyncLifetime
+public partial class PqrsdArreglosHttpTests : IAsyncLifetime
 {
     private const string Clave = "Password1234!";
     private readonly PostgresFixture _fx;
@@ -211,7 +211,7 @@ public class PqrsdArreglosHttpTests : IAsyncLifetime
             // Migracion AddFestivoAsuncion: la Asuncion (lunes festivo de agosto) faltaba en la tabla 2024-2032.
             Assert.False(await cal.EsHabilAsync(new DateOnly(2026, 8, 17), CancellationToken.None));
             Assert.False(await cal.EsHabilAsync(new DateOnly(2027, 8, 16), CancellationToken.None));
-            var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+            var hoy = Propia.Application.Porteria.PorteriaFechas.HoyColombia();   // el dia del PQRSD es el de Colombia
             var esperado = await cal.ContarDiasHabilesAsync(hoy, new DateOnly(2026, 12, 23), CancellationToken.None);
             Assert.Equal(esperado, det.GetProperty("diasHastaVencimiento").GetInt32());
 
@@ -233,7 +233,7 @@ public class PqrsdArreglosHttpTests : IAsyncLifetime
             // ---- 4) Mencion con tilde: llega al usuario de esta copropiedad, no al homonimo de otra.
             var act = await admin.PostAsJsonAsync($"/api/pqrsd/{pqrId}/actividad", new ReportarActividadPqrsdRequest("@jorge.p\u00e9rez revisa este caso por favor"));
             Assert.True(act.IsSuccessStatusCode, await act.Content.ReadAsStringAsync());
-            Assert.True(await ContarAsync($"SELECT count(*) FROM notificaciones WHERE persona_destinataria_id = '{jorge.Id}' AND asunto LIKE 'Mencion en PQR%'") >= 1);
+            Assert.True(await ContarAsync($"SELECT count(*) FROM notificaciones WHERE persona_destinataria_id = '{jorge.Id}' AND asunto LIKE 'Te mencionaron en %'") >= 1);
             Assert.Equal(0L, await ContarAsync($"SELECT count(*) FROM notificaciones WHERE persona_destinataria_id = '{jorgeOtro.Id}'"));
 
             // ---- 5) Regenerar link: el token cambia y el anterior deja de funcionar.

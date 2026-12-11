@@ -148,7 +148,8 @@ else
             var http = HttpClientFactory.CreateClient("PropiaApi");
             var resp = await http.PostAsJsonAsync("/connect/login", new { _model.Email, _model.Password });
 
-            if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized) { _errorMessage = "Credenciales invalidas."; return; }
+            if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized) { _errorMessage = "Credenciales inv\u00e1lidas."; return; }
+            if (resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests) { _errorMessage = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); return; }
             if (!resp.IsSuccessStatusCode) { _errorMessage = $"Error inesperado: {(int)resp.StatusCode}."; return; }
 
             var login = await resp.Content.ReadFromJsonAsync<UnifiedLogin>();

@@ -83,15 +83,20 @@ public class PqrsdExpedienteDocumentosService : IPqrsdExpedienteDocumentos
         var usuariosRadicador = pqr.RadicadorPersonaId == Guid.Empty ? new HashSet<Guid>()
             : (await _db.Users.AsNoTracking().Where(u => u.PersonaId == pqr.RadicadorPersonaId).Select(u => u.Id).ToListAsync(ct)).ToHashSet();
 
-        Guid Carpeta(RolVistaFolder r) => exp.Subcarpetas.FirstOrDefault(s => s.RolVista == r)?.Id ?? exp.Subcarpetas.FirstOrDefault()?.Id ?? exp.FolderId;
+        // Si la copropiedad no tiene carpeta interna, lo interno va a la raiz (que el solicitante no ve), nunca a otra carpeta.
+        Guid Carpeta(RolVistaFolder r) => exp.Subcarpetas.FirstOrDefault(s => s.RolVista == r)?.Id
+            ?? (r == RolVistaFolder.Interna ? exp.FolderId : exp.Subcarpetas.FirstOrDefault()?.Id ?? exp.FolderId);
         var n = 0;
         foreach (var (a, key) in pendientes)
         {
             var nombreArchivo = string.IsNullOrWhiteSpace(a.NombreArchivo) ? "archivo" : a.NombreArchivo.Trim();
             var esDocOficial = nombreArchivo.StartsWith("documento-oficial", StringComparison.OrdinalIgnoreCase);
             var esRespuestaAuto = a.RespuestaId == null && a.Compartido && (a.Texto ?? "").StartsWith("Respuesta oficial", StringComparison.OrdinalIgnoreCase);
-            var oficial = a.RespuestaId != null || esDocOficial || esRespuestaAuto
-                || (a.Compartido && nombreArchivo.StartsWith("respuesta-", StringComparison.OrdinalIgnoreCase));
+            // Lo que manda el solicitante desde su link nunca pasa por documento oficial, se llame como se llame el archivo.
+            var desdeLink = a.Texto == PqrsdReglas.EnviadoDesdeLink;
+            if (desdeLink) esDocOficial = false;
+            var oficial = !desdeLink && (a.RespuestaId != null || esDocOficial || esRespuestaAuto
+                || (a.Compartido && nombreArchivo.StartsWith("respuesta-", StringComparison.OrdinalIgnoreCase)));
             // Del solicitante: sin usuario (formulario publico / correo), su propio usuario, o los iniciales de la radicacion.
             var delSolicitante = a.SubidoPorUsuarioId == Guid.Empty || usuariosRadicador.Contains(a.SubidoPorUsuarioId)
                 || a.CreatedAt <= pqr.CreatedAt.AddMinutes(2);
@@ -118,7 +123,7 @@ public class PqrsdExpedienteDocumentosService : IPqrsdExpedienteDocumentos
     /// o URL publica de R2 "{base}/{key}"). Todas las llaves de PROPIA empiezan por "tenants/". Null si no es un blob
     /// propio (ej. "/pendiente/..." o una URL externa).
     /// </summary>
-    internal static string? KeyDeUrl(string? url)
+    public static string? KeyDeUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url)) return null;
         var v = url.Trim();

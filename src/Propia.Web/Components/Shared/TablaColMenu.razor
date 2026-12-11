@@ -39,6 +39,10 @@
     /// que cambian los campos (editar, duplicar, insertar, eliminar). Por defecto false: el menu queda igual.</summary>
     [Parameter] public bool SoloLectura { get; set; }
 
+    /// <summary>Opt-in (PQRSD, 2026-12-11): en las columnas del sistema no se ofrecen Duplicar ni Eliminar, que ahi
+    /// nunca funcionan. Por defecto false: el menu queda igual.</summary>
+    [Parameter] public bool SoloPosibles { get; set; }
+
     private bool _abierto;
     private double _x, _y;
     private List<TablaCtxMenu.Item>? _items;
@@ -55,7 +59,7 @@
         {
             items.Add(new("Editar campo", "fi-rr-pencil", OnClick: () => Emit(Accion.Editar)));
             items.Add(new(Sep: true));
-            items.Add(new("Duplicar campo", "fi-rr-copy-alt", OnClick: () => Emit(Accion.Duplicar)));
+            if (!SoloPosibles || col.EsDinamico) items.Add(new("Duplicar campo", "fi-rr-copy-alt", OnClick: () => Emit(Accion.Duplicar)));
             items.Add(new("Insertar a la izquierda", "fi-rr-arrow-small-left", OnClick: () => Emit(Accion.InsertarIzq)));
             items.Add(new("Insertar a la derecha", "fi-rr-arrow-small-right", OnClick: () => Emit(Accion.InsertarDer)));
             items.Add(new(Sep: true));
@@ -86,7 +90,7 @@
         }
         items.Add(new(Sep: true));
         items.Add(new("Ocultar el campo", "fi-rr-eye-crossed", OnClick: () => Emit(Accion.Ocultar)));
-        if (!SoloLectura) items.Add(new("Eliminar campo", "fi-rr-trash", Danger: true, OnClick: () => Emit(Accion.Eliminar)));
+        if (!SoloLectura && (!SoloPosibles || col.EsDinamico)) items.Add(new("Eliminar campo", "fi-rr-trash", Danger: true, OnClick: () => Emit(Accion.Eliminar)));
         _items = items;
         _abierto = true;
         StateHasChanged();

@@ -1,0 +1,59 @@
+@* Un informe legible: frase, cifras y tablas. Lo mismo que sale en el PDF y el Excel. *@
+@using Propia.Application.Reportes
+
+<div class="inf">
+    <p class="inf-frase">@Informe.Resumen</p>
+    <div class="inf-cifras">
+        @foreach (var c in Informe.Cifras)
+        {
+            <div class="inf-cifra">
+                <span class="inf-cifra-lbl">@c.Etiqueta</span>
+                <b>@c.Valor</b>
+                @if (c.Nota is not null) { <span class="inf-cifra-nota">@c.Nota</span> }
+            </div>
+        }
+    </div>
+    @foreach (var t in Informe.Tablas)
+    {
+        <h6 class="inf-titulo">@t.Titulo</h6>
+        @if (t.Filas.Count == 0)
+        {
+            <p class="inf-vacia">@t.SiVacia</p>
+        }
+        else
+        {
+            <div class="inf-tabla-wrap">
+                <table class="inf-tabla">
+                    <thead><tr>@for (var i = 0; i < t.Columnas.Count; i++) { <th class="@(t.Numericas.Contains(i) ? "num" : "")">@t.Columnas[i]</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var fila in t.Filas)
+                        {
+                            <tr>@for (var i = 0; i < fila.Count; i++) { <td class="@(t.Numericas.Contains(i) ? "num" : "")">@fila[i]</td> }</tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+<style>
+    .inf { color: var(--propia-text-body); }
+    .inf-frase { font-size: 15px; font-weight: 600; color: var(--propia-text-h1); margin: 0 0 14px; }
+    .inf-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 20px; }
+    .inf-cifra { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--propia-border-card); border-radius: 12px; background: var(--propia-bg-card); }
+    .inf-cifra b { font-size: 22px; color: var(--propia-text-h1); }
+    .inf-cifra-lbl { font-size: 12px; font-weight: 600; color: var(--propia-text-secondary); }
+    .inf-cifra-nota { font-size: 11.5px; color: var(--propia-text-secondary); }
+    .inf-titulo { font-size: 14px; font-weight: 700; color: var(--propia-text-h1); margin: 0 0 8px; }
+    .inf-vacia { font-size: 13px; color: var(--propia-text-secondary); margin: 0 0 18px; }
+    .inf-tabla-wrap { overflow-x: auto; border: 1px solid var(--propia-border-card); border-radius: 10px; margin-bottom: 20px; }
+    .inf-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .inf-tabla th { text-align: left; white-space: nowrap; padding: 9px 12px; background: var(--propia-bg-table-head); color: var(--propia-text-secondary); font-weight: 700; border-bottom: 1px solid var(--propia-border-card); }
+    .inf-tabla td { padding: 9px 12px; border-top: 1px solid var(--propia-border-divider); vertical-align: top; }
+    .inf-tabla .num { text-align: right; }
+</style>
+
+@code {
+    [Parameter, EditorRequired] public InformeDto Informe { get; set; } = default!;
+}

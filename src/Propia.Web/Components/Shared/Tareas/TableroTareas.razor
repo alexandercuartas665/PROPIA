@@ -989,7 +989,7 @@ else
                         var enlOrig = EnlaceOrigenModulo(d.ModuloOrigenCodigo, d.ModuloOrigenEntidadId);
                         <div class="tbc-origen-mod" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 10px;font-size:12.5px;color:var(--propia-text-secondary);">
                             <span>Viene de</span>
-                            <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--propia-brand-soft);color:var(--propia-brand-text);">@OrigenModulo.Etiqueta(d.ModuloOrigenCodigo)</span>
+                            <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--propia-brand-soft);color:var(--propia-brand-text);">@EtiquetaOrigen(d.ModuloOrigenCodigo, d.ModuloOrigenTexto)</span>
                             @if (enlOrig is { } eo)
                             {
                                 <a href="@eo.Url" style="color:var(--propia-brand);font-weight:600;text-decoration:none;">@eo.Texto ›</a>
@@ -1779,7 +1779,7 @@ else
                             <input class="tbcfg-in" value="@m.Nombre" @onchange="(ev) => RenombrarMotivoTarea(mm, ev)" />
                             <select class="tbcfg-in tbcfg-in-sm" @onchange="(ev) => ClasifMotivoTarea(mm, ev)">
                                 <option value="1" selected="@(m.Clasificacion == ClasificacionCierre.CierreCorrecto)">Cierre correcto</option>
-                                <option value="2" selected="@(m.Clasificacion == ClasificacionCierre.ViaInternaAgotada)">Via interna agotada</option>
+                                <option value="2" selected="@(m.Clasificacion == ClasificacionCierre.ViaInternaAgotada)">Vía interna agotada</option>
                                 <option value="3" selected="@(m.Clasificacion == ClasificacionCierre.Perdida)">Perdida</option>
                             </select>
                             <button class="tb-btn tb-btn-ghost" @onclick="() => EliminarMotivoTarea(mm.Id)">@(m.EsBase ? "Desactivar" : "Eliminar")</button>
@@ -1789,7 +1789,7 @@ else
                         <input class="tbcfg-in" placeholder="Nuevo motivo de cierre..." @bind="_nuevoMotivoTareaNombre" />
                         <select class="tbcfg-in tbcfg-in-sm" @bind="_nuevoMotivoTareaClasif">
                             <option value="1">Cierre correcto</option>
-                            <option value="2">Via interna agotada</option>
+                            <option value="2">Vía interna agotada</option>
                             <option value="3">Perdida</option>
                         </select>
                         <button class="tb-btn tb-btn-primary" @onclick="AgregarMotivoTarea" disabled="@string.IsNullOrWhiteSpace(_nuevoMotivoTareaNombre)">Agregar motivo</button>
@@ -2671,7 +2671,8 @@ else
             "responsable" => t => string.IsNullOrWhiteSpace(t.AsignadoNombre) ? "Sin responsable" : t.AsignadoNombre!,
             "torre" => t => TorreDeTarea(t),
             "unidad" => t => (t.OrigenTipo == "inmueble" && !string.IsNullOrWhiteSpace(t.OrigenReferencia)) ? t.OrigenReferencia! : "Sin unidad",
-            "relacionado" => t => string.IsNullOrWhiteSpace(t.OrigenReferencia) ? "Sin relacion" : t.OrigenReferencia!,
+            "relacionado" => t => !string.IsNullOrWhiteSpace(t.OrigenReferencia) ? t.OrigenReferencia!
+                : !string.IsNullOrWhiteSpace(t.ModuloOrigenTexto) ? t.ModuloOrigenTexto! : "Sin relaci\u00f3n",
             "copropiedad" => t => string.IsNullOrWhiteSpace(t.TenantNombre) ? "Sin copropiedad" : t.TenantNombre!,
             "titulo" => t => string.IsNullOrWhiteSpace(t.Titulo) ? "Sin titulo" : t.Titulo,
             "vence" => t => t.FechaVencimiento?.ToString("yyyy-MM-dd") ?? "Sin fecha",
@@ -2764,7 +2765,7 @@ else
                 case "orig":
                     var tipo = t.OrigenTipo switch { "inmueble" => "Inmueble", "zona" => "Zona com\u00fan", "equipo" => "Equipo/activo", _ => null };
                     var rel = tipo is null ? null : (string.IsNullOrWhiteSpace(t.OrigenReferencia) ? tipo : $"{tipo}: {t.OrigenReferencia}");
-                    var mod = string.IsNullOrEmpty(t.ModuloOrigenCodigo) ? null : OrigenModulo.Etiqueta(t.ModuloOrigenCodigo);
+                    var mod = string.IsNullOrEmpty(t.ModuloOrigenCodigo) ? null : EtiquetaOrigen(t.ModuloOrigenCodigo, t.ModuloOrigenTexto);
                     return NoVacio(string.Join(" - ", new[] { mod, rel }.Where(x => !string.IsNullOrWhiteSpace(x))));
             }
             if (Campo(k) is not { } c) return null;
@@ -3455,6 +3456,7 @@ else
 
     private class CardDraft
     {
+        public string? ModuloOrigenTexto { get; set; }
         public Guid? Id { get; set; }
         public Guid? PadreId { get; set; }
         public string? PadreTitulo { get; set; }
@@ -4767,10 +4769,10 @@ else
                     {
                         <span class="tb-orig-mod" title="Origen: modulo que emitio la tarea (no editable)"
                               style="display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--propia-brand-soft);color:var(--propia-brand-text);white-space:nowrap;">
-                            @OrigenModulo.Etiqueta(t.ModuloOrigenCodigo)
+                            @EtiquetaOrigen(t.ModuloOrigenCodigo, t.ModuloOrigenTexto)
                         </span>
                     }
-                    <ListaBuscable TriggerClass="tb-orig-tsel" Opciones="@OpcOrigenTipo" Valor="@(t.OrigenTipo ?? "")"
+                    <ListaBuscable TriggerClass="tb-orig-tsel" Opciones="@(string.IsNullOrEmpty(t.ModuloOrigenTexto) ? OpcOrigenTipo : OpcOrigenTipoConCaso)" Valor="@(t.OrigenTipo ?? "")"
                                    ValorChanged="@(v => CambiarOrigenTipoFila(tarea.Id, new ChangeEventArgs { Value = v ?? "" }))" />
                     @if (!string.IsNullOrEmpty(t.OrigenTipo))
                     {
@@ -4853,11 +4855,16 @@ else
 
     private void ToggleExp(Guid id) { if (!_expandidas.Add(id)) _expandidas.Remove(id); }
 
+    // "PQRSD-2026-0144" cuando se sabe de que caso viene; si no, el nombre del modulo.
+    private static string EtiquetaOrigen(string? codigo, string? texto)
+        => string.IsNullOrWhiteSpace(texto) ? OrigenModulo.Etiqueta(codigo) : texto!;
+
     // Enlace al registro que emitio la tarea (mismas rutas que las notificaciones de la campana).
     private static (string Url, string Texto)? EnlaceOrigenModulo(string? codigo, Guid? id) => (codigo, id) switch
     {
         (OrigenModulo.Seguro, { } i) => ($"/seguros#poliza-{i}", "Abrir la p\u00f3liza"),
         (OrigenModulo.Contrato, { } i) => ($"/contratos#contrato-{i}", "Abrir el contrato"),
+        (OrigenModulo.Pqrsd, { } i) => ($"/pqrs?abrir={i}", "Abrir el caso"),
         _ => null
     };
 
@@ -6584,6 +6591,7 @@ else
                 OrigenTipo = det.OrigenTipo,
                 OrigenReferencia = det.OrigenReferencia,
                 ModuloOrigenCodigo = det.ModuloOrigenCodigo,
+                ModuloOrigenTexto = det.ModuloOrigenTexto,
                 ModuloOrigenEntidadId = det.ModuloOrigenEntidadId,
                 Responsables = responsables,
                 SolicitantePersonaId = det.SolicitantePersonaId,
@@ -7113,6 +7121,9 @@ else
         new ListaBuscable.Opcion("", "Sin relación"), new ListaBuscable.Opcion("inmueble", "Inmueble / unidad"),
         new ListaBuscable.Opcion("zona", "Zona com\u00fan"), new ListaBuscable.Opcion("equipo", "Equipo / activo"),
     };
+    // Con el caso ya a la vista no se dice "Sin relacion": la tarea si viene de algo.
+    private static readonly IReadOnlyList<ListaBuscable.Opcion> OpcOrigenTipoConCaso =
+        OpcOrigenTipo.Select((o, i) => i == 0 ? new ListaBuscable.Opcion("", "Vincular a\u2026") : o).ToList();
     private string EstadoColorDe(Guid estadoId) =>
         _board?.Estados.FirstOrDefault(e => e.Id == estadoId)?.Color is { Length: > 0 } c ? c : "var(--propia-brand)";
     // Chip pastel de la paleta unica (fondo claro + texto del color). Etapa, prioridad, etiquetas y listas.

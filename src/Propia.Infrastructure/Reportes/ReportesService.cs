@@ -28,11 +28,13 @@ public class ReportesService : IReportesService
     private readonly IHttpContextAccessor _http;
     private readonly IIndicadoresService _indicadores;
     private readonly Propia.Application.Notificaciones.INotificacionDispatcher _noti;
+    private readonly ICalendarioHabilService _calendario;
 
     public ReportesService(PropiaDbContext db, ITenantContext tenantContext,
         IHttpContextAccessor http, IIndicadoresService indicadores,
-        Propia.Application.Notificaciones.INotificacionDispatcher noti)
+        Propia.Application.Notificaciones.INotificacionDispatcher noti, ICalendarioHabilService calendario)
     {
+        _calendario = calendario;
         _db = db;
         _tenantContext = tenantContext;
         _http = http;
@@ -336,10 +338,8 @@ public class ReportesService : IReportesService
             "cartera.evolucion" => await _indicadores.GetCarteraAsync(desde, hasta, ct),
             "cartera.acuerdos_activos" => await _indicadores.GetCarteraAsync(desde, hasta, ct),
             "cartera.paz_salvos" => await _indicadores.GetCarteraAsync(desde, hasta, ct),
-            "pqrsd.resumen" => await _indicadores.GetPqrsdAsync(desde, hasta, ct),
-            "pqrsd.tiempos_respuesta" => await _indicadores.GetPqrsdAsync(desde, hasta, ct),
-            "pqrsd.por_categoria" => await _indicadores.GetPqrsdAsync(desde, hasta, ct),
-            "pqrsd.felicitaciones" => await _indicadores.GetPqrsdAsync(desde, hasta, ct),
+            "pqrsd.resumen" or "pqrsd.tiempos_respuesta" or "pqrsd.por_categoria" or "pqrsd.felicitaciones"
+                => await new InformePqrsd(_db, _calendario).ConstruirAsync(clave, desde, hasta, ct),
             "operativo.resumen" => await _indicadores.GetOperativoAsync(desde, hasta, ct),
             "operativo.carga_responsable" => (await _indicadores.GetOperativoAsync(desde, hasta, ct)).CargaPorResponsable,
             "operativo.tiempo_cierre" => await _indicadores.GetOperativoAsync(desde, hasta, ct),

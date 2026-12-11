@@ -53,11 +53,6 @@ else if (_cfg is not null)
     </div>
 
     <div class="pqrpub-card">
-        @if (_formError is not null)
-        {
-            <div class="pqrpub-alert">@_formError</div>
-        }
-
         <div class="pqrpub-grid">
             @* Campos FIJOS renderizados en el orden configurado por la copropiedad (form-builder). *@
             @foreach (var campo in OrdenFijos())
@@ -159,7 +154,7 @@ else if (_cfg is not null)
                     case "descripcion":
                         <div class="pqrpub-field pqrpub-full">
                             <label>Descripción de la solicitud <span class="req">*</span></label>
-                            <textarea data-dictado data-dictado-contexto="Descripcion de una PQRSD radicada por un residente" class="pqrpub-input" rows="5" @bind="_descripcion"
+                            <textarea data-dictado data-sin-mejora data-dictado-contexto="Descripcion de una PQRSD radicada por un residente" class="pqrpub-input" rows="5" @bind="_descripcion"
                                       placeholder="Describe tu petición, queja o reclamo con el mayor detalle posible (mínimo 20 caracteres)."
                                       maxlength="2000"></textarea>
                             <div class="pqrpub-count">@(_descripcion?.Length ?? 0) / 2000</div>
@@ -199,6 +194,11 @@ else if (_cfg is not null)
             </div>
         </div>
 
+        @* Junto al boton: arriba no se veia en el celular y parecia que el boton no hacia nada. *@
+        @if (_formError is not null)
+        {
+            <div class="pqrpub-alert" role="alert">@_formError</div>
+        }
         <button class="pqrpub-submit" @onclick="Enviar" disabled="@_enviando">
             @if (_enviando) { <span class="spinner-border spinner-border-sm me-2"></span> }
             Radicar solicitud
@@ -311,9 +311,17 @@ else if (_cfg is not null)
                 }
             </select>
         }
+        else if (cp.Tipo == TipoCampoTablero.Booleano)
+        {
+            <select class="pqrpub-input" value="@_camposDin.GetValueOrDefault(cp.Id, "")" @onchange="(e) => SetCampoDin(cp.Id, e.Value?.ToString())">
+                <option value="">Selecciona...</option>
+                <option value="true">Sí</option>
+                <option value="false">No</option>
+            </select>
+        }
         else if (cp.Tipo == TipoCampoTablero.AreaTexto)
         {
-            <textarea data-dictado data-dictado-contexto="Campo adicional de una PQRSD" class="pqrpub-input" rows="2" value="@_camposDin.GetValueOrDefault(cp.Id, "")" @onchange="(e) => SetCampoDin(cp.Id, e.Value?.ToString())"></textarea>
+            <textarea data-dictado data-sin-mejora data-dictado-contexto="Campo adicional de una PQRSD" class="pqrpub-input" rows="2" value="@_camposDin.GetValueOrDefault(cp.Id, "")" @onchange="(e) => SetCampoDin(cp.Id, e.Value?.ToString())"></textarea>
         }
         else
         {
@@ -324,7 +332,9 @@ else if (_cfg is not null)
     private static string PubCampoType(TipoCampoTablero t) => t switch
     {
         TipoCampoTablero.Numero or TipoCampoTablero.Moneda => "number",
+        TipoCampoTablero.Porcentaje => "number",
         TipoCampoTablero.Fecha => "date",
+        TipoCampoTablero.FechaHora => "datetime-local",
         TipoCampoTablero.Hora => "time",
         TipoCampoTablero.Email => "email",
         TipoCampoTablero.Url => "url",
@@ -338,7 +348,11 @@ else if (_cfg is not null)
         {
             var http = HttpFactory.CreateClient("PropiaApi");
             var resp = await http.GetAsync($"/api/publico/pqrsd/{TenantId}/config");
-            if (!resp.IsSuccessStatusCode)
+            if (resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            {
+                _configError = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp);
+            }
+            else if (!resp.IsSuccessStatusCode)
             {
                 _configError = "Este enlace no es válido o la copropiedad no está disponible.";
             }
@@ -352,19 +366,19 @@ else if (_cfg is not null)
                 }
             }
         }
-        catch (Exception ex) { _configError = ex.Message; }
+        catch { _configError = "No pudimos abrir el formulario. Intenta de nuevo en unos minutos."; }
         finally { _cargando = false; }
     }
 
     private async Task Enviar()
     {
+        if (_enviando) return;   // doble clic: antes creaba dos casos
         _formError = null;
         if (_tipoId == Guid.Empty || _categoriaId == Guid.Empty) { _formError = "Selecciona el tipo y la categoría."; return; }
         if (string.IsNullOrWhiteSpace(_unidadTexto)) { _formError = "Indica tu unidad."; return; }
         if (string.IsNullOrWhiteSpace(_documento)) { _formError = "El número de identificación es obligatorio."; return; }
         if (string.IsNullOrWhiteSpace(_nombres)) { _formError = "El nombre es obligatorio."; return; }
         if ((_descripcion?.Trim().Length ?? 0) < 20) { _formError = "La descripción debe tener al menos 20 caracteres."; return; }
-        if (!_acepta) { _formError = "Debes autorizar el tratamiento de tus datos para radicar."; return; }
         // Campos personalizados obligatorios
         if (_cfg?.Campos is not null)
         {
@@ -374,6 +388,7 @@ else if (_cfg is not null)
                 { _formError = $"El campo \"{cp.Label}\" es obligatorio."; return; }
             }
         }
+        if (!_acepta) { _formError = "Debes autorizar el tratamiento de tus datos para radicar."; return; }
 
         _enviando = true;
         try
@@ -407,7 +422,7 @@ else if (_cfg is not null)
                 catch { _formError = "No se pudo radicar la solicitud. Intenta de nuevo."; }
             }
         }
-        catch (Exception ex) { _formError = ex.Message; }
+        catch { _formError = "No pudimos enviar tu solicitud. Revisa tu conexi\u00f3n e intenta de nuevo."; }
         finally { _enviando = false; }
     }
 
@@ -417,6 +432,7 @@ else if (_cfg is not null)
         _torreTexto = null; _unidadTexto = ""; _documento = ""; _nombres = ""; _apellidos = "";
         _email = null; _telefono = null; _descripcion = ""; _acepta = false; _website = null;
         _tipoDoc = TipoDocumento.CC;
+        _camposDin.Clear();   // si no, la siguiente solicitud se iba con los datos de la anterior
         if (_cfg is not null)
         {
             _tipoId = _cfg.Tipos.Count > 0 ? _cfg.Tipos[0].Id : Guid.Empty;

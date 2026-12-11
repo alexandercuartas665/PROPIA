@@ -496,8 +496,24 @@
         Id = dto.Id,
         Nombre = dto.Nombre,
         Orden = dto.Orden,
-        Def = (string.IsNullOrWhiteSpace(dto.Definicion) ? null : JsonSerializer.Deserialize<VistaDef>(dto.Definicion, JsonWeb)) ?? new VistaDef()
+        Def = DefPqrsdAlDia((string.IsNullOrWhiteSpace(dto.Definicion) ? null : JsonSerializer.Deserialize<VistaDef>(dto.Definicion, JsonWeb)) ?? new VistaDef())
     };
+
+    // La etapa de PQRSD se muestra con su nombre ("En gesti\u00f3n"), no con el del codigo ("EnGestion").
+    private static string EstadoPqrsdTexto(string e) => e switch
+    {
+        "EnGestion" => "En gesti\u00f3n",
+        "ViaInternaAgotada" => "V\u00eda interna agotada",
+        _ => e
+    };
+
+    // Vistas guardadas antes filtran por el nombre del codigo: se pasan al nombre visible para que sigan filtrando.
+    private static VistaDef DefPqrsdAlDia(VistaDef d)
+    {
+        if (d.DsKey == "pqrsd")
+            foreach (var fil in d.Filters.Where(x => x.Field == "estado")) fil.Value = EstadoPqrsdTexto(fil.Value);
+        return d;
+    }
 
     // ----------------- Loaders: proyectan los DTOs reales a filas (dict). Enums -> ToString(). -----------------
     private async Task<List<Dictionary<string, object?>>> CargarDataset(string ds)
@@ -644,7 +660,7 @@
                     var row = new Dictionary<string, object?>
                     {
                         ["radicado"] = p.NumeroRadicado, ["tipo"] = p.TipoNombre ?? p.Tipo.ToString(), ["categoria"] = p.CategoriaNombre,
-                        ["estado"] = p.Estado.ToString(), ["asunto"] = p.DescripcionResumen, ["dias"] = p.DiasHastaVencimiento,
+                        ["estado"] = EstadoPqrsdTexto(p.Estado.ToString()), ["asunto"] = p.DescripcionResumen, ["dias"] = p.DiasHastaVencimiento,
                         ["_id"] = p.Id, ["_eavId"] = p.Id, ["_dto"] = p
                     };
                     AttachInline("pqrsd", row, (p.Campos ?? Enumerable.Empty<PqrsdCampoValorDto>()).Select(c => (c.CampoId, c.Valor)));

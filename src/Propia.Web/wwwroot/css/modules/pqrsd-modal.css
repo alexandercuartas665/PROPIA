@@ -123,7 +123,7 @@
         border: 1px solid var(--propia-border-card); border-radius: 10px;
         background: #FBFBFD;
     }
-    .gpq-person--radicador { border-color: var(--propia-brand-border); background: #FAF8FF; }
+    .gpq-person--radicador { border-color: var(--propia-brand-border); background: var(--propia-brand-soft-2); }
     .gpq-person-avatar {
         width: 34px; height: 34px; border-radius: 9px;
         color: var(--propia-text-inverse); font-size: 12px; font-weight: 700;
@@ -248,12 +248,14 @@
     .gpq-card--datos { padding-top: 12px; padding-bottom: 12px; }
     .gpq-card--datos .gpq-metabar { margin: 0; }
     .gpq-card--datos .gpq-flags { margin: 10px 0 0; }
-    [data-bs-theme="dark"] .gpq-meta-val { color: var(--propia-border-card); }
+    [data-bs-theme="dark"] .gpq-meta-val { color: var(--propia-text-body); }
 
     /* Chips "info" (reusados en la franja): unidad y responsable. */
     .gpq-qf-chip { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 6px 10px; border: 1px solid var(--propia-brand-border); border-radius: 8px; background: var(--propia-brand-soft); color: var(--propia-brand-text); font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: inherit; }
     .gpq-qf-chip:hover { background: #E7DEFB; }
     .gpq-qf-chip > span:not(.gpq-qf-ava) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* tipo y categoria: el chip ya pone el fondo, la pastilla de adentro cortaba el nombre */
+    .gpq-qf-chip > .gpq-pill { background: none; color: inherit; padding: 0; font-size: 12.5px; letter-spacing: 0; }
     .gpq-qf-pen { flex: 0 0 auto; opacity: .5; }
     .gpq-qf-ava { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; background: var(--propia-brand, var(--propia-brand)); color: var(--propia-text-inverse); font-size: 9px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
     .gpq-qf-add { padding: 6px 11px; border: 1px dashed #C9B8F2; border-radius: 8px; background: transparent; color: var(--propia-brand, var(--propia-brand)); font-size: 12.5px; font-weight: 600; cursor: pointer; font-family: inherit; }
@@ -264,21 +266,26 @@
     [data-bs-theme="dark"] .gpq-qf-add { border-color: #40357a; color: #b39bff; }
 
     /* Tarjeta flotante (popover) para capturar unidad / elegir responsable. */
-    .gpq-pop-anchor { position: relative; }
+    /* La tarjeta flotante se ancla a la franja completa (no al dato): asi nunca se corta contra el borde. */
+    .gpq-metabar { position: relative; }
+    .gpq-pop-anchor { position: static; }
     .gpq-pop { position: absolute; top: calc(100% + 6px); right: 0; left: auto; z-index: 40; width: 300px; max-width: 84vw; background: var(--propia-bg-card); border: 1px solid #E4DAF7; border-radius: 12px; box-shadow: 0 16px 40px rgba(27,42,58,.18); padding: 12px; }
+    .gpq-pop-anchor--izq .gpq-pop { right: auto; left: 14px; }
     .gpq-pop-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: .3px; color: #6B4FD0; text-transform: uppercase; margin-bottom: 10px; }
     .gpq-pop-loading { font-size: 12.5px; color: var(--propia-text-muted); padding: 8px 2px; }
     .gpq-pop-clear { margin-top: 10px; width: 100%; padding: 7px; border: 1px solid #F0D9D9; border-radius: 8px; background: #FDF3F3; color: #C0392B; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; }
     .gpq-pop-clear:hover { background: #FBE9E9; }
     .gpq-pop-list { display: flex; flex-direction: column; gap: 3px; max-height: 280px; overflow-y: auto; }
     .gpq-pop-it { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; padding: 7px 9px; border: 0; border-radius: 8px; background: transparent; cursor: pointer; font-family: inherit; font-size: 13px; color: var(--propia-text-h1); }
+    .gpq-pop-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
     .gpq-pop-it:hover { background: var(--propia-brand-soft-2); }
+    .gpq-pop-it:disabled { opacity: .55; cursor: not-allowed; background: none; }
     .gpq-pop-it.on { background: #EDE7FB; }
     .gpq-pop-it--none { color: #7B8794; font-weight: 600; font-size: 12.5px; border-bottom: 1px solid #EEF1F5; border-radius: 0; margin-bottom: 3px; padding-bottom: 9px; }
     .gpq-pop-it-nm { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
     .gpq-pop-it-nm small { color: var(--propia-text-muted); font-size: 10.5px; font-weight: 600; }
     [data-bs-theme="dark"] .gpq-pop { background: var(--propia-bg-card-soft); border-color: #34415e; }
-    [data-bs-theme="dark"] .gpq-pop-it { color: var(--propia-border-card); }
+    [data-bs-theme="dark"] .gpq-pop-it { color: var(--propia-text-body); }
     [data-bs-theme="dark"] .gpq-pop-it:hover { background: #2C3550; }
     [data-bs-theme="dark"] .gpq-pop-it.on { background: #33285e; }
 
@@ -319,7 +326,7 @@
     .gpq-sla-fill.gpq-pill-warn { background: var(--propia-warn); }
     .gpq-sla-fill.gpq-pill-venc { background: var(--propia-danger); }
     .gpq-sla-ends { display: flex; justify-content: space-between; gap: 8px; margin-top: 7px; font-size: 10.5px; font-weight: 600; color: var(--propia-text-muted); flex-wrap: wrap; }
-    [data-bs-theme="dark"] .gpq-pill-cat { background: var(--propia-border-card); color: var(--propia-border-card-2); }
+    [data-bs-theme="dark"] .gpq-pill-cat { background: var(--propia-border-card); color: var(--propia-text-body); }
     [data-bs-theme="dark"] .gpq-sla-bar { background: var(--propia-border-card); }
     /* Crear campo dinamico */
     .gpq-addcampo { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 8px; border: 1px dashed var(--propia-border-input); background: var(--propia-bg-card-soft); color: var(--propia-brand); font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
@@ -364,7 +371,12 @@
     .gpq-share-sub { font-size: 11.5px; color: #64798F; margin-top: 3px; max-width: 520px; line-height: 1.4; }
     .gpq-share-head .gpq-btn-brand { white-space: nowrap; flex: 0 0 auto; }
     .gpq-share-linkrow { display: flex; align-items: center; gap: 8px; margin-top: 11px; }
-    .gpq-share-link { flex: 1 1 auto; font-size: 12px; background: var(--propia-bg-card); }
+    .gpq-share-linkrow { flex-wrap: wrap; }
+    .gpq-share .gpq-btn-soft { gap: 6px; background: var(--propia-bg-card); color: var(--propia-brand); border: 1px solid var(--propia-brand-border); }
+    .gpq-share .gpq-btn-soft:hover { background: var(--propia-brand-soft); }
+    .gpq-share-msg { margin-top: 9px; font-size: 12px; font-weight: 600; color: var(--propia-success-hover); }
+    .gpq-share-msg.err { color: var(--propia-error-strong); }
+    .gpq-share-link { flex: 1 1 220px; margin-bottom: 0; font-size: 12px; background: var(--propia-bg-card); }
     .gpq-btn-soft {
         padding: 9px 14px; border-radius: 9px; background: #EEF1FB; color: #4B39B5;
         font-size: 12.5px; font-weight: 700; border: 0; cursor: pointer; text-decoration: none;
@@ -432,7 +444,14 @@
     .gpq-mini-lbl { font-size: 11px; color: var(--propia-text-muted); font-weight: 700; display: block; margin: 6px 0 4px; }
     .gpq-form-foot { display: flex; justify-content: flex-end; gap: 8px; }
 
-    .gpq-msg { padding: 9px 12px; border-radius: 9px; border: 1px solid; font-size: 12.5px; margin-top: 12px; }
+    .gpq-msg { padding: 9px 12px; border-radius: 9px; border: 1px solid; font-size: 12.5px; margin: 10px 24px 0; flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
+    .gpq-msg span { flex: 1 1 auto; min-width: 0; }
+    .gpq-msg button { border: 0; background: transparent; color: inherit; font-size: 17px; line-height: 1; cursor: pointer; padding: 0 4px; }
+    /* El rol solo puede ver: aviso + controles apagados. */
+    .gpq-solo-ver { margin: 10px 24px 0; padding: 8px 12px; border-radius: 9px; background: var(--propia-bg-hover); color: var(--propia-text-secondary); font-size: 12.5px; flex: 0 0 auto; }
+    .gpq-fs { display: contents; border: 0; margin: 0; padding: 0; min-width: 0; }
+    .gpq-fs:disabled .gpq-qf-chip, .gpq-fs:disabled .gpq-qf-add, .gpq-fs:disabled .gpq-sla-add { cursor: default; opacity: .75; }
+    .gpq-fs:disabled .gpq-qf-pen, .gpq-fs:disabled .gpq-qf-add, .gpq-fs:disabled .gpq-sla-actions { display: none; }
     .gpq-msg--ok { color: var(--propia-success-hover); background: var(--propia-ok-soft); border-color: var(--propia-success-border); }
     .gpq-msg--err { color: var(--propia-error-strong); background: var(--propia-danger-soft); border-color: #FECACA; }
 
@@ -499,7 +518,7 @@
     .gpqc-scroll::-webkit-scrollbar-thumb { background: #CBD6E2; border-radius: 4px; }
     .gpqc-empty { color: var(--propia-text-faint); font-size: 12px; padding: 8px 2px; }
     .gpqc-daysep { display: flex; align-items: center; justify-content: center; margin: 2px 0; }
-    .gpqc-daysep span { font-size: 10.5px; font-weight: 800; color: #8598AE; background: #EEF2F7; border-radius: 20px; padding: 3px 12px; }
+    .gpqc-daysep span { font-size: 10.5px; font-weight: 800; color: var(--propia-text-muted); background: var(--propia-bg-hover); border-radius: 20px; padding: 3px 12px; }
     .gpqc-msg { display: flex; gap: 8px; align-items: flex-start; max-width: 92%; align-self: flex-start; }
     .gpqc-msg.mine { align-self: flex-end; flex-direction: row-reverse; }
     .gpqc-ava { width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--propia-brand), var(--propia-brand-hover)); }
@@ -512,7 +531,7 @@
     .gpqc-bubble { min-width: 0; max-width: 100%; background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 12px; padding: 8px 11px; }
     .gpqc-msg.mine .gpqc-bubble { background: var(--propia-brand-soft); border-color: var(--propia-brand-border); }
     .gpqc-bubble.has-file { max-width: 260px; }
-    .gpqc-tx { font-size: 13px; color: #2B3B4E; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+    .gpqc-tx { font-size: 13px; color: var(--propia-text-body); line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
     .gpqc-cap { margin-top: 4px; }
     .gpqc-img { margin: 2px 0 5px; border-radius: 8px; overflow: hidden; cursor: zoom-in; max-width: 100%; }
     .gpqc-img img { display: block; width: 100%; max-height: 220px; object-fit: cover; }
@@ -523,15 +542,16 @@
     .gpqc-file:hover { background: rgba(109,79,227,.15); }
     .gpqc-fnm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .gpqc-composerwrap { position: relative; display: flex; flex-direction: column; gap: 6px; }
-    .gpqc-composer { display: flex; align-items: flex-end; gap: 6px; border: 1px solid var(--propia-border-card); border-radius: 24px; padding: 5px 6px; background: var(--propia-bg-card); box-shadow: 0 1px 3px rgba(27,42,58,.05); }
+    .gpqc-composer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border: 1px solid var(--propia-border-card); border-radius: 16px; padding: 5px 6px; background: var(--propia-bg-card); box-shadow: 0 1px 3px rgba(27,42,58,.05); }
     .gpqc-composer:focus-within { border-color: var(--propia-brand); box-shadow: 0 0 0 3px rgba(109,79,227,.12); }
-    .gpqc-clip { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; color: var(--propia-brand); background: #F3F0FE; cursor: pointer; flex-shrink: 0; }
+    .gpqc-clip { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; color: var(--propia-brand); background: var(--propia-brand-soft); cursor: pointer; flex-shrink: 0; }
     .gpqc-clip:hover { background: #E7E0FC; }
     .gpqc-clip-load { font-size: 15px; font-weight: 800; color: var(--propia-brand); }
-    .gpqc-input2 { flex: 1 1 auto; border: 0; outline: none; resize: none; font-family: inherit; font-size: 13px; color: var(--propia-text-body); line-height: 1.5; padding: 8px 6px; max-height: 96px; background: transparent; }
-    .gpqc-send { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--propia-brand); color: var(--propia-text-inverse); cursor: pointer; flex-shrink: 0; }
+    /* La caja de texto va a todo el ancho, con los botones debajo (antes quedaba de pocos centimetros). */
+    .gpqc-input2 { order: -1; flex: 1 0 100%; min-height: 58px; box-sizing: border-box; border: 0; outline: none; resize: none; font-family: inherit; font-size: 13px; color: var(--propia-text-body); line-height: 1.5; padding: 8px 6px; max-height: 140px; background: transparent; }
+    .gpqc-send { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--propia-brand); color: var(--propia-text-inverse); cursor: pointer; flex-shrink: 0; }
     .gpqc-send:disabled { background: #C7CEDA; cursor: not-allowed; }
-    .gpqc-pend { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; max-width: 100%; background: #F3F0FE; border: 1px solid #DED4FB; color: #4B3AA6; border-radius: 10px; padding: 6px 10px; font-size: 12px; font-weight: 700; }
+    .gpqc-pend { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; max-width: 100%; background: var(--propia-brand-soft); border: 1px solid #DED4FB; color: #4B3AA6; border-radius: 10px; padding: 6px 10px; font-size: 12px; font-weight: 700; }
     .gpqc-pend-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
     .gpqc-pend-x { display: inline-flex; border: 0; background: transparent; color: #7C6BC7; cursor: pointer; padding: 0; }
     .gpqc-pend-x:hover { color: #4B3AA6; }
@@ -558,14 +578,14 @@
     .gpqc-qr { font-size: 11.5px; font-weight: 600; color: var(--propia-brand); background: var(--propia-brand-soft); border: 1px solid var(--propia-brand-border); border-radius: 999px; padding: 4px 11px; cursor: pointer; font-family: inherit; white-space: nowrap; }
     .gpqc-qr:hover { background: var(--propia-brand-border); }
     .gpqc-emoji-wrap { position: relative; flex-shrink: 0; }
-    .gpqc-emoji-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; border: 0; background: #F3F0FE; color: var(--propia-brand); cursor: pointer; flex-shrink: 0; }
-    .gpqc-emoji-btn:hover { background: #E7E0FC; }
+    .gpqc-emoji-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--propia-brand-soft); color: var(--propia-brand); cursor: pointer; flex-shrink: 0; }
+    .gpqc-emoji-btn:hover { background: var(--propia-brand-soft-3); }
     .gpqc-emoji-pop { position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 40; background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 12px; box-shadow: 0 12px 30px rgba(30,40,60,.18); padding: 6px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; width: 210px; }
     .gpqc-emoji { border: 0; background: transparent; font-size: 17px; padding: 5px; border-radius: 8px; cursor: pointer; line-height: 1; }
     .gpqc-emoji:hover { background: var(--propia-bg-hover); }
     .gpqc-menc-pop { position: absolute; bottom: calc(100% + 6px); left: 0; right: 0; max-height: 210px; overflow-y: auto; background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 12px; box-shadow: 0 10px 30px rgba(27,42,58,.16); padding: 5px; z-index: 40; }
     .gpqc-menc-it { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: transparent; padding: 7px 9px; border-radius: 8px; cursor: pointer; text-align: left; font-family: inherit; }
-    .gpqc-menc-it:hover { background: #F3F0FE; }
+    .gpqc-menc-it:hover { background: var(--propia-brand-soft); }
     .gpqc-menc-ava { width: 26px; height: 26px; flex-shrink: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; color: var(--propia-brand); background: var(--propia-brand-soft); }
     .gpqc-menc-nm { font-size: 12.5px; font-weight: 700; color: var(--propia-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .gpqc-lb { position: fixed; inset: 0; z-index: 3200; background: rgba(8,12,20,.9); display: flex; align-items: center; justify-content: center; padding: 30px; cursor: zoom-out; }
@@ -607,8 +627,9 @@
            scrollea y el compositor queda SIEMPRE pegado abajo, a la vista, sin importar el scroll. */
         .gpq-pane-detalle { display: flex; flex-direction: column; overflow: hidden; }
         .gpq-pane-detalle > .gpq-metabar,
-        .gpq-pane-detalle > .gpq-flags { flex: 0 0 auto; }
-        .gpq-pane-detalle > .gpq-cols { flex: 1 1 auto; min-height: 0; align-items: stretch; }
+        .gpq-pane-detalle > .gpq-flags,
+        .gpq-pane-detalle > .gpq-acciones { flex: 0 0 auto; }
+        .gpq-pane-detalle > .gpq-cols { flex: 1 1 auto; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
         .gpq-pane-detalle > .gpq-cols > .gpq-col:not(.gpq-col--act) { overflow-y: auto; min-height: 0; padding-right: 4px; }
         .gpq-col--act { align-self: stretch; min-height: 0; }
         .gpq-col--act > .gpq-card--chat { display: flex; flex-direction: column; margin-bottom: 0; height: 100%; }
@@ -620,10 +641,13 @@
     @media (max-width: 640px) {
         .gpq-modal { height: 100vh; max-height: 100vh; }
         .gpq-header { flex-wrap: wrap; padding: 12px 14px; gap: 8px 10px; }
-        .gpq-header-text { flex: 1 1 auto; min-width: 0; }
+        .gpq-header-text { flex: 1 1 0; min-width: 0; }
         .gpq-title--num { font-size: 18px; white-space: nowrap; }
-        .gpq-close { order: 4; margin-left: auto; }
-        .gpq-estado-pill, .gpq-sem { order: 5; }
+        /* Primera fila: icono, radicado y cerrar (antes la X quedaba en medio de la segunda). */
+        .gpq-close { order: 1; margin-left: auto; align-self: flex-start; }
+        .gpq-header::after { content: ""; order: 2; flex: 0 0 100%; height: 0; }
+        .gpq-estado-pill, .gpq-sem { order: 3; }
+        .gpq-header > .cnx-abrir-btn { order: 4; margin-left: auto; }
         .gpq-tabs { padding: 0 8px; overflow-x: auto; }
         .gpq-tab { flex: 0 0 auto; white-space: nowrap; padding: 11px 13px; }
         .gpq-pane { padding: 16px 14px; }

@@ -99,7 +99,7 @@ public class PanelConsolidadoService : IPanelConsolidadoService
         var conPqrsd = snapshots.Where(s => s.PqrsdSinResponder > 0).ToList();
         if (conPqrsd.Any())
             alertasCruzadas.Add(new PanelAlertaCruzadaDto(
-                "PQRSD vencidas",
+                "PQRSD sin responder",
                 conPqrsd.Sum(s => s.PqrsdSinResponder),
                 $"{conPqrsd.Sum(s => s.PqrsdSinResponder)} PQRSD sin atender en {conPqrsd.Count} copropiedades",
                 conPqrsd.Select(s => s.Tenant!.Nombre).ToList()));
@@ -131,65 +131,67 @@ public class PanelConsolidadoService : IPanelConsolidadoService
         var tenantOriginal = _tenantContext.CurrentTenantId;
         try
         {
-        foreach (var t in tenants)
-        {
-            // V-01: fijar app.tenant_id = t.Id para que la RLS de PostgreSQL deje LEER las tablas
-            // operativas de ESTE tenant. IgnoreQueryFilters solo quita el filtro de EF, no la RLS; sin
-            // esto las metricas de las demas copropiedades de la org salian silenciosamente en 0.
-            await SetTenantConfigAsync(t.Id, ct);
-
-            // Lee de tablas operativas (bajo el contexto RLS de t.Id)
-            var tareasVencidas = await _db.Tareas.IgnoreQueryFilters()
-                .CountAsync(x => x.TenantId == t.Id
-                    && !x.Estado!.EsTerminal
-                    && x.FechaVencimiento.HasValue && x.FechaVencimiento.Value < DateOnly.FromDateTime(DateTime.UtcNow), ct);
-            var alertasActivas = await _db.AlertasCopropiedad.IgnoreQueryFilters()
-                .CountAsync(x => x.TenantId == t.Id && x.Activa, ct);
-            var unidades = await _db.UnidadesPrivadas.IgnoreQueryFilters()
-                .CountAsync(x => x.TenantId == t.Id, ct);
-            // PQRSD: en MVP usamos tareas con prefijo "PQRSD" o tipo etiqueta - placeholder simple
-            var pqrsd = 0;
-
-            // Recaudo (modulo 2.6 - placeholder simple usando ultima liquidacion)
-            decimal? recaudoPct = await CalcularRecaudoMesAsync(t.Id, ct);
-
-            EstadoSaludCopropiedad salud;
-            if (alertasActivas >= 3 || tareasVencidas >= 5 || (recaudoPct.HasValue && recaudoPct < 30))
-                salud = EstadoSaludCopropiedad.Rojo;
-            else if (alertasActivas > 0 || tareasVencidas > 0 || (recaudoPct.HasValue && recaudoPct < 70))
-                salud = EstadoSaludCopropiedad.Amarillo;
-            else
-                salud = EstadoSaludCopropiedad.Verde;
-
-            if (prev.TryGetValue(t.Id, out var snap))
+            foreach (var t in tenants)
             {
-                snap.EstadoSalud = salud;
-                snap.AlertasCriticas = alertasActivas;
-                snap.TareasVencidas = tareasVencidas;
-                snap.PqrsdSinResponder = pqrsd;
-                snap.CantidadUnidades = unidades;
-                snap.RecaudoMesPorcentaje = recaudoPct;
-                snap.CarteraVencidaCop = null;
-                snap.CalculadoAt = DateTimeOffset.UtcNow;
-                snap.UpdatedAt = DateTimeOffset.UtcNow;
-            }
-            else
-            {
-                _db.PanelSnapshots.Add(new PanelSnapshotCopropiedad
+                // V-01: fijar app.tenant_id = t.Id para que la RLS de PostgreSQL deje LEER las tablas
+                // operativas de ESTE tenant. IgnoreQueryFilters solo quita el filtro de EF, no la RLS; sin
+                // esto las metricas de las demas copropiedades de la org salian silenciosamente en 0.
+                await SetTenantConfigAsync(t.Id, ct);
+
+                // Lee de tablas operativas (bajo el contexto RLS de t.Id)
+                var tareasVencidas = await _db.Tareas.IgnoreQueryFilters()
+                    .CountAsync(x => x.TenantId == t.Id
+                        && !x.Estado!.EsTerminal
+                        && x.FechaVencimiento.HasValue && x.FechaVencimiento.Value < DateOnly.FromDateTime(DateTime.UtcNow), ct);
+                var alertasActivas = await _db.AlertasCopropiedad.IgnoreQueryFilters()
+                    .CountAsync(x => x.TenantId == t.Id && x.Activa, ct);
+                var unidades = await _db.UnidadesPrivadas.IgnoreQueryFilters()
+                    .CountAsync(x => x.TenantId == t.Id, ct);
+                // PQRSD que siguen sin respuesta (antes salia siempre 0).
+                var pqrsd = await _db.PqrsdExpedientes.IgnoreQueryFilters()
+                    .CountAsync(x => x.TenantId == t.Id && !x.Archivado
+                        && (x.Estado == EstadoPqrsd.Recibida || x.Estado == EstadoPqrsd.EnGestion), ct);
+
+                // Recaudo (modulo 2.6 - placeholder simple usando ultima liquidacion)
+                decimal? recaudoPct = await CalcularRecaudoMesAsync(t.Id, ct);
+
+                EstadoSaludCopropiedad salud;
+                if (alertasActivas >= 3 || tareasVencidas >= 5 || (recaudoPct.HasValue && recaudoPct < 30))
+                    salud = EstadoSaludCopropiedad.Rojo;
+                else if (alertasActivas > 0 || tareasVencidas > 0 || (recaudoPct.HasValue && recaudoPct < 70))
+                    salud = EstadoSaludCopropiedad.Amarillo;
+                else
+                    salud = EstadoSaludCopropiedad.Verde;
+
+                if (prev.TryGetValue(t.Id, out var snap))
                 {
-                    OrganizacionId = orgId,
-                    TenantId = t.Id,
-                    EstadoSalud = salud,
-                    AlertasCriticas = alertasActivas,
-                    TareasVencidas = tareasVencidas,
-                    PqrsdSinResponder = pqrsd,
-                    CantidadUnidades = unidades,
-                    RecaudoMesPorcentaje = recaudoPct,
-                    CalculadoAt = DateTimeOffset.UtcNow
-                });
+                    snap.EstadoSalud = salud;
+                    snap.AlertasCriticas = alertasActivas;
+                    snap.TareasVencidas = tareasVencidas;
+                    snap.PqrsdSinResponder = pqrsd;
+                    snap.CantidadUnidades = unidades;
+                    snap.RecaudoMesPorcentaje = recaudoPct;
+                    snap.CarteraVencidaCop = null;
+                    snap.CalculadoAt = DateTimeOffset.UtcNow;
+                    snap.UpdatedAt = DateTimeOffset.UtcNow;
+                }
+                else
+                {
+                    _db.PanelSnapshots.Add(new PanelSnapshotCopropiedad
+                    {
+                        OrganizacionId = orgId,
+                        TenantId = t.Id,
+                        EstadoSalud = salud,
+                        AlertasCriticas = alertasActivas,
+                        TareasVencidas = tareasVencidas,
+                        PqrsdSinResponder = pqrsd,
+                        CantidadUnidades = unidades,
+                        RecaudoMesPorcentaje = recaudoPct,
+                        CalculadoAt = DateTimeOffset.UtcNow
+                    });
+                }
+                actualizadas++;
             }
-            actualizadas++;
-        }
         }
         finally
         {

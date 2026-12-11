@@ -40,6 +40,7 @@ public static class PermisoDenegado
             + "P\u00eddele a quien la administra que te d\u00e9 acceso (clic derecho > Permisos\u2026).",
         "permiso_folder" =>
             "No tienes permiso para esta acci\u00f3n en esta carpeta. P\u00eddele a quien la administra que te d\u00e9 acceso.",
+        "pqrsd_ajena" => "Con tu cuenta solo puedes ver y radicar tus propias PQRSD.",
         "rol_insuficiente" =>
             "Tu rol no tiene acceso a esta acci\u00f3n. Se necesita un Administrador de la copropiedad.",
         "sin_persona" =>

@@ -15,7 +15,8 @@ public record MembreteDocContenido(
     string? DestinatarioNombre = null,
     string? DestinatarioLinea = null,
     string? FirmanteNombre = null,   // override; si null usa la config de membrete del Tenant
-    string? FirmanteCargo = null);
+    string? FirmanteCargo = null,
+    bool OmitirFecha = false);       // el cuerpo ya trae "Ciudad, fecha": no repetirla en los datos del documento
 
 /// <summary>
 /// Compone el HTML completo (standalone, con estilos inline y @page A4) de un documento oficial: la hoja, los
