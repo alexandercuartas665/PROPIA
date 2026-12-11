@@ -1,5 +1,10 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `TildesCatalogoReportes` (2026-12-11): SOLO DATOS, sin cambios de esquema.** Pone tildes en el catalogo
+> global de Reportes: categoria "Gestion Operativa" -> "Gestión Operativa" y 5 nombres + 10 descripciones de reportes
+> (ej. "Recaudo de cuota de administración", "Evolución de la mora"). UPDATE por texto exacto, idempotente; quita y
+> vuelve a poner FORCE RLS en reporte_categorias y reporte_catalogo. VERIFICAR: Reportes muestra "Gestión Operativa".
+
 > **SEGURIDAD: RESIDENTE SOLO PQRSD + LIMITE DE INTENTOS POR PERSONA (2026-12-11): SIN MIGRACION, SIN CONFIG NUEVA. API y Web.**
 > - PRIVACIDAD (conviene subirla pronto): quien entra con rol Portal Residente veia el directorio (documentos, correos,
 >   telefonos), contratos, porteria, correos recibidos y polizas. Ahora el API le responde 403 en todo /api, /hubs y /mcp
