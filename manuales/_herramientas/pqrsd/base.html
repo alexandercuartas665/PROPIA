@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de PQRSD | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>PQRSD<small>Manual de usuario</small></span></div>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por perfil">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="administracion">Administración</button>
+    <button type="button" data-filtro="responsable">Responsable</button>
+    <button type="button" data-filtro="solicitante">Solicitante</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#plazos"><span class="n">&middot;</span>Plazos de ley</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+<!--NAV-->
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué falta corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>PQRSD: peticiones, quejas, reclamos, sugerencias y denuncias</h1>
+    <p>Aquí se reciben las solicitudes de propietarios y residentes, se asignan a una persona, se responden dentro del plazo de ley y quedan archivadas con toda su historia.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres y los datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: {{NH}} historias, {{NP}} pasos</a><a class="sec" href="#cu-02">Ir a radicar una PQRSD</a></div>
+    <div class="stats">
+      <div class="stat"><b>{{N}}</b><span>casos probados</span></div>
+      <div class="stat ok"><b>{{OK}}</b><span>pasan</span></div>
+      <div class="stat warn"><b>{{PARTE}}</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>{{FALLA}}</b><span>falla</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>El radicado</h3><p>Cada solicitud recibe un número, como <b>PQRSD-2026-0143</b>. Con ese número se busca y se le hace seguimiento. La carta de respuesta lleva otro: <b>RESP-2026-0088</b>.</p></div>
+    <div class="card"><h3>El plazo</h3><p>Depende del tipo de solicitud y se cuenta en <b>días hábiles</b>, sin fines de semana ni festivos. La tarjeta avisa cuánto falta: <b>A tiempo</b>, <b>Por vencer</b> o <b>Vencida</b>.</p></div>
+    <div class="card"><h3>El camino de un caso</h3>
+      <div class="flowline"><span>Recibida</span><i>&rarr;</i><span>En gestión</span><i>&rarr;</i><span>Respondida</span><i>&rarr;</i><span>Cerrada</span></div>
+      <p>Pasa a <b>En gestión</b> al asignarle un responsable y a <b>Respondida</b> al enviar la respuesta.</p></div>
+    <div class="card"><h3>Quién participa</h3>
+      <ul>
+        <li><b>Administración</b>: radica, asigna, responde y cierra.</li>
+        <li><b>Responsable</b>: la persona del equipo que atiende el caso.</li>
+        <li><b>Solicitante</b>: el propietario o residente que hizo la solicitud.</li>
+      </ul></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Gestión Operativa &rarr; PQRSD</b>.</p>
+  <figure class="cap" data-cap="s01-tablero">
+    <ul class="leg">
+      <li data-n="1">Cada columna es una etapa, con la cantidad de casos.</li>
+      <li data-n="2">Cada tarjeta es un caso. Haz clic para abrirlo.</li>
+      <li data-n="3">El semáforo: a tiempo, por vencer o vencida.</li>
+      <li data-n="4">Días hábiles que quedan para responder.</li>
+      <li data-n="5">Cambia entre tarjetas, tabla y calendario.</li>
+      <li data-n="6">Busca por radicado o por palabras.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="plazos">
+  <h2>Plazos de ley</h2>
+  <p class="lead">Son los días hábiles que hay para responder. PROPIA los calcula sola, según el tipo.</p>
+  <table class="mx"><thead><tr><th>Tipo</th><th>Para qué es</th><th>Días hábiles</th></tr></thead><tbody>
+    <tr><td>Petición</td><td>Pedir algo a la administración</td><td>15</td></tr>
+    <tr><td>Solicitud de documentos</td><td>Pedir copias: actas, estados de cuenta, certificados</td><td>10</td></tr>
+    <tr><td>Consulta</td><td>Preguntar la opinión de la administración</td><td>30</td></tr>
+    <tr><td>Queja</td><td>Reclamar por la conducta de alguien</td><td>15</td></tr>
+    <tr><td>Reclamo</td><td>Reclamar por un servicio o un cobro</td><td>15</td></tr>
+    <tr><td>Sugerencia</td><td>Proponer una mejora</td><td>15</td></tr>
+    <tr><td>Denuncia</td><td>Informar una falta; puede pedir reserva del nombre</td><td>15</td></tr>
+    <tr><td>Felicitación</td><td>Agradecer un buen trabajo</td><td>5</td></tr>
+  </tbody></table>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">{{NH}} historias con {{NP}} pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<!--HISTORIAS-->
+  </div>
+</section>
+
+<!--CUERPO-->
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del {{FECHA}}, versión {{VERSION}}, con datos de prueba.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Perfil</th><th>Resultado</th></tr></thead>
+    <tbody>
+<!--MATRIZ-->
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué falta corregir</h2>
+  <p class="lead">Lo que se encontró al probar, de lo más grave a lo más leve.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<!--HALLAZGOS-->
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se pudo probar</h3>
+  <ul><!--SINPROBAR--></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de PQRSD &middot; {{FECHA}}</div>
+</main>
+</div>
+<script src="capturas.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>
+<!--CASOS-VIEJOS-->
+<article class="cu" id="cu-01" data-perfil="administracion responsable">
+    <div class="cu-head"><span class="cu-id">CU-01</span><div><h3>Leer el tablero</h3>
+      <div class="cu-meta"><span class="pill violet">Administración</span><span class="pill blue">Responsable</span><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> sabes qué casos hay, en qué etapa van y cuáles están por vencer.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/7">Paso 7</a></div>
+    <ol class="steps">
+      <li><p>Busca el caso en su columna y mira los días que quedan. Haz clic en la tarjeta para abrirlo.</p>
+        <figure class="cap" data-cap="h1-07">
+          <ul class="leg"><li data-n="1">La tarjeta del caso.</li><li data-n="2">Días hábiles que quedan.</li></ul>
+        </figure></li>
+    </ol>
+  </article>
+<article class="cu" id="cu-02" data-perfil="administracion">
+    <div class="cu-head"><span class="cu-id">CU-02</span><div><h3>Radicar una PQRSD</h3>
+      <div class="cu-meta"><span class="pill violet">Administración</span><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el caso queda con su número, su plazo y en la columna «Recibida».</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/1">Pasos 1 a 6</a></div>
+    <ol class="steps">
+      <li><p>Pulsa <span class="k">Radicar nueva PQRSD</span>.</p>
+        <figure class="cap" data-cap="h1-01" data-marks="1"><ul class="leg"><li data-n="1">Radicar nueva PQRSD.</li></ul></figure></li>
+      <li><p>Elige el <b>tipo</b>. El plazo sale solo, según el tipo.</p>
+        <figure class="cap" data-cap="h1-02"><ul class="leg"><li data-n="1">Tipo de solicitud.</li><li data-n="2">Plazo en días hábiles.</li><li data-n="3">Categoría: el área que lo atiende.</li></ul></figure></li>
+      <li><p>Escribe el <b>apartamento</b> y elígelo en la lista.</p>
+        <figure class="cap" data-cap="h1-03"><ul class="leg"><li data-n="1">Número del apartamento.</li><li data-n="2">Elígelo aquí.</li></ul></figure></li>
+      <li><p>Elige <b>quién la pide</b> y <b>por dónde llegó</b>. Si dejas vacío el solicitante, el caso queda a tu nombre.</p>
+        <figure class="cap" data-cap="h1-04"><ul class="leg"><li data-n="1">Personas de ese apartamento.</li><li data-n="2">Teléfono, correo, personal...</li></ul></figure></li>
+      <li><p>Escribe el <b>asunto</b> y la <b>descripción</b> (mínimo 20 letras). Si hay fotos o documentos, arrástralos más abajo. Pulsa el visto bueno.</p>
+        <figure class="cap" data-cap="h1-05"><ul class="leg"><li data-n="1">Asunto.</li><li data-n="2">Qué pide la persona.</li><li data-n="3">Radicar.</li></ul></figure></li>
+      <li><p>Dale el número al solicitante y pulsa <span class="k">Listo</span>.</p>
+        <figure class="cap" data-cap="h1-06"><ul class="leg"><li data-n="1">Número del caso.</li><li data-n="2">Cerrar.</li></ul></figure></li>
+    </ol>
+  </article>
+<article class="cu" id="cu-05" data-perfil="administracion responsable">
+    <div class="cu-head"><span class="cu-id">CU-05</span><div><h3>Asignar y hacer seguimiento</h3>
+      <div class="cu-meta"><span class="pill violet">Administración</span><span class="pill blue">Responsable</span><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el caso tiene una persona a cargo y pasa a «En gestión».</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/8">Pasos 8 a 11</a></div>
+    <ol class="steps">
+      <li><p>Abre el caso y pulsa <span class="k">Asignar responsable</span>.</p>
+        <figure class="cap" data-cap="h1-08"><ul class="leg"><li data-n="1">Los datos del caso.</li><li data-n="2">Asignar responsable.</li></ul></figure></li>
+      <li><p>Elige a la persona.</p>
+        <figure class="cap" data-cap="h1-09"><ul class="leg"><li data-n="1">La persona que se encarga.</li></ul></figure></li>
+      <li><p>El estado cambia solo a <b>En gestión</b>.</p>
+        <figure class="cap" data-cap="h1-10"><ul class="leg"><li data-n="1">Nuevo estado.</li><li data-n="2">Responsable.</li></ul></figure></li>
+      <li><p>Para hablar con el equipo, escribe en <b>Actividad</b>.</p>
+        <figure class="cap" data-cap="h1-11"><ul class="leg"><li data-n="1">Escribe el mensaje.</li><li data-n="2">Enviar.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Detalles por mejorar.</b><ul><li>La caja del mensaje es muy pequeña y corta el texto.</li><li>El mensaje sale firmado con el correo de la persona y no con su nombre.</li></ul></div>
+  </article>
+<article class="cu" id="cu-06" data-perfil="administracion responsable">
+    <div class="cu-head"><span class="cu-id">CU-06</span><div><h3>Responder</h3>
+      <div class="cu-meta"><span class="pill violet">Administración</span><span class="pill blue">Responsable</span><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el solicitante recibe la carta con sus adjuntos y el caso pasa a «Respondida».</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/12">Pasos 12 a 19</a></div>
+    <ol class="steps">
+      <li><p>En la pestaña <b>Responder</b>, pulsa <span class="k">Nueva respuesta</span>.</p>
+        <figure class="cap" data-cap="h1-13"><ul class="leg"><li data-n="1">Nueva respuesta.</li></ul></figure></li>
+      <li><p>Revisa a quién va y por dónde: correo, WhatsApp o los dos. Elige una plantilla con <span class="k">Usar</span>.</p>
+        <figure class="cap" data-cap="h1-14"><ul class="leg"><li data-n="1">Quién la recibe.</li><li data-n="2">Enviar por correo.</li><li data-n="3">Usar esta plantilla.</li></ul></figure></li>
+      <li><p>Completa la carta y adjunta los documentos. Antes de guardar, pulsa <span class="k">Vista previa</span>.</p>
+        <figure class="cap" data-cap="h1-15"><ul class="leg"><li data-n="1">Asunto.</li><li data-n="2">Documentos adjuntos.</li><li data-n="3">Texto de la carta.</li><li data-n="4">Vista previa.</li></ul></figure></li>
+      <li><p>Si todo está bien, cierra la vista previa y pulsa <span class="k">Guardar respuesta</span>.</p>
+        <figure class="cap" data-cap="h1-16"><ul class="leg"><li data-n="1">Así queda la carta.</li><li data-n="2">Cerrar vista previa.</li></ul></figure></li>
+      <li><p>Pulsa <span class="k">Generar PDF</span>.</p>
+        <figure class="cap" data-cap="h1-17"><ul class="leg"><li data-n="1">Número de la carta.</li><li data-n="2">El acta adjunta.</li><li data-n="3">Generar PDF.</li></ul></figure></li>
+      <li><p>Pulsa <span class="k">Enviar respuesta</span>.</p>
+        <figure class="cap" data-cap="h1-18"><ul class="leg"><li data-n="1">La carta en PDF.</li><li data-n="2">Enviar respuesta.</li></ul></figure></li>
+      <li><p>La carta queda como <b>Enviada</b> y el caso como <b>Respondida</b>.</p>
+        <figure class="cap" data-cap="h1-19"><ul class="leg"><li data-n="1">Carta enviada.</li><li data-n="2">Nuevo estado.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Sin probar: la llegada del correo.</b> La carta, los adjuntos y el PDF funcionaron. El envío no se pudo comprobar porque el servidor de correo de prueba lo rechazó; la última pantalla se preparó a mano.</div>
+  </article>
+<article class="cu" id="cu-08" data-perfil="administracion">
+    <div class="cu-head"><span class="cu-id">CU-08</span><div><h3>Cerrar el caso</h3>
+      <div class="cu-meta"><span class="pill violet">Administración</span><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el caso sale del tablero y queda en «Cerrados».</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/20">Pasos 20 a 23</a></div>
+    <ol class="steps">
+      <li><p>Arrastra la tarjeta a la columna <b>Cerrada</b>.</p>
+        <figure class="cap" data-cap="h1-20"><ul class="leg"><li data-n="1">La tarjeta.</li><li data-n="2">Suéltala aquí.</li></ul></figure></li>
+      <li><p>Elige el <b>motivo</b>, escribe la respuesta definitiva y pulsa <span class="k">Cerrar y archivar</span>.</p>
+        <figure class="cap" data-cap="h1-21"><ul class="leg"><li data-n="1">Motivo.</li><li data-n="2">Qué se hizo.</li><li data-n="3">Cerrar y archivar.</li></ul></figure></li>
+      <li><p>Lo encuentras después en la pestaña <b>Cerrados</b>.</p>
+        <figure class="cap" data-cap="h1-23"><ul class="leg"><li data-n="1">Pestaña Cerrados.</li><li data-n="2">El caso cerrado.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b><ul><li>Desde la ficha, el botón «Cerrar definitivamente» abre el formulario encimado sobre la actividad.</li><li>La lista para cambiar de estado sale cortada por la izquierda.</li></ul></div>
+  </article>

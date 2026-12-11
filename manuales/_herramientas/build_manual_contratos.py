@@ -10,9 +10,7 @@ ASSETS = os.path.join(OUT_DIR, 'assets')
 WEB = os.path.join(REPO, 'src', 'Propia.Web', 'wwwroot')
 
 tpl = io.open(os.path.join(S, 'manual-contratos.tpl.html'), encoding='utf-8').read()
-pq = io.open(os.path.join(REPO, 'manuales', 'pqrsd', 'manual-pqrsd.html'), encoding='utf-8').read().split('\n')
-assert pq[8].startswith(':root{') and pq[124].startswith('.done-card li') and pq[376].startswith('@media (max-width:980px)')
-guide = '\n'.join(pq[8:125]) + '\n' + '\n'.join(pq[376:388])
+guide = io.open(os.path.join(REPO, 'manuales', '_herramientas', 'guia-base.css'), encoding='utf-8').read()
 
 FR = json.load(io.open(os.path.join(CAP, 'FR.json'), encoding='utf-8'))
 reglas = {}   # texto de la regla -> orden (el menor visto)

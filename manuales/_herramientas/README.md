@@ -16,7 +16,7 @@ marcado y el CSS **reales** de la app, capturados en vivo y rellenados con datos
 2. **Fragmentos.** `build_fr.py` extrae de las capturas las piezas que usa el manual (`capt/FR.json`) y **limpia los
    datos reales de la demo** (nombres, mensajes, archivos). Después de armar, escanear el HTML final por nombres de la demo.
 3. **Armado.** `build_manual.py` junta la plantilla `manual-tareas.tpl.html` (pasos, datos ficticios y motor), el CSS de la
-   guía (del manual de PQRSD), `rules.css` y `FR.json`, y copia las fuentes de íconos y el logo a `manuales/tareas/assets/`.
+   guía (`guia-base.css`), `rules.css` y `FR.json`, y copia las fuentes de íconos y el logo a `manuales/tareas/assets/`.
 4. **Completar CSS.** Exportar las pantallas del manual a `capt/screens.json` (desde la página del manual: recorrer `SC`,
    guardar `#__page` y `#__ov` de cada paso y enviarlo por el mismo WebSocket), correr `__inyectarPantallas()` en la app,
    `__exportCss()` y volver a armar. Así entran las reglas de elementos que la demo no tenía.
@@ -161,3 +161,13 @@ columna «Documentos»). Los manuales conservan lo de Carpetas y suman lo de Pla
 Para recapturar: poner la demo en Plano en la base LOCAL
 (`update tenants set modelo_expediente=1 where id='<tenant demo>'`), capturar con `captura.js` y devolverla a
 Carpetas (`modelo_expediente=0`). La vista se cachea un minuto por circuito: recargar la página tras el cambio.
+
+## Manual con simulador (PQRSD)
+
+El manual de PQRSD usa el estilo nuevo: `index.html` (casos con pantallas) + `simulador.html` (historias paso a paso).
+
+1. Capturas en `_herramientas/capt-pqrsd/*.json` (no se versionan).
+2. `python manuales/_herramientas/build_simulado.py pqrsd` arma `manuales/pqrsd/capturas/`.
+3. Los textos viven en `_herramientas/pqrsd/`: `historias.py` (historias y pasos), `casos.py` (casos, resultados, errores),
+   `base.html` (portada y casos escritos a mano), `historia-h1.js`.
+4. `python manuales/_herramientas/pqrsd/generar.py` genera `index.html` y `js/historias.js`. No editar esos dos a mano.

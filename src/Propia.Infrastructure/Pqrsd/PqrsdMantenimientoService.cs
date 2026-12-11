@@ -75,7 +75,7 @@ public class PqrsdMantenimientoService
                         var dias = e.TipoId is Guid t && diasTipo.TryGetValue(t, out var dt) && dt > 0 ? dt
                             : diasLegal.TryGetValue(e.Tipo, out var dl) ? dl : 0;
                         if (dias <= 0) continue;
-                        var baseFecha = e.FechaRecibido ?? DateOnly.FromDateTime(e.CreatedAt.UtcDateTime);
+                        var baseFecha = e.FechaRecibido ?? Propia.Application.Porteria.PorteriaFechas.DiaColombia(e.CreatedAt);
                         var total = dias + e.ProrrogaDias;
                         var viejo = SumarSinFestivos(baseFecha, total);
                         if (e.FechaVencimiento != viejo) continue;
@@ -138,7 +138,7 @@ public class PqrsdMantenimientoService
     {
         // Antes de alertar, corrige los vencimientos calculados sin festivos (una sola vez por expediente).
         await RecalcularPlazosConFestivosAsync(ct);
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow.Date);
+        var hoy = Propia.Application.Porteria.PorteriaFechas.HoyColombia();
         // Sin contexto de request: se itera tenant por tenant (tabla global) y se hace SetTenant para que
         // RLS + el query filter dejen ver los expedientes de cada copropiedad (mismo patron que ContratosVencimientoJob).
         var tenantIds = await _db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(ct);
@@ -169,7 +169,7 @@ public class PqrsdMantenimientoService
                     if (hoy > e.FechaVencimiento) umbral = 100;
                     else
                     {
-                        var desde = DateOnly.FromDateTime(e.CreatedAt.UtcDateTime.Date);
+                        var desde = Propia.Application.Porteria.PorteriaFechas.DiaColombia(e.CreatedAt);
                         var total = await _calendario.ContarDiasHabilesAsync(desde, e.FechaVencimiento, ct);
                         var consumidos = await _calendario.ContarDiasHabilesAsync(desde, hoy, ct);
                         var pct = total <= 0 ? 1.0 : (double)consumidos / total;

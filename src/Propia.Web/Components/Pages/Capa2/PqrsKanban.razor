@@ -1203,7 +1203,9 @@
                     case "radicador":
                         @if (it.IdentidadReservada) { <span class="pk-rsv">[Reservada]</span> } else { <span>@it.RadicadorNombre</span> }
                         break;
-                    case "unidad": <span class="u-cod">@it.UnidadNumero</span> break;
+                    case "unidad":
+                        @if (it.IdentidadReservada) { <span class="pk-rsv">[Reservada]</span> } else { <span class="u-cod">@it.UnidadNumero</span> }
+                        break;
                     case "vence":
                         <span class="pk-vence @(it.DiasHastaVencimiento < 0 ? "pk-vence-err" : it.DiasHastaVencimiento <= 3 ? "pk-vence-warn" : "")">
                             @(it.DiasHastaVencimiento < 0 ? $"-{Math.Abs(it.DiasHastaVencimiento)} d háb." : $"{it.DiasHastaVencimiento} d háb.")
@@ -1306,7 +1308,7 @@
         "estado" => it.EstadoId?.ToString() ?? "",
         "semaforo" => it.Semaforo.ToString(),
         "radicador" => it.RadicadorNombre ?? "",
-        "unidad" => it.UnidadNumero ?? "",
+        "unidad" => UnidadTxt(it),
         "vence" => it.DiasHastaVencimiento.ToString(),
         _ => it.Campos?.FirstOrDefault(v => v.CampoId == GuidDe(NormCampoKey(colKey)))?.Valor ?? ""
     };
@@ -1604,7 +1606,7 @@
             "estado" => (_estados.FirstOrDefault(e => e.Id == x.EstadoId)?.Orden ?? 0).ToString(ci),
             "semaforo" => ((int)x.Semaforo).ToString(ci),
             "radicador" => x.RadicadorNombre ?? "",
-            "unidad" => x.UnidadNumero ?? "",
+            "unidad" => UnidadTxt(x),
             "vence" => x.DiasHastaVencimiento.ToString(ci),
             _ => ""
         };
@@ -1741,7 +1743,7 @@
             "estado" => T(_estados.FirstOrDefault(e => e.Id == it.EstadoId)?.Nombre),
             "semaforo" => T($"{SemaforoLabel(it.Semaforo)} {DiasSlaTexto(it)}".Trim()),
             "radicador" => it.IdentidadReservada ? "[Reservada]" : T(it.RadicadorNombre),
-            "unidad" => T(it.UnidadNumero),
+            "unidad" => T(UnidadTxt(it)),
             "vence" => it.DiasHastaVencimiento,
             _ => null
         };
@@ -1822,7 +1824,7 @@
         "estado" => it.EstadoId?.ToString() ?? "",
         "categoria" => it.CategoriaNombre ?? "",
         "semaforo" => it.Semaforo.ToString(),
-        "unidad" => it.UnidadNumero ?? "",
+        "unidad" => UnidadTxt(it),
         "radicador" => it.RadicadorNombre ?? "",
         "resumen" => it.DescripcionResumen ?? "",
         "radicado" => it.NumeroRadicado ?? "",
@@ -1956,10 +1958,13 @@
     private int _calYear;
     private int _calMonth;
     private bool _calInit;
-    private void CalEnsure() { if (!_calInit) { var t = DateTime.Today; _calYear = t.Year; _calMonth = t.Month; _calInit = true; } }
+    private void CalEnsure() { if (!_calInit) { var t = DateTimeOffset.UtcNow.ToCo().Date; _calYear = t.Year; _calMonth = t.Month; _calInit = true; } }
+    // La unidad delata a quien denuncia con identidad reservada: en su lugar se ve lo mismo que en el radicador.
+    private static string UnidadTxt(PqrsdBandejaItemDto it) => it.IdentidadReservada ? "[Reservada]" : it.UnidadNumero ?? "";
+
     private string CalTitulo { get { CalEnsure(); var s = new DateTime(_calYear, _calMonth, 1).ToString("MMMM yyyy", new System.Globalization.CultureInfo("es-CO")); return char.ToUpper(s[0]) + s.Substring(1); } }
     private void CalMover(int d) { CalEnsure(); var nf = new DateTime(_calYear, _calMonth, 1).AddMonths(d); _calYear = nf.Year; _calMonth = nf.Month; }
-    private void CalHoy() { var t = DateTime.Today; _calYear = t.Year; _calMonth = t.Month; _calInit = true; }
+    private void CalHoy() { var t = DateTimeOffset.UtcNow.ToCo().Date; _calYear = t.Year; _calMonth = t.Month; _calInit = true; }
     private sealed record CalCelda(int Dia, bool EsMes, bool EsHoy, List<PqrsdBandejaItemDto> Items);
     private List<CalCelda> CalCeldas()
     {
@@ -1967,7 +1972,7 @@
         var primero = new DateTime(_calYear, _calMonth, 1);
         int offset = ((int)primero.DayOfWeek + 6) % 7; // la semana inicia el lunes
         var inicio = primero.AddDays(-offset);
-        var hoy = DateTime.Today;
+        var hoy = DateTimeOffset.UtcNow.ToCo().Date;
         var porDia = ItemsFiltrados.GroupBy(x => x.FechaVencimiento)
             .ToDictionary(g => g.Key, g => g.OrderBy(x => x.DiasHastaVencimiento).ToList());
         var res = new List<CalCelda>(42);

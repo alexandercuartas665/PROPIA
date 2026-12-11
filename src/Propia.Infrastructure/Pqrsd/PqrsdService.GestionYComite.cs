@@ -31,13 +31,13 @@ public partial class PqrsdService
             .Where(s => s.Resultado == null && rows.Select(r => r.Id).Contains(s.ExpedienteId))
             .Select(s => s.ExpedienteId).ToHashSetAsync(ct);
 
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = HoyColombia();
         var plazos = await _db.PqrsdConfiguracionPlazos.AsNoTracking().ToDictionaryAsync(p => p.Tipo, ct);
         var festivos = await _calendario.FestivosAsync(ct);
 
         return rows.Select(x =>
         {
-            var fechaCreacion = DateOnly.FromDateTime(x.CreatedAt.UtcDateTime);
+            var fechaCreacion = DiaColombia(x.CreatedAt);
             var semaforo = CalcularSemaforo(x.Estado, x.TutelaActiva, fechaCreacion, x.FechaVencimiento, hoy, festivos);
             var diasHasta = ContarDiasHabilesEntre(hoy, x.FechaVencimiento, festivos);
             var urgencia = plazos.TryGetValue(x.Tipo, out var pl) ? pl.NivelUrgencia : NivelUrgenciaPqrsd.Media;

@@ -28,7 +28,7 @@
         @if (_detalle is not null)
         {
             <div class="gpq-title gpq-title--num">@_detalle.NumeroRadicado</div>
-            <div class="gpq-subtitle">@(_detalle.TipoNombre ?? TipoLabel(_detalle.Tipo)) &middot; @_detalle.CategoriaNombre &middot; radicada @_detalle.CreatedAt.ToString("dd MMM yyyy")</div>
+            <div class="gpq-subtitle">@(_detalle.TipoNombre ?? TipoLabel(_detalle.Tipo)) &middot; @_detalle.CategoriaNombre &middot; radicada @_detalle.CreatedAt.ToCo().ToString("dd MMM yyyy")</div>
         }
         else
         {
@@ -97,7 +97,7 @@
                 </div>
                 <div class="gpq-meta-f">
                     <div class="gpq-meta-lbl">RADICADO</div>
-                    <div class="gpq-meta-val">@_detalle.CreatedAt.ToString("dd MMM yyyy")</div>
+                    <div class="gpq-meta-val">@_detalle.CreatedAt.ToCo().ToString("dd MMM yyyy")</div>
                 </div>
                 <div class="gpq-meta-f">
                     <div class="gpq-meta-lbl">ESTADO OPERATIVO</div>
@@ -133,7 +133,11 @@
                 <div class="gpq-meta-f gpq-meta-f--act">
                     <div class="gpq-meta-lbl">UNIDAD AFECTADA</div>
                     <div class="gpq-meta-val gpq-pop-anchor">
-                        @if (_unidadSel is not null)
+                        @if (_detalle.IdentidadReservada)
+                        {
+                            <span title="La unidad no se muestra: delataría a quien denuncia">[Reservada]</span>
+                        }
+                        else if (_unidadSel is not null)
                         {
                             <button class="gpq-qf-chip" type="button" title="Cambiar unidad" @onclick="ToggleUnidad">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 21h18M5 21V7l7-4 7 4v14M10 21v-4h4v4"/></svg>
@@ -193,9 +197,9 @@
                                         @foreach (var u in _usuariosSistema)
                                         {
                                             var uu = u;
-                                            <button class="gpq-pop-it @(_detalle.AsignadoPersonaId == u.PersonaId ? "on" : "")" type="button" @onclick="() => GuardarResponsableAsync(uu.PersonaId)">
+                                            <button class="gpq-pop-it @(_detalle.AsignadoPersonaId == u.PersonaId ? "on" : "")" type="button" disabled="@(!u.TieneAcceso)" title="@(u.TieneAcceso ? null : "Su rol no puede abrir PQRSD. Dale el permiso en Usuarios y Accesos.")" @onclick="() => GuardarResponsableAsync(uu.PersonaId)">
                                                 <span class="gpq-qf-ava">@Iniciales(u.NombreCompleto)</span>
-                                                <span class="gpq-pop-it-nm">@u.NombreCompleto<small>@u.RolNombre</small></span>
+                                                <span class="gpq-pop-it-nm">@u.NombreCompleto<small>@u.RolNombre@(u.TieneAcceso ? "" : " · Sin acceso a PQRSD")</small></span>
                                             </button>
                                         }
                                     </div>
@@ -428,7 +432,7 @@
                 <div class="gpq-sla-big @PlazoPillClass()">@PlazoTexto()</div>
                 <div class="gpq-sla-bar"><div class="gpq-sla-fill @PlazoPillClass()" style="width:@SlaPct()%"></div></div>
                 <div class="gpq-sla-ends">
-                    <span>Radicada @_detalle.CreatedAt.ToString("dd MMM")</span>
+                    <span>Radicada @_detalle.CreatedAt.ToCo().ToString("dd MMM")</span>
                     <span>Transcurrido @DiasDesde(_detalle.CreatedAt)</span>
                     <span>Vence @_detalle.FechaVencimiento.ToString("dd MMM yyyy")</span>
                 </div>
@@ -680,7 +684,7 @@
                     <div class="gpq-desc">@_detalle.RespuestaAdmin</div>
                     @if (_detalle.RespuestaAdminAt.HasValue)
                     {
-                        <div class="gpq-meta">Respondida @_detalle.RespuestaAdminAt.Value.ToString("dd MMM yyyy HH:mm")</div>
+                        <div class="gpq-meta">Respondida @_detalle.RespuestaAdminAt.Value.ToCo().ToString("dd MMM yyyy HH:mm")</div>
                     }
                 </div>
             }
@@ -693,7 +697,7 @@
                     <div class="gpq-desc">@_detalle.InconformidadTexto</div>
                     @if (_detalle.InconformidadAt.HasValue)
                     {
-                        <div class="gpq-meta">@_detalle.InconformidadAt.Value.ToString("dd MMM yyyy HH:mm")</div>
+                        <div class="gpq-meta">@_detalle.InconformidadAt.Value.ToCo().ToString("dd MMM yyyy HH:mm")</div>
                     }
                 </div>
             }
@@ -706,7 +710,7 @@
                     <div class="gpq-desc">@_detalle.RespuestaDefinitiva</div>
                     @if (_detalle.RespuestaDefinitivaAt.HasValue)
                     {
-                        <div class="gpq-meta">@_detalle.RespuestaDefinitivaAt.Value.ToString("dd MMM yyyy HH:mm")</div>
+                        <div class="gpq-meta">@_detalle.RespuestaDefinitivaAt.Value.ToCo().ToString("dd MMM yyyy HH:mm")</div>
                     }
                 </div>
             }
@@ -847,7 +851,7 @@
                     <div class="gpq-card gpq-card--resp" style="margin-top:16px;">
                         <div class="gpq-card-eyebrow">RESPUESTA LEGAL REGISTRADA</div>
                         <div class="gpq-desc">@_detalle.RespuestaAdmin</div>
-                        @if (_detalle.RespuestaAdminAt.HasValue) { <div class="gpq-meta">@_detalle.RespuestaAdminAt.Value.ToString("dd MMM yyyy HH:mm")</div> }
+                        @if (_detalle.RespuestaAdminAt.HasValue) { <div class="gpq-meta">@_detalle.RespuestaAdminAt.Value.ToCo().ToString("dd MMM yyyy HH:mm")</div> }
                     </div>
                 }
             </div>
@@ -883,7 +887,7 @@
                                         }
                                     </div>
                                     <div class="gpq-tl-meta">
-                                        @h.CreatedAt.ToString("dd MMM yyyy HH:mm")
+                                        @h.CreatedAt.ToCo().ToString("dd MMM yyyy HH:mm")
                                         <span> · @h.Origen</span>
                                     </div>
                                     @if (!string.IsNullOrEmpty(h.Nota))
@@ -1075,7 +1079,7 @@
     private readonly Dictionary<Guid, string> _campoValores = new();
     private bool _editUnidad;   // tarjeta flotante: editar unidad afectada
     private bool _editResp;     // tarjeta flotante: elegir responsable (usuarios del sistema)
-    private List<UsuarioListaDto>? _usuariosSistema;   // usuarios ACTIVOS del sistema (2.5), asignables como responsable
+    private List<PqrsdResponsableDto>? _usuariosSistema;   // usuarios ACTIVOS del sistema (2.5), asignables como responsable
     private int _progreso;
 
     // Datos de recepcion (bitacora legal), editables.
@@ -1605,7 +1609,7 @@
     // Usuarios ACTIVOS del sistema (modulo Usuarios 2.5) disponibles como responsable.
     private async Task CargarUsuariosSistemaAsync()
     {
-        try { _usuariosSistema = await Auth().GetFromJsonAsync<List<UsuarioListaDto>>("/api/usuarios?estado=Activo") ?? new(); }
+        try { _usuariosSistema = await Auth().GetFromJsonAsync<List<PqrsdResponsableDto>>("/api/pqrsd/responsables") ?? new(); }
         catch { _usuariosSistema = new(); }
         StateHasChanged();
     }
@@ -1660,20 +1664,20 @@
         _guardandoRel = true;
         try
         {
-            if (personaId is not null && _detalle.Estado == EstadoPqrsd.Recibida)
-                await Auth().PutAsJsonAsync($"/api/pqrsd/{ExpedienteId}/tomar", new TomarExpedienteRequest(null));
-
             Guid? asigId = personaId ?? Guid.Empty;   // Guid.Empty = quitar responsable
             var campos = _campoValores.Select(kv => new PqrsdCampoValorDto(kv.Key, kv.Value)).ToList();
             var req = new ActualizarExpedienteRequest(_unidadSel, _personaSel?.PersonaId, null, campos, asigId, _progreso);
             var resp = await Auth().PutAsJsonAsync($"/api/pqrsd/{ExpedienteId}/actualizar", req);
             if (resp.IsSuccessStatusCode)
             {
+                // Se toma solo si la asignacion quedo: si el servidor la rechaza, el caso no cambia de estado.
+                if (personaId is not null && _detalle.Estado == EstadoPqrsd.Recibida)
+                    await Auth().PutAsJsonAsync($"/api/pqrsd/{ExpedienteId}/tomar", new TomarExpedienteRequest(null));
                 _huboCambios = true;
                 await CargarAsync();
                 ShowMsg(personaId is null ? "Responsable retirado." : "Responsable asignado.", false);
             }
-            else { ShowMsg("Error: " + await resp.Content.ReadAsStringAsync(), true); }
+            else { ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true); }
         }
         catch (Exception ex) { ShowMsg(ex.Message, true); }
         _guardandoRel = false;
@@ -2065,11 +2069,11 @@
     private int SlaPct()
     {
         if (_detalle is null) return 0;
-        var created = _detalle.CreatedAt.UtcDateTime.Date;
+        var created = _detalle.CreatedAt.ToCo().Date;
         var venc = _detalle.FechaVencimiento.ToDateTime(TimeOnly.MinValue).Date;
         var total = (venc - created).Days;
         if (total <= 0) return 100;
-        var elapsed = (DateTime.UtcNow.Date - created).Days;
+        var elapsed = (DateTimeOffset.UtcNow.ToCo().Date - created).Days;
         return Math.Clamp((int)Math.Round(100.0 * elapsed / total), 0, 100);
     }
 

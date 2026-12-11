@@ -24,6 +24,10 @@ public partial class PqrsdService : IPqrsdService
     private readonly Propia.Application.Documents.IMembreteDocumentBuilder _membrete;
     // Dias habiles con festivos colombianos (Ley 1755): plazo legal, prorroga, dias restantes y semaforo.
     private readonly ICalendarioHabilService _calendario;
+    // Archivos del expediente que ve el solicitante en su link (E15).
+    private readonly Storage.IBlobStorage? _storage;
+    // Quien puede abrir PQRSD: solo a esas personas se les asigna un caso (E26).
+    private readonly Propia.Application.UsuariosAccesos.IRolesService? _roles;
 
     public PqrsdService(
         PropiaDbContext db,
@@ -32,8 +36,12 @@ public partial class PqrsdService : IPqrsdService
         Propia.Application.Notificaciones.INotificacionDispatcher noti,
         Propia.Application.Tareas.ITareasService tareas,
         Propia.Application.Documents.IMembreteDocumentBuilder membrete,
-        ICalendarioHabilService? calendario = null)
+        ICalendarioHabilService? calendario = null,
+        Storage.IBlobStorage? storage = null,
+        Propia.Application.UsuariosAccesos.IRolesService? roles = null)
     {
+        _storage = storage;
+        _roles = roles;
         _calendario = calendario ?? new Propia.Infrastructure.Common.CalendarioHabilService(db);
         _db = db;
         _tenantContext = tenantContext;
@@ -42,6 +50,11 @@ public partial class PqrsdService : IPqrsdService
         _tareas = tareas;
         _membrete = membrete;
     }
+
+    // El dia del PQRSD es el de COLOMBIA: en UTC, lo radicado desde las 7 p.m. contaba como el dia siguiente.
+    private static DateOnly HoyColombia() => Propia.Application.Porteria.PorteriaFechas.HoyColombia();
+    private static DateOnly DiaColombia(DateTimeOffset f) => Propia.Application.Porteria.PorteriaFechas.DiaColombia(f);
+    private static DateTimeOffset HoraColombia(DateTimeOffset f) => f.ToOffset(Propia.Application.Porteria.PorteriaFechas.OffsetColombia);
 
     private (Guid? UsuarioId, string? Nombre) ActorActual()
     {

@@ -30,6 +30,9 @@ public interface IPqrsdService
 
     // Expediente: archivar, asignar unidad/persona, campos dinamicos
     Task<bool> ArchivarExpedienteAsync(Guid id, bool archivar, CancellationToken ct);
+    /// <summary>Usuarios activos a los que se les puede asignar un caso; TieneAcceso = su rol ve el modulo PQRSD.</summary>
+    Task<IReadOnlyList<PqrsdResponsableDto>> ListarResponsablesAsync(CancellationToken ct);
+
     Task<bool> ActualizarExpedienteAsync(Guid id, ActualizarExpedienteRequest req, CancellationToken ct);
 
     /// <summary>Agrega un reporte de actividad (comentario libre) al expediente. Devuelve el comentario creado o null si el expediente no existe.</summary>

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Propia.Application.Common;
+using Propia.Application.Documentos;
 using Propia.Application.Pqrsd;
 using Propia.Domain.Entities;
 using Propia.Domain.Enums;
@@ -125,6 +126,7 @@ public partial class PqrsdService
             .OrderBy(a => a.CreatedAt)
             .Select(a => new PqrsdSeguimientoAdjuntoDto(a.Id, a.NombreArchivo, a.TipoMime, a.TamanioBytes, a.UrlStorage, a.CreatedAt))
             .ToList();
+        adjuntos.AddRange(await DocumentosCompartidosAsync(exp, ct));
 
         // Respuestas enviadas al radicador (las "correo" ya enviadas), con su radicado propio.
         // El cuerpo se saneo al guardarse (S-19), asi que es seguro mostrarlo en el link publico.
@@ -139,6 +141,60 @@ public partial class PqrsdService
             exp.NumeroRadicado, tipoNombre, exp.Categoria?.Nombre ?? "-", estadoNombre,
             exp.CreatedAt, exp.RespuestaAdmin, exp.RespuestaAdminAt, adjuntos,
             exp.Descripcion, respuestas);
+    }
+
+    /// <summary>
+    /// Documentos del expediente (modulo Documentos) que el solicitante puede ver en su link: los de las carpetas
+    /// "Ve y sube" y "Solo lee". Nunca los de una carpeta interna (o dentro de una), los archivados, los que ya van como
+    /// adjunto compartido, ni los anexos de una respuesta que aun no se ha enviado.
+    /// </summary>
+    private async Task<List<PqrsdSeguimientoAdjuntoDto>> DocumentosCompartidosAsync(PqrsdExpediente exp, CancellationToken ct)
+    {
+        var res = new List<PqrsdSeguimientoAdjuntoDto>();
+        if (_storage is null) return res;
+        var raizId = await _db.Folders.AsNoTracking()
+            .Where(f => f.OrigenTipo == ExpedienteReglas.OrigenPqrsd && f.OrigenId == exp.Id)
+            .Select(f => (Guid?)f.Id).FirstOrDefaultAsync(ct);
+        if (raizId is null) return res;
+
+        // Carpetas visibles: se baja desde la raiz del expediente heredando el permiso; una interna corta la rama.
+        var visibles = new List<Guid>();
+        var nivel = new List<(Guid Id, RolVistaFolder? Rol)> { (raizId.Value, null) };
+        while (nivel.Count > 0)
+        {
+            visibles.AddRange(nivel.Where(n => n.Rol is RolVistaFolder.Escritura or RolVistaFolder.Lectura).Select(n => n.Id));
+            var padres = nivel.ToDictionary(n => n.Id, n => n.Rol);
+            var idsPadre = padres.Keys.ToList();
+            var hijos = await _db.Folders.AsNoTracking()
+                .Where(f => f.ParentId != null && idsPadre.Contains(f.ParentId.Value))
+                .Select(f => new { f.Id, Padre = f.ParentId!.Value, f.RolVista }).ToListAsync(ct);
+            nivel = hijos.Select(h => (h.Id, Rol: h.RolVista ?? padres[h.Padre]))
+                .Where(h => ExpedienteReglas.PuedeVer(h.Rol, true)).ToList();
+        }
+        if (visibles.Count == 0) return res;
+
+        var docs = await _db.FolderDocumentos.AsNoTracking()
+            .Where(d => visibles.Contains(d.FolderId) && !d.Archivado && d.ArchivoUrl != null)
+            .OrderBy(d => d.CreatedAt)
+            .Select(d => new { d.Id, d.Nombre, d.ArchivoUrl, d.ArchivoNombre, d.ArchivoMime, d.ArchivoTamano, d.CreatedAt })
+            .ToListAsync(ct);
+
+        var enviadas = (await _db.PqrsdRespuestas.AsNoTracking()
+            .Where(r => r.ExpedienteId == exp.Id && r.Enviada && !r.Archivada).Select(r => r.Id).ToListAsync(ct)).ToHashSet();
+        var omitir = exp.Adjuntos
+            .Where(a => a.Compartido || (a.RespuestaId is Guid rid && !enviadas.Contains(rid)))
+            .Select(a => PqrsdExpedienteDocumentosService.KeyDeUrl(a.UrlStorage))
+            .Where(k => k is not null).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var d in docs)
+        {
+            if (omitir.Contains(d.ArchivoUrl)) continue;
+            // La carta oficial de respuesta ya se lee en el link (texto + PDF de la respuesta): no se repite.
+            if ((d.ArchivoNombre ?? "").StartsWith("documento-oficial", StringComparison.OrdinalIgnoreCase)) continue;
+            res.Add(new PqrsdSeguimientoAdjuntoDto(d.Id, d.ArchivoNombre ?? d.Nombre,
+                d.ArchivoMime ?? "application/octet-stream", d.ArchivoTamano, _storage.GetPublicUrl(d.ArchivoUrl!), d.CreatedAt));
+        }
+        return res;
     }
 
 }

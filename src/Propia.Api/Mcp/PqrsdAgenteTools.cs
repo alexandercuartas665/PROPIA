@@ -160,8 +160,8 @@ public sealed class PqrsdAgenteTools
 
             var propio = det.RadicadorPersonaId is { } rp && contactoPersonaIds.Contains(rp);
             var ultima = det.Historial is { Count: > 0 }
-                ? det.Historial.Max(h => h.CreatedAt).ToString("yyyy-MM-dd")
-                : det.CreatedAt.ToString("yyyy-MM-dd");
+                ? det.Historial.Max(h => h.CreatedAt).ToOffset(TimeSpan.FromHours(-5)).ToString("yyyy-MM-dd")
+                : det.CreatedAt.ToOffset(TimeSpan.FromHours(-5)).ToString("yyyy-MM-dd");
             var vence = det.FechaVencimiento.ToString("yyyy-MM-dd");
             var tipoN = det.TipoNombre ?? det.Tipo.ToString();
 

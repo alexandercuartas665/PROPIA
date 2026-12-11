@@ -28,7 +28,7 @@ public static class MembreteTokens
 
     public static string Accent(Tenant t) => SanitizarColor(t.MembreteColorAcento) ?? AccentDefault;
 
-    public static string FechaLarga(DateTimeOffset f) { var l = f.ToLocalTime(); return $"{l.Day} de {Meses[l.Month - 1]} de {l.Year}"; }
+    public static string FechaLarga(DateTimeOffset f) { var l = f.ToOffset(TimeSpan.FromHours(-5)); return $"{l.Day} de {Meses[l.Month - 1]} de {l.Year}"; }
 
     public static string Nit(Tenant t)
         => string.IsNullOrWhiteSpace(t.Nit) ? "" : t.Nit!.Trim() + (string.IsNullOrWhiteSpace(t.DigitoVerificacion) ? "" : "-" + t.DigitoVerificacion!.Trim());

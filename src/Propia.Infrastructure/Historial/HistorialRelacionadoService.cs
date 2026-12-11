@@ -63,7 +63,8 @@ public class HistorialRelacionadoService : IHistorialRelacionadoService
         if (tipo == TipoEntidadHistorial.Unidad)
         {
             var pqrs = await _db.PqrsdExpedientes.AsNoTracking()
-                .Where(p => p.UnidadPrivadaId == entidadId && !p.Archivado)
+                // Una denuncia con identidad reservada no aparece en la ficha de la unidad: delataria a quien la puso.
+                .Where(p => p.UnidadPrivadaId == entidadId && !p.Archivado && !p.IdentidadReservada)
                 .Select(p => new { p.Id, p.Descripcion, p.NumeroRadicado, p.Estado, p.FechaCierre, p.CreatedAt })
                 .ToListAsync(ct);
 

@@ -210,7 +210,13 @@ public partial class PqrsdService
         {
             _db.PqrsdRespuestaDestinatarios.RemoveRange(r.Destinatarios);
             r.Destinatarios.Clear();
-            foreach (var dst in MapDestinatarios(req.Destinatarios)) r.Destinatarios.Add(dst);
+            // Por el DbSet y no por la navegacion: el Id ya viene asignado (BaseEntity) y, colgado de una respuesta que
+            // YA existe, EF lo tomaba como modificado (UPDATE de 0 filas) y guardar la respuesta fallaba siempre.
+            foreach (var dst in MapDestinatarios(req.Destinatarios))
+            {
+                dst.RespuestaId = r.Id;
+                _db.PqrsdRespuestaDestinatarios.Add(dst);
+            }
         }
 
         await _db.SaveChangesAsync(ct);
@@ -301,7 +307,8 @@ public partial class PqrsdService
         // 'unidadTorre' queda siempre vacio: ya no existe la entidad Torre. La variable de plantilla
         // {unidad.torre} sigue declarada por compatibilidad, pero resuelve a cadena vacia.
         string unidadNum = "", unidadTorre = "", propietario = "";
-        if (exp.UnidadPrivadaId is { } uid)
+        // Identidad reservada: la unidad y su propietario delatan a quien denuncia; no salen en el documento.
+        if (exp.UnidadPrivadaId is { } uid && !exp.IdentidadReservada)
         {
             var unidad = await _db.UnidadesPrivadas.AsNoTracking().FirstOrDefaultAsync(u => u.Id == uid, ct);
             if (unidad is not null) { unidadNum = unidad.Numero; }
@@ -330,7 +337,7 @@ public partial class PqrsdService
             ["radicado.numero"] = exp.NumeroRadicado,
             ["radicado.tipo"] = exp.TipoConfig?.Nombre ?? exp.Tipo.ToString(),
             ["radicado.categoria"] = exp.Categoria?.Nombre ?? "",
-            ["radicado.fecha"] = exp.CreatedAt.ToLocalTime().ToString("dd 'de' MMMM 'de' yyyy", esCO),
+            ["radicado.fecha"] = HoraColombia(exp.CreatedAt).ToString("dd 'de' MMMM 'de' yyyy", esCO),
             ["radicado.estado"] = exp.Estado.ToString(),
             ["radicado.vencimiento"] = exp.FechaVencimiento.ToString("dd 'de' MMMM 'de' yyyy", esCO),
             ["solicitante.nombre"] = solNombre,
@@ -346,7 +353,7 @@ public partial class PqrsdService
             ["gestor.nombre"] = gestorNombre ?? "",
             // Dato comun del catalogo central: firmante del membrete; si no hay, quien responde.
             ["administrador.nombre"] = string.IsNullOrWhiteSpace(tenant?.MembreteFirmanteNombre) ? (gestorNombre ?? "") : tenant!.MembreteFirmanteNombre!,
-            ["fecha.hoy"] = DateTimeOffset.Now.ToLocalTime().ToString("dd 'de' MMMM 'de' yyyy", esCO),
+            ["fecha.hoy"] = HoraColombia(DateTimeOffset.UtcNow).ToString("dd 'de' MMMM 'de' yyyy", esCO),
         };
 
         return System.Text.RegularExpressions.Regex.Replace(plantilla.CuerpoHtml, @"\{([a-zA-Z_]+\.[a-zA-Z_]+)\}", m =>
@@ -524,7 +531,10 @@ public partial class PqrsdService
         // Si no se pudo enlazar la unidad, conservamos el dato escrito al inicio de la descripcion (no se pierde).
         if (unidadId is null)
         {
-            var encab = string.IsNullOrWhiteSpace(torreTxt)
+            // Con identidad reservada la unidad escrita delataria al denunciante: no se pone en la descripcion.
+            var encab = req.IdentidadReservada && tipo.Legal == TipoPqrsd.Denuncia
+                ? "[Radicado externo] La unidad que indico el solicitante no existe en la copropiedad (dato reservado)."
+                : string.IsNullOrWhiteSpace(torreTxt)
                 ? $"[Radicado externo] Unidad indicada por el solicitante: {unidadTxt}"
                 : $"[Radicado externo] Unidad indicada por el solicitante: {torreTxt} - {unidadTxt}";
             descr = (encab + "\n\n" + descr);
@@ -578,7 +588,7 @@ public partial class PqrsdService
         if (cfg is not null) return cfg;
 
         var tenantId = _tenantContext.CurrentTenantId ?? throw new InvalidOperationException("No hay copropiedad activa.");
-        var year = DateTime.UtcNow.Year;
+        var year = HoyColombia().Year;
         var maxExp = await MaxRadicadoExpedienteDelAnioAsync(year, ct);
         cfg = new PqrsdConsecutivoConfig
         {
@@ -625,7 +635,7 @@ public partial class PqrsdService
 
     private async Task<string> GenerarNumeroRadicadoAsync(CancellationToken ct)
     {
-        var year = DateTime.UtcNow.Year;
+        var year = HoyColombia().Year;
         await TomarLockConsecutivoAsync(LockClassRadicadoExpediente, year, ct);   // G-13: antes de leer/incrementar
         var cfg = await EnsureConsecutivoConfigAsync(ct);
         if (cfg.ExpedienteReinicioAnual && cfg.ExpedienteAnio != year)
@@ -640,7 +650,7 @@ public partial class PqrsdService
 
     private async Task<string> GenerarNumeroRadicadoRespuestaAsync(CancellationToken ct)
     {
-        var year = DateTime.UtcNow.Year;
+        var year = HoyColombia().Year;
         await TomarLockConsecutivoAsync(LockClassRadicadoRespuesta, year, ct);   // G-13: antes de leer/incrementar
         var cfg = await EnsureConsecutivoConfigAsync(ct);
         if (cfg.RespuestaReinicioAnual && cfg.RespuestaAnio != year)

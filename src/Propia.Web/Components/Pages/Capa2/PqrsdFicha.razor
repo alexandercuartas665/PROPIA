@@ -48,7 +48,7 @@
                         <span class="text-danger fw-bold ms-1">(vencida hace @Math.Abs(_x.DiasHastaVencimiento) días hábiles)</span>
                     }
                     else { <span class="ms-1">(@_x.DiasHastaVencimiento días hábiles)</span> }
-                    &middot; Radicada @_x.CreatedAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm")
+                    &middot; Radicada @_x.CreatedAt.ToCo().ToString("yyyy-MM-dd HH:mm")
                 </div>
             </div>
             <div class="text-end">
@@ -90,7 +90,7 @@
         {
             <div class="card mb-3 border-info"><div class="card-body">
                 <h6 class="mb-2">Respuesta del administrador
-                    <small class="text-muted">@_x.RespuestaAdminAt?.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</small>
+                    <small class="text-muted">@_x.RespuestaAdminAt?.ToCo().ToString("yyyy-MM-dd HH:mm")</small>
                 </h6>
                 <p class="small mb-0">@_x.RespuestaAdmin</p>
             </div></div>
@@ -101,7 +101,7 @@
         {
             <div class="card mb-3 border-warning"><div class="card-body">
                 <h6 class="mb-2">Inconformidad manifestada
-                    <small class="text-muted">@_x.InconformidadAt?.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</small>
+                    <small class="text-muted">@_x.InconformidadAt?.ToCo().ToString("yyyy-MM-dd HH:mm")</small>
                 </h6>
                 <p class="small mb-0">@_x.InconformidadTexto</p>
             </div></div>
@@ -112,7 +112,7 @@
         {
             <div class="card mb-3 border-success"><div class="card-body">
                 <h6 class="mb-2">Respuesta definitiva
-                    <small class="text-muted">@_x.RespuestaDefinitivaAt?.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</small>
+                    <small class="text-muted">@_x.RespuestaDefinitivaAt?.ToCo().ToString("yyyy-MM-dd HH:mm")</small>
                 </h6>
                 <p class="small mb-0">@_x.RespuestaDefinitiva</p>
             </div></div>
@@ -126,7 +126,7 @@
                 <div class="small mb-2">
                     @if (_x.Comite.FechaSesion.HasValue)
                     {
-                        <div>Sesion @_x.Comite.FechaSesion.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</div>
+                        <div>Sesion @_x.Comite.FechaSesion.Value.ToCo().ToString("yyyy-MM-dd HH:mm")</div>
                     }
                     <div>Miembros: @string.Join(", ", _x.Comite.Miembros.Select(m => m.Nombre))</div>
                     @if (_x.Comite.Resultado.HasValue) { <div class="mt-1"><strong>Resultado:</strong> @_x.Comite.Resultado</div> }
@@ -184,7 +184,7 @@
                 @foreach (var h in _x.Historial.Take(20))
                 {
                     <li class="mb-1">
-                        <span class="text-muted">@h.CreatedAt.LocalDateTime.ToString("MM-dd HH:mm")</span>
+                        <span class="text-muted">@h.CreatedAt.ToCo().ToString("MM-dd HH:mm")</span>
                         &middot; <span class="badge bg-light text-dark border">@h.EstadoNuevo</span>
                         @if (!string.IsNullOrEmpty(h.Nota)) { <span>&middot; @h.Nota</span> }
                     </li>

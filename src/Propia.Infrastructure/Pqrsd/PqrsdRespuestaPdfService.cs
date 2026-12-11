@@ -47,7 +47,7 @@ public class PqrsdRespuestaPdfService : IPqrsdRespuestaPdfService
         var textMid = "#516F90";
         var textLow = "#7C98B6";
 
-        var respondidoAt = (exp.RespuestaAdminAt ?? DateTimeOffset.UtcNow).ToLocalTime();
+        var respondidoAt = (exp.RespuestaAdminAt ?? DateTimeOffset.UtcNow).ToOffset(Propia.Application.Porteria.PorteriaFechas.OffsetColombia);
 
         var doc = Document.Create(container =>
         {
@@ -105,7 +105,7 @@ public class PqrsdRespuestaPdfService : IPqrsdRespuestaPdfService
                             r.RelativeItem().Column(d =>
                             {
                                 Kv(d, "Solicitante", solicitante, textMid);
-                                Kv(d, "Radicado el", exp.CreatedAt.ToLocalTime().ToString("dd MMM yyyy"), textMid);
+                                Kv(d, "Radicado el", exp.CreatedAt.ToOffset(Propia.Application.Porteria.PorteriaFechas.OffsetColombia).ToString("dd MMM yyyy"), textMid);
                                 Kv(d, "Estado", exp.Estado.ToString(), textMid);
                             });
                         });

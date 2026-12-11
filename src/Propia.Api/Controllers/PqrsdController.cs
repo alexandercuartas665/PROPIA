@@ -483,6 +483,11 @@ public class PqrsdController : ControllerBase
     public async Task<IActionResult> Archivar(Guid id, [FromQuery] bool archivar, CancellationToken ct)
         => await _svc.ArchivarExpedienteAsync(id, archivar, ct) ? NoContent() : NotFound();
 
+    /// <summary>A quien se le puede asignar un caso (usuarios activos, con la marca de si su rol abre PQRSD).</summary>
+    [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Ver)]
+    [HttpGet("responsables")]
+    public async Task<IActionResult> Responsables(CancellationToken ct) => Ok(await _svc.ListarResponsablesAsync(ct));
+
     [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Editar)]
     [HttpPut("{id:guid}/actualizar")]
     public async Task<IActionResult> Actualizar(Guid id, [FromBody] ActualizarExpedienteRequest req, CancellationToken ct)

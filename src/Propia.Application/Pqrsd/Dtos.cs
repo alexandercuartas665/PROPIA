@@ -51,6 +51,9 @@ public record PqrsdBandejaItemDto(
     /// <summary>Nombre del tipo configurable elegido (fallback al label del enum).</summary>
     string? TipoNombre = null);
 
+/// <summary>Candidato a responsable de un caso. Sin acceso al modulo PQRSD no se le puede asignar.</summary>
+public record PqrsdResponsableDto(Guid PersonaId, string NombreCompleto, string RolNombre, bool TieneAcceso);
+
 public record PqrsdKpisDto(
     int Total, int Recibidas, int EnGestion, int Respondidas, int Cerradas,
     int PorVencer, int Vencidas, int ConTutela, int ConComite);

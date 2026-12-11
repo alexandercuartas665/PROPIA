@@ -443,7 +443,8 @@ public partial class PqrsdService
         var x = await _db.PqrsdExpedientes.FirstOrDefaultAsync(e => e.Id == id, ct);
         if (x is null) return false;
 
-        x.UnidadPrivadaId = req.UnidadPrivadaId;
+        // Con identidad reservada el detalle no muestra la unidad, asi que el cliente manda null sin querer borrarla.
+        if (!x.IdentidadReservada || req.UnidadPrivadaId is not null) x.UnidadPrivadaId = req.UnidadPrivadaId;
 
         // Persona asignada (Guid.Empty = quitar; null = no tocar; otro = asignar validando)
         var prevAsignado = x.AsignadoPersonaId;
@@ -453,6 +454,7 @@ public partial class PqrsdService
             if (aPid == Guid.Empty) x.AsignadoPersonaId = null;
             else if (await _db.Personas.AsNoTracking().AnyAsync(p => p.Id == aPid, ct))
             {
+                if (aPid != prevAsignado) await ExigirAccesoPqrsdAsync(aPid, ct);
                 x.AsignadoPersonaId = aPid;
                 if (aPid != prevAsignado) asignadoNuevo = aPid;
             }
@@ -489,7 +491,7 @@ public partial class PqrsdService
                     diasHabiles = await _db.PqrsdTipos.AsNoTracking().Where(t => t.Id == tid).Select(t => t.DiasHabiles).FirstOrDefaultAsync(ct);
                 if (diasHabiles == 0)
                     diasHabiles = (await _db.PqrsdConfiguracionPlazos.AsNoTracking().FirstOrDefaultAsync(p => p.Tipo == x.Tipo, ct))?.DiasHabiles ?? 15;
-                var baseDate = req.FechaRecibido ?? DateOnly.FromDateTime(x.CreatedAt.UtcDateTime);
+                var baseDate = req.FechaRecibido ?? DiaColombia(x.CreatedAt);
                 x.FechaVencimiento = await _calendario.SumarDiasHabilesAsync(baseDate, diasHabiles + x.ProrrogaDias, ct);
             }
         }

@@ -64,21 +64,22 @@ public partial class PqrsdService
             : await _db.UnidadesPrivadas.AsNoTracking().Where(u => unidadIds.Contains(u.Id))
                 .ToDictionaryAsync(u => u.Id, u => u.Numero, ct);
 
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = HoyColombia();
         var plazos = await _db.PqrsdConfiguracionPlazos.AsNoTracking().ToDictionaryAsync(p => p.Tipo, ct);
         var tiposNombres = await _db.PqrsdTipos.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Nombre, ct);
         var festivos = await _calendario.FestivosAsync(ct);
 
         var items = rows.Select(r =>
         {
-            var fechaCreacion = DateOnly.FromDateTime(r.x.CreatedAt.UtcDateTime);
+            var fechaCreacion = DiaColombia(r.x.CreatedAt);
             var semaforo = CalcularSemaforo(r.x.Estado, r.x.TutelaActiva, fechaCreacion, r.x.FechaVencimiento, hoy, festivos);
             // Dias HABILES que faltan (negativo = habiles transcurridos desde el vencimiento).
             var diasHasta = ContarDiasHabilesEntre(hoy, r.x.FechaVencimiento, festivos);
             var urgencia = plazos.TryGetValue(r.x.Tipo, out var pl) ? pl.NivelUrgencia : NivelUrgenciaPqrsd.Media;
             var nombre = r.x.IdentidadReservada ? null : r.RadicadorNombre;
             var resumen = r.x.Descripcion.Length > 100 ? r.x.Descripcion[..100] + "..." : r.x.Descripcion;
-            var unidadNumero = r.x.UnidadPrivadaId.HasValue ? unidadNumeros.GetValueOrDefault(r.x.UnidadPrivadaId.Value) : null;
+            // La unidad tambien delata a quien denuncia con identidad reservada.
+            var unidadNumero = !r.x.IdentidadReservada && r.x.UnidadPrivadaId.HasValue ? unidadNumeros.GetValueOrDefault(r.x.UnidadPrivadaId.Value) : null;
             var radId = r.x.IdentidadReservada ? (Guid?)null : r.x.RadicadorPersonaId;
             var tipoNombre = (r.x.TipoId.HasValue && tiposNombres.TryGetValue(r.x.TipoId.Value, out var tn)) ? tn : TipoNombreBase(r.x.Tipo);
             return new PqrsdBandejaItemDto(
@@ -86,7 +87,7 @@ public partial class PqrsdService
                 semaforo, nombre, unidadNumero, r.x.IdentidadReservada, r.x.TutelaActiva,
                 r.x.FechaVencimiento, diasHasta, urgencia,
                 sesionesActivas.Contains(r.x.Id), r.x.CreatedAt,
-                r.x.EstadoId, r.x.Archivado, r.x.UnidadPrivadaId, radId,
+                r.x.EstadoId, r.x.Archivado, r.x.IdentidadReservada ? null : r.x.UnidadPrivadaId, radId,
                 ConFormulasPqrsd(valoresPorExp.GetValueOrDefault(r.x.Id) ?? Array.Empty<PqrsdCampoValorDto>(), r.x.FechaVencimiento, formulaDefsPqrsd), tipoNombre);
         }).ToList();
 
@@ -115,7 +116,8 @@ public partial class PqrsdService
             .FirstOrDefaultAsync(e => e.Id == id, ct);
         if (x is null) return null;
 
-        string? unidadNumero = x.UnidadPrivadaId.HasValue
+        // Con identidad reservada la unidad tampoco sale: delata a quien denuncia.
+        string? unidadNumero = !x.IdentidadReservada && x.UnidadPrivadaId.HasValue
             ? await _db.UnidadesPrivadas.AsNoTracking().Where(u => u.Id == x.UnidadPrivadaId).Select(u => u.Numero).FirstOrDefaultAsync(ct)
             : null;
         var camposValoresBase = x.CamposValores
@@ -124,8 +126,8 @@ public partial class PqrsdService
             .Select(c => new { c.Id, c.Opciones }).ToListAsync(ct)).Select(d => (d.Id, d.Opciones)).ToList();
         var camposValores = ConFormulasPqrsd(camposValoresBase, x.FechaVencimiento, formulaDefsFicha);
 
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
-        var fechaCreacion = DateOnly.FromDateTime(x.CreatedAt.UtcDateTime);
+        var hoy = HoyColombia();
+        var fechaCreacion = DiaColombia(x.CreatedAt);
         var festivos = await _calendario.FestivosAsync(ct);
         var semaforo = CalcularSemaforo(x.Estado, x.TutelaActiva, fechaCreacion, x.FechaVencimiento, hoy, festivos);
         var diasHasta = ContarDiasHabilesEntre(hoy, x.FechaVencimiento, festivos);
@@ -212,7 +214,7 @@ public partial class PqrsdService
             x.RespuestaAdmin, x.RespuestaAdminAt, x.InconformidadTexto, x.InconformidadAt,
             x.RespuestaDefinitiva, x.RespuestaDefinitivaAt, x.FechaCierre, x.TareaId,
             x.CreatedAt, adjuntos, historial, comiteDto,
-            x.EstadoId, x.UnidadPrivadaId, x.Archivado, camposValores, x.TipoId, tipoNombre,
+            x.EstadoId, x.IdentidadReservada ? null : x.UnidadPrivadaId, x.Archivado, camposValores, x.TipoId, tipoNombre,
             x.AsignadoPersonaId, asignadoNombre, x.Progreso, comentarios, x.ProrrogaDias,
             x.IdentidadReservada ? null : rad?.Email,
             x.IdentidadReservada ? null : rad?.Telefono,
@@ -268,7 +270,7 @@ public partial class PqrsdService
             diasHabiles = plazo.DiasHabiles;
         }
 
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = HoyColombia();
         // El plazo legal cuenta desde la FECHA DE RECIBIDO real si se informa (bitacora legal); si no, desde hoy.
         var fechaBasePlazo = req.FechaRecibido ?? hoy;
         var fechaVencimiento = await _calendario.SumarDiasHabilesAsync(fechaBasePlazo, diasHabiles, ct);
@@ -355,7 +357,7 @@ public partial class PqrsdService
         // G-02: confirmacion de radicado al radicador (spec 11 - obligatorio). Por todos sus canales. Si el radicado viene
         // de un correo, el acuse lo manda el buzon en el hilo (Ola P2) y la plataforma no duplica.
         if (personaId != Guid.Empty && !req.OmitirConfirmacionRadicador)
-            await ConfirmarRadicadoAsync(personaId, numero, DateTime.UtcNow, fechaVencimiento, exp.Id, ct);
+            await ConfirmarRadicadoAsync(personaId, numero, HoyColombia(), fechaVencimiento, exp.Id, ct);
 
         return (await GetExpedienteAsync(exp.Id, ct))!;
     }
@@ -365,11 +367,11 @@ public partial class PqrsdService
         var exp = await _db.PqrsdExpedientes.AsNoTracking().FirstOrDefaultAsync(e => e.Id == expedienteId, ct);
         if (exp is null) return false;
         if (exp.RadicadorPersonaId != Guid.Empty)
-            await ConfirmarRadicadoAsync(exp.RadicadorPersonaId, exp.NumeroRadicado, exp.CreatedAt.UtcDateTime, exp.FechaVencimiento, exp.Id, ct);
+            await ConfirmarRadicadoAsync(exp.RadicadorPersonaId, exp.NumeroRadicado, DiaColombia(exp.CreatedAt), exp.FechaVencimiento, exp.Id, ct);
         return true;
     }
 
-    private async Task ConfirmarRadicadoAsync(Guid personaId, string numero, DateTime radicadoEl, DateOnly vence, Guid expId, CancellationToken ct)
+    private async Task ConfirmarRadicadoAsync(Guid personaId, string numero, DateOnly radicadoEl, DateOnly vence, Guid expId, CancellationToken ct)
     {
         try
         {
