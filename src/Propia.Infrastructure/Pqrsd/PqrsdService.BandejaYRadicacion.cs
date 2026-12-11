@@ -16,10 +16,14 @@ public partial class PqrsdService
     // Bandeja + ficha del expediente y radicacion (interna).
     // ===================== Bandeja + ficha =====================
 
-    public async Task<PqrsdBandejaDto> GetBandejaAsync(EstadoPqrsd? estado, TipoPqrsd? tipo, Guid? categoriaId, string? query, bool incluirArchivados, CancellationToken ct)
+    // Tope de seguridad de la bandeja. Con 500 los casos mas viejos desaparecian sin avisar.
+    private const int MaxBandeja = 10000;
+
+    public async Task<PqrsdBandejaDto> GetBandejaAsync(EstadoPqrsd? estado, TipoPqrsd? tipo, Guid? categoriaId, string? query, bool incluirArchivados, CancellationToken ct, Guid? soloRadicadorId = null)
     {
         await AsegurarCatalogoBaseAsync(ct);
         IQueryable<PqrsdExpediente> q = _db.PqrsdExpedientes.AsNoTracking().Include(x => x.Categoria);
+        if (soloRadicadorId is Guid solo) q = q.Where(x => x.RadicadorPersonaId == solo);   // un residente ve solo lo suyo
         // incluirArchivados=false => solo activos (tablero/tabla); true => solo archivados (tab Archivados).
         q = q.Where(x => x.Archivado == incluirArchivados);
         if (estado.HasValue) q = q.Where(x => x.Estado == estado.Value);
@@ -37,7 +41,7 @@ public partial class PqrsdService
             from p in pj.DefaultIfEmpty()
             orderby x.CreatedAt descending
             select new { x, RadicadorNombre = p == null ? null : (p.Nombres + " " + p.Apellidos).Trim() }
-        ).Take(500).ToListAsync(ct);
+        ).Take(MaxBandeja).ToListAsync(ct);
 
         var ids = rows.Select(r => r.x.Id).ToList();
 
@@ -64,6 +68,13 @@ public partial class PqrsdService
             : await _db.UnidadesPrivadas.AsNoTracking().Where(u => unidadIds.Contains(u.Id))
                 .ToDictionaryAsync(u => u.Id, u => u.Numero, ct);
 
+        // Nombre del responsable (columna de la tabla).
+        var asignadoIds = rows.Where(r => r.x.AsignadoPersonaId.HasValue).Select(r => r.x.AsignadoPersonaId!.Value).Distinct().ToList();
+        var asignados = asignadoIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await _db.Personas.AsNoTracking().Where(p => asignadoIds.Contains(p.Id))
+                .ToDictionaryAsync(p => p.Id, p => (p.Nombres + " " + p.Apellidos).Trim(), ct);
+
         var hoy = HoyColombia();
         var plazos = await _db.PqrsdConfiguracionPlazos.AsNoTracking().ToDictionaryAsync(p => p.Tipo, ct);
         var tiposNombres = await _db.PqrsdTipos.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Nombre, ct);
@@ -71,13 +82,14 @@ public partial class PqrsdService
 
         var items = rows.Select(r =>
         {
-            var fechaCreacion = DiaColombia(r.x.CreatedAt);
+            var fechaCreacion = InicioPlazo(r.x);
             var semaforo = CalcularSemaforo(r.x.Estado, r.x.TutelaActiva, fechaCreacion, r.x.FechaVencimiento, hoy, festivos);
             // Dias HABILES que faltan (negativo = habiles transcurridos desde el vencimiento).
             var diasHasta = ContarDiasHabilesEntre(hoy, r.x.FechaVencimiento, festivos);
             var urgencia = plazos.TryGetValue(r.x.Tipo, out var pl) ? pl.NivelUrgencia : NivelUrgenciaPqrsd.Media;
             var nombre = r.x.IdentidadReservada ? null : r.RadicadorNombre;
-            var resumen = r.x.Descripcion.Length > 100 ? r.x.Descripcion[..100] + "..." : r.x.Descripcion;
+            var texto = TextoResumen(r.x.Descripcion);
+            var resumen = texto.Length > 100 ? texto[..100] + "..." : texto;
             // La unidad tambien delata a quien denuncia con identidad reservada.
             var unidadNumero = !r.x.IdentidadReservada && r.x.UnidadPrivadaId.HasValue ? unidadNumeros.GetValueOrDefault(r.x.UnidadPrivadaId.Value) : null;
             var radId = r.x.IdentidadReservada ? (Guid?)null : r.x.RadicadorPersonaId;
@@ -88,7 +100,8 @@ public partial class PqrsdService
                 r.x.FechaVencimiento, diasHasta, urgencia,
                 sesionesActivas.Contains(r.x.Id), r.x.CreatedAt,
                 r.x.EstadoId, r.x.Archivado, r.x.IdentidadReservada ? null : r.x.UnidadPrivadaId, radId,
-                ConFormulasPqrsd(valoresPorExp.GetValueOrDefault(r.x.Id) ?? Array.Empty<PqrsdCampoValorDto>(), r.x.FechaVencimiento, formulaDefsPqrsd), tipoNombre);
+                ConFormulasPqrsd(valoresPorExp.GetValueOrDefault(r.x.Id) ?? Array.Empty<PqrsdCampoValorDto>(), r.x.FechaVencimiento, formulaDefsPqrsd), tipoNombre,
+                r.x.AsignadoPersonaId, r.x.AsignadoPersonaId is { } asg ? asignados.GetValueOrDefault(asg) : null, r.x.TipoId);
         }).ToList();
 
         var kpis = new PqrsdKpisDto(
@@ -127,7 +140,7 @@ public partial class PqrsdService
         var camposValores = ConFormulasPqrsd(camposValoresBase, x.FechaVencimiento, formulaDefsFicha);
 
         var hoy = HoyColombia();
-        var fechaCreacion = DiaColombia(x.CreatedAt);
+        var fechaCreacion = InicioPlazo(x);
         var festivos = await _calendario.FestivosAsync(ct);
         var semaforo = CalcularSemaforo(x.Estado, x.TutelaActiva, fechaCreacion, x.FechaVencimiento, hoy, festivos);
         var diasHasta = ContarDiasHabilesEntre(hoy, x.FechaVencimiento, festivos);
@@ -168,8 +181,11 @@ public partial class PqrsdService
                 a.Texto, a.Compartido))
             .ToList();
 
+        var actores = await ResolverNombresUsuariosAsync(
+            x.Historial.Where(h => h.ActorUsuarioId is { } a && a != Guid.Empty).Select(h => h.ActorUsuarioId!.Value), ct);
         var historial = x.Historial.OrderByDescending(h => h.CreatedAt)
-            .Select(h => new PqrsdHistorialDto(h.EstadoAnterior, h.EstadoNuevo, h.ActorUsuarioId, h.Origen, h.Nota, h.CreatedAt))
+            .Select(h => new PqrsdHistorialDto(h.EstadoAnterior, h.EstadoNuevo, h.ActorUsuarioId, h.Origen, h.Nota, h.CreatedAt,
+                h.ActorUsuarioId is { } a ? actores.GetValueOrDefault(a) : null))
             .ToList();
 
         // Comite
@@ -206,6 +222,10 @@ public partial class PqrsdService
             .OrderByDescending(c => c.CreatedAt)
             .Select(c => new PqrsdComentarioDto(c.Id, c.Texto, c.AutorNombre, c.CreatedAt, c.AutorUsuarioId))
             .ToListAsync(ct);
+        // Los mensajes viejos guardaron el correo del autor como nombre: se muestra el nombre de la persona.
+        var autores = await ResolverNombresUsuariosAsync(
+            comentarios.Where(c => c.AutorUsuarioId is { } a && a != Guid.Empty).Select(c => c.AutorUsuarioId!.Value), ct);
+        comentarios = comentarios.Select(c => c.AutorUsuarioId is { } a && autores.TryGetValue(a, out var an) ? c with { AutorNombre = an } : c).ToList();
 
         return new PqrsdExpedienteDetalleDto(
             x.Id, x.NumeroRadicado, x.Tipo, x.CategoriaId, x.Categoria!.Nombre, x.Descripcion,
@@ -227,31 +247,31 @@ public partial class PqrsdService
     {
         await AsegurarCatalogoBaseAsync(ct);
         if (string.IsNullOrWhiteSpace(req.Descripcion) || req.Descripcion.Trim().Length < 20)
-            throw new InvalidOperationException("Descripcion obligatoria, minimo 20 caracteres.");
+            throw new InvalidOperationException("La descripci\u00f3n debe tener al menos 20 caracteres.");
         if (req.Descripcion.Length > 2000)
-            throw new InvalidOperationException("Descripcion maxima 2000 caracteres.");
+            throw new InvalidOperationException("La descripci\u00f3n no puede pasar de 2000 caracteres.");
 
         var categoria = await _db.PqrsdCategorias.AsNoTracking().FirstOrDefaultAsync(c => c.Id == req.CategoriaId, ct)
-            ?? throw new InvalidOperationException("Categoria invalida.");
-        if (!categoria.Activa) throw new InvalidOperationException("La categoria no esta activa.");
+            ?? throw new InvalidOperationException("La categor\u00eda no es v\u00e1lida.");
+        if (!categoria.Activa) throw new InvalidOperationException("La categor\u00eda no est\u00e1 activa.");
 
         // Tipo: si viene TipoId se usa el tipo configurable (nombre + plazo + conducta legal Legal);
         // si no, se resuelve el tipo base del enum recibido (compatibilidad con el flujo viejo).
         PqrsdTipo? tipoConfig = req.TipoId is { } tid
             ? (await _db.PqrsdTipos.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tid && t.Activo, ct)
-                ?? throw new InvalidOperationException("El tipo seleccionado no existe o esta inactivo."))
+                ?? throw new InvalidOperationException("El tipo seleccionado no existe o est\u00e1 desactivado."))
             : await _db.PqrsdTipos.AsNoTracking().FirstOrDefaultAsync(t => t.EsBase && t.Legal == req.Tipo, ct);
         var tipoLegal = tipoConfig?.Legal ?? req.Tipo;
 
         if (req.IdentidadReservada && tipoLegal != TipoPqrsd.Denuncia)
-            throw new InvalidOperationException("La reserva de identidad solo aplica al tipo Denuncia (RN-02).");
+            throw new InvalidOperationException("La identidad solo se puede reservar en las denuncias.");
 
         // Radicador: si el admin selecciona una persona del directorio, se usa esa; si no, la del usuario actual.
         Guid personaId;
         if (req.RadicadorPersonaId is { } radPid)
         {
             var existe = await _db.Personas.AsNoTracking().AnyAsync(p => p.Id == radPid, ct);
-            if (!existe) throw new InvalidOperationException("La persona seleccionada como radicador no existe.");
+            if (!existe) throw new InvalidOperationException("La persona elegida como solicitante no existe.");
             personaId = radPid;
         }
         else
@@ -271,13 +291,17 @@ public partial class PqrsdService
         }
 
         var hoy = HoyColombia();
+        ValidarFechaRecibido(req.FechaRecibido);
+        if (req.UnidadPrivadaId is { } uniId && !await _db.UnidadesPrivadas.AsNoTracking().AnyAsync(u => u.Id == uniId, ct))
+            throw new InvalidOperationException("La unidad elegida no existe en esta copropiedad.");
         // El plazo legal cuenta desde la FECHA DE RECIBIDO real si se informa (bitacora legal); si no, desde hoy.
         var fechaBasePlazo = req.FechaRecibido ?? hoy;
         var fechaVencimiento = await _calendario.SumarDiasHabilesAsync(fechaBasePlazo, diasHabiles, ct);
         // G-13: la radicacion va en UNA transaccion que abarca generar-el-numero e insertar el expediente,
         // para que el advisory lock del consecutivo (dentro de GenerarNumeroRadicadoAsync) serialice por
         // (tenant, anio) y dos radicaciones concurrentes no choquen con el UNIQUE (tenant_id, numero_radicado).
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+        // Si quien llama ya abrio una transaccion se usa esa: abrir otra encima falla (asi el agente de WhatsApp no radicaba).
+        await using var tx = _db.Database.CurrentTransaction is null ? await _db.Database.BeginTransactionAsync(ct) : null;
         var numero = await GenerarNumeroRadicadoAsync(ct);
 
         var columnaRecibida = await _db.PqrsdEstados.AsNoTracking()
@@ -308,7 +332,7 @@ public partial class PqrsdService
         if (req.Campos is { Count: > 0 })
         {
             var camposActivos = await _db.PqrsdCampos.AsNoTracking().Where(c => c.Activo).Select(c => c.Id).ToHashSetAsync(ct);
-            foreach (var cv in req.Campos)
+            foreach (var cv in req.Campos.Where(c => c is not null))
             {
                 if (!camposActivos.Contains(cv.CampoId)) continue;
                 if (string.IsNullOrWhiteSpace(cv.Valor)) continue;
@@ -319,7 +343,7 @@ public partial class PqrsdService
         // Adjuntos iniciales
         if (req.Adjuntos is { Count: > 0 })
         {
-            foreach (var a in req.Adjuntos)
+            foreach (var a in req.Adjuntos.Where(a => a is not null))
             {
                 _db.PqrsdAdjuntos.Add(new PqrsdAdjunto
                 {
@@ -345,12 +369,12 @@ public partial class PqrsdService
         });
 
         await _db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);   // G-13: libera el advisory lock del consecutivo
+        if (tx is not null) await tx.CommitAsync(ct);   // G-13: libera el advisory lock del consecutivo
 
         // La notificacion va DESPUES del commit (no debe formar parte de la transaccion del radicado).
         await NotificarAdminsTenantAsync("2.9", exp.Id,
-            $"PQRSD radicado: {numero}",
-            $"Se radico un expediente {exp.Tipo} con plazo legal. Asignar y responder dentro del SLA.",
+            $"PQRSD nueva: {numero}",
+            $"Lleg\u00f3 un caso nuevo ({tipoConfig?.Nombre ?? TipoNombreBase(exp.Tipo)}). Hay que responderlo antes del {FechaTexto(fechaVencimiento)}.",
             exp.Tipo == TipoPqrsd.Denuncia ? Domain.Enums.PrioridadNotificacion.Alta : Domain.Enums.PrioridadNotificacion.Normal,
             ct);
 
@@ -371,13 +395,22 @@ public partial class PqrsdService
         return true;
     }
 
+    // Al radicar desde PROPIA el asunto queda como primera linea ("Asunto: ..."): en la lista se ve solo el asunto.
+    private static string TextoResumen(string descripcion)
+    {
+        const string marca = "Asunto: ";
+        if (!descripcion.StartsWith(marca, StringComparison.Ordinal)) return descripcion;
+        var fin = descripcion.IndexOf('\n');
+        return fin > marca.Length ? descripcion[marca.Length..fin].Trim() : descripcion[marca.Length..].Trim();
+    }
+
     private async Task ConfirmarRadicadoAsync(Guid personaId, string numero, DateOnly radicadoEl, DateOnly vence, Guid expId, CancellationToken ct)
     {
         try
         {
             await _noti.EnviarEventoUsuarioAsync(personaId,
                 $"Radicado recibido: {numero}",
-                $"Tu solicitud fue radicada con el numero {numero} el {radicadoEl:dd MMM yyyy}. El plazo legal de respuesta vence el {vence:dd MMM yyyy}. Te avisaremos cuando cambie de estado o tengas respuesta.",
+                $"Tu solicitud fue radicada con el n\u00famero {numero} el {FechaTexto(radicadoEl)}. El plazo legal de respuesta vence el {FechaTexto(vence)}. Te avisaremos cuando cambie de estado o tengas respuesta.",
                 "2.9", expId, _tenantContext.CurrentTenantId, Domain.Enums.PrioridadNotificacion.Normal, ct);
         }
         catch { /* la confirmacion no debe tumbar la radicacion */ }

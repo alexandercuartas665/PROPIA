@@ -23,7 +23,7 @@ public partial class PqrsdService
         ("En gestión", "#6D4FE3", 2, false, EstadoPqrsd.EnGestion),
         ("Respondida", "#0EA5E9", 3, false, EstadoPqrsd.Respondida),
         ("Cerrada", "#16A34A", 4, true, EstadoPqrsd.Cerrada),
-        ("Via interna agotada", "#DC2626", 5, true, EstadoPqrsd.ViaInternaAgotada),
+        ("V\u00eda interna agotada", "#DC2626", 5, true, EstadoPqrsd.ViaInternaAgotada),
     };
 
     /// <summary>Siembra las 5 columnas legales y backfilea EstadoId de los expedientes existentes (una vez).</summary>
@@ -197,6 +197,8 @@ public partial class PqrsdService
         // nombre, asi que solo renombra la columna base que sigue con el nombre ASCII por defecto).
         await _db.PqrsdEstados.Where(e => e.EsBase && e.SemanticaLegal == EstadoPqrsd.EnGestion && e.Nombre == "En gestion")
             .ExecuteUpdateAsync(s => s.SetProperty(e => e.Nombre, "En gestión"), ct);
+        await _db.PqrsdEstados.Where(e => e.EsBase && e.SemanticaLegal == EstadoPqrsd.ViaInternaAgotada && e.Nombre == "Via interna agotada")
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.Nombre, "V\u00eda interna agotada"), ct);
     }
 
     // Lee "plazoDias" del Meta JSON de una opcion del catalogo pqrsd.tipo (null si falta/invalido).
@@ -284,8 +286,8 @@ public partial class PqrsdService
         await AsegurarCatalogoBaseAsync(ct);
         if (string.IsNullOrWhiteSpace(req.Nombre)) throw new InvalidOperationException("Nombre obligatorio.");
         var nom = req.Nombre.Trim();
-        if (await _db.PqrsdCategorias.AnyAsync(c => c.Nombre == nom, ct))
-            throw new InvalidOperationException("Ya existe una categoria con este nombre.");
+        if (await _db.PqrsdCategorias.AnyAsync(c => c.Nombre.ToLower() == nom.ToLower(), ct))
+            throw new InvalidOperationException("Ya existe una categor\u00eda con este nombre.");
         var c = new PqrsdCategoria { Nombre = nom, EsPredeterminada = false, Activa = true, Orden = req.Orden };
         _db.PqrsdCategorias.Add(c);
         await _db.SaveChangesAsync(ct);
@@ -296,7 +298,12 @@ public partial class PqrsdService
     {
         var c = await _db.PqrsdCategorias.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null) return false;
-        c.Nombre = req.Nombre.Trim();
+        if (string.IsNullOrWhiteSpace(req.Nombre)) throw new InvalidOperationException("Escribe el nombre de la categor\u00eda.");
+        var nomCat = req.Nombre.Trim();
+        if (await _db.PqrsdCategorias.AnyAsync(q => q.Id != id && q.Nombre.ToLower() == nomCat.ToLower(), ct))
+            throw new InvalidOperationException("Ya existe una categor\u00eda con este nombre.");
+        if (c.Activa && !req.Activa) await ExigirOtraCategoriaActivaAsync(id, ct);
+        c.Nombre = nomCat;
         c.Activa = req.Activa;
         c.Orden = req.Orden;
         c.Color = string.IsNullOrWhiteSpace(req.Color) ? null : req.Color;
@@ -309,6 +316,7 @@ public partial class PqrsdService
     {
         var c = await _db.PqrsdCategorias.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null) return false;
+        if (c.Activa) await ExigirOtraCategoriaActivaAsync(id, ct);
         // RN-12: eliminar no afecta expedientes existentes (la categoria queda en sus FKs aunque sea desactivada)
         // Como tenemos RESTRICT en el FK, mejor solo desactivar si tiene expedientes
         var enUso = await _db.PqrsdExpedientes.AnyAsync(e => e.CategoriaId == id, ct);
@@ -323,6 +331,18 @@ public partial class PqrsdService
         }
         await _db.SaveChangesAsync(ct);
         return true;
+    }
+
+    // Sin categorias activas nadie podria radicar (ni por el formulario publico).
+    private async Task ExigirOtraCategoriaActivaAsync(Guid id, CancellationToken ct)
+    {
+        if (!await _db.PqrsdCategorias.AnyAsync(q => q.Id != id && q.Activa, ct))
+            throw new InvalidOperationException("Debe quedar al menos una categor\u00eda activa para poder radicar.");
+    }
+    private async Task ExigirOtroTipoActivoAsync(Guid id, CancellationToken ct)
+    {
+        if (!await _db.PqrsdTipos.AnyAsync(q => q.Id != id && q.Activo, ct))
+            throw new InvalidOperationException("Debe quedar al menos un tipo activo para poder radicar.");
     }
 
     public async Task<int> RestablecerCategoriasBaseAsync(CancellationToken ct)
@@ -369,6 +389,7 @@ public partial class PqrsdService
     {
         var p = await _db.PqrsdConfiguracionPlazos.FirstOrDefaultAsync(x => x.Tipo == tipo, ct);
         if (p is null) return false;
+        req = req with { DiasHabiles = Math.Clamp(req.DiasHabiles, 1, MaxDiasPlazo), DiasInconformidad = Math.Clamp(req.DiasInconformidad, 0, MaxDiasPlazo) };
         p.DiasHabiles = req.DiasHabiles;
         p.DiasInconformidad = req.DiasInconformidad;
         p.NivelUrgencia = req.NivelUrgencia;
@@ -388,6 +409,8 @@ public partial class PqrsdService
 
     // ===================== Tipos configurables =====================
 
+    private const int MaxDiasPlazo = 365;
+
     private static PqrsdTipoDto MapTipo(PqrsdTipo t) => new(
         t.Id, t.Nombre, t.DiasHabiles, t.DiasInconformidad, t.NivelUrgencia, t.Legal, t.EsBase, t.Activo, t.Orden, t.Color);
 
@@ -406,14 +429,14 @@ public partial class PqrsdService
         await AsegurarCatalogoBaseAsync(ct);
         if (string.IsNullOrWhiteSpace(req.Nombre)) throw new InvalidOperationException("El nombre del tipo es obligatorio.");
         var nom = req.Nombre.Trim();
-        if (await _db.PqrsdTipos.AnyAsync(t => t.Nombre == nom, ct))
+        if (await _db.PqrsdTipos.AnyAsync(t => t.Nombre.ToLower() == nom.ToLower(), ct))
             throw new InvalidOperationException("Ya existe un tipo con este nombre.");
         var maxOrden = await _db.PqrsdTipos.AnyAsync(ct) ? await _db.PqrsdTipos.MaxAsync(t => t.Orden, ct) : 0;
         var t = new PqrsdTipo
         {
             Nombre = nom,
-            DiasHabiles = req.DiasHabiles < 1 ? 1 : req.DiasHabiles,
-            DiasInconformidad = req.DiasInconformidad < 0 ? 0 : req.DiasInconformidad,
+            DiasHabiles = Math.Clamp(req.DiasHabiles, 1, MaxDiasPlazo),
+            DiasInconformidad = Math.Clamp(req.DiasInconformidad, 0, MaxDiasPlazo),
             NivelUrgencia = req.NivelUrgencia,
             Legal = req.Legal,
             EsBase = false,
@@ -431,16 +454,20 @@ public partial class PqrsdService
         if (t is null) return false;
         if (string.IsNullOrWhiteSpace(req.Nombre)) throw new InvalidOperationException("El nombre del tipo es obligatorio.");
         var nom = req.Nombre.Trim();
-        if (await _db.PqrsdTipos.AnyAsync(x => x.Id != id && x.Nombre == nom, ct))
+        if (await _db.PqrsdTipos.AnyAsync(x => x.Id != id && x.Nombre.ToLower() == nom.ToLower(), ct))
             throw new InvalidOperationException("Ya existe un tipo con este nombre.");
         t.Nombre = nom;
-        t.DiasHabiles = req.DiasHabiles < 1 ? 1 : req.DiasHabiles;
-        t.DiasInconformidad = req.DiasInconformidad < 0 ? 0 : req.DiasInconformidad;
+        t.DiasHabiles = Math.Clamp(req.DiasHabiles, 1, MaxDiasPlazo);
+        t.DiasInconformidad = Math.Clamp(req.DiasInconformidad, 0, MaxDiasPlazo);
         t.NivelUrgencia = req.NivelUrgencia;
         t.Color = string.IsNullOrWhiteSpace(req.Color) ? null : req.Color;
         // La conducta legal de los tipos base NO se cambia (protege reserva/comite); los custom si.
         if (!t.EsBase) t.Legal = req.Legal;
-        if (req.Activo is bool activo) t.Activo = activo;
+        if (req.Activo is bool activo)
+        {
+            if (t.Activo && !activo) await ExigirOtroTipoActivoAsync(id, ct);
+            t.Activo = activo;
+        }
         t.UpdatedAt = DateTimeOffset.UtcNow;
         // Mantener el plazo legacy en sync para los tipos base (misma fuente que el semaforo/urgencia).
         if (t.EsBase)
@@ -463,6 +490,7 @@ public partial class PqrsdService
         var t = await _db.PqrsdTipos.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (t is null) return false;
         var enUso = await _db.PqrsdExpedientes.AnyAsync(e => e.TipoId == id, ct);
+        if (t.Activo) await ExigirOtroTipoActivoAsync(id, ct);
         // Los tipos base nunca se borran (conducta legal de la Ley 1755): "Desactivar" los saca de las listas de
         // radicacion; las PQRSD que ya los usan los conservan y se pueden reactivar.
         if (t.EsBase || enUso)

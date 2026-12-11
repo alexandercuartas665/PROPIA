@@ -121,7 +121,7 @@ public class PqrsdRespuestaPdfService : IPqrsdRespuestaPdfService
                     {
                         d.Item().Text("Constancia").FontSize(8).Bold().FontColor(textLow).LetterSpacing(0.05f);
                         d.Item().Text("Este documento es la respuesta oficial de la copropiedad al expediente indicado. "
-                            + "Se genera automaticamente al enviar la respuesta y es valido sin firma manuscrita.")
+                            + "Se genera autom\u00e1ticamente al enviar la respuesta y es v\u00e1lido sin firma manuscrita.")
                             .FontSize(8).FontColor(textLow);
                     });
                 });

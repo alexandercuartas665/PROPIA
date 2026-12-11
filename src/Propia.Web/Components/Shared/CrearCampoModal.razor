@@ -368,6 +368,13 @@
         if (_defs.Any(d => (Editar is null || d.Id != Editar.Id) && string.Equals(d.Label, label, StringComparison.OrdinalIgnoreCase)))
         { _msg = $"Ya existe un campo \"{label}\"."; return; }
 
+        if (_tipo == TipoCampoTablero.Seleccion)
+        {
+            var rep = _opcs.Select(o => (o.K ?? "").Trim()).Where(k => k.Length > 0)
+                .GroupBy(k => k, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
+            if (rep is not null) { _msg = $"La opci\u00f3n \"{rep.Key}\" est\u00e1 repetida."; return; }
+        }
+
         // Opciones es polimorfica: lineas (Seleccion) o JSON de formula (Formula); null para el resto.
         string? opciones = null;
         if (_tipo == TipoCampoTablero.Seleccion)

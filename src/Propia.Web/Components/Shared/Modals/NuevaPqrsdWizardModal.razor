@@ -37,9 +37,16 @@
         {
             <div class="npq-done">
                 <div class="npq-done-ico">&#10003;</div>
-                <h3 class="npq-done-title">PQRSD radicada con exito</h3>
-                <p class="npq-done-txt">Se creo el radicado con el número:</p>
+                <h3 class="npq-done-title">PQRSD radicada con éxito</h3>
+                <p class="npq-done-txt">Se creó el radicado con el número:</p>
                 <div class="npq-done-num">@_radicadoNumero</div>
+                @if (_archFallidos.Count > 0)
+                {
+                    <div class="npq-msg npq-msg--err" role="status">
+                        El caso quedó radicado, pero estos archivos no se subieron. Ábrelo y súbelos en Documentos:
+                        @foreach (var a in _archFallidos) { <div>@a</div> }
+                    </div>
+                }
                 <p class="npq-done-hint">Guarda este número para hacer seguimiento del caso.</p>
             </div>
         }
@@ -55,9 +62,9 @@
                         <option value="@t.Id">@t.Nombre</option>
                     }
                 </select>
-                @if (_plazoCalculado.HasValue)
+                @if (_plazoCalculado.HasValue && _fechaVencimiento != default)
                 {
-                    <span class="npq-helper">Vence aprox. @_fechaVencimiento.ToString("dd MMM") (@_plazoCalculado.Value dias habiles)</span>
+                    <span class="npq-helper">Vence el @_fechaVencimiento.ToString("d 'de' MMMM", new System.Globalization.CultureInfo("es-CO")) (@_plazoCalculado.Value días hábiles)</span>
                 }
             </div>
 
@@ -99,7 +106,7 @@
                 else
                 {
                     <select class="npq-input" @bind="_solicitanteIdStr">
-                        <option value="">- El radicador seras tu -</option>
+                        <option value="">- El solicitante serás tú -</option>
                         @foreach (var p in _unidadPersonas)
                         {
                             <option value="@p.PersonaId">@p.PersonaNombre@(string.IsNullOrEmpty(RolTxt(p)) ? "" : $" ({RolTxt(p)})")</option>
@@ -107,11 +114,11 @@
                     </select>
                     @if (_unidadPersonas.Count == 0)
                     {
-                        <span class="npq-helper-muted">Esta unidad no tiene personas asignadas. Asignalas en Unidades Privadas, o deja vacio y el radicador seras tu.</span>
+                        <span class="npq-helper-muted">Esta unidad no tiene personas asignadas. Asígnalas en Unidades Privadas, o deja vacío y el solicitante serás tú.</span>
                     }
                     else
                     {
-                        <span class="npq-helper-muted">Solo personas asignadas a esta unidad. Si lo dejas vacio, el radicador seras tu.</span>
+                        <span class="npq-helper-muted">Solo personas asignadas a esta unidad. Si lo dejas vacío, el solicitante serás tú.</span>
                     }
                 }
             </div>
@@ -153,7 +160,7 @@
             </div>
 
             @* Campos dinamicos del tablero *@
-            @foreach (var c in _campos.OrderBy(c => c.Orden))
+            @foreach (var c in CamposDelFormulario)
             {
                 <div class="npq-field @(c.Columna == 2 ? "npq-field--full" : "")">
                     <label class="npq-lbl">@c.Label @if (c.Requerido) { <span class="npq-req">*</span> }</label>
@@ -164,7 +171,7 @@
 
             @* Adjuntos *@
             <div class="npq-field npq-field--full">
-                <label class="npq-lbl">Adjuntos (documentos o imagenes)</label>
+                <label class="npq-lbl">Adjuntos (documentos o imágenes)</label>
                 <label class="npq-drop">
                     <InputFile OnChange="OnArchivos" multiple class="npq-drop-input" />
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
@@ -327,13 +334,16 @@
     private string? _radicadoNumero;
     private int? _plazoCalculado;
     private int _plazoEditable = 15;
-    private DateTime _fechaVencimiento;
+    private DateOnly _fechaVencimiento;
     private List<PqrsdCategoriaDto> _categorias = new();
     private List<PqrsdPlazoDto> _plazos = new();
     private List<UnidadDto> _unidades = new();
     private List<PqrsdCampoDto> _campos = new();
     private readonly Dictionary<Guid, string> _campoValores = new();
-    private readonly List<IBrowserFile> _archivos = new();
+    // Los bytes se leen AL ELEGIR: con una segunda seleccion el navegador ya no deja leer los de la primera.
+    private sealed record ArchivoSel(string Name, string ContentType, byte[] Bytes);
+    private readonly List<ArchivoSel> _archivos = new();
+    private readonly List<string> _archFallidos = new();
 
     private PqrsdTipoDto? TipoSel() => Guid.TryParse(_tipoIdSel, out var id) ? _tipos.FirstOrDefault(t => t.Id == id) : null;
     private bool EsDenuncia => TipoSel()?.Legal == TipoPqrsd.Denuncia;
@@ -345,7 +355,15 @@
         !string.IsNullOrEmpty(_tipoIdSel) &&
         !string.IsNullOrEmpty(_categoriaIdStr) &&
         !string.IsNullOrWhiteSpace(_descripcion) &&
-        _descripcion.Trim().Length >= MinDescripcion;
+        _descripcion.Trim().Length >= MinDescripcion &&
+        ObligatoriosVacios.Count == 0;
+
+    // Los calculados no se llenan a mano.
+    private List<PqrsdCampoDto> CamposDelFormulario => _campos.Where(c => c.Activo
+        && c.Tipo is not (TipoCampoTablero.Formula or TipoCampoTablero.Total or TipoCampoTablero.Separador)).OrderBy(c => c.Orden).ToList();
+    // Campos propios marcados como obligatorios (antes salia el asterisco, pero dejaba radicar sin ellos).
+    private List<string> ObligatoriosVacios => CamposDelFormulario
+        .Where(c => c.Requerido && string.IsNullOrWhiteSpace(_campoValores.GetValueOrDefault(c.Id))).Select(c => c.Label).ToList();
 
     /// <summary>Por que el boton Radicar esta deshabilitado (se ve al pasar el mouse por el visto bueno).</summary>
     private string FaltaParaRadicar
@@ -357,6 +375,7 @@
             if (string.IsNullOrEmpty(_categoriaIdStr)) falta.Add("la categoría");
             var largo = _descripcion?.Trim().Length ?? 0;
             if (largo < MinDescripcion) falta.Add($"la descripción (mínimo {MinDescripcion} caracteres, faltan {MinDescripcion - largo})");
+            falta.AddRange(ObligatoriosVacios.Select(x => $"\u00ab{x}\u00bb"));
             return falta.Count == 0 ? "Radicar" : "Para radicar falta: " + string.Join(", ", falta);
         }
     }
@@ -383,7 +402,7 @@
             var nuevo = await Propia.Web.Services.SessionHelper.HandleUnauthorizedAsync(Js, Nav);
             if (!string.IsNullOrEmpty(nuevo)) { Jwt = nuevo; await CargarAsync(reintento: true); return; }
         }
-        catch (Exception ex) { _msg = "No se pudo cargar el catalogo: " + ex.Message; _msgError = true; }
+        catch (Exception ex) { _msg = "No se pudo cargar el cat\u00e1logo: " + ex.Message; _msgError = true; }
     }
 
     // Al elegir la unidad (por codigo): carga sus personas asignadas para el solicitante.
@@ -406,24 +425,27 @@
 
     private static string RolTxt(UnidadPersonaDto p) => p.Rol.ToString();
 
-    private void OnTipoChange()
+    private async Task OnTipoChange()
     {
         var t = TipoSel();
         if (t is not null)
         {
             _plazoEditable = t.DiasHabiles;
             _plazoCalculado = _plazoEditable;
-            RecalcularVencimiento();
+            await RecalcularVencimientoAsync();
             if (t.Legal != TipoPqrsd.Denuncia) _identidadReservada = false;
         }
         else { _plazoCalculado = null; }
     }
 
-    private void RecalcularVencimiento()
+    // La fecha la dice el servidor: cuenta habiles y festivos igual que al radicar.
+    private async Task RecalcularVencimientoAsync()
     {
         if (_plazoEditable < 1) _plazoEditable = 1;
         _plazoCalculado = _plazoEditable;
-        _fechaVencimiento = DateTime.Today.AddDays((int)Math.Ceiling(_plazoEditable * 1.4));
+        _fechaVencimiento = default;
+        try { _fechaVencimiento = await Auth().GetFromJsonAsync<DateOnly>($"/api/pqrsd/vencimiento?dias={_plazoEditable}"); }
+        catch { /* sin la fecha, el plazo en dias igual se ve al lado */ }
     }
 
     private RenderFragment RenderCampo(PqrsdCampoDto c) => builder =>
@@ -449,7 +471,7 @@
                 builder.AddAttribute(15, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetCampo(c.Id, (e.Value is true) ? "true" : "false")));
                 builder.CloseElement();
                 builder.OpenElement(16, "span");
-                builder.AddContent(17, "Si");
+                builder.AddContent(17, "S\u00ed");
                 builder.CloseElement();
                 builder.CloseElement();
                 break;
@@ -479,7 +501,7 @@
             default:
                 builder.OpenElement(30, "input");
                 builder.AddAttribute(31, "class", "npq-input");
-                builder.AddAttribute(32, "type", c.Tipo switch { TipoCampoTablero.Numero or TipoCampoTablero.Moneda => "number", TipoCampoTablero.Fecha => "date", TipoCampoTablero.Hora => "time", TipoCampoTablero.Email => "email", TipoCampoTablero.Url => "url", TipoCampoTablero.Telefono => "tel", _ => "text" });
+                builder.AddAttribute(32, "type", c.Tipo switch { TipoCampoTablero.Numero or TipoCampoTablero.Moneda or TipoCampoTablero.Porcentaje => "number", TipoCampoTablero.Fecha => "date", TipoCampoTablero.FechaHora => "datetime-local", TipoCampoTablero.Hora => "time", TipoCampoTablero.Email => "email", TipoCampoTablero.Url => "url", TipoCampoTablero.Telefono => "tel", _ => "text" });
                 builder.AddAttribute(33, "value", val);
                 builder.AddAttribute(34, "oninput", EventCallback.Factory.Create<ChangeEventArgs>(this, e => SetCampo(c.Id, e.Value?.ToString())));
                 builder.CloseElement();
@@ -492,24 +514,31 @@
     private string? _archMsg;
     private static readonly string[] _extAdjOk = { ".jpg", ".jpeg", ".png", ".mp4", ".pdf", ".docx" };
     // G-05 / spec 14: lista blanca de formatos, 25 MB por archivo y maximo 5 archivos por radicacion.
-    private void OnArchivos(InputFileChangeEventArgs e)
+    private async Task OnArchivos(InputFileChangeEventArgs e)
     {
         _archMsg = null;
-        foreach (var f in e.GetMultipleFiles(20))
+        foreach (var f in e.GetMultipleFiles(Math.Max(1, e.FileCount)))
         {
-            if (_archivos.Count >= 5) { _archMsg = "Maximo 5 archivos por PQRSD."; break; }
+            if (_archivos.Count >= 5) { _archMsg = "M\u00e1ximo 5 archivos por PQRSD."; break; }
             var ext = System.IO.Path.GetExtension(f.Name);
             if (string.IsNullOrEmpty(ext) || !_extAdjOk.Contains(ext, StringComparer.OrdinalIgnoreCase))
             { _archMsg = $"Formato no permitido: {f.Name}. Se aceptan JPG, PNG, MP4, PDF y DOCX."; continue; }
-            if (f.Size > 25L * 1024 * 1024) { _archMsg = $"\"{f.Name}\" supera el maximo de 25 MB."; continue; }
-            if (_archivos.All(a => a.Name != f.Name)) _archivos.Add(f);
+            if (f.Size > 25L * 1024 * 1024) { _archMsg = $"\"{f.Name}\" supera el m\u00e1ximo de 25 MB."; continue; }
+            if (_archivos.Any(a => a.Name == f.Name)) continue;
+            try
+            {
+                using var ms = new System.IO.MemoryStream();
+                await f.OpenReadStream(25L * 1024 * 1024).CopyToAsync(ms);
+                _archivos.Add(new ArchivoSel(f.Name, f.ContentType, ms.ToArray()));
+            }
+            catch { _archMsg = $"No se pudo leer \"{f.Name}\". Vuelve a elegirlo."; }
         }
     }
-    private void QuitarArchivo(IBrowserFile f) { _archivos.Remove(f); _archMsg = null; }
+    private void QuitarArchivo(ArchivoSel f) { _archivos.Remove(f); _archMsg = null; }
 
     private async Task Radicar()
     {
-        if (!PuedeRadicar) return;
+        if (_busy || !PuedeRadicar) return;   // doble clic: antes creaba dos casos
         _busy = true; _busyMsg = "Radicando..."; _msg = null;
         try
         {
@@ -534,7 +563,7 @@
             var resp = await Auth().PostAsJsonAsync("/api/pqrsd", req);
             if (!resp.IsSuccessStatusCode)
             {
-                _msg = "No se pudo radicar: " + await resp.Content.ReadAsStringAsync();
+                _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp);
                 _msgError = true; _busy = false; return;
             }
 
@@ -548,17 +577,18 @@
                     try
                     {
                         using var content = new MultipartFormDataContent();
-                        var stream = f.OpenReadStream(52_428_800); // 50 MB
-                        var sc = new StreamContent(stream);
+                        var sc = new ByteArrayContent(f.Bytes);
                         sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(string.IsNullOrEmpty(f.ContentType) ? "application/octet-stream" : f.ContentType);
                         content.Add(sc, "file", f.Name);
-                        await Auth().PostAsync($"/api/pqrsd/{creado.Id}/adjuntos/upload", content);
+                        var up = await Auth().PostAsync($"/api/pqrsd/{creado.Id}/adjuntos/upload", content);
+                        if (!up.IsSuccessStatusCode)
+                            _archFallidos.Add($"{f.Name}: {await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(up)}");
                     }
-                    catch { /* continuar con el resto */ }
+                    catch { _archFallidos.Add($"{f.Name}: no se pudo subir."); }
                 }
             }
             // Terminar informando el numero de radicado (el usuario cierra con "Listo", que refresca el tablero).
-            _radicadoNumero = creado?.NumeroRadicado ?? "(sin numero)";
+            _radicadoNumero = creado?.NumeroRadicado ?? "(sin n\u00famero)";
             _busy = false;
         }
         catch (Exception ex) { _msg = ex.Message; _msgError = true; _busy = false; }
@@ -576,14 +606,14 @@
 
     private static string TipoLabel(TipoPqrsd t) => t switch
     {
-        TipoPqrsd.Peticion => "Peticion",
+        TipoPqrsd.Peticion => "Petici\u00f3n",
         TipoPqrsd.SolicitudDocumentos => "Solicitud de documentos",
         TipoPqrsd.Consulta => "Consulta",
         TipoPqrsd.Queja => "Queja",
         TipoPqrsd.Reclamo => "Reclamo",
         TipoPqrsd.Sugerencia => "Sugerencia",
         TipoPqrsd.Denuncia => "Denuncia",
-        TipoPqrsd.Felicitacion => "Felicitacion",
+        TipoPqrsd.Felicitacion => "Felicitaci\u00f3n",
         _ => t.ToString()
     };
 

@@ -75,7 +75,7 @@ cnt = {r: sum(1 for c in casos.values() if c['res'] == r) for r in PILL}
 npas = sum(len(h['pasos']) for h in HISTORIAS) + h1.count('{ cap:')
 hist = ''.join('<a class="card hist" href="simulador.html#%s/1"><span class="pill %s">%s</span><h3>%s</h3><p>%s</p></a>' % (i, PILL[r], r, t, d) for i, r, t, d in
     [('h1', 'PASA EN PARTE', 'Una propietaria pide copia del acta de la asamblea', 'De la llamada a la carta: radicar, asignar, responder y cerrar.')] + [(h['id'], h['res'], h['titulo'], h['resumen']) for h in HISTORIAS])
-hall = ''.join('<tr><td><span class="pill %s">%s</span></td><td>%s</td><td><a href="#%s">%s</a></td></tr>' % ({'Alta': 'bad', 'Media': 'warn', 'Baja': 'gray'}[g], g, t, cu, cu[3:]) for g, t, cu in HALLAZGOS)
+hall = ''.join('<tr><td><span class="pill %s">%s</span></td><td>%s</td><td><a href="#%s">%s</a></td></tr>' % ({'Alta': 'bad', 'Media': 'warn', 'Baja': 'gray', 'Corregido': 'ok'}[g], g, t, cu, cu[3:]) for g, t, cu in HALLAZGOS)
 s = base[:base.index('<!--CASOS-VIEJOS-->')]
 for a, b in [('<!--NAV-->', '\n'.join(nav)), ('<!--CUERPO-->', '\n\n'.join(cuerpo)), ('<!--MATRIZ-->', '\n'.join(filas)), ('<!--HISTORIAS-->', hist), ('<!--HALLAZGOS-->', hall),
              ('<!--SINPROBAR-->', ''.join('<li>%s</li>' % x for x in SIN_PROBAR)), ('{{N}}', str(len(casos))), ('{{OK}}', str(cnt['PASA'])), ('{{PARTE}}', str(cnt['PASA EN PARTE'])), ('{{FALLA}}', str(cnt['FALLA'])),

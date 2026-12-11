@@ -64,12 +64,12 @@ public class HistorialRelacionadoService : IHistorialRelacionadoService
         {
             var pqrs = await _db.PqrsdExpedientes.AsNoTracking()
                 // Una denuncia con identidad reservada no aparece en la ficha de la unidad: delataria a quien la puso.
-                .Where(p => p.UnidadPrivadaId == entidadId && !p.Archivado && !p.IdentidadReservada)
-                .Select(p => new { p.Id, p.Descripcion, p.NumeroRadicado, p.Estado, p.FechaCierre, p.CreatedAt })
+                .Where(p => p.UnidadPrivadaId == entidadId && !p.IdentidadReservada)
+                .Select(p => new { p.Id, p.Descripcion, p.NumeroRadicado, p.Estado, Etapa = p.EstadoColumna != null ? p.EstadoColumna.Nombre : null, p.FechaCierre, p.CreatedAt })
                 .ToListAsync(ct);
 
             items.AddRange(pqrs.Select(p => new HistorialItemDto(
-                p.Id, OrigenHistorial.Pqrsd, Resumir(p.Descripcion), p.NumeroRadicado, p.Estado.ToString(),
+                p.Id, OrigenHistorial.Pqrsd, Resumir(p.Descripcion), p.NumeroRadicado, p.Etapa ?? p.Estado.ToString(),
                 p.FechaCierre ?? p.CreatedAt, $"/pqrs?abrir={p.Id}")));
         }
 

@@ -119,7 +119,7 @@
                 @if (_editando.Trigger == AutomationTrigger.ChatSinRespuesta || _editando.Trigger == AutomationTrigger.PqrsSinRespuesta)
                 {
                     <label class="au-field">
-                        <span>Umbral (minutos sin respuesta)</span>
+                        <span>Minutos sin respuesta (1 día son 1440)</span>
                         <input class="au-input" type="number" min="1" @bind="_editando.ThresholdMinutes" />
                     </label>
                 }
@@ -132,7 +132,7 @@
                 }
 
                 <label class="au-field">
-                    <span>Accion (que hacer)</span>
+                    <span>Acción (qué hacer)</span>
                     <select class="au-input" @bind="_editando.Action">
                         <option value="@AutomationAction.NotificarAdministracion">Notificar a la administración</option>
                         <option value="@AutomationAction.CrearTarea">Crear una tarea</option>
@@ -157,7 +157,7 @@
 
                 @if (!IAutomationService.IsImplemented(_editando.Trigger, _editando.Action))
                 {
-                    <div class="au-note">Esta combinacion aun no se ejecuta automaticamente (queda guardada para una proxima entrega). Hoy solo "Chat sin respuesta &rarr; Notificar a la administracion" es operativa.</div>
+                    <div class="au-note">Esta combinación todavía no se ejecuta sola. Hoy funcionan: «Chat sin respuesta» con aviso a la administración, y «PQRSD sin respuesta» con aviso o con tarea.</div>
                 }
             </div>
         </div>

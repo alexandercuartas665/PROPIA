@@ -66,7 +66,7 @@
                                 }
                             </span>
                         }
-                        <input class="gec-nom" value="@est.Nombre" @onchange="(ev) => RenombrarAsync(est.Id, ev)" disabled="@Busy" />
+                        <input class="gec-nom" @key="@($"{est.Id}-{_rev}")" value="@est.Nombre" @onchange="(ev) => RenombrarAsync(est.Id, ev)" disabled="@Busy" />
                         @if (!est.Activo) { <span class="gec-off-pill" title="Estado inactivo: no se elige en altas nuevas; los registros que ya lo tenian lo conservan">inactivo</span> }
                         @if (!string.IsNullOrWhiteSpace(est.Badge)) { <span class="gec-badge" title="@est.BadgeTitulo">@est.Badge</span> }
                         @if (est.Conteo is { } n) { <span class="gec-cnt">@n @est.ConteoSufijo</span> }
@@ -191,9 +191,10 @@
     private async Task RenombrarAsync(Guid id, ChangeEventArgs ev)
     {
         var nom = (ev.Value?.ToString() ?? "").Trim();
-        if (nom.Length == 0) return;
-        await OnRenombrar.InvokeAsync((id, nom));
+        if (nom.Length > 0) await OnRenombrar.InvokeAsync((id, nom));
+        _rev++;   // si el nombre no se acepto, la caja vuelve a mostrar el que quedo guardado
     }
+    private int _rev;
     private async Task CerrarAsync() => await Cerrar.InvokeAsync();
 
     private string EstiloPos()

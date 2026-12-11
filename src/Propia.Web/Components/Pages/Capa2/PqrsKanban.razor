@@ -11,6 +11,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 @inject IModalService Modals
+@inject Propia.Web.Services.MisPermisos Permisos
 @implements IDisposable
 @using Propia.Web.Components.Shared.Modals
 @using Propia.Web.Components.Shared
@@ -32,25 +33,38 @@
             {
                 @* El selector de vistas (Tarjetas/Tabla/Calendario) se movio al final de la barra de
                    herramientas, tras Columnas, igual que el toggle de Unidades Privadas (pedido de Alex). *@
+                if (_puedeEditar)
+                {
                 <button class="pk-input-btn" @onclick="AbrirConfigColumnas" title="Configurar columnas del tablero">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
                     Configurar
                 </button>
-                <button class="pk-input-btn" @onclick="AbrirCompartir" title="Compartir el formulario público de radicacion">
+                }
+                if (_puedeCrear)
+                {
+                <button class="pk-input-btn" @onclick="AbrirCompartir" title="Compartir el formulario público de radicación">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
                     Compartir
                 </button>
+                }
             }
+            @if (_puedeCrear && !_sinAcceso)
+            {
             <button class="pk-cta-brand" type="button" @onclick="IrNueva">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
                 Radicar nueva PQRSD
             </button>
+            }
         </div>
     </div>
 
     @if (_authChecked && string.IsNullOrEmpty(_jwt))
     {
         <div class="pk-empty">Sesión expirada. <a href="/login?returnUrl=%2Fpqrs">Iniciar sesión</a>.</div>
+    }
+    else if (_sinAcceso)
+    {
+        <SinPermiso />
     }
     else
     {
@@ -124,7 +138,7 @@
                 }
             </div>
 
-            <input class="pk-input" @bind="_buscar" @bind:event="oninput" placeholder="Buscar por radicado o resumen..." />
+            <input class="pk-input" @bind="_buscar" @bind:event="oninput" placeholder="Buscar radicado, resumen o solicitante..." title="Busca en el radicado, el resumen, el solicitante, la unidad y el responsable" />
 
             <div class="pk-filters-spacer"></div>
 
@@ -135,7 +149,10 @@
             }
 
             @* Agrupar (menu compartido TablaAgruparMenu, multi-nivel apilable, igual que los demas modulos). *@
-            <TablaAgruparMenu Columnas="ColsAgrupablesPqr()" Grupos="_gruposPqr" GruposChanged="OnGruposPqrChanged" />
+            @if (VistaEfectiva == "tabla")
+            {
+                <TablaAgruparMenu Columnas="ColsAgrupablesPqr()" Grupos="_gruposPqr" GruposChanged="OnGruposPqrChanged" />
+            }
 
             @if (VistaEfectiva == "tabla")
             {
@@ -182,10 +199,10 @@
                                     }
                                     <div class="pk-card-head">
                                         <span class="pk-card-num">@it.NumeroRadicado</span>
-                                        <span class="pk-sem @SemaforoClass(it.Semaforo)" title="@SemaforoLabel(it.Semaforo)"><span class="pk-sem-dot"></span>@SemaforoLabel(it.Semaforo)</span>
+                                        <span class="pk-sem @SemClase(it)" title="@SemTexto(it)"><span class="pk-sem-dot"></span>@SemTexto(it)</span>
                                     </div>
                                     <div class="pk-card-tipo">
-                                        <span class="pk-tipo-pill">@TipoLabel(it.Tipo)</span>
+                                        <span class="pk-tipo-pill">@(it.TipoNombre ?? TipoLabel(it.Tipo))</span>
                                         <span class="pk-cat">@it.CategoriaNombre</span>
                                     </div>
                                     <div class="pk-card-desc">@it.DescripcionResumen</div>
@@ -196,7 +213,8 @@
                                             @if (!string.IsNullOrEmpty(it.UnidadNumero)) { <span> - <span class="u-cod">@it.UnidadNumero</span></span> }
                                         </span>
                                         <span class="pk-vence @(it.DiasHastaVencimiento < 0 ? "pk-vence-err" : it.DiasHastaVencimiento <= 3 ? "pk-vence-warn" : "")">
-                                            @if (it.DiasHastaVencimiento < 0) { <span title="Días hábiles desde el vencimiento">vencida hace @Math.Abs(it.DiasHastaVencimiento) d háb.</span> }
+                                            @if (Terminado(it)) { }
+                                            else if (it.DiasHastaVencimiento < 0) { <span title="Días hábiles desde el vencimiento">vencida hace @Math.Abs(it.DiasHastaVencimiento) d háb.</span> }
                                             else { <span title="Días hábiles que quedan (sin fines de semana ni festivos)">@it.DiasHastaVencimiento d háb.</span> }
                                         </span>
                                     </div>
@@ -217,7 +235,7 @@
                                            @onkeydown="ComposerKeydown" />
                                     <div class="pk-comp-row">
                                         <select class="pk-comp-sel" @bind="_compTipo">
-                                            @foreach (var t in Enum.GetValues<TipoPqrsd>()) { <option value="@t">@TipoLabel(t)</option> }
+                                            @foreach (var t in _tipos.Where(t => t.Activo).OrderBy(t => t.Orden)) { <option value="@t.Id">@t.Nombre</option> }
                                         </select>
                                         <select class="pk-comp-sel" @bind="_compCategoria">
                                             @foreach (var c in _categorias.Where(c => c.Activa)) { <option value="@c.Id">@c.Nombre</option> }
@@ -229,14 +247,14 @@
                                     </div>
                                 </div>
                             }
-                            else
+                            else if (_puedeCrear && !col.EsTerminal)
                             {
                                 <button class="pk-add-card" @onclick="() => AbrirComposer(col.Id)">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
                                     Nueva PQRSD
                                 </button>
                             }
-                            @if (items.Count == 0 && _composerCol != col.Id) { <div class="pk-col-empty">Sin PQRs.</div> }
+                            @if (items.Count == 0 && _composerCol != col.Id) { <div class="pk-col-empty">Sin casos.</div> }
                         </div>
                     </div>
                 }
@@ -254,21 +272,24 @@
                     <span class="pk-cal-hint">Las PQR se ubican por su fecha de vencimiento legal.</span>
                 </div>
                 <div class="pk-cal-head">
-                    @foreach (var dw in new[] { "LUN", "MAR", "MIE", "JUE", "VIE", "SAB", "DOM" }) { <div class="pk-cal-dow">@dw</div> }
+                    @foreach (var dw in new[] { "LUN", "MAR", "MI\u00c9", "JUE", "VIE", "S\u00c1B", "DOM" }) { <div class="pk-cal-dow">@dw</div> }
                 </div>
                 <div class="pk-cal-grid">
                     @foreach (var celda in CalCeldas())
                     {
                         <div class="pk-cal-cell @(celda.EsHoy ? "pk-cal-cell--hoy" : "") @(celda.EsMes ? "" : "pk-cal-cell--off")">
                             <div class="pk-cal-daynum">@celda.Dia</div>
-                            @foreach (var it in celda.Items.Take(3))
+                            @foreach (var it in _calDiasAbiertos.Contains(celda.Fecha) ? celda.Items : celda.Items.Take(3))
                             {
                                 <div class="pk-cal-ev @(it.DiasHastaVencimiento < 0 ? "pk-cal-ev--err" : it.DiasHastaVencimiento <= 3 ? "pk-cal-ev--warn" : "")"
                                      title="@it.NumeroRadicado - @it.DescripcionResumen" @onclick="() => IrA(it.Id)">
                                     <span class="pk-cal-ev-num">@it.NumeroRadicado</span>
                                 </div>
                             }
-                            @if (celda.Items.Count > 3) { <div class="pk-cal-more">+@(celda.Items.Count - 3) mas</div> }
+                            @if (celda.Items.Count > 3)
+                            {
+                                <button type="button" class="pk-cal-more" @onclick="() => CalVerMas(celda.Fecha)">@(_calDiasAbiertos.Contains(celda.Fecha) ? "Ver menos" : $"+{celda.Items.Count - 3} m\u00e1s")</button>
+                            }
                         </div>
                     }
                 </div>
@@ -280,7 +301,7 @@
             @* Menu de columna (estilo Airtable): lo abre la flecha del header de cada columna. Calca de Tareas.
                Los campos se gestionan por el boton "Campos" (ConfigCamposEntidad), asi que editar/duplicar/
                eliminar/ocultar abren ese gestor con un aviso; orden, copiar URL y agrupar actuan directo. *@
-            <TablaColMenu @ref="_colMenu" OnAccion="OnColAccion" ModoAgregado="AggOfertaP" />
+            <TablaColMenu @ref="_colMenu" OnAccion="OnColAccion" ModoAgregado="AggOfertaP" SoloLectura="!_puedeEditar" SoloPosibles="true" />
             @if (_colToast is not null)
             {
                 <div style="position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--propia-text-h1);color:var(--propia-text-inverse);padding:8px 16px;border-radius:9px;z-index:5000;font-size:12.5px;cursor:pointer;box-shadow:0 6px 18px rgba(27,42,58,.28);" @onclick="() => _colToast = null">@_colToast</div>
@@ -292,9 +313,12 @@
                 <div class="pk-selbar">
                     <span class="pk-selbar-n">@_selP.Count seleccionada@(_selP.Count == 1 ? "" : "s")</span>
                     <div style="flex:1"></div>
+                    @if (_puedeEditar)
+                    {
                     <button type="button" class="pk-selbar-act" @onclick="BulkArchivarP" disabled="@_bulkBusyP">
                         @(_verArchivados ? "Reabrir" : "Archivar") (@_selP.Count)
                     </button>
+                    }
                     <button type="button" class="pk-selbar-x" @onclick="LimpiarSelP" disabled="@_bulkBusyP">Deseleccionar</button>
                 </div>
             }
@@ -322,7 +346,7 @@
                                     <span class="pk-th-lbl">@col.Label@SortIndPqr(sk)</span>@ChevCol(ck, col.Label, col.EsCustom)<span class="pk-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown="e => IniciarResizeP(e, ck)" @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick="() => ResetResizeP(ck)" @ondblclick:stopPropagation="true"></span>
                                 </th>
                             }
-                            <th class="pk-th-actions tbl-hdcell tbl-hdcell--plain"><button type="button" class="tbl-addcol-btn" title="Crear campo nuevo (columna)" @onclick="() => _crearCampoPAbierto = true"><i class="fi fi-rr-plus"></i></button></th>
+                            <th class="pk-th-actions tbl-hdcell tbl-hdcell--plain"><button type="button" class="tbl-addcol-btn" title="Crear campo nuevo (columna)" @onclick="() => { _campoEditarP = null; _crearCampoPAbierto = true; }"><i class="fi fi-rr-plus"></i></button></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -338,6 +362,8 @@
                             }
                             @* CTA de alta canon (.row-add--sm): en PQRSD la creacion es por wizard legal de
                                radicacion (IrNueva), no por fila inline; la CTA abre ese mismo wizard. *@
+                            @if (_puedeCrear && !_verArchivados)
+                            {
                             <tr class="newrow pk-cta-row">
                                 <td class="pk-sel"></td>
                                 <td class="pk-th-exp"></td>
@@ -348,6 +374,7 @@
                                     </button>
                                 </td>
                             </tr>
+                            }
                         }
                         else
                         {
@@ -360,13 +387,13 @@
                            (proceso de radicacion legal via wizard), no por fila inline en la tabla. *@
                     </tbody>
                 </table>
-                @if (ItemsFiltrados.Count() == 0) { <div class="pk-col-empty">Sin PQRs.</div> }
+                @if (ItemsFiltrados.Count() == 0) { <div class="pk-col-empty">Sin casos.</div> }
             </div>
             @* FAB flotante + footer de conteo (canon Unidades/Roles). En PQRSD la creacion es por wizard
                legal (IrNueva), no por alta inline: el FAB abre el wizard. Con agrupacion no van ni FAB ni footer. *@
             @if (_gruposPqr.Count == 0)
             {
-                <button type="button" class="tbl-fab" hidden="@_ctaVisible" @onclick="IrNueva" title="Radicar nueva PQRSD">
+                <button type="button" class="tbl-fab" hidden="@(_ctaVisible || !_puedeCrear || _verArchivados)" @onclick="IrNueva" title="Radicar nueva PQRSD">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
                     Radicar PQRSD
                 </button>
@@ -377,7 +404,7 @@
 
         @if (!string.IsNullOrEmpty(_msg))
         {
-            <div class="pk-toast @(_msgError ? "pk-toast--err" : "pk-toast--ok")">@_msg</div>
+            <div class="pk-toast @(_msgError ? "pk-toast--err" : "pk-toast--ok")" title="Clic para cerrar" @onclick='() => _msg = ""'>@_msg</div>
         }
     }
 
@@ -421,8 +448,9 @@
                          Catalogo="@PqrsdCatalogo"
                          Jwt="@_jwt"
                          TiposAvanzados="true"
-                         Guardado="async () => { await RecargarCamposAsync(); }"
-                         Cerrado="() => _crearCampoPAbierto = false"
+                         Editar="_campoEditarP"
+                         Guardado="async () => { await CargarAsync(); }"
+                         Cerrado="() => { _crearCampoPAbierto = false; _campoEditarP = null; }"
                          AbrirGestorAvanzado="() => { _crearCampoPAbierto = false; _cfgCamposOpen = true; }" />
     }
 
@@ -455,13 +483,45 @@
                              Error="@_estEditorErr"
                              Cerrar="() => { _estEditorOpenP = false; _estEditorErr = null; }" />
 
+    @* ===================== CERRAR VARIOS (archivar en lote con casos abiertos) ===================== *@
+    @if (_bulkCierreOpen)
+    {
+        <div class="pk-cfg-backdrop" @onclick="() => _bulkCierreOpen = false">
+            <div class="pk-cfg pk-share" @onclick:stopPropagation="true">
+                <div class="pk-cfg-head">
+                    <h3>Cerrar y archivar</h3>
+                    <button class="npq-close" @onclick="() => _bulkCierreOpen = false">&times;</button>
+                </div>
+                <div class="pk-cfg-body">
+                    <p class="pk-share-intro">
+                        @(_bulkAbiertos.Count == 1 ? "1 de los casos marcados sigue abierto" : $"{_bulkAbiertos.Count} de los casos marcados siguen abiertos"):
+                        <strong>@string.Join(", ", _bulkAbiertos.Take(6).Select(i => i.NumeroRadicado))@(_bulkAbiertos.Count > 6 ? $" y {_bulkAbiertos.Count - 6} más" : "")</strong>.
+                        Para archivarlos hay que cerrarlos con un motivo. Queda en el historial de cada uno y se le avisa al solicitante.
+                    </p>
+                    <label class="pk-share-lbl">Motivo de cierre *</label>
+                    <select class="pk-share-input" @bind="_bulkMotivo">
+                        <option value="">Elige un motivo...</option>
+                        @foreach (var m in _motivos.Where(m => m.Activo).OrderBy(m => m.Orden)) { <option value="@m.Id">@m.Nombre</option> }
+                    </select>
+                    <label class="pk-share-lbl">Respuesta o nota de cierre *</label>
+                    <textarea class="pk-share-input" rows="4" style="resize:vertical;" @bind="_bulkTexto" @bind:event="oninput" placeholder="Es la misma para todos los casos que se cierran."></textarea>
+                    @if (!string.IsNullOrEmpty(_bulkErr)) { <p class="pk-share-warn">@_bulkErr</p> }
+                    <div class="pk-share-btns" style="justify-content:flex-end;margin-top:12px;">
+                        <button class="pk-comp-x" @onclick="() => _bulkCierreOpen = false">Cancelar</button>
+                        <button class="pk-comp-ok" @onclick="ConfirmarCierreLoteAsync" disabled="@(string.IsNullOrEmpty(_bulkMotivo) || string.IsNullOrWhiteSpace(_bulkTexto))">Cerrar y archivar (@_selP.Count)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
     @* ===================== COMPARTIR FORMULARIO PUBLICO ===================== *@
     @if (_shareOpen)
     {
         <div class="pk-cfg-backdrop" @onclick="() => _shareOpen = false">
             <div class="pk-cfg pk-share" @onclick:stopPropagation="true">
                 <div class="pk-cfg-head">
-                    <h3>Compartir formulario de radicacion</h3>
+                    <h3>Compartir formulario de radicación</h3>
                     <button class="npq-close" @onclick="() => _shareOpen = false">&times;</button>
                 </div>
                 <div class="pk-cfg-body">
@@ -518,7 +578,7 @@
                 @* Tabs primarios: agrupan las secciones para que no se vea todo apeñuscado. *@
                 <div class="pk-cfg-grupos">
                     <button type="button" class="pk-cfg-grupo @(_cfgGrupo == "flujo" ? "on" : "")" @onclick='() => SetCfgGrupo("flujo")'>Flujo del PQRSD</button>
-                    <button type="button" class="pk-cfg-grupo @(_cfgGrupo == "radicacion" ? "on" : "")" @onclick='() => SetCfgGrupo("radicacion")'>Radicacion</button>
+                    <button type="button" class="pk-cfg-grupo @(_cfgGrupo == "radicacion" ? "on" : "")" @onclick='() => SetCfgGrupo("radicacion")'>Radicación</button>
                     <button type="button" class="pk-cfg-grupo @(_cfgGrupo == "respuestas" ? "on" : "")" @onclick='() => SetCfgGrupo("respuestas")'>Respuestas</button>
                 </div>
                 @* Sub-tabs del grupo activo. *@
@@ -562,26 +622,33 @@
                   @if (_cfgTab == "motivos")
                   {
                     @* Motivos de cierre configurables (se piden al cerrar una PQRSD). *@
-                    <div class="pk-cfg-sec-hint">Al cerrar una PQRSD se elige uno de estos motivos; cada uno trae su clasificacion.</div>
+                    <div class="pk-cfg-sec-hint">Al cerrar una PQRSD se elige uno de estos motivos; cada uno trae su clasificación.</div>
                     @foreach (var m in _motivos.OrderBy(x => x.Orden))
                     {
                         var mm = m;
-                        <div class="pk-cfg-row">
-                            <input class="pk-cfg-name" value="@m.Nombre" @onchange="(ev) => RenombrarMotivo(mm, ev)" />
+                        <div class="pk-cfg-row @(m.Activo ? "" : "is-off")" title="@(m.Activo ? null : "Desactivado: no aparece al cerrar")">
+                            <input class="pk-cfg-name" @key="@($"{m.Id}-{_cfgRev}")" value="@m.Nombre" @onchange="(ev) => RenombrarMotivo(mm, ev)" />
                             <select class="pk-cfg-clasif" @onchange="(ev) => CambiarClasifMotivo(mm, ev)">
                                 <option value="1" selected="@(m.Clasificacion == ClasificacionCierre.CierreCorrecto)">Cierre correcto</option>
-                                <option value="2" selected="@(m.Clasificacion == ClasificacionCierre.ViaInternaAgotada)">Via interna agotada</option>
-                                <option value="3" selected="@(m.Clasificacion == ClasificacionCierre.Perdida)">Perdida</option>
+                                <option value="2" selected="@(m.Clasificacion == ClasificacionCierre.ViaInternaAgotada)">Vía interna agotada</option>
+                                <option value="3" selected="@(m.Clasificacion == ClasificacionCierre.Perdida)">Pérdida</option>
                             </select>
-                            <button class="pk-cfg-del" @onclick="() => EliminarMotivo(mm.Id)">@(m.EsBase ? "Desactivar" : "Eliminar")</button>
+                            @if (!m.Activo)
+                            {
+                                <button class="pk-cfg-del pk-cfg-on" @onclick="() => ReactivarMotivo(mm)">Activar</button>
+                            }
+                            else
+                            {
+                                <button class="pk-cfg-del" @onclick="() => EliminarMotivo(mm.Id)">@(m.EsBase ? "Desactivar" : "Eliminar")</button>
+                            }
                         </div>
                     }
                     <div class="pk-cfg-add">
                         <input class="pk-cfg-name" placeholder="Nuevo motivo de cierre..." @bind="_nuevoMotivoNombre" />
                         <select class="pk-cfg-clasif" @bind="_nuevoMotivoClasif">
                             <option value="1">Cierre correcto</option>
-                            <option value="2">Via interna agotada</option>
-                            <option value="3">Perdida</option>
+                            <option value="2">Vía interna agotada</option>
+                            <option value="3">Pérdida</option>
                         </select>
                         <button class="pk-comp-ok" @onclick="AgregarMotivo" disabled="@string.IsNullOrWhiteSpace(_nuevoMotivoNombre)">Agregar motivo</button>
                     </div>
@@ -596,7 +663,7 @@
                         var tt = t;
                         <div class="pk-cfg-row @(t.Activo ? "" : "is-off")" title="@(t.Activo ? null : "Desactivado: no aparece al radicar")">
                             <input type="color" class="pk-cfg-color" value="@(t.Color ?? "#6D4FE3")" title="Color del chip" @onchange="(ev) => CambiarColorTipo(tt, ev)" />
-                            <input class="pk-cfg-name" value="@t.Nombre" @onchange="(ev) => RenombrarTipo(tt, ev)" />
+                            <input class="pk-cfg-name" @key="@($"{t.Id}-{_cfgRev}")" value="@t.Nombre" @onchange="(ev) => RenombrarTipo(tt, ev)" />
                             <input class="pk-cfg-dias" type="number" min="1" max="90" value="@t.DiasHabiles" title="Días hábiles de plazo" @onchange="(ev) => CambiarDiasTipo(tt, ev)" />
                             <select class="pk-cfg-clasif" @onchange="(ev) => CambiarLegalTipo(tt, ev)" disabled="@t.EsBase" title="@(t.EsBase ? "Los tipos base conservan su conducta legal" : "Conducta legal que hereda")">
                                 @foreach (var lg in Enum.GetValues<TipoPqrsd>()) { <option value="@lg" selected="@(t.Legal == lg)">como @TipoLabel(lg)</option> }
@@ -631,7 +698,7 @@
                         var cc = c;
                         <div class="pk-cfg-row">
                             <input type="color" class="pk-cfg-color" value="@(c.Color ?? "#6D4FE3")" title="Color del chip" @onchange="(ev) => CambiarColorCategoria(cc, ev)" />
-                            <input class="pk-cfg-name" value="@c.Nombre" @onchange="(ev) => RenombrarCategoria(cc, ev)" />
+                            <input class="pk-cfg-name" @key="@($"{c.Id}-{_cfgRev}")" value="@c.Nombre" @onchange="(ev) => RenombrarCategoria(cc, ev)" />
                             @if (c.EsPredeterminada) { <span class="pk-cfg-badge" title="Categoría predeterminada">predet.</span> }
                             <label class="pk-cfg-chk"><input type="checkbox" checked="@c.Activa" @onchange="(ev) => ActivarCategoria(cc, ev)" />Activa</label>
                             <button class="pk-cfg-del" @onclick="() => EliminarCategoria(cc.Id)">Eliminar</button>
@@ -645,7 +712,7 @@
 
                   @if (_cfgTab == "formulario")
                   {
-                    <div class="pk-cfg-sec-hint">Personaliza el formulario público de radicacion (enlace /pqr).</div>
+                    <div class="pk-cfg-sec-hint">Personaliza el formulario público de radicación (enlace /pqr).</div>
 
                     <label class="pk-cfg-formlbl">Encabezado (instrucciones que ve el solicitante arriba del formulario)</label>
                     <textarea data-dictado data-dictado-contexto="Texto de encabezado del formulario publico para radicar PQRSD" class="pk-cfg-name" style="width:100%;min-height:52px;" placeholder="Ej. Radica aquí tu PQRSD. La administración respondera dentro del plazo de ley." @bind="_formEncabezado" @bind:after="GuardarFormCfg"></textarea>
@@ -692,7 +759,7 @@
                     <div class="pk-cfg-add">
                         <input class="pk-cfg-name" placeholder="Nombre del campo nuevo..." @bind="_nuevoCampoLabel" @bind:event="oninput" />
                         <select class="pk-cfg-clasif" @bind="_nuevoCampoTipo">
-                            @foreach (var t in Enum.GetValues<TipoCampoTablero>().Where(t => t != TipoCampoTablero.Separador && t != TipoCampoTablero.Formula)) { <option value="@t">@t</option> }
+                            @foreach (var (t, n) in TiposCampoNuevo) { <option value="@t">@n</option> }
                         </select>
                         <button class="pk-comp-ok" @onclick="AgregarCampoCfg" disabled="@string.IsNullOrWhiteSpace(_nuevoCampoLabel)">+ Agregar campo</button>
                     </div>
@@ -700,42 +767,42 @@
                     {
                         <textarea class="pk-cfg-name" style="width:100%;min-height:56px;margin-top:6px;" placeholder="Opciones para el tipo Selección (una por línea)" @bind="_nuevoCampoOpciones"></textarea>
                     }
-                    @if (_formGuardado) { <div class="pk-cfg-msg">Cambios guardados.</div> }
+                    @if (_formGuardado) { <div class="pk-cfg-msg pk-cfg-msg--ok">Cambios guardados.</div> }
                   }
                   @if (_cfgTab == "consecutivos")
                   {
-                    <div class="pk-cfg-sec-hint">Formato y numeración de los radicados. El número se compone como <code>Prefijo-Anio-Consecutivo</code> (ej. <code>@VistaPreviaExp()</code>). El "próximo número" se puede ajustar manualmente.</div>
+                    <div class="pk-cfg-sec-hint">Formato y numeración de los radicados. El número se compone como <code>Prefijo-Año-Consecutivo</code> (ej. <code>@VistaPreviaExp()</code>). El "próximo número" se puede ajustar manualmente.</div>
 
                     <div class="pk-cfg-sec-t" style="margin-top:12px;">Radicado del expediente</div>
                     <div class="pk-cons-grid">
                         <div><label class="pk-cfg-formlbl">Prefijo</label>
                             <input class="pk-cfg-name" style="width:100%;" @bind="_cons.ExpedientePrefijo" @bind:after="GuardarConsecutivos" /></div>
-                        <div><label class="pk-cfg-formlbl">Digitos (ceros)</label>
-                            <input class="pk-cfg-name" style="width:100%;" type="number" min="1" max="10" @bind="_cons.ExpedientePadding" @bind:after="GuardarConsecutivos" /></div>
+                        <div><label class="pk-cfg-formlbl">Dígitos (ceros)</label>
+                            <input class="pk-cfg-name" style="width:100%;" type="number" min="1" max="8" @bind="_cons.ExpedientePadding" @bind:after="GuardarConsecutivos" /></div>
                         <div><label class="pk-cfg-formlbl">Próximo número</label>
                             <input class="pk-cfg-name" style="width:100%;" type="number" min="1" @bind="_cons.ExpedienteProximo" @bind:after="GuardarConsecutivos" /></div>
                     </div>
-                    <label class="pk-cfg-chk pk-cfg-chk--row"><input type="checkbox" @bind="_cons.ExpedienteIncluirAnio" @bind:after="GuardarConsecutivos" />Incluir el anio en el radicado</label>
-                    <label class="pk-cfg-chk pk-cfg-chk--row"><input type="checkbox" @bind="_cons.ExpedienteReinicioAnual" @bind:after="GuardarConsecutivos" />Reiniciar el consecutivo cada anio</label>
+                    <label class="pk-cfg-chk pk-cfg-chk--row"><input type="checkbox" @bind="_cons.ExpedienteIncluirAnio" @bind:after="GuardarConsecutivos" />Incluir el año en el radicado</label>
+                    <label class="pk-cfg-chk pk-cfg-chk--row"><input type="checkbox" @bind="_cons.ExpedienteReinicioAnual" @bind:after="GuardarConsecutivos" />Reiniciar el consecutivo cada año</label>
 
                     <div class="pk-cfg-sec-t" style="margin-top:16px;">Radicado de salida (respuesta)</div>
                     <div class="pk-cfg-sec-hint">Número de radicado del documento de SALIDA: cada respuesta que se genera recibe el suyo (ej. <code>@VistaPreviaResp()</code>).</div>
                     <div class="pk-cons-grid">
                         <div><label class="pk-cfg-formlbl">Prefijo</label>
                             <input class="pk-cfg-name" style="width:100%;" @bind="_cons.RespuestaPrefijo" @bind:after="GuardarConsecutivos" /></div>
-                        <div><label class="pk-cfg-formlbl">Digitos (ceros)</label>
-                            <input class="pk-cfg-name" style="width:100%;" type="number" min="1" max="10" @bind="_cons.RespuestaPadding" @bind:after="GuardarConsecutivos" /></div>
+                        <div><label class="pk-cfg-formlbl">Dígitos (ceros)</label>
+                            <input class="pk-cfg-name" style="width:100%;" type="number" min="1" max="8" @bind="_cons.RespuestaPadding" @bind:after="GuardarConsecutivos" /></div>
                         <div><label class="pk-cfg-formlbl">Próximo número</label>
                             <input class="pk-cfg-name" style="width:100%;" type="number" min="1" @bind="_cons.RespuestaProximo" @bind:after="GuardarConsecutivos" /></div>
                     </div>
-                    <label class="pk-cfg-chk pk-cfg-chk--row"><input type="checkbox" @bind="_cons.RespuestaIncluirAnio" @bind:after="GuardarConsecutivos" />Incluir el anio en el radicado</label>
-                    <label class="pk-cfg-chk pk-cfg-chk--row"><input type="checkbox" @bind="_cons.RespuestaReinicioAnual" @bind:after="GuardarConsecutivos" />Reiniciar el consecutivo cada anio</label>
+                    <label class="pk-cfg-chk pk-cfg-chk--row"><input type="checkbox" @bind="_cons.RespuestaIncluirAnio" @bind:after="GuardarConsecutivos" />Incluir el año en el radicado</label>
+                    <label class="pk-cfg-chk pk-cfg-chk--row"><input type="checkbox" @bind="_cons.RespuestaReinicioAnual" @bind:after="GuardarConsecutivos" />Reiniciar el consecutivo cada año</label>
 
-                    @if (_consGuardado) { <div class="pk-cfg-msg">Cambios guardados.</div> }
+                    @if (_consGuardado) { <div class="pk-cfg-msg pk-cfg-msg--ok">Cambios guardados.</div> }
                   }
                   @if (_cfgTab == "whatsapp")
                   {
-                    <div class="pk-cfg-sec-hint">Para responder por WhatsApp, Meta exige una <b>plantilla aprobada</b> en tu WhatsApp Business. La plantilla debe tener <b>una variable de cuerpo</b> <code>&#123;&#123;1&#125;&#125;</code> donde ira el <b>link de seguimiento</b> del PQRSD. En lineas conectadas por QR (Evolution) se envia el link como texto.</div>
+                    <div class="pk-cfg-sec-hint">Para responder por WhatsApp, Meta exige una <b>plantilla aprobada</b> en tu WhatsApp Business. La plantilla debe tener <b>una variable de cuerpo</b> <code>&#123;&#123;1&#125;&#125;</code> donde irá el <b>link de seguimiento</b> del PQRSD. En líneas conectadas por QR (Evolution) se envía el link como texto.</div>
 
                     @* La plantilla se elige del modulo Plantillas de WhatsApp (solo las aprobadas y activas): asi no se
                        escribe a mano un nombre que no existe. Se guarda nombre + idioma (compatible con lo ya configurado). *@
@@ -760,20 +827,20 @@
                         <div class="pk-cfg-sec-hint" style="margin-top:6px;color:var(--propia-danger);">La plantilla configurada (@_wa.PlantillaNombre) no está aprobada en el módulo: los envíos por WhatsApp fallarán. Elige una de la lista.</div>
                     }
                     <div class="pk-cons-grid" style="grid-template-columns:1fr; margin-top:8px;">
-                        <div><label class="pk-cfg-formlbl">Linea de envio</label>
+                        <div><label class="pk-cfg-formlbl">Línea de envío</label>
                             <select class="pk-cfg-name" style="width:100%;" value="@(_wa.LineaId?.ToString() ?? "")" @onchange="CambiarLineaWhatsApp">
-                                <option value="">Primera linea conectada</option>
+                                <option value="">Primera línea conectada</option>
                                 @foreach (var l in _waLineas) { <option value="@l.Id">@l.Nombre @(l.Conectada ? "" : "(desconectada)")</option> }
                             </select></div>
                     </div>
-                    @if (_waLineas.Count == 0) { <div class="pk-cfg-sec-hint" style="margin-top:8px;">No hay lineas de WhatsApp. Crealas en Infraestructura &amp; IA &gt; Lineas WhatsApp.</div> }
-                    @if (_waGuardado) { <div class="pk-cfg-msg">Cambios guardados.</div> }
+                    @if (_waLineas.Count == 0) { <div class="pk-cfg-sec-hint" style="margin-top:8px;">No hay líneas de WhatsApp. Créalas en Infraestructura &amp; IA &gt; Líneas WhatsApp.</div> }
+                    @if (_waGuardado) { <div class="pk-cfg-msg pk-cfg-msg--ok">Cambios guardados.</div> }
                   }
                   @if (_cfgTab == "tareas")
                   {
                     @* Ya no se elige tablero: las tareas creadas desde un PQR caen SIEMPRE en el tablero
                        "General" del modulo Tareas, marcadas con Origen = PQRSD (inmutable). *@
-                    <div class="pk-cfg-sec-hint">Las tareas creadas desde un PQR caen automaticamente en el tablero <b>General</b> del módulo Tareas, con la columna <b>Origen = PQRSD</b>. No hay que elegir tablero.</div>
+                    <div class="pk-cfg-sec-hint">Las tareas creadas desde un PQR caen automáticamente en el tablero <b>General</b> del módulo Tareas, con la columna <b>Origen = PQRSD</b>. No hay que elegir tablero.</div>
                   }
 
                   @if (_cfgTab == "correo")
@@ -865,27 +932,78 @@
         if (_selP.Count == 0) return;
         var n = _selP.Count;
         var archivar = !_verArchivados;
+        if (archivar)
+        {
+            // Un caso abierto no se archiva: se cierra con su motivo. Se pregunta una sola vez para todos.
+            _bulkAbiertos = (_bandeja?.Items ?? new List<PqrsdBandejaItemDto>())
+                .Where(i => _selP.Contains(i.Id) && !Terminado(i) && _estados.FirstOrDefault(e => e.Id == i.EstadoId)?.EsTerminal != true).ToList();
+            if (_bulkAbiertos.Count > 0)
+            {
+                if (!_puedeAprobar)
+                {
+                    Toast($"{_bulkAbiertos.Count} de los casos marcados siguen abiertos y tu rol no puede cerrarlos.", true);
+                    return;
+                }
+                await CargarMotivosAsync();
+                _bulkMotivo = ""; _bulkTexto = ""; _bulkErr = ""; _bulkCierreOpen = true;
+                return;
+            }
+        }
         var verbo = archivar ? "Archivar" : "Reabrir";
         bool ok;
-        try { ok = await Js.InvokeAsync<bool>("confirm", $"{verbo} {n} PQRSD seleccionada{(n == 1 ? "" : "s")}?"); }
+        try { ok = await Js.InvokeAsync<bool>("confirm", $"\u00bf{verbo} {n} {(n == 1 ? "caso" : "casos")}?"); }
         catch { ok = false; }
         if (!ok) return;
+        await ArchivarLoteAsync(archivar, new HashSet<Guid>(), null, "");
+    }
+
+    // Cierre en lote de los casos abiertos: mismo motivo y misma nota para todos.
+    private bool _bulkCierreOpen;
+    private List<PqrsdBandejaItemDto> _bulkAbiertos = new();
+    private string _bulkMotivo = "", _bulkTexto = "", _bulkErr = "";
+    private async Task ConfirmarCierreLoteAsync()
+    {
+        if (!Guid.TryParse(_bulkMotivo, out var motivo)) { _bulkErr = "Elige un motivo de cierre."; return; }
+        if (string.IsNullOrWhiteSpace(_bulkTexto)) { _bulkErr = "Escribe la respuesta o nota de cierre."; return; }
+        _bulkCierreOpen = false;
+        await ArchivarLoteAsync(true, _bulkAbiertos.Select(i => i.Id).ToHashSet(), motivo, _bulkTexto.Trim());
+    }
+    private async Task ArchivarLoteAsync(bool archivar, HashSet<Guid> porCerrar, Guid? motivo, string texto)
+    {
         _bulkBusyP = true;
+        int ok = 0, mal = 0; string? error = null;
         try
         {
             foreach (var id in _selP.ToList())
             {
-                try { await Auth().PutAsync($"/api/pqrsd/{id}/archivar?archivar={(archivar ? "true" : "false")}", null); } catch { }
+                try
+                {
+                    var r = porCerrar.Contains(id)
+                        ? await Auth().PutAsJsonAsync($"/api/pqrsd/{id}/cerrar", new CerrarDefinitivoRequest(texto, motivo))
+                        : await Auth().PutAsync($"/api/pqrsd/{id}/archivar?archivar={(archivar ? "true" : "false")}", null);
+                    if (r.IsSuccessStatusCode) { ok++; _selP.Remove(id); }
+                    else { mal++; error ??= await LeerError(r); }
+                }
+                catch { mal++; }
             }
-            _selP.Clear();
             await CargarAsync();
-            Toast(archivar ? $"{n} PQRSD archivada(s)." : $"{n} PQRSD reabierta(s).", false);
+            var hecho = archivar ? $"{ok} {(ok == 1 ? "caso" : "casos")} {(porCerrar.Count > 0 ? (ok == 1 ? "cerrado y archivado" : "cerrados y archivados") : (ok == 1 ? "archivado" : "archivados"))}." : $"{ok} {(ok == 1 ? "caso reabierto" : "casos reabiertos")}.";
+            Toast(mal == 0 ? hecho : $"{hecho} {mal} no se pudieron procesar. {error}", mal > 0);
         }
         finally { _bulkBusyP = false; }
     }
 
     private string? _jwt;
     private bool _authChecked;
+    private bool _sinAcceso;   // el rol no ve PQRSD (403)
+    private bool _puedeCrear = true, _puedeEditar = true, _puedeAprobar = true;
+    private async Task CargarPermisosAsync()
+    {
+        if (await Permisos.ObtenerAsync() is not { } p) return;
+        _puedeCrear = p.Puede(ModuloCodigo.Pqrs, AccionPermiso.Crear);
+        _puedeEditar = p.Puede(ModuloCodigo.Pqrs, AccionPermiso.Editar);
+        _puedeAprobar = p.Puede(ModuloCodigo.Pqrs, AccionPermiso.Aprobar);
+    }
     private PqrsdBandejaDto? _bandeja;
     private List<PqrsdEstadoDto> _estados = new();
     private List<PqrsdCampoDto> _campos = new();
@@ -909,7 +1027,8 @@
     private DotNetObjectReference<PqrsKanban>? _self;
     [JSInvokable] public Task CargarMas() => Task.CompletedTask;   // render-all: no hay lotes que pedir
     [JSInvokable] public void SetCtaVisible(bool visible) { if (_ctaVisible != visible) { _ctaVisible = visible; StateHasChanged(); } }
-    public void Dispose() { _self?.Dispose(); }
+    private bool _cerrado;
+    public void Dispose() { _cerrado = true; Nav.LocationChanged -= AlCambiarDireccion; _self?.Dispose(); }
     private bool _pin = true;  // primera columna SIEMPRE fija (sin boton)
     private string? _pop;
 
@@ -921,7 +1040,7 @@
     private readonly Dictionary<Guid, string?> _compCampos = new();
     private string? CompCampoVal(Guid id) => _compCampos.TryGetValue(id, out var v) ? v : null;
     private void SetCompCampo(Guid id, string? v) => _compCampos[id] = v;
-    private string _compTipo = TipoPqrsd.Peticion.ToString();
+    private string _compTipo = "";   // Id del tipo de la copropiedad
     private string _compCategoria = "";
     private Guid? _compUnidad;
     private PersonaCandidatoDto? _compRadicador;
@@ -932,7 +1051,8 @@
 
     // Config columnas
     private bool _cfgOpen;
-    private string _cfgTab = "columnas";   // sub-pestana activa del modal Configurar PQRSD
+    private string _cfgTabVal = "columnas";
+    private string _cfgTab { get => _cfgTabVal; set { if (value != _cfgTabVal) _cfgMsg = ""; _cfgTabVal = value; } }   // sub-pestana activa del modal Configurar PQRSD
     private string _cfgGrupo = "flujo";    // grupo primario: flujo | radicacion | respuestas
 
     // Cambia de grupo primario y selecciona su primera sub-pestana (cargando datos si esa pestana lo requiere).
@@ -950,6 +1070,14 @@
     // Tab Campos dinamicos
     private string _nuevoCampoLabel = "";
     private TipoCampoTablero _nuevoCampoTipo = TipoCampoTablero.Texto;
+    private static readonly (TipoCampoTablero Tipo, string Nombre)[] TiposCampoNuevo =
+    {
+        (TipoCampoTablero.Texto, "Texto"), (TipoCampoTablero.AreaTexto, "Texto largo"), (TipoCampoTablero.Numero, "N\u00famero"),
+        (TipoCampoTablero.Moneda, "Moneda"), (TipoCampoTablero.Porcentaje, "Porcentaje"), (TipoCampoTablero.Fecha, "Fecha"),
+        (TipoCampoTablero.FechaHora, "Fecha y hora"), (TipoCampoTablero.Hora, "Hora"), (TipoCampoTablero.Seleccion, "Lista"),
+        (TipoCampoTablero.Booleano, "S\u00ed / No"), (TipoCampoTablero.Email, "Correo"), (TipoCampoTablero.Telefono, "Tel\u00e9fono"),
+        (TipoCampoTablero.Url, "Enlace"),
+    };
     private string _nuevoCampoOpciones = "";
     private int _nuevoCampoAncho = 1;   // 1 = media, 2 = completo, 3 = un tercio
     // Tab Formulario publico (toggles de campos opcionales + textos + orden de campos fijos)
@@ -962,10 +1090,10 @@
     private HashSet<string> _formOcultos = new();   // fijos ocultos guardados en el JSON (apellidos, tipoDoc)
     private static string LabelCampoFijo(string k) => k switch
     {
-        "tipo" => "Tipo de solicitud", "categoria" => "Categoria", "torre" => "Torre / Bloque",
-        "unidad" => "Unidad", "tipoDoc" => "Tipo de documento", "documento" => "Numero de identificacion",
-        "nombres" => "Nombres", "apellidos" => "Apellidos", "correo" => "Correo electronico",
-        "telefono" => "Telefono", "descripcion" => "Descripcion", _ => k
+        "tipo" => "Tipo de solicitud", "categoria" => "Categor\u00eda", "torre" => "Torre / Bloque",
+        "unidad" => "Unidad", "tipoDoc" => "Tipo de documento", "documento" => "N\u00famero de identificaci\u00f3n",
+        "nombres" => "Nombres", "apellidos" => "Apellidos", "correo" => "Correo electr\u00f3nico",
+        "telefono" => "Tel\u00e9fono", "descripcion" => "Descripci\u00f3n", _ => k
     };
     private string _nuevaColNombre = "";
     private string _nuevaColColor = "#6D4FE3";
@@ -973,6 +1101,7 @@
     // Compartir formulario publico
     private bool _shareOpen;
     private bool _cfgCamposOpen;
+    private CampoDinDef? _campoEditarP;   // campo propio que edita el modal (null = crear)
     private bool _crearCampoPAbierto;   // "+" del header -> CrearCampoModal (crear campo rapido, canon)
     private string? _shareLink;
     private string? _shareIframe;
@@ -1071,8 +1200,10 @@
     private async Task EliminarCampoColPqr(string key)
     {
         if (!key.StartsWith("cd:", StringComparison.Ordinal) || !Guid.TryParse(key.AsSpan(3), out var gid)) return;
+        var campo = _campos.FirstOrDefault(c => c.Id == gid);
+        if (campo is null || !await Modals.ConfirmEliminarCampoAsync(campo.Label)) return;   // borra tambien los datos: se pregunta
         var r = await Auth().DeleteAsync($"/api/pqrsd/campos/{gid}");
-        if (r.IsSuccessStatusCode) await RecargarCamposAsync();
+        if (await AvisarSiFallaAsync(r)) await RecargarCamposAsync();
     }
     private async Task OcultarTodasColPqr()
     {
@@ -1101,9 +1232,7 @@
 
     private IEnumerable<PqrsdBandejaItemDto> ItemsFiltrados =>
         (_bandeja?.Items ?? new List<PqrsdBandejaItemDto>())
-            .Where(x => string.IsNullOrEmpty(_buscar)
-                || x.NumeroRadicado.Contains(_buscar, StringComparison.OrdinalIgnoreCase)
-                || x.DescripcionResumen.Contains(_buscar, StringComparison.OrdinalIgnoreCase))
+            .Where(PasaBusqueda)
             .Where(PasaReglas);
 
     // ===== Agrupar (multi-nivel; menu compartido TablaAgruparMenu + render <tr> compartido
@@ -1139,8 +1268,8 @@
         // ("Por vencer", "-3d"); el Orden numerico conserva la secuencia natural de los grupos.
         if (clave == "semaforo")
         {
-            var sl = SemaforoLabel(x.Semaforo);
-            yield return new ValorGrupo(sl, sl, Orden: (int)x.Semaforo);
+            var sl = SemTexto(x);
+            yield return new ValorGrupo(sl, sl, Orden: Terminado(x) ? 99 : (int)x.Semaforo);
             yield break;
         }
         if (clave == "vence")
@@ -1151,7 +1280,8 @@
             yield break;
         }
         var v = ValorOrdenPqr(x, clave);
-        var t = string.IsNullOrWhiteSpace(v) ? "(Sin dato)" : v;
+        if (CampoDinCol(clave) is { } propio) v = TextoCampoP(propio.Tipo, v) ?? "";
+        var t = !string.IsNullOrWhiteSpace(v) ? v : clave == "responsable" ? "Sin asignar" : "(Sin dato)";
         yield return new ValorGrupo(t, t);
     }
     // Lista filtrada + ordenada (render-all; el arbol de grupos conserva ese orden en las hojas).
@@ -1176,7 +1306,7 @@
                 @switch (col.Key)
                 {
                     case "radicado":
-                        <strong class="cod-key">@it.NumeroRadicado</strong>
+                        <strong class="cod-key" style="white-space:nowrap">@it.NumeroRadicado</strong>
                         break;
                     case "asunto":
                         <div class="pk-td-muted" style="max-width:380px;">@it.DescripcionResumen</div>
@@ -1197,7 +1327,7 @@
                         else { <span>@(_estados.FirstOrDefault(e => e.Id == it.EstadoId)?.Nombre ?? "-")</span> }
                         break;
                     case "semaforo":
-                        <span class="pk-sem @SemaforoClass(it.Semaforo)"><span class="pk-sem-dot"></span>@SemaforoLabel(it.Semaforo)</span>
+                        <span class="pk-sem @SemClase(it)"><span class="pk-sem-dot"></span>@SemTexto(it)</span>
                         <span class="pk-sem-dias @(it.DiasHastaVencimiento < 0 ? "pk-sem-dias--err" : it.DiasHastaVencimiento <= 3 ? "pk-sem-dias--warn" : "")">@DiasSlaTexto(it)</span>
                         break;
                     case "radicador":
@@ -1206,10 +1336,17 @@
                     case "unidad":
                         @if (it.IdentidadReservada) { <span class="pk-rsv">[Reservada]</span> } else { <span class="u-cod">@it.UnidadNumero</span> }
                         break;
+                    case "responsable":
+                        @if (string.IsNullOrWhiteSpace(it.AsignadoNombre)) { <span class="pk-td-muted">Sin asignar</span> } else { <span>@it.AsignadoNombre</span> }
+                        break;
                     case "vence":
+                        <span class="pk-vence-f">@it.FechaVencimiento.ToString("d MMM yyyy", EsCo)</span>
+                        @if (!Terminado(it))
+                        {
                         <span class="pk-vence @(it.DiasHastaVencimiento < 0 ? "pk-vence-err" : it.DiasHastaVencimiento <= 3 ? "pk-vence-warn" : "")">
                             @(it.DiasHastaVencimiento < 0 ? $"-{Math.Abs(it.DiasHastaVencimiento)} d háb." : $"{it.DiasHastaVencimiento} d háb.")
                         </span>
+                        }
                         break;
                 }
             </td>
@@ -1228,7 +1365,7 @@
                 }
                 else
                 {
-                    @val
+                    @TextoCampoP(cd?.Tipo, val)
                 }
             </td>
             }
@@ -1249,13 +1386,31 @@
     private readonly Dictionary<string, string> _aggP = new();
     // Normaliza la clave de columna ("cd:{id}" -> "{id}") a la forma que usan ValorNum/ValorTexto/FiltroKind.
     private static string NormCampoKey(string colKey) => colKey.StartsWith("cd:", StringComparison.Ordinal) ? colKey[3..] : colKey;
+    // Valor de un campo propio tal como se lee en la tabla y en el Excel (se guarda en forma cruda).
+    private static string? TextoCampoP(TipoCampoTablero? tipo, string? val)
+    {
+        if (string.IsNullOrWhiteSpace(val)) return val;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        bool esNum = decimal.TryParse(val, System.Globalization.NumberStyles.Any, inv, out var n);
+        return tipo switch
+        {
+            TipoCampoTablero.Booleano => val is "true" or "True" or "1" ? "S\u00ed" : val is "false" or "False" or "0" ? "No" : val,
+            TipoCampoTablero.Moneda when esNum => "$ " + n.ToString("N0", EsCo),
+            TipoCampoTablero.Porcentaje when esNum => n.ToString("0.##", EsCo) + "%",
+            TipoCampoTablero.Numero or TipoCampoTablero.Formula when esNum => n.ToString("#,0.##", EsCo),
+            TipoCampoTablero.Fecha when DateOnly.TryParse(val, inv, out var d) => d.ToString("d MMM yyyy", EsCo),
+            TipoCampoTablero.FechaHora when DateTime.TryParse(val, inv, out var dt) => dt.ToString("d MMM yyyy, h:mm tt", EsCo),
+            _ => val
+        };
+    }
     private PqrsdCampoDto? CampoDinCol(string colKey)
         => colKey.StartsWith("cd:", StringComparison.Ordinal) && Guid.TryParse(colKey.AsSpan(3), out var g) ? _campos.FirstOrDefault(c => c.Id == g) : null;
     // Numerica para Suma/Promedio/Min/Max: se apoya en la misma definicion que el filtro del modulo.
     private bool EsNumericaCol(string colKey) => FiltroKind(NormCampoKey(colKey)) == "num";
     // Modo activo de una columna: lo guardado, o por defecto Suma si es numerica / sin total si no.
     private string ModoActivoP(string colKey)
-        => _aggP.TryGetValue(colKey, out var m) ? m : (EsNumericaCol(colKey) ? "suma" : "off");
+        => _aggP.TryGetValue(colKey, out var m) ? m
+            : (colKey != "vence" && EsNumericaCol(colKey) ? "suma" : "off");   // sumar dias de plazo no dice nada
     private static int ModoCodigoP(string modo) => modo switch { "suma" => 1, "prom" => 2, "cont" => 3, "min" => 4, "max" => 5, _ => 0 };
     private TablaColMenu.AggOferta AggOfertaP(string colKey) => new(EsNumericaCol(colKey), ModoCodigoP(ModoActivoP(colKey)));
     private async Task FijarAggP(string colKey, string modo)
@@ -1292,8 +1447,8 @@
     private static string TituloAgg(string tag) => tag switch
     {
         "PROM" => "Promedio del grupo",
-        "MIN" => "Minimo del grupo",
-        "MAX" => "Maximo del grupo",
+        "MIN" => "M\u00ednimo del grupo",
+        "MAX" => "M\u00e1ximo del grupo",
         "CONT" => "Conteo (no vac\u00edos)",
         _ => "Suma del grupo"
     };
@@ -1303,7 +1458,8 @@
     {
         "radicado" => it.NumeroRadicado ?? "",
         "asunto" => it.DescripcionResumen ?? "",
-        "tipo" => it.Tipo.ToString(),
+        "tipo" => it.TipoNombre ?? TipoLabel(it.Tipo),
+        "responsable" => it.AsignadoNombre ?? "",
         "categoria" => it.CategoriaNombre ?? "",
         "estado" => it.EstadoId?.ToString() ?? "",
         "semaforo" => it.Semaforo.ToString(),
@@ -1402,7 +1558,15 @@
     // ordenamiento por clic en la cabecera. =====
     private TablaColMenu? _colMenu;
     private string? _colToast;
-    private void ColToast(string m) { _colToast = m; }
+    // Aviso breve: se quita solo a los 4 segundos (antes se quedaba pegado hasta hacerle clic).
+    private async void ColToast(string m)
+    {
+        _colToast = m;
+        await Task.Delay(4000);
+        if (!ReferenceEquals(_colToast, m)) return;
+        _colToast = null;
+        try { await InvokeAsync(StateHasChanged); } catch (ObjectDisposedException) { }
+    }
     private double _colMenuX, _colMenuY;
     private void AbrirColMenu(MouseEventArgs e, string clave, string label, bool dyn)
     {
@@ -1505,13 +1669,17 @@
             case TablaColMenu.Accion.Agrupar:
                 {
                     if (col.EsDinamico && col.Key.StartsWith("cd:", StringComparison.Ordinal)) { SetGroupPqr(col.Key); break; }
-                    var g = col.Key switch { "estado" => "estado", "tipo" => "tipo", "categoria" => "categoria", "unidad" => "unidad", _ => (string?)null };
-                    if (g is null) { ColToast("Agrupar por este campo aun no esta disponible."); break; }
-                    SetGroupPqr(g);
+                    SetGroupPqr(col.Key);   // las mismas columnas que ofrece el boton Agrupar
                 }
                 break;
             case TablaColMenu.Accion.Filtrar:
-                ColToast("Usa el boton Filtros para filtrar por este campo.");
+                {
+                    var clave = col.Key switch { "asunto" => "resumen", "vence" => "vencef", _ => NormCampoKey(col.Key) };
+                    if (!CamposFiltro().Any(c => c.Key == clave)) { ColToast("Por esta columna no se puede filtrar."); break; }
+                    _reglas.RemoveAll(r => !ReglaActiva(r));
+                    _reglas.Add(new PqrRegla { Campo = clave, Op = OperadoresDe(clave).First().Key, Valor = "" });
+                    _pop = null; _filtrosMenu = true;
+                }
                 break;
             case TablaColMenu.Accion.AgregarSuma: await FijarAggP(col.Key, "suma"); break;
             case TablaColMenu.Accion.AgregarPromedio: await FijarAggP(col.Key, "prom"); break;
@@ -1553,7 +1721,11 @@
                 }
                 break;
             case TablaColMenu.Accion.Editar:
-                if (col.EsDinamico) { _cfgCamposOpen = true; ColToast("Edita el campo en el panel de Campos."); }
+                if (col.EsDinamico && CampoDinCol(col.Key) is { } propio)
+                {
+                    _campoEditarP = new CampoDinDef(propio.Id, propio.Label, propio.Orden, propio.Tipo, propio.Opciones, propio.Descripcion);
+                    _crearCampoPAbierto = true;
+                }
                 else AbrirEditarCampoSistema(col.Key);   // sistema: editor focalizado (alias/descripcion/visibilidad)
                 break;
             case TablaColMenu.Accion.Ocultar:
@@ -1569,8 +1741,8 @@
                 break;
             case TablaColMenu.Accion.InsertarIzq:
             case TablaColMenu.Accion.InsertarDer:
-                _cfgCamposOpen = true;
-                ColToast("Crea el campo desde el panel de Campos.");
+                // Mismo modal del "+" del encabezado (el campo nuevo queda al final; se mueve arrastrando el encabezado).
+                _campoEditarP = null; _crearCampoPAbierto = true;
                 break;
             default:
                 ColToast("En construcción: " + accion + ".");
@@ -1601,7 +1773,8 @@
         {
             "radicado" => x.NumeroRadicado ?? "",
             "asunto" => x.DescripcionResumen ?? "",
-            "tipo" => TipoLabel(x.Tipo),
+            "tipo" => x.TipoNombre ?? TipoLabel(x.Tipo),
+            "responsable" => x.AsignadoNombre ?? "",
             "categoria" => x.CategoriaNombre ?? "",
             "estado" => (_estados.FirstOrDefault(e => e.Id == x.EstadoId)?.Orden ?? 0).ToString(ci),
             "semaforo" => ((int)x.Semaforo).ToString(ci),
@@ -1693,25 +1866,22 @@
             if (r.Op is "vacio" or "no_vacio") return $"{campo} {op}";
             var val = FiltroKind(r.Campo) switch
             {
-                "sel-tipo" => Enum.TryParse<TipoPqrsd>(r.Valor, out var t) ? TipoLabel(t) : r.Valor,
                 "sel-estado" => _estados.FirstOrDefault(e => e.Id.ToString() == r.Valor)?.Nombre ?? r.Valor,
-                "sel-sem" => Enum.TryParse<SemaforoPqrsd>(r.Valor, out var s) ? SemaforoLabel(s) : r.Valor,
                 _ => r.Valor
             };
             return $"{campo} {op} {val}";
         }).ToList();
         return string.Join(_filtroLogica == "or" ? " O " : " Y ", partes);
     }
-    // Columnas numericas de la descarga: "Vence" (dias) y campos propios numericos/calculados.
+    // Columnas numericas de la descarga (Vence sale como fecha; los dias van en Estado): campos propios numericos/calculados.
     private bool EsNumExportP(ColItem c)
         => c.EsCustom
             ? _campos.FirstOrDefault(d => d.Id == c.CampoId)?.Tipo is TipoCampoTablero.Numero or TipoCampoTablero.Moneda
                 or TipoCampoTablero.Porcentaje or TipoCampoTablero.Total or TipoCampoTablero.Formula
-            : c.Key == "vence";
-    // Formato de Excel: "Vence" con el sufijo "d" de la celda; dinero con $ y miles; resto General.
+            : false;
+    // Formato de Excel: dinero con $ y miles; resto General.
     private string FormatoExportP(ColItem c)
     {
-        if (!c.EsCustom) return "0\"d\"";
         return _campos.FirstOrDefault(d => d.Id == c.CampoId)?.Tipo == TipoCampoTablero.Moneda ? "\"$\"#,##0" : "General";
     }
     // La tabla muestra el asunto resumido (100 caracteres); al descargar se trae el texto completo de las filas
@@ -1732,7 +1902,7 @@
         {
             var val = it.Campos?.FirstOrDefault(v => v.CampoId == c.CampoId)?.Valor;
             if (EsNumExportP(c) && decimal.TryParse(val, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var num)) return num;
-            return T(val);
+            return T(TextoCampoP(_campos.FirstOrDefault(d => d.Id == c.CampoId)?.Tipo, val));
         }
         return c.Key switch
         {
@@ -1741,10 +1911,11 @@
             "tipo" => T(it.TipoNombre ?? TipoLabel(it.Tipo)),
             "categoria" => T(it.CategoriaNombre),
             "estado" => T(_estados.FirstOrDefault(e => e.Id == it.EstadoId)?.Nombre),
-            "semaforo" => T($"{SemaforoLabel(it.Semaforo)} {DiasSlaTexto(it)}".Trim()),
+            "semaforo" => T($"{SemTexto(it)} {DiasSlaTexto(it)}".Trim()),
             "radicador" => it.IdentidadReservada ? "[Reservada]" : T(it.RadicadorNombre),
             "unidad" => T(UnidadTxt(it)),
-            "vence" => it.DiasHastaVencimiento,
+            "responsable" => T(it.AsignadoNombre),
+            "vence" => it.FechaVencimiento,
             _ => null
         };
     }
@@ -1757,7 +1928,9 @@
 
     private int CuentaFiltros => _reglas.Count(ReglaActiva);
     private bool HayFiltros => _reglas.Any(ReglaActiva);
-    private bool ReglaActiva(PqrRegla r) => r.Op is "vacio" or "no_vacio" || !string.IsNullOrWhiteSpace(r.Valor);
+    // Una regla sobre un campo que ya se elimino no cuenta (antes escondia todos los casos).
+    private bool ReglaActiva(PqrRegla r) => CamposFiltro().Any(c => c.Key == r.Campo) && ReglaConValor(r);
+    private static bool ReglaConValor(PqrRegla r) => r.Op is "vacio" or "no_vacio" || !string.IsNullOrWhiteSpace(r.Valor);
     private void ToggleFiltros() { _filtrosMenu = !_filtrosMenu; _pop = null; if (_filtrosMenu && _reglas.Count == 0) AgregarRegla(); }
     private void AgregarRegla() { _reglas.Add(new PqrRegla { Campo = "tipo", Op = "es", Valor = "" }); }
     private void QuitarRegla(int idx) { if (idx >= 0 && idx < _reglas.Count) { _reglas.RemoveAt(idx); _ = PersistFiltrosAsync(); } }
@@ -1779,13 +1952,15 @@
     {
         yield return ("tipo", "Tipo");
         yield return ("estado", "Etapa");
-        yield return ("categoria", "Categoria");
+        yield return ("categoria", "Categor\u00eda");
         yield return ("semaforo", "Estado");
         yield return ("radicador", "Solicitante");
         yield return ("unidad", "Unidad");
         yield return ("resumen", "Resumen");
         yield return ("radicado", "Radicado");
-        yield return ("vence", "Dias para vencer");
+        yield return ("vence", "D\u00edas para vencer");
+        yield return ("vencef", "Fecha en que vence");
+        yield return ("responsable", "Responsable");
         foreach (var c in _campos.OrderBy(c => c.Orden)) yield return (c.Id.ToString(), c.Label);
     }
     private PqrsdCampoDto? CampoDin(string k) => Guid.TryParse(k, out var g) ? _campos.FirstOrDefault(c => c.Id == g) : null;
@@ -1796,13 +1971,17 @@
         "categoria" => "sel-cat",
         "semaforo" => "sel-sem",
         "unidad" => "sel-unidad",
+        "responsable" => "sel-resp",
+        "vencef" => "fecha",
         "radicador" or "resumen" or "radicado" => "texto",
         "vence" => "num",
         _ => CampoDin(campo)?.Tipo switch
         {
-            TipoCampoTablero.Numero or TipoCampoTablero.Moneda => "num",
-            TipoCampoTablero.Fecha => "fecha",
+            TipoCampoTablero.Numero or TipoCampoTablero.Moneda or TipoCampoTablero.Porcentaje
+                or TipoCampoTablero.Total or TipoCampoTablero.Formula => "num",
+            TipoCampoTablero.Fecha or TipoCampoTablero.FechaHora => "fecha",
             TipoCampoTablero.Seleccion => "sel-din",
+            TipoCampoTablero.Booleano => "sel-bool",
             _ => "texto"
         }
     };
@@ -1820,10 +1999,11 @@
     private static Guid GuidDe(string k) => Guid.TryParse(k, out var g) ? g : Guid.Empty;
     private string ValorTexto(PqrsdBandejaItemDto it, string campo) => campo switch
     {
-        "tipo" => it.Tipo.ToString(),
+        "tipo" => it.TipoNombre ?? TipoLabel(it.Tipo),
+        "responsable" => it.AsignadoNombre ?? "",
         "estado" => it.EstadoId?.ToString() ?? "",
         "categoria" => it.CategoriaNombre ?? "",
-        "semaforo" => it.Semaforo.ToString(),
+        "semaforo" => SemaforoLabel(it.Semaforo),
         "unidad" => UnidadTxt(it),
         "radicador" => it.RadicadorNombre ?? "",
         "resumen" => it.DescripcionResumen ?? "",
@@ -1838,8 +2018,10 @@
     }
     private DateOnly? ValorFecha(PqrsdBandejaItemDto it, string campo)
     {
+        if (campo == "vencef") return it.FechaVencimiento;
         var s = it.Campos?.FirstOrDefault(v => v.CampoId == GuidDe(campo))?.Valor;
-        return DateOnly.TryParse(s, out var d) ? d : (DateOnly?)null;
+        if (DateOnly.TryParse(s, out var d)) return d;
+        return DateTime.TryParse(s, out var dt) ? DateOnly.FromDateTime(dt) : (DateOnly?)null;   // campo Fecha y hora
     }
     private bool PasaReglas(PqrsdBandejaItemDto it)
     {
@@ -1872,6 +2054,8 @@
         if (r.Op == "vacio") return string.IsNullOrWhiteSpace(sv);
         if (r.Op == "no_vacio") return !string.IsNullOrWhiteSpace(sv);
         if (string.IsNullOrEmpty(r.Valor)) return true;
+        // Filtros guardados antes de 2026-12-11 traen la clave interna (Verde, Rojo...).
+        if (kind == "sel-sem" && Enum.TryParse<SemaforoPqrsd>(r.Valor, out var viejo)) r.Valor = SemaforoLabel(viejo);
         return r.Op switch
         {
             "es" => string.Equals(sv, r.Valor, StringComparison.OrdinalIgnoreCase),
@@ -1916,19 +2100,29 @@
         }
         switch (kind)
         {
-            case "sel-tipo": Select(Enum.GetValues<TipoPqrsd>().Select(t => (t.ToString(), TipoLabel(t))), "Elegir tipo..."); break;
+            case "sel-tipo": Select(TiposFiltro().Select(t => (t, t)), "Elegir tipo..."); break;
             case "sel-estado": Select(_estados.OrderBy(e => e.Orden).Select(e => (e.Id.ToString(), e.Nombre)), "Elegir columna..."); break;
-            case "sel-cat": Select(_categorias.Select(c => (c.Nombre, c.Nombre)), "Elegir categoria..."); break;
-            case "sel-sem": Select(Enum.GetValues<SemaforoPqrsd>().Select(s => (s.ToString(), SemaforoLabel(s))), "Elegir semaforo..."); break;
+            case "sel-cat": Select(_categorias.Select(c => (c.Nombre, c.Nombre)), "Elegir categor\u00eda..."); break;
+            case "sel-sem": Select(Enum.GetValues<SemaforoPqrsd>().Select(SemaforoLabel).Distinct().Select(s => (s, s)), "Elegir estado..."); break;
+            case "sel-resp": Select(ResponsablesDistintos().Select(x => (x, x)), "Elegir responsable..."); break;
             case "sel-unidad": Select(UnidadesDistintas().Select(u => (u, u)), "Elegir unidad..."); break;
-            case "sel-din": Select(CampoOpciones(CampoDin(r.Campo)!).Select(o => (o, o)), "Elegir opcion..."); break;
+            case "sel-din": Select(CampoOpciones(CampoDin(r.Campo)!).Select(o => (o, o)), "Elegir opci\u00f3n..."); break;
+            case "sel-bool": Select(new[] { ("true", "S\u00ed"), ("false", "No") }, "Elegir..."); break;
             case "num": Input("number"); break;
             case "fecha": Input("date"); break;
             default: Input("text"); break;
         }
     };
+    // Tipos para filtrar: los de la copropiedad (con los suyos propios) mas los que ya traigan los casos.
+    private IEnumerable<string> TiposFiltro() =>
+        _tipos.Where(t => t.Activo).OrderBy(t => t.Orden).Select(t => t.Nombre)
+            .Concat((_bandeja?.Items ?? new List<PqrsdBandejaItemDto>()).Select(i => i.TipoNombre ?? TipoLabel(i.Tipo)))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+    private IEnumerable<string> ResponsablesDistintos() =>
+        (_bandeja?.Items ?? new List<PqrsdBandejaItemDto>()).Select(i => i.AsignadoNombre).Where(n => !string.IsNullOrWhiteSpace(n))
+            .Select(n => n!).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n, StringComparer.OrdinalIgnoreCase);
     private IEnumerable<string> UnidadesDistintas() =>
-        (_bandeja?.Items ?? new List<PqrsdBandejaItemDto>()).Where(x => !string.IsNullOrEmpty(x.UnidadNumero)).Select(x => x.UnidadNumero!).Distinct().OrderBy(x => x);
+        (_bandeja?.Items ?? new List<PqrsdBandejaItemDto>()).Where(x => !x.IdentidadReservada && !string.IsNullOrEmpty(x.UnidadNumero)).Select(x => x.UnidadNumero!).Distinct().OrderBy(x => x);
     // Opciones visibles de un campo propio de Seleccion. Usa OpcionCampo para tolerar tanto el JSON nuevo
     // (con color/oculta, que escribe ConfigCamposEntidad) como el formato legado (una por linea).
     private static string[] CampoOpciones(PqrsdCampoDto c) => OpcionCampo.VisiblesK(c.Opciones);
@@ -1949,6 +2143,9 @@
             {
                 var g = System.Text.Json.JsonSerializer.Deserialize<FiltrosGuardados>(raw);
                 if (g is not null) { _filtroLogica = g.Logica == "or" ? "or" : "and"; _reglas.AddRange(g.Reglas); }
+                // Filtros guardados antes de los tipos propios: traian la clave interna ("Peticion").
+                foreach (var r in _reglas.Where(r => r.Campo == "tipo" && Enum.TryParse<TipoPqrsd>(r.Valor, out _)))
+                    r.Valor = TipoLabel(Enum.Parse<TipoPqrsd>(r.Valor));
             }
         }
         catch { _reglas.Clear(); _filtroLogica = "and"; }
@@ -1960,12 +2157,24 @@
     private bool _calInit;
     private void CalEnsure() { if (!_calInit) { var t = DateTimeOffset.UtcNow.ToCo().Date; _calYear = t.Year; _calMonth = t.Month; _calInit = true; } }
     // La unidad delata a quien denuncia con identidad reservada: en su lugar se ve lo mismo que en el radicador.
+    // Buscador: radicado, resumen, solicitante, unidad y responsable; sin importar tildes ni mayusculas.
+    private bool PasaBusqueda(PqrsdBandejaItemDto x)
+    {
+        var q = _buscar.Trim();
+        if (q.Length == 0) return true;
+        bool Tiene(string? t) => !string.IsNullOrEmpty(t) && EsCo.CompareInfo.IndexOf(t, q,
+            System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
+        return Tiene(x.NumeroRadicado) || Tiene(x.DescripcionResumen) || Tiene(x.AsignadoNombre)
+            || (!x.IdentidadReservada && (Tiene(x.RadicadorNombre) || Tiene(x.UnidadNumero)));
+    }
     private static string UnidadTxt(PqrsdBandejaItemDto it) => it.IdentidadReservada ? "[Reservada]" : it.UnidadNumero ?? "";
 
     private string CalTitulo { get { CalEnsure(); var s = new DateTime(_calYear, _calMonth, 1).ToString("MMMM yyyy", new System.Globalization.CultureInfo("es-CO")); return char.ToUpper(s[0]) + s.Substring(1); } }
     private void CalMover(int d) { CalEnsure(); var nf = new DateTime(_calYear, _calMonth, 1).AddMonths(d); _calYear = nf.Year; _calMonth = nf.Month; }
     private void CalHoy() { var t = DateTimeOffset.UtcNow.ToCo().Date; _calYear = t.Year; _calMonth = t.Month; _calInit = true; }
-    private sealed record CalCelda(int Dia, bool EsMes, bool EsHoy, List<PqrsdBandejaItemDto> Items);
+    private readonly HashSet<DateOnly> _calDiasAbiertos = new();
+    private void CalVerMas(DateOnly dia) { if (!_calDiasAbiertos.Add(dia)) _calDiasAbiertos.Remove(dia); }
+    private sealed record CalCelda(DateOnly Fecha, int Dia, bool EsMes, bool EsHoy, List<PqrsdBandejaItemDto> Items);
     private List<CalCelda> CalCeldas()
     {
         CalEnsure();
@@ -1979,7 +2188,7 @@
         for (int i = 0; i < 42; i++)
         {
             var f = inicio.AddDays(i);
-            res.Add(new CalCelda(f.Day, f.Month == _calMonth, f.Date == hoy.Date,
+            res.Add(new CalCelda(DateOnly.FromDateTime(f), f.Day, f.Month == _calMonth, f.Date == hoy.Date,
                 porDia.GetValueOrDefault(DateOnly.FromDateTime(f), new List<PqrsdBandejaItemDto>())));
         }
         return res;
@@ -1992,7 +2201,10 @@
             try { _jwt = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_jwt"); _authChecked = true; }
             catch { _jwt = null; }
             await RestaurarPrefsAsync();
-            if (!string.IsNullOrEmpty(_jwt)) { await CargarAsync(); await CargarTiposCatAsync(); await AbrirDesdeQueryAsync(); }
+            await CargarPermisosAsync();
+            if (!string.IsNullOrEmpty(_jwt)) { await CargarAsync(); await CargarTiposCatAsync(); StateHasChanged(); await AbrirDesdeQueryAsync(); }
+            // Estando ya en PQRSD, un aviso de la campana solo cambia la direccion: sin esto el caso no abria.
+            if (!_cerrado) Nav.LocationChanged += AlCambiarDireccion;
             StateHasChanged();
         }
         // Doble scroll horizontal (barra superior espejo) para la vista Tabla, igual que en Tareas.
@@ -2045,6 +2257,7 @@
         {
             var http = Auth();
             _bandeja = await http.GetFromJsonAsync<PqrsdBandejaDto>($"/api/pqrsd/bandeja?archivados={(_verArchivados ? "true" : "false")}");
+            _selP.RemoveWhere(id => _bandeja?.Items.Any(i => i.Id == id) != true);   // lo que ya no esta en la lista no sigue marcado
             _estados = (await http.GetFromJsonAsync<List<PqrsdEstadoDto>>("/api/pqrsd/estados")) ?? new();
             _campos = (await http.GetFromJsonAsync<List<PqrsdCampoDto>>("/api/pqrsd/campos")) ?? new();
             // Fase 1 Selector de Campos: la config (alias/visibilidad/orden) de las columnas del sistema es
@@ -2064,7 +2277,10 @@
             _unidades = (await http.GetFromJsonAsync<List<UnidadDto>>("/api/mi-copropiedad/unidades")) ?? new();
             if (string.IsNullOrEmpty(_compCategoria)) _compCategoria = _categorias.FirstOrDefault(c => c.Activa)?.Id.ToString() ?? "";
         }
-        catch (Exception ex) { Toast(ex.Message, true); }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Forbidden) { _sinAcceso = true; }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        { Toast("Tu sesi\u00f3n expir\u00f3. Recarga la p\u00e1gina (F5) o vuelve a iniciar sesi\u00f3n.", true); }
+        catch (Exception) { Toast("No se pudieron cargar los casos. Intenta de nuevo.", true); }
         _busy = false;
     }
 
@@ -2072,6 +2288,7 @@
     {
         if (_verArchivados == archivados) return;
         _verArchivados = archivados;
+        _selP.Clear();   // lo marcado en una pestana no sirve en la otra
         _pop = null;
         await CargarAsync();
     }
@@ -2093,7 +2310,7 @@
         if (_estados.FirstOrDefault(e => e.Id == targetCol)?.EsTerminal == true) { await IrA(id, abrirCierre: true); return; }
         var resp = await Auth().PutAsJsonAsync($"/api/pqrsd/{id}/mover", new MoverExpedienteEstadoRequest(targetCol));
         if (resp.IsSuccessStatusCode) { await CargarAsync(); }
-        else { Toast("No se pudo mover: " + await resp.Content.ReadAsStringAsync(), true); }
+        else { Toast(await LeerError(resp), true); }
     }
     private async Task MoverAdyacente(PqrsdBandejaItemDto it, int dir)
     {
@@ -2106,15 +2323,15 @@
         if (orden[j].EsTerminal) { await IrA(it.Id, abrirCierre: true); return; }
         var resp = await Auth().PutAsJsonAsync($"/api/pqrsd/{it.Id}/mover", new MoverExpedienteEstadoRequest(orden[j].Id));
         if (resp.IsSuccessStatusCode) { await CargarAsync(); Toast($"Movida a '{orden[j].Nombre}'.", false); }
-        else { Toast("No se pudo mover.", true); }
+        else { Toast(await LeerError(resp), true); }
     }
 
     // ---------- Archivar ----------
     private async Task Archivar(Guid id, bool archivar)
     {
         var resp = await Auth().PutAsync($"/api/pqrsd/{id}/archivar?archivar={(archivar ? "true" : "false")}", null);
-        if (resp.IsSuccessStatusCode) { await CargarAsync(); Toast(archivar ? "PQRSD archivada." : "PQRSD restaurada.", false); }
-        else { Toast("No se pudo archivar.", true); }
+        if (resp.IsSuccessStatusCode) { await CargarAsync(); Toast(archivar ? "Caso archivado." : "Caso reabierto: vuelve a Activos.", false); }
+        else { Toast(await LeerError(resp), true); }
     }
 
     // ---------- Compositor ----------
@@ -2129,10 +2346,20 @@
         if (e.Key == "Enter" && _compTexto.Trim().Length >= 20) await CrearDesdeFila();
     }
 
+    private bool _creandoRapido;
     private async Task<Guid?> CrearRapidoAsync()
     {
+        if (_creandoRapido) return null;   // doble Enter o doble clic: antes creaba dos casos
+        _creandoRapido = true;
+        try { return await CrearRapidoCoreAsync(); }
+        finally { _creandoRapido = false; }
+    }
+    private async Task<Guid?> CrearRapidoCoreAsync()
+    {
         if (_compTexto.Trim().Length < 20) { Toast("La descripción debe tener al menos 20 caracteres.", true); return null; }
-        if (!Enum.TryParse<TipoPqrsd>(_compTipo, out var tipo)) tipo = TipoPqrsd.Peticion;
+        var tipoCfg = _tipos.FirstOrDefault(t => t.Activo && t.Id.ToString() == _compTipo)
+            ?? _tipos.Where(t => t.Activo).OrderBy(t => t.Orden).FirstOrDefault();
+        var tipo = tipoCfg?.Legal ?? TipoPqrsd.Peticion;
         if (!Guid.TryParse(_compCategoria, out var catId))
         {
             catId = _categorias.FirstOrDefault(c => c.Activa)?.Id ?? Guid.Empty;
@@ -2142,9 +2369,9 @@
             .Select(kv => new PqrsdCampoValorDto(kv.Key, kv.Value)).ToList();
         var req = new RadicarPqrsdRequest(tipo, catId, _compTexto.Trim(), false, null,
             UnidadPrivadaId: _compUnidad, RadicadorPersonaId: _compRadicador?.PersonaId,
-            Campos: campos.Count > 0 ? campos : null);
+            Campos: campos.Count > 0 ? campos : null, TipoId: tipoCfg?.Id);
         var resp = await Auth().PostAsJsonAsync("/api/pqrsd", req);
-        if (!resp.IsSuccessStatusCode) { Toast("No se pudo crear: " + await resp.Content.ReadAsStringAsync(), true); return null; }
+        if (!resp.IsSuccessStatusCode) { Toast(await LeerError(resp), true); return null; }
         var creado = await resp.Content.ReadFromJsonAsync<PqrsdExpedienteDetalleDto>();
         return creado?.Id;
     }
@@ -2155,7 +2382,17 @@
         if (id is null) return;
         // Colocar en la columna donde se creo (si no es Recibida).
         if (col.SemanticaLegal != EstadoPqrsd.Recibida)
-            await Auth().PutAsJsonAsync($"/api/pqrsd/{id}/mover", new MoverExpedienteEstadoRequest(col.Id));
+        {
+            var mv = await Auth().PutAsJsonAsync($"/api/pqrsd/{id}/mover", new MoverExpedienteEstadoRequest(col.Id));
+            if (!mv.IsSuccessStatusCode)
+            {
+                var error = await LeerError(mv);
+                CerrarComposer();
+                await CargarAsync();
+                Toast($"El caso se cre\u00f3, pero qued\u00f3 en la primera columna: {error}", true);
+                return;
+            }
+        }
         CerrarComposer();
         await CargarAsync();
         Toast("PQRSD creada.", false);
@@ -2267,7 +2504,7 @@
     private async Task Copiar(string texto)
     {
         try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", texto); _shareMsg = "Copiado al portapapeles."; }
-        catch { _shareMsg = "No se pudo copiar automaticamente; selecciona y copia manualmente."; }
+        catch { _shareMsg = "No se pudo copiar autom\u00e1ticamente; selecciona y copia manualmente."; }
     }
 
     private async Task SeleccionarTodo(MouseEventArgs _) { try { await Js.InvokeVoidAsync("propiaUI.seleccionarActivo"); } catch { } }
@@ -2329,19 +2566,24 @@
     private async Task RenombrarMotivo(MotivoCierreDto m, ChangeEventArgs e)
     {
         var nombre = e.Value?.ToString() ?? m.Nombre;
-        if (string.IsNullOrWhiteSpace(nombre)) return;
-        await Auth().PutAsJsonAsync($"/api/cierre/motivos/{m.Id}", new GuardarMotivoCierreRequest(nombre.Trim(), m.Clasificacion));
+        if (string.IsNullOrWhiteSpace(nombre)) { _cfgRev++; return; }
+        await AvisarSiFallaAsync(await Auth().PutAsJsonAsync($"/api/cierre/motivos/{m.Id}", new GuardarMotivoCierreRequest(nombre.Trim(), m.Clasificacion)));
         await CargarMotivosAsync();
     }
     private async Task CambiarClasifMotivo(MotivoCierreDto m, ChangeEventArgs e)
     {
         if (!int.TryParse(e.Value?.ToString(), out var c)) return;
-        await Auth().PutAsJsonAsync($"/api/cierre/motivos/{m.Id}", new GuardarMotivoCierreRequest(m.Nombre, (ClasificacionCierre)c));
+        await AvisarSiFallaAsync(await Auth().PutAsJsonAsync($"/api/cierre/motivos/{m.Id}", new GuardarMotivoCierreRequest(m.Nombre, (ClasificacionCierre)c)));
+        await CargarMotivosAsync();
+    }
+    private async Task ReactivarMotivo(MotivoCierreDto m)
+    {
+        await AvisarSiFallaAsync(await Auth().PutAsJsonAsync($"/api/cierre/motivos/{m.Id}", new GuardarMotivoCierreRequest(m.Nombre, m.Clasificacion, Activo: true)));
         await CargarMotivosAsync();
     }
     private async Task EliminarMotivo(Guid id)
     {
-        await Auth().DeleteAsync($"/api/cierre/motivos/{id}");
+        await AvisarSiFallaAsync(await Auth().DeleteAsync($"/api/cierre/motivos/{id}"));
         await CargarMotivosAsync();
     }
 
@@ -2379,26 +2621,26 @@
     }
     private async Task RenombrarTipo(PqrsdTipoDto t, ChangeEventArgs e)
     {
-        var nombre = e.Value?.ToString() ?? t.Nombre; if (string.IsNullOrWhiteSpace(nombre)) return;
-        await Auth().PutAsJsonAsync($"/api/pqrsd/tipos/{t.Id}", new GuardarTipoPqrsdRequest(nombre.Trim(), t.DiasHabiles, t.DiasInconformidad, t.NivelUrgencia, t.Legal, t.Color));
+        var nombre = e.Value?.ToString() ?? t.Nombre; if (string.IsNullOrWhiteSpace(nombre)) { _cfgRev++; return; }
+        await AvisarSiFallaAsync(await Auth().PutAsJsonAsync($"/api/pqrsd/tipos/{t.Id}", new GuardarTipoPqrsdRequest(nombre.Trim(), t.DiasHabiles, t.DiasInconformidad, t.NivelUrgencia, t.Legal, t.Color)));
         await CargarTiposCatAsync();
     }
     private async Task CambiarDiasTipo(PqrsdTipoDto t, ChangeEventArgs e)
     {
         if (!int.TryParse(e.Value?.ToString(), out var d)) return; d = Math.Clamp(d, 1, 90);
-        await Auth().PutAsJsonAsync($"/api/pqrsd/tipos/{t.Id}", new GuardarTipoPqrsdRequest(t.Nombre, d, t.DiasInconformidad, t.NivelUrgencia, t.Legal, t.Color));
+        await AvisarSiFallaAsync(await Auth().PutAsJsonAsync($"/api/pqrsd/tipos/{t.Id}", new GuardarTipoPqrsdRequest(t.Nombre, d, t.DiasInconformidad, t.NivelUrgencia, t.Legal, t.Color)));
         await CargarTiposCatAsync();
     }
     private async Task CambiarLegalTipo(PqrsdTipoDto t, ChangeEventArgs e)
     {
         if (!Enum.TryParse<TipoPqrsd>(e.Value?.ToString(), out var lg)) return;
-        await Auth().PutAsJsonAsync($"/api/pqrsd/tipos/{t.Id}", new GuardarTipoPqrsdRequest(t.Nombre, t.DiasHabiles, t.DiasInconformidad, t.NivelUrgencia, lg, t.Color));
+        await AvisarSiFallaAsync(await Auth().PutAsJsonAsync($"/api/pqrsd/tipos/{t.Id}", new GuardarTipoPqrsdRequest(t.Nombre, t.DiasHabiles, t.DiasInconformidad, t.NivelUrgencia, lg, t.Color)));
         await CargarTiposCatAsync();
     }
     private async Task CambiarColorTipo(PqrsdTipoDto t, ChangeEventArgs e)
     {
         var color = e.Value?.ToString();
-        await Auth().PutAsJsonAsync($"/api/pqrsd/tipos/{t.Id}", new GuardarTipoPqrsdRequest(t.Nombre, t.DiasHabiles, t.DiasInconformidad, t.NivelUrgencia, t.Legal, color));
+        await AvisarSiFallaAsync(await Auth().PutAsJsonAsync($"/api/pqrsd/tipos/{t.Id}", new GuardarTipoPqrsdRequest(t.Nombre, t.DiasHabiles, t.DiasInconformidad, t.NivelUrgencia, t.Legal, color)));
         await CargarTiposCatAsync();
     }
     private async Task EliminarTipo(PqrsdTipoDto t)
@@ -2437,20 +2679,20 @@
     }
     private async Task RenombrarCategoria(PqrsdCategoriaDto c, ChangeEventArgs e)
     {
-        var nombre = e.Value?.ToString() ?? c.Nombre; if (string.IsNullOrWhiteSpace(nombre)) return;
-        await Auth().PutAsJsonAsync($"/api/pqrsd/categorias/{c.Id}", new ActualizarCategoriaRequest(nombre.Trim(), c.Activa, c.Orden, c.Color));
+        var nombre = e.Value?.ToString() ?? c.Nombre; if (string.IsNullOrWhiteSpace(nombre)) { _cfgRev++; return; }
+        await AvisarSiFallaAsync(await Auth().PutAsJsonAsync($"/api/pqrsd/categorias/{c.Id}", new ActualizarCategoriaRequest(nombre.Trim(), c.Activa, c.Orden, c.Color)));
         await CargarTiposCatAsync();
     }
     private async Task ActivarCategoria(PqrsdCategoriaDto c, ChangeEventArgs e)
     {
         var activa = e.Value is bool b ? b : c.Activa;
-        await Auth().PutAsJsonAsync($"/api/pqrsd/categorias/{c.Id}", new ActualizarCategoriaRequest(c.Nombre, activa, c.Orden, c.Color));
+        await AvisarSiFallaAsync(await Auth().PutAsJsonAsync($"/api/pqrsd/categorias/{c.Id}", new ActualizarCategoriaRequest(c.Nombre, activa, c.Orden, c.Color)));
         await CargarTiposCatAsync();
     }
     private async Task CambiarColorCategoria(PqrsdCategoriaDto c, ChangeEventArgs e)
     {
         var color = e.Value?.ToString();
-        await Auth().PutAsJsonAsync($"/api/pqrsd/categorias/{c.Id}", new ActualizarCategoriaRequest(c.Nombre, c.Activa, c.Orden, color));
+        await AvisarSiFallaAsync(await Auth().PutAsJsonAsync($"/api/pqrsd/categorias/{c.Id}", new ActualizarCategoriaRequest(c.Nombre, c.Activa, c.Orden, color)));
         await CargarTiposCatAsync();
     }
 
@@ -2490,7 +2732,8 @@
         "semaforo" => 155,
         "radicador" => 240,
         "unidad" => 170,
-        "vence" => 130,
+        "responsable" => 180,
+        "vence" => 150,
         _ => 170,
     };
     private GuardarUnidadCampoConfigRequest FilaConfigP(string k)
@@ -2565,8 +2808,8 @@
     private async Task ToggleReqCampoCfg(PqrsdCampoDto c, ChangeEventArgs e)
     {
         var req = e.Value is bool b ? b : c.Requerido;
-        await Auth().PutAsJsonAsync($"/api/pqrsd/campos/{c.Id}", new GuardarCampoPqrsdRequest(
-            c.Label, c.Tipo, c.Opciones, c.MostrarEnFiltro, c.Columna, c.Descripcion, req, c.ValorPorDefecto, c.PermiteVarios, c.CamposSuma));
+        await AvisarSiFallaAsync(await Auth().PutAsJsonAsync($"/api/pqrsd/campos/{c.Id}", new GuardarCampoPqrsdRequest(
+            c.Label, c.Tipo, c.Opciones, c.MostrarEnFiltro, c.Columna, c.Descripcion, req, c.ValorPorDefecto, c.PermiteVarios, c.CamposSuma)));
         await RecargarCamposAsync();
     }
 
@@ -2684,8 +2927,9 @@
             _cons.ExpedientePrefijo, _cons.ExpedienteIncluirAnio, _cons.ExpedientePadding, _cons.ExpedienteReinicioAnual, _cons.ExpedienteProximo,
             _cons.RespuestaPrefijo, _cons.RespuestaIncluirAnio, _cons.RespuestaPadding, _cons.RespuestaReinicioAnual, _cons.RespuestaProximo);
         var resp = await Auth().PutAsJsonAsync("/api/pqrsd/config/consecutivos", req);
-        _consGuardado = resp.IsSuccessStatusCode;
-        if (!resp.IsSuccessStatusCode) _cfgMsg = await LeerError(resp);
+        if (!resp.IsSuccessStatusCode) { _cfgMsg = await LeerError(resp); return; }
+        await CambiarATabConsecutivos();   // muestra lo que de verdad quedo (el servidor corrige prefijos y numeros invalidos)
+        _consGuardado = true;
     }
 
     // ----- Config: envio de respuestas por WhatsApp (plantilla aprobada + linea) -----
@@ -2782,9 +3026,12 @@
     // y al final los campos propios que aun no estan en el orden (los ocultos tambien, para poder mostrarlos).
     private List<string> FormLista()
     {
-        var ids = _campos.Where(c => c.Activo).Select(c => "c:" + c.Id).ToHashSet();
+        // Calculados y listas internas (usuarios / directorio) no se piden a un visitante.
+        var pedibles = _campos.Where(c => c.Activo && c.Tipo is not (TipoCampoTablero.Formula or TipoCampoTablero.Total
+            or TipoCampoTablero.Separador or TipoCampoTablero.Usuario or TipoCampoTablero.Directorio)).ToList();
+        var ids = pedibles.Select(c => "c:" + c.Id).ToHashSet();
         var l = _formOrden.Where(k => !k.StartsWith("c:") || ids.Contains(k)).ToList();
-        foreach (var c in _campos.Where(c => c.Activo).OrderBy(c => c.Orden))
+        foreach (var c in pedibles.OrderBy(c => c.Orden))
             if (!l.Contains("c:" + c.Id)) l.Add("c:" + c.Id);
         return l;
     }
@@ -2804,7 +3051,7 @@
     {
         if (CampoForm(k) is { } cp)
         {
-            await Auth().PutAsync($"/api/pqrsd/campos/{cp.Id}/publico?mostrar={(!cp.MostrarEnPublico).ToString().ToLowerInvariant()}", null);
+            if (!await AvisarSiFallaAsync(await Auth().PutAsync($"/api/pqrsd/campos/{cp.Id}/publico?mostrar={(!cp.MostrarEnPublico).ToString().ToLowerInvariant()}", null))) return;
             await RecargarCamposAsync();
             _formGuardado = true;
             return;
@@ -2844,7 +3091,13 @@
         await GuardarFormCfg();
     }
 
-    private async Task EliminarCategoria(Guid id) { await Auth().DeleteAsync($"/api/pqrsd/categorias/{id}"); await CargarTiposCatAsync(); }
+    private async Task EliminarCategoria(Guid id)
+    {
+        if (!await AvisarSiFallaAsync(await Auth().DeleteAsync($"/api/pqrsd/categorias/{id}"))) return;
+        await CargarTiposCatAsync();
+        if (_categorias.FirstOrDefault(c => c.Id == id) is { } sigue)
+            Toast($"La categor\u00eda \u00ab{sigue.Nombre}\u00bb tiene casos: no se borra, qued\u00f3 desactivada.", false);
+    }
     private async Task RenombrarEstado(PqrsdEstadoDto e, ChangeEventArgs ev)
     {
         var nombre = ev.Value?.ToString() ?? e.Nombre;
@@ -2856,6 +3109,7 @@
         var color = ev.Value?.ToString() ?? e.Color;
         var resp = await Auth().PutAsJsonAsync($"/api/pqrsd/estados/{e.Id}", new ActualizarEstadoPqrsdRequest(e.Nombre, color, e.Orden));
         if (resp.IsSuccessStatusCode) { await CargarEstadosAsync(); await MarcarFilaGuardadaAsync(e.Id); }
+        else { _estEditorErr = await LeerError(resp); }
     }
     private async Task ReordenarEstado(Guid id, string dir)
     {
@@ -2892,13 +3146,31 @@
         _cfgOpen = false;
         if (_estadosCambiaron) { _estadosCambiaron = false; await CargarAsync(); }
     }
-    private static async Task<string> LeerError(HttpResponseMessage resp)
+    private static Task<string> LeerError(HttpResponseMessage resp) => Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp);
+
+    private int _toastN;
+    // Guardados de Configurar: si el servidor dice que no, se avisa (antes el cambio se devolvia en silencio).
+    private int _cfgRev;
+    private async Task<bool> AvisarSiFallaAsync(HttpResponseMessage resp)
     {
-        try { var d = await resp.Content.ReadFromJsonAsync<Dictionary<string, string>>(); return d?.GetValueOrDefault("error") ?? "Error."; }
-        catch { return "Error."; }
+        if (resp.IsSuccessStatusCode) return true;
+        _cfgRev++;   // las cajas de Configurar vuelven a mostrar lo que quedo guardado
+        Toast(await LeerError(resp), true);
+        return false;
     }
 
-    private void Toast(string text, bool isError) { _msg = text; _msgError = isError; }
+    private void Toast(string text, bool isError)
+    {
+        _msg = text; _msgError = isError;
+        _ = OcultarToastAsync(++_toastN, isError ? 9000 : 4000);
+    }
+    private async Task OcultarToastAsync(int n, int ms)
+    {
+        await Task.Delay(ms);
+        if (n != _toastN || _cerrado) return;
+        _msg = "";
+        try { await InvokeAsync(StateHasChanged); } catch (ObjectDisposedException) { }
+    }
 
     private async Task IrNueva()
     {
@@ -2909,6 +3181,15 @@
     }
 
     // Deep-link: /pqrs?abrir={expedienteId} abre directo el modal del expediente (desde notificaciones).
+    private void AlCambiarDireccion(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        var uri = new Uri(e.Location);
+        if (_cerrado || string.IsNullOrEmpty(_jwt) || string.IsNullOrEmpty(uri.Query)) return;
+        var ruta = uri.AbsolutePath.TrimEnd('/').ToLowerInvariant();
+        if (ruta != "/pqrs" && ruta != "/pqrsd") return;
+        _ = InvokeAsync(async () => { await AbrirDesdeQueryAsync(); StateHasChanged(); });
+    }
+
     private async Task AbrirDesdeQueryAsync()
     {
         try
@@ -2941,14 +3222,14 @@
 
     private static string TipoLabel(TipoPqrsd t) => t switch
     {
-        TipoPqrsd.Peticion => "Peticion",
-        TipoPqrsd.SolicitudDocumentos => "Solicitud docs",
+        TipoPqrsd.Peticion => "Petici\u00f3n",
+        TipoPqrsd.SolicitudDocumentos => "Solicitud de documentos",
         TipoPqrsd.Consulta => "Consulta",
         TipoPqrsd.Queja => "Queja",
         TipoPqrsd.Reclamo => "Reclamo",
         TipoPqrsd.Sugerencia => "Sugerencia",
         TipoPqrsd.Denuncia => "Denuncia",
-        TipoPqrsd.Felicitacion => "Felicitacion",
+        TipoPqrsd.Felicitacion => "Felicitaci\u00f3n",
         _ => t.ToString()
     };
 
@@ -2964,6 +3245,11 @@
         _ => s.ToString()
     };
 
+    private static readonly System.Globalization.CultureInfo EsCo = new("es-CO");
+    // Un caso cerrado ya no corre plazo: dice "Cerrada", no "A tiempo".
+    private static bool Terminado(PqrsdBandejaItemDto it) => it.Estado is EstadoPqrsd.Cerrada or EstadoPqrsd.ViaInternaAgotada;
+    private static string SemTexto(PqrsdBandejaItemDto it) => Terminado(it) ? "Cerrada" : SemaforoLabel(it.Semaforo);
+    private static string SemClase(PqrsdBandejaItemDto it) => Terminado(it) ? "pk-sem--cerrada" : SemaforoClass(it.Semaforo);
     private static string SemaforoClass(SemaforoPqrsd s) => s switch
     {
         SemaforoPqrsd.Verde => "pk-sem--verde",
@@ -2977,7 +3263,7 @@
     // Dias al lado del estado: "hace Nd" si esta vencida, "N d" si aun no. Vacio para PQR cerradas (sin SLA activo).
     private static string DiasSlaTexto(PqrsdBandejaItemDto it)
     {
-        if (it.Semaforo == SemaforoPqrsd.Verde && it.DiasHastaVencimiento < 0) return "";
+        if (Terminado(it)) return "";
         return it.DiasHastaVencimiento < 0 ? $"hace {Math.Abs(it.DiasHastaVencimiento)} d háb." : $"{it.DiasHastaVencimiento} d háb.";
     }
 }

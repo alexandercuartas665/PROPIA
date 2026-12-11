@@ -54,6 +54,39 @@ public partial class PqrsdService : IPqrsdService
     // El dia del PQRSD es el de COLOMBIA: en UTC, lo radicado desde las 7 p.m. contaba como el dia siguiente.
     private static DateOnly HoyColombia() => Propia.Application.Porteria.PorteriaFechas.HoyColombia();
     private static DateOnly DiaColombia(DateTimeOffset f) => Propia.Application.Porteria.PorteriaFechas.DiaColombia(f);
+    // El plazo arranca el dia que se recibio (si se informo) o el dia que se radico.
+    private static DateOnly InicioPlazo(PqrsdExpediente x) => x.FechaRecibido ?? DiaColombia(x.CreatedAt);
+
+    private static readonly System.Globalization.CultureInfo EsCo = System.Globalization.CultureInfo.GetCultureInfo("es-CO");
+    /// <summary>Fecha para leer: "11 de diciembre de 2026".</summary>
+    internal static string FechaTexto(DateOnly f) => f.ToString("d 'de' MMMM 'de' yyyy", EsCo);
+
+    // La fecha de recibido mueve el plazo legal: una fecha futura regalaba dias.
+    private static void ValidarFechaRecibido(DateOnly? f)
+    {
+        if (f is not { } d) return;
+        if (d > HoyColombia()) throw new InvalidOperationException("La fecha de recibido no puede ser futura.");
+        if (d < HoyColombia().AddYears(-5)) throw new InvalidOperationException("Revisa la fecha de recibido: tiene m\u00e1s de 5 a\u00f1os.");
+    }
+
+    /// <summary>De esas personas, las que son de la copropiedad actual (personas es GLOBAL): usuario, unidad,
+    /// directorio, o solicitante de otro caso.</summary>
+    private async Task<HashSet<Guid>> PersonasDelTenantAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+        => (await _db.DirectorioVinculos.AsNoTracking()
+                .Where(v => v.EntidadTipo == Domain.Enums.EntidadDirectorio.Persona && ids.Contains(v.EntidadId)).Select(v => v.EntidadId).ToListAsync(ct))
+            .Concat(await _db.UnidadPersonas.AsNoTracking().Where(u => u.PersonaId != null && ids.Contains(u.PersonaId.Value)).Select(u => u.PersonaId!.Value).ToListAsync(ct))
+            .Concat(await _db.UsuariosTenant.AsNoTracking().Where(u => ids.Contains(u.PersonaId)).Select(u => u.PersonaId).ToListAsync(ct))
+            .Concat(await _db.PqrsdExpedientes.AsNoTracking().Where(x => ids.Contains(x.RadicadorPersonaId)).Select(x => x.RadicadorPersonaId).ToListAsync(ct))
+            .ToHashSet();
+
+    public async Task ValidarSolicitanteAsync(Guid? personaId, CancellationToken ct)
+    {
+        if (personaId is not { } pid || pid == Guid.Empty) return;
+        if (pid == await GetPersonaActualIdAsync(ct)) return;
+        if (!(await PersonasDelTenantAsync(new[] { pid }, ct)).Contains(pid))
+            throw new InvalidOperationException("La persona elegida no pertenece a esta copropiedad.");
+    }
+
     private static DateTimeOffset HoraColombia(DateTimeOffset f) => f.ToOffset(Propia.Application.Porteria.PorteriaFechas.OffsetColombia);
 
     private (Guid? UsuarioId, string? Nombre) ActorActual()
@@ -67,6 +100,9 @@ public partial class PqrsdService : IPqrsdService
             ?? u?.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Email)?.Value;
         return (uid, nombre);
     }
+
+    public async Task<string?> NombreUsuarioAsync(Guid usuarioId, CancellationToken ct)
+        => usuarioId == Guid.Empty ? null : (await ResolverNombresUsuariosAsync(new[] { usuarioId }, ct)).GetValueOrDefault(usuarioId);
 
     // Nombre legible del actor: resuelve por persona_id (Nombres + Apellidos); cae al email del token.
     private async Task<string?> ResolverNombreActorAsync(CancellationToken ct)

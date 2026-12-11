@@ -71,9 +71,9 @@
     .pk-filter-add { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--propia-brand, var(--propia-brand)); background: var(--propia-brand-soft, var(--propia-brand-soft)); border: 0; border-radius: 8px; padding: 7px 12px; cursor: pointer; font-family: inherit; }
     .pk-filter-clear { font-size: 12px; font-weight: 700; color: #C0383C; background: transparent; border: 0; border-radius: 8px; padding: 7px 10px; cursor: pointer; font-family: inherit; }
     .pk-filter-clear:hover { background: var(--propia-danger-soft); }
-    [data-bs-theme="dark"] .pk-filterpop { background: var(--propia-bg-card-soft); border-color: var(--propia-text-body); }
+    [data-bs-theme="dark"] .pk-filterpop { background: var(--propia-bg-card-soft); border-color: var(--propia-border-card); }
     [data-bs-theme="dark"] .pk-frule-f, [data-bs-theme="dark"] .pk-frule-op, [data-bs-theme="dark"] .pk-frule-v,
-    [data-bs-theme="dark"] select.pk-frule-logic, [data-bs-theme="dark"] .pk-frule-del { background: var(--propia-bg-card); border-color: var(--propia-text-body); color: var(--propia-border-card-2); }
+    [data-bs-theme="dark"] select.pk-frule-logic, [data-bs-theme="dark"] .pk-frule-del { background: var(--propia-bg-card); border-color: var(--propia-border-card); color: var(--propia-text-body); }
 
     /* ===== Vista Calendario ===== */
     .pk-cal { border: 1px solid var(--propia-border-card); border-radius: 14px; overflow: hidden; background: var(--propia-bg-card); margin-bottom: 30px; }
@@ -88,18 +88,19 @@
     .pk-cal-cell { background: var(--propia-bg-card); min-height: 92px; padding: 6px 7px; display: flex; flex-direction: column; gap: 3px; }
     .pk-cal-cell--off { background: #FBFCFE; }
     .pk-cal-cell--off .pk-cal-daynum { color: var(--propia-text-faint); }
-    .pk-cal-cell--hoy { background: #F6F3FE; }
+    .pk-cal-cell--hoy { background: var(--propia-brand-soft-2); }
     .pk-cal-daynum { font-size: 11.5px; font-weight: 700; color: var(--propia-text-secondary); }
     .pk-cal-cell--hoy .pk-cal-daynum { color: var(--propia-brand, var(--propia-brand)); }
     .pk-cal-ev { font-size: 10.5px; font-weight: 700; color: var(--propia-ok); background: var(--propia-ok-soft); border-radius: 5px; padding: 2px 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .pk-cal-ev:hover { filter: brightness(.96); }
     .pk-cal-ev--warn { color: #B45309; background: #FEF3C7; }
     .pk-cal-ev--err { color: #B91C1C; background: #FEE2E2; }
-    .pk-cal-more { font-size: 10px; font-weight: 700; color: var(--propia-text-muted); padding: 1px 4px; }
-    [data-bs-theme="dark"] .pk-cal { background: var(--propia-bg-card-soft); border-color: var(--propia-text-body); }
+    .pk-cal-more { font-size: 10px; font-weight: 700; color: var(--propia-text-muted); padding: 1px 4px; border: 0; background: none; text-align: left; cursor: pointer; border-radius: 5px; }
+    .pk-cal-more:hover { color: var(--propia-brand); background: var(--propia-brand-soft); }
+    [data-bs-theme="dark"] .pk-cal { background: var(--propia-bg-card-soft); border-color: var(--propia-border-card); }
     [data-bs-theme="dark"] .pk-cal-cell { background: var(--propia-bg-card-soft); }
     [data-bs-theme="dark"] .pk-cal-cell--off { background: var(--propia-bg-card); }
-    [data-bs-theme="dark"] .pk-cal-grid { background: var(--propia-text-body); }
+    [data-bs-theme="dark"] .pk-cal-grid { background: var(--propia-border-card); }
     [data-bs-theme="dark"] .pk-cal-head { background: var(--propia-bg-card); }
 
     .pk-chip-section { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
@@ -143,13 +144,15 @@
     .pk-sem--verde { color: var(--propia-ok); background: var(--propia-ok-soft); }
     .pk-sem--amarillo { color: var(--propia-warn); background: var(--propia-warn-soft); }
     .pk-sem--rojo { color: var(--propia-danger); background: var(--propia-danger-soft); }
+    .pk-sem--cerrada { color: var(--propia-text-secondary); background: var(--propia-border-divider); }
+    .pk-vence-f { display: block; white-space: nowrap; }
     .pk-sem--negro { color: var(--propia-text-inverse); background: #111827; }
     .pk-sem--tutela { color: var(--propia-text-inverse); background: #DC2626; }
     /* Dias al lado del estado SLA (en la columna Estado de la tabla) */
     .pk-sem-dias { margin-left: 7px; font-size: 11px; font-weight: 700; color: var(--propia-text-muted); white-space: nowrap; }
     .pk-sem-dias:empty { display: none; }
-    .pk-sem-dias--warn { color: #B45309; }
-    .pk-sem-dias--err { color: #B91C1C; }
+    .pk-sem-dias--warn { color: var(--propia-warn); }
+    .pk-sem-dias--err { color: var(--propia-danger); }
     .pk-card-tipo { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
     .pk-tipo-pill { font-size: 11px; font-weight: 700; color: var(--propia-brand, var(--propia-brand)); background: var(--propia-brand-soft, var(--propia-brand-soft)); padding: 3px 9px; border-radius: 7px; }
     /* Chip de valor de una lista propia. El color es DATO (inline desde PaletaChips), no hay hex de diseno aqui. */
@@ -224,7 +227,7 @@
     .pk-coloropt-none::after { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; height: 2px; background: #E4506D; transform: rotate(-45deg); }
     .pk-coloropt-custom { overflow: hidden; padding: 0; background: conic-gradient(from 0deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); display: inline-flex; }
     .pk-coloropt-custom input[type=color] { opacity: 0; width: 100%; height: 100%; border: 0; padding: 0; margin: 0; cursor: pointer; }
-    [data-bs-theme="dark"] .pk-colorpop { background: var(--propia-bg-card-soft); border-color: var(--propia-text-body); }
+    [data-bs-theme="dark"] .pk-colorpop { background: var(--propia-bg-card-soft); border-color: var(--propia-border-card); }
     /* separate (no collapse): el borde colapsado se filtra bajo el header sticky y se ven
        los separadores "huerfanos"; con separate + spacing 0 los border-right del header caen
        limpios en el borde de cada columna (regla de la skill homogenizar-vista-tabla, sec 6). */
@@ -287,7 +290,7 @@
     .pk-cell-input { width: 100%; border: 1px dashed var(--propia-border-input); border-radius: 7px; padding: 6px 8px; font-size: 12px; font-family: inherit; color: var(--propia-text-body); background: var(--propia-bg-card); outline: none; box-sizing: border-box; }
     .pk-cell-input:focus { border-style: solid; border-color: var(--propia-brand); box-shadow: 0 0 0 2px rgba(109,79,227,.12); }
 
-    .pk-toast { position: fixed; bottom: 24px; right: 28px; padding: 12px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(45,62,80,.18); z-index: 200; }
+    .pk-toast { position: fixed; bottom: 24px; right: 28px; padding: 12px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(45,62,80,.18); z-index: 5000; cursor: pointer; max-width: min(520px, calc(100vw - 56px)); }
     .pk-toast--ok { background: var(--propia-success); color: var(--propia-text-inverse); }
     .pk-toast--err { background: #DC2626; color: var(--propia-text-inverse); }
 
@@ -348,6 +351,7 @@
     .pk-cfg-del:hover { background: #FEE2E2; }
     .pk-cfg-add { display: flex; align-items: center; gap: 9px; border-top: 1px dashed var(--propia-border-card); padding-top: 14px; margin-top: 4px; }
     .pk-cfg-msg { font-size: 12px; color: #B91C1C; font-weight: 600; }
+    .pk-cfg-msg--ok { color: var(--propia-ok); }
     /* Tab Correo: formulario SMTP */
     .pk-cfg-formlbl { display: block; font-size: 11px; font-weight: 700; color: var(--propia-text-muted); text-transform: uppercase; letter-spacing: .3px; margin-bottom: 4px; }
     .pk-cfg-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -395,16 +399,23 @@
     .pk-fld-req input { width: 15px; height: 15px; cursor: pointer; }
 
     [data-bs-theme="dark"] .pk-title { color: var(--propia-text-body); }
-    [data-bs-theme="dark"] .pk-card, [data-bs-theme="dark"] .pk-table-wrap { background: var(--propia-bg-card-soft); border-color: var(--propia-text-body); }
-    [data-bs-theme="dark"] .pk-col { background: var(--propia-bg-card); border-color: var(--propia-text-body); }
+    [data-bs-theme="dark"] .pk-card, [data-bs-theme="dark"] .pk-table-wrap { background: var(--propia-bg-card-soft); border-color: var(--propia-border-card); }
+    [data-bs-theme="dark"] .pk-col { background: var(--propia-bg-card); border-color: var(--propia-border-card); }
     /* El header en dark lo resuelve .tbl-hdcell via el token --propia-bg-table-head (igual que Unidades). */
-    [data-bs-theme="dark"] .pk-table td { color: var(--propia-border-card-2); }
+    [data-bs-theme="dark"] .pk-table td { color: var(--propia-text-body); }
     [data-bs-theme="dark"] .pk-td-pin { background: var(--propia-bg-card-soft); }
     /* === Movil (hasta 640px): reducir padding, permitir scroll del calendario === */
     @media (max-width: 640px) {
         .pk-page { padding: 14px 0; }
         .pk-cal { overflow-x: auto; }
-        .pk-cal-grid { min-width: 620px; }
+        /* Cabecera y cuadricula con el MISMO ancho: si no, los dias no caen bajo su nombre. */
+        .pk-cal-head, .pk-cal-grid { min-width: 620px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+        .pk-cal-hint { display: none; }
+        /* Filtros: la condicion baja de renglon en vez de salirse del panel. */
+        .pk-frule { flex-wrap: wrap; }
+        .pk-frule-f, .pk-frule-op { flex: 1 1 110px; min-width: 0; }
+        .pk-frule-v { flex: 1 1 200px; min-width: 0; }
+        .pk-cal-bar { position: sticky; left: 0; }
         /* Modales de configurar columnas / compartir a pantalla completa */
         .pk-cfg-backdrop { padding: 0; align-items: stretch; }
         .pk-cfg { width: 100%; max-width: 100%; max-height: 100dvh; border-radius: 0; }

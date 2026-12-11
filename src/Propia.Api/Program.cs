@@ -282,11 +282,26 @@ app.UseExceptionHandler(errApp => errApp.Run(async ctx =>
 {
     var ex = ctx.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
     app.Logger.LogError(ex, "Excepcion no controlada en {Method} {Path}", ctx.Request.Method, ctx.Request.Path);
+    // Lo que el usuario puede arreglar se le dice: texto que no cabe, caracter raro o registro repetido.
+    var pg = ex as Npgsql.PostgresException ?? ex?.InnerException as Npgsql.PostgresException;
+    var claro = pg?.SqlState switch
+    {
+        "22001" => "Uno de los textos es demasiado largo. Ac\u00f3rtalo e intenta de nuevo.",
+        "22021" => "El texto tiene un car\u00e1cter que no se puede guardar. Qu\u00edtalo e intenta de nuevo.",
+        "23505" => "Ya existe un registro igual. Recarga la p\u00e1gina e intenta de nuevo.",
+        _ => null
+    };
+    if (claro is not null)
+    {
+        ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+        await ctx.Response.WriteAsJsonAsync(new { error = claro });
+        return;
+    }
     ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
     ctx.Response.ContentType = "application/json";
     var msg = app.Environment.IsDevelopment() && ex is not null
         ? $"[dev] {ex.GetType().Name}: {ex.Message}"
-        : "Ocurrio un error procesando la solicitud.";
+        : "Ocurri\u00f3 un error procesando la solicitud.";
     await ctx.Response.WriteAsJsonAsync(new { error = msg });
 }));
 

@@ -192,7 +192,6 @@
                     <InputFile OnChange="OnSubirAdjunto" multiple style="display:none" />
                 </label>
             </div>
-            @if (!string.IsNullOrEmpty(_msg)) { <div class="rrp-msg @(_err ? "err" : "ok")">@_msg</div> }
         </div>
         </div>
 
@@ -200,8 +199,8 @@
         {
             <div class="rrp-conectar">
                 <div>
-                    <b>@(_gmailAppOk ? "Conecta el Gmail de la copropiedad" : "Envio por Gmail no configurado")</b>
-                    <div class="rrp-conectar-s">@(_gmailAppOk ? "Autoriza una cuenta Gmail para enviar las respuestas desde ella." : "El operador (Super Admin) aun no ha configurado el OAuth client de envio.")</div>
+                    <b>@(_gmailAppOk ? "Conecta el Gmail de la copropiedad" : "El correo del conjunto no está listo")</b>
+                    <div class="rrp-conectar-s">@(_gmailAppOk ? "Autoriza una cuenta Gmail para enviar las respuestas desde ella." : "Pide a quien administra PROPIA que conecte un correo para enviar las respuestas.")</div>
                 </div>
                 @if (_gmailAppOk)
                 {
@@ -213,7 +212,7 @@
         <div class="rrp-foot">
             <span class="rrp-hint">
                 @if (_dto.Enviada) { <text>Enviada @(_dto.EnviadaAt is { } ea ? "el " + ea.ToCo().ToString("dd MMM yyyy HH:mm") : "").</text> }
-                else if (_dto.Destinatarios is { Count: > 0 }) { <text>Para: @string.Join(", ", _dto.Destinatarios.Select(d => d.Email))</text> }
+                else if (_dto.Destinatarios is { Count: > 0 }) { <text>Para: @string.Join(", ", _dto.Destinatarios.Select(d => d.EnviarCorreo ? d.Email : "WhatsApp " + d.Telefono))</text> }
                 else { <text>Sin destinatarios. Edita la respuesta para agregarlos.</text> }
             </span>
             <div class="rrp-foot-btns">
@@ -362,7 +361,7 @@
     .rrp-dests-email { display: flex; gap: 6px; align-items: center; flex: 1 1 260px; }
     .rrp-dests-email-in { flex: 1 1 auto; border: 1px solid var(--propia-border-card); border-radius: 8px; padding: 8px 11px; font-size: 12.5px; outline: none; font-family: inherit; }
     .rrp-dests-email-in:focus { border-color: var(--propia-brand, var(--propia-brand)); }
-    .rrp-asunto { border: 1px solid var(--propia-border-card); border-radius: 9px; padding: 11px 14px; font-size: 15px; color: var(--propia-text-h1); outline: none; font-family: inherit; }
+    .rrp-asunto { background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 9px; padding: 11px 14px; font-size: 15px; color: var(--propia-text-h1); outline: none; font-family: inherit; }
     .rrp-asunto:focus { border-color: var(--propia-brand, var(--propia-brand)); }
     .rrp-doc { border: 1px solid #E7EDF3; border-radius: 12px; overflow: hidden; background: #eceff3; }
     .rrp-doc--ver { padding: 22px 0; }
@@ -374,6 +373,12 @@
     .rrp-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .rrp-hint { font-size: 11.5px; color: #94A3B8; }
     .rrp-foot-btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    /* Celular: los botones en una fila; antes el pie se comia un cuarto de la pantalla. */
+    @@media (max-width: 560px) {
+        .rrp-foot { flex-direction: column; align-items: stretch; gap: 8px; }
+        .rrp-foot-btns { flex-wrap: nowrap; }
+        .rrp-foot-btns > button { flex: 1 1 auto; padding-left: 8px; padding-right: 8px; white-space: nowrap; font-size: 12px; }
+    }
     .rrp-desde { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--propia-text-secondary); margin: 0; }
     .rrp-desde select { font-size: 12.5px; padding: 6px 8px; border: 1px solid var(--propia-border-input); border-radius: 8px; background: var(--propia-bg-card); color: var(--propia-text-body); max-width: 260px; }
     .rrp-desde--uno { font-weight: 500; color: var(--propia-text-muted); }
@@ -402,7 +407,7 @@
     /* Layout redaccion en 3 columnas: contactos | documento | plantillas */
     .rrp-3col { display: grid; grid-template-columns: 290px minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
     .rrp-col { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-    .rrp-col-dests, .rrp-col-tpl { border: 1px solid #E7EDF3; border-radius: 12px; padding: 12px; background: var(--propia-bg-hover); }
+    .rrp-col-dests, .rrp-col-tpl { border: 1px solid var(--propia-border-card); border-radius: 12px; padding: 12px; background: var(--propia-bg-hover); }
     .rrp-col-h { display: flex; align-items: center; gap: 8px; }
     .rrp-dests-add--col { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
     .rrp-dests-add--col .rrp-dests-buscar { flex: 1 1 auto; width: 100%; }
@@ -418,12 +423,14 @@
     .rrp-tpl-hint { font-size: 10.5px; color: #94A3B8; line-height: 1.35; }
     .rrp-tpl-list { display: flex; flex-direction: column; gap: 10px; }
     /* Tarjeta de plantilla = minivista de documento (thumbnail) + nombre + Usar. */
-    .rrp-tpl-item { display: flex; flex-direction: column; border: 1px solid #E7EDF3; border-radius: 10px; background: var(--propia-bg-card); overflow: hidden; transition: border-color .12s, box-shadow .12s; }
+    .rrp-tpl-item { display: flex; flex-direction: column; border: 1px solid var(--propia-border-card); border-radius: 10px; background: var(--propia-bg-card); overflow: hidden; transition: border-color .12s, box-shadow .12s; }
     .rrp-tpl-item:hover { border-color: #D8CCF7; box-shadow: 0 5px 14px rgba(109,79,227,.12); }
-    .rrp-tpl-thumb { height: 132px; background: #eceff3; overflow: hidden; padding: 10px 12px 0; }
+    .rrp-tpl-thumb { height: 132px; background: var(--propia-bg-hover); overflow: hidden; padding: 10px 12px 0; }
     .rrp-tpl-thumb-page { background: var(--propia-bg-card); border-radius: 2px; box-shadow: 0 1px 6px rgba(27,42,58,.14); padding: 12px 14px; height: 100%; overflow: hidden; pointer-events: none; font-family: Georgia, 'Times New Roman', serif; font-size: 7.5px; line-height: 1.45; color: #33414F; }
     .rrp-tpl-thumb-page * { max-width: 100% !important; font-size: inherit !important; margin: 0 0 4px !important; }
     .rrp-tpl-thumb-page img { display: none; }
+    [data-bs-theme="dark"] .rrp-tpl-thumb-page, [data-bs-theme="dark"] .rrp-tpl-thumb-page * { color: var(--propia-text-body) !important; background-color: transparent !important; }
+    [data-bs-theme="dark"] .rrp-tpl-thumb-page { background-color: var(--propia-bg-card) !important; }
     .rrp-tpl-cardfoot { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 10px; }
     .rrp-tpl-nm { font-size: 12.5px; font-weight: 700; color: var(--propia-text-h1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rrp-tpl-use { font-size: 11.5px; font-weight: 700; color: var(--propia-text-inverse); background: var(--propia-brand, var(--propia-brand)); border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer; flex: 0 0 auto; }
@@ -453,9 +460,12 @@
     private List<PqrsdRespuestaVersionDto> _versiones = new();
     private bool _verVersiones;
     private int? _versionSel;                  // version historica mostrada; null = actual
+    private bool _guardo;
     private bool _enviando, _verConectar, _gmailAppOk;
     private const string EdSel = "#pqr-resp-ed";
-    private readonly List<IBrowserFile> _pendientes = new();
+    // En memoria: el navegador suelta el archivo elegido en cuanto se escoge otro.
+    private sealed record ArchivoPend(string Name, string ContentType, byte[] Bytes);
+    private readonly List<ArchivoPend> _pendientes = new();
     private List<Propia.Application.Plantillas.PlantillaDocumentoDto> _plantillas = new();
     // Destinatarios editables: una TARJETA por contacto (correo y/o WhatsApp).
     private readonly List<DestCard> _dests = new();
@@ -578,7 +588,7 @@
         if (p is null) return;
         if (p.PersonaId is { } pid && _dests.Any(d => d.PersonaId == pid))
         {
-            _dstMsg = "Ese contacto ya esta en la lista."; return;
+            _dstMsg = "Ese contacto ya est\u00e1 en la lista."; return;
         }
 
         var email = p.Contactos?
@@ -600,7 +610,7 @@
             EnviarWhatsApp = TelValido(tel)
         });
         if (string.IsNullOrWhiteSpace(email) && !TelValido(tel))
-            _dstMsg = $"{p.NombreCompleto} no tiene correo ni telefono en el directorio; completalos en la tarjeta.";
+            _dstMsg = $"{p.NombreCompleto} no tiene correo ni tel\u00e9fono en el directorio; compl\u00e9talos en la tarjeta.";
     }
 
     // Agrega una tarjeta vacia para capturar un contacto manual (correo y/o telefono).
@@ -620,10 +630,29 @@
         return http;
     }
 
-    private void OnElegirPendientes(InputFileChangeEventArgs e)
+    private const long MaxArchivo = 25L * 1024 * 1024;
+
+    private async Task OnElegirPendientes(InputFileChangeEventArgs e)
     {
+        _msg = null; _err = false;
         foreach (var f in e.GetMultipleFiles(maximumFileCount: 20))
-            _pendientes.Add(f);
+        {
+            var (a, error) = await LeerArchivoAsync(f);
+            if (a is not null) _pendientes.Add(a);
+            else { _err = true; _msg = $"{f.Name}: {error}"; }
+        }
+    }
+
+    private static async Task<(ArchivoPend? Archivo, string? Error)> LeerArchivoAsync(IBrowserFile f)
+    {
+        if (f.Size > MaxArchivo) return (null, "pesa m\u00e1s de 25 MB.");
+        try
+        {
+            using var ms = new MemoryStream();
+            await f.OpenReadStream(MaxArchivo).CopyToAsync(ms);
+            return (new ArchivoPend(f.Name, f.ContentType, ms.ToArray()), null);
+        }
+        catch { return (null, "no se pudo leer."); }
     }
 
     private void QuitarPendiente(int idx)
@@ -690,7 +719,7 @@
 
     private async Task EnviarRespuestaAsync()
     {
-        if (_dto is null) return;
+        if (_enviando || _dto is null) return;   // doble clic: no mandar dos veces el mismo correo
         _msg = null; _err = false; _verConectar = false;
         _enviando = true;
         try
@@ -707,7 +736,7 @@
                 {
                     _gmailAppOk = estado?.AppConfigurada ?? false;
                     _verConectar = true; _err = true;
-                    _msg = _gmailAppOk ? "Primero conecta el Gmail de la copropiedad (hay destinatarios por correo)." : "El envio por Gmail no esta configurado por el operador.";
+                    _msg = _gmailAppOk ? "Primero conecta el Gmail de la copropiedad (hay destinatarios por correo)." : "El correo del conjunto no est\u00e1 listo. Pide que lo conecten o env\u00eda la respuesta por otro medio.";
                     return;
                 }
             }
@@ -718,9 +747,10 @@
                 new { seguimientoBaseUrl = baseUrl, buzonId = _bzResp.Count > 0 ? _bzDesde : (Guid?)null });
             if (!resp.IsSuccessStatusCode)
             {
-                _err = true; _msg = "No se pudo enviar: " + await resp.Content.ReadAsStringAsync();
+                _err = true; _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp);
                 return;
             }
+            _guardo = true;
             var res = await resp.Content.ReadFromJsonAsync<EnviarResultado>();
             await RecargarDtoAsync();
             _err = false;
@@ -751,16 +781,17 @@
     /// <summary>Genera el PDF oficial (membrete) de la respuesta guardada, lo adjunta y lo abre.</summary>
     private async Task GenerarPdfAsync()
     {
-        if (_dto is null) return;
+        if (_generandoPdf || _dto is null) return;
         _generandoPdf = true; _msg = null; _err = false;
         try
         {
             var resp = await Auth().PostAsync($"/api/pqrsd/{ExpedienteId}/respuestas/{_dto.Id}/pdf", null);
             if (!resp.IsSuccessStatusCode)
             {
-                _err = true; _msg = "No se pudo generar el PDF: " + await resp.Content.ReadAsStringAsync();
+                _err = true; _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp);
                 return;
             }
+            _guardo = true;
             var r = await resp.Content.ReadFromJsonAsync<PdfResp>();
             await RecargarDtoAsync();   // el PDF aparece en la galeria de adjuntos
             _msg = "Documento oficial generado."; _err = false;
@@ -775,6 +806,7 @@
 
     private async Task GuardarAsync()
     {
+        if (_busy) return;
         _busy = true; _msg = null; _err = false;
         try
         {
@@ -784,18 +816,28 @@
             {
                 _err = true; _msg = "Escribe el contenido de la respuesta."; _busy = false; return;
             }
+            // Un canal marcado sin dato valido se perdia en silencio al guardar.
+            foreach (var c in _dests)
+            {
+                var quien = string.IsNullOrWhiteSpace(c.Nombre) ? "un contacto sin nombre" : c.Nombre!.Trim();
+                if (c.EnviarCorreo && !System.Net.Mail.MailAddress.TryCreate(c.Email?.Trim() ?? "", out _))
+                { _err = true; _msg = $"El correo de {quien} no es v\u00e1lido. Corr\u00edgelo o desmarca Correo."; return; }
+                if (c.EnviarWhatsApp && !TelValido(c.Telefono))
+                { _err = true; _msg = $"El tel\u00e9fono de {quien} no es v\u00e1lido. Corr\u00edgelo o desmarca WhatsApp."; return; }
+            }
             var dtos = _dests
                 .Select(c => new DestinatarioRespuestaDto(c.PersonaId, c.Nombre, c.Email ?? "", c.Telefono, c.EnviarCorreo, c.EnviarWhatsApp))
                 .ToList();
             var body = new CrearRespuestaBorradorRequest(
                 string.IsNullOrWhiteSpace(_asunto) ? null : _asunto.Trim(), cuerpo!,
-                dtos.Count > 0 ? dtos : null);
+                dtos.Count > 0 || _editandoId is not null ? dtos : null);
             HttpResponseMessage resp;
             if (_editandoId is not null)
                 resp = await Auth().PutAsJsonAsync($"/api/pqrsd/{ExpedienteId}/respuestas/{_editandoId}", body);
             else
                 resp = await Auth().PostAsJsonAsync($"/api/pqrsd/{ExpedienteId}/respuestas", body);
-            if (!resp.IsSuccessStatusCode) { _err = true; _msg = "No se pudo guardar: " + await resp.Content.ReadAsStringAsync(); return; }
+            if (!resp.IsSuccessStatusCode) { _err = true; _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); return; }
+            _guardo = true;
             var creada = await resp.Content.ReadFromJsonAsync<PqrsdRespuestaDto>();
             try { await Js.InvokeVoidAsync("propiaTiny.destroy", EdSel); } catch { }
             _dto = creada;
@@ -804,10 +846,18 @@
             if (creada is not null && _pendientes.Count > 0)
             {
                 _subiendo = true; StateHasChanged();
-                foreach (var f in _pendientes) await SubirUnoAsync(creada.Id, f);
+                var fallidos = new List<string>();
+                foreach (var f in _pendientes)
+                    if (await SubirUnoAsync(creada.Id, f) is { } e) fallidos.Add($"{f.Name}: {e}");
                 _pendientes.Clear();
                 _subiendo = false;
                 await RecargarDtoAsync();
+                if (fallidos.Count > 0)
+                {
+                    _modo = "ver"; _err = true;
+                    _msg = "Respuesta guardada, pero no se pudo subir: " + string.Join(" | ", fallidos);
+                    return;
+                }
             }
             _modo = "ver";
             _msg = "Respuesta guardada."; _err = false;
@@ -821,29 +871,33 @@
         if (_dto is null) return;
         _subiendo = true; _msg = null; _err = false;
         var subidos = 0;
+        var fallidos = new List<string>();
         foreach (var archivo in e.GetMultipleFiles(maximumFileCount: 20))
         {
-            if (await SubirUnoAsync(_dto.Id, archivo)) subidos++;
+            var (a, error) = await LeerArchivoAsync(archivo);
+            if (a is not null) error = await SubirUnoAsync(_dto.Id, a);
+            if (error is null) subidos++; else fallidos.Add($"{archivo.Name}: {error}");
         }
         _subiendo = false;
-        if (subidos > 0) { await RecargarDtoAsync(); _msg = $"{subidos} archivo(s) adjuntado(s)."; }
-        else { _err = true; _msg = "No se pudo adjuntar."; }
+        if (subidos > 0) { await RecargarDtoAsync(); _msg = subidos == 1 ? "1 archivo adjuntado." : $"{subidos} archivos adjuntados."; }
+        if (fallidos.Count > 0) { _err = true; _msg = "No se pudo adjuntar " + string.Join(" | ", fallidos); }
     }
 
-    private async Task<bool> SubirUnoAsync(Guid respuestaId, IBrowserFile archivo)
+    // null = subio bien; si no, el motivo.
+    private async Task<string?> SubirUnoAsync(Guid respuestaId, ArchivoPend archivo)
     {
         try
         {
             using var content = new MultipartFormDataContent();
-            var sc = new StreamContent(archivo.OpenReadStream(20_000_000));
+            var sc = new ByteArrayContent(archivo.Bytes);
             sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
                 string.IsNullOrEmpty(archivo.ContentType) ? "application/octet-stream" : archivo.ContentType);
             content.Add(sc, "file", archivo.Name);
             content.Add(new StringContent(respuestaId.ToString()), "respuestaId");
             var resp = await Auth().PostAsync($"/api/pqrsd/{ExpedienteId}/adjuntos/upload", content);
-            return resp.IsSuccessStatusCode;
+            return resp.IsSuccessStatusCode ? null : await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp);
         }
-        catch { return false; }
+        catch { return "no se pudo subir."; }
     }
 
     private async Task RecargarDtoAsync()
@@ -861,7 +915,7 @@
     private async Task Cerrar()
     {
         try { await Js.InvokeVoidAsync("propiaTiny.destroy", EdSel); } catch { }
-        Close(true);
+        Close(_guardo);   // abrir y cerrar sin guardar no es un cambio
     }
 
     private static string Ext(string nombre)

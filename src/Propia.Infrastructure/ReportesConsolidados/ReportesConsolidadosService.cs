@@ -391,11 +391,12 @@ public class ReportesConsolidadosService : IReportesConsolidadosService
         var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
         var pqrsd = await _db.PqrsdExpedientes.IgnoreQueryFilters().AsNoTracking()
             .Where(p => tenants.Contains(p.TenantId))
-            .Select(p => new { p.TenantId, p.Tipo, p.Estado, p.FechaVencimiento, p.RespuestaAdminAt, p.CreatedAt })
+            .Select(p => new { p.TenantId, p.Tipo, p.Estado, p.Archivado, p.FechaVencimiento, p.RespuestaAdminAt, p.CreatedAt })
             .ToListAsync(ct);
 
         var activas = pqrsd.Count(p => p.Estado == EstadoPqrsd.Recibida || p.Estado == EstadoPqrsd.EnGestion);
-        var vencidas = pqrsd.Count(p => p.Estado != EstadoPqrsd.Cerrada && p.FechaVencimiento < hoy);
+        // Vencida = sigue sin respuesta y ya paso su plazo (una respondida o cerrada no lo esta).
+        var vencidas = pqrsd.Count(p => !p.Archivado && p.Estado is (EstadoPqrsd.Recibida or EstadoPqrsd.EnGestion) && p.FechaVencimiento < hoy);
         var felicitaciones = pqrsd.Count(p => p.Tipo == TipoPqrsd.Felicitacion);
         var conResp = pqrsd.Where(p => p.RespuestaAdminAt.HasValue).ToList();
         decimal? tiempo = conResp.Count > 0
@@ -411,7 +412,7 @@ public class ReportesConsolidadosService : IReportesConsolidadosService
             var sub = pqrsd.Where(x => x.TenantId == tid).ToList();
             return new PqrsdPorCopropiedadDto(tid, nombres.GetValueOrDefault(tid, ""),
                 sub.Count(x => x.Estado == EstadoPqrsd.Recibida || x.Estado == EstadoPqrsd.EnGestion),
-                sub.Count(x => x.Estado != EstadoPqrsd.Cerrada && x.FechaVencimiento < hoy));
+                sub.Count(x => !x.Archivado && x.Estado is (EstadoPqrsd.Recibida or EstadoPqrsd.EnGestion) && x.FechaVencimiento < hoy));
         }).ToList();
 
         return new IndicadoresPqrsdConsolidadoDto(activas, vencidas, felicitaciones, tiempo, porCop);

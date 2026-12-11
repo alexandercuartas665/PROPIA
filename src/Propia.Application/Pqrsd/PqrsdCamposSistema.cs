@@ -61,11 +61,12 @@ public static class PqrsdCamposSistema
             VisiblePorDefecto: true, Fija: true),
         new PqrsdCampoSistema("asunto", "Asunto", TipoCampoTablero.Texto, VisiblePorDefecto: true),
         new PqrsdCampoSistema("tipo", "Tipo", TipoCampoTablero.Seleccion, VisiblePorDefecto: true),
-        new PqrsdCampoSistema("categoria", "Categoria", TipoCampoTablero.Seleccion, VisiblePorDefecto: true),
+        new PqrsdCampoSistema("categoria", "Categor\u00eda", TipoCampoTablero.Seleccion, VisiblePorDefecto: true),
         new PqrsdCampoSistema("estado", "Etapa", TipoCampoTablero.Seleccion, VisiblePorDefecto: true),
         new PqrsdCampoSistema("semaforo", "Estado", TipoCampoTablero.Texto, VisiblePorDefecto: true),
         new PqrsdCampoSistema("radicador", "Solicitante", TipoCampoTablero.Texto, VisiblePorDefecto: true),
         new PqrsdCampoSistema("unidad", "Unidad", TipoCampoTablero.Texto, VisiblePorDefecto: true),
+        new PqrsdCampoSistema("responsable", "Responsable", TipoCampoTablero.Texto, VisiblePorDefecto: true),
         new PqrsdCampoSistema("vence", "Vence", TipoCampoTablero.Fecha, VisiblePorDefecto: true),
     };
 

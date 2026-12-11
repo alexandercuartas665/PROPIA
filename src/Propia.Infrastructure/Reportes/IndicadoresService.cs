@@ -143,13 +143,16 @@ public class IndicadoresService : IIndicadoresService
         var hastaDt = PeriodoHastaUtc(hasta);
         var pqrsd = await _db.PqrsdExpedientes.AsNoTracking()
             .Where(p => p.CreatedAt >= desdeDt && p.CreatedAt <= hastaDt)
-            .Select(p => new { p.Tipo, p.Estado, p.FechaVencimiento, p.RespuestaAdminAt, p.CreatedAt })
+            .Select(p => new { p.Tipo, p.Estado, p.Archivado, p.FechaVencimiento, p.RespuestaAdminAt, p.CreatedAt })
             .ToListAsync(ct);
+        // Terminada = cerrada o con la via interna agotada. Vencida = sigue sin respuesta y ya paso su plazo.
+        static bool Terminada(EstadoPqrsd e) => e is EstadoPqrsd.Cerrada or EstadoPqrsd.ViaInternaAgotada;
+        static bool SinResponder(EstadoPqrsd e, bool archivado) => !archivado && e is (EstadoPqrsd.Recibida or EstadoPqrsd.EnGestion);
 
         var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
-        var resueltas = pqrsd.Count(p => p.Estado == EstadoPqrsd.Cerrada);
-        var vencidas = pqrsd.Count(p => p.Estado != EstadoPqrsd.Cerrada && p.FechaVencimiento < hoy);
-        var enTramite = pqrsd.Count(p => p.Estado == EstadoPqrsd.Recibida || p.Estado == EstadoPqrsd.EnGestion);
+        var resueltas = pqrsd.Count(p => Terminada(p.Estado));
+        var vencidas = pqrsd.Count(p => SinResponder(p.Estado, p.Archivado) && p.FechaVencimiento < hoy);
+        var enTramite = pqrsd.Count(p => !Terminada(p.Estado));
         var felicitaciones = pqrsd.Count(p => p.Tipo == TipoPqrsd.Felicitacion);
 
         var conRespuesta = pqrsd.Where(p => p.RespuestaAdminAt.HasValue).ToList();
@@ -159,10 +162,10 @@ public class IndicadoresService : IIndicadoresService
 
         var porTipo = pqrsd.GroupBy(p => p.Tipo)
             .Select(g => new PqrsdPorTipoDto(
-                g.Key.ToString(),
+                Pqrsd.PqrsdService.TipoNombreBase(g.Key),
                 g.Count(),
-                g.Count(p => p.Estado == EstadoPqrsd.Cerrada),
-                g.Count(p => p.Estado != EstadoPqrsd.Cerrada && p.FechaVencimiento < hoy)))
+                g.Count(p => Terminada(p.Estado)),
+                g.Count(p => SinResponder(p.Estado, p.Archivado) && p.FechaVencimiento < hoy)))
             .ToList();
 
         return new IndicadoresPqrsdDto(pqrsd.Count, resueltas, vencidas, enTramite, felicitaciones, tiempoPromedio, porTipo);

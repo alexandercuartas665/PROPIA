@@ -1,5 +1,16 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **PQRSD: CORRECCIONES DEL MANUAL (2026-12-11): SIN MIGRACION. API y Web.**
+> - Graves (7aebb5be): reserva oculta el apartamento, editar respuestas, documentos compartidos en el enlace del solicitante,
+>   hora de Colombia, responsables solo con permiso de PQRSD.
+> - Medianos y leves: el solicitante sube documentos desde su enlace (hasta 25 MB), el enlace se envia por correo o WhatsApp,
+>   archivar varios pide motivo, columna Responsable, historial con autor, la tarea abre el caso, botones segun permisos.
+> - Olas 1 a 4: PRIVACIDAD (conviene desplegar pronto): quien entra como Portal Residente veia las PQRSD de todos los
+>   vecinos y podia contestarlas; ahora solo ve las suyas. La conversacion interna del canal quedaba en una carpeta visible
+>   para el solicitante. Un caso ya no puede apuntar a un archivo de otra copropiedad.
+> - Tambien: modo oscuro y celular, doble clic sin duplicados, carta con espacios sin llenar no sale, alertas de plazo que se apagan.
+> - Al arrancar corrige solo el texto "Via interna agotada" (le pone la tilde) en los catalogos ya sembrados. Idempotente.
+
 > **TILDES EN LOS MENUS (2026-12-10): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
 > - Migracion `20261210221256_TildeMenuServiciosPublicos` (owner `propia`, `dotnet ef database update`): en `menu_overrides`
 >   (global, sin RLS) cambia "Servicios Publicos" por la misma palabra con tilde, solo si sigue sin tilde. Idempotente, sin cambio

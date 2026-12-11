@@ -78,6 +78,7 @@ public partial class TareasService
                 t.OrigenTipo,
                 t.OrigenReferencia,
                 t.ModuloOrigenCodigo,
+                t.ModuloOrigenEntidadId,
                 t.EstadoDesde,
                 t.MotivoCancelacion,
                 t.CerradaAt
@@ -119,6 +120,14 @@ public partial class TareasService
         ).ToListAsync(ct);
         var colabsMap = colabs.GroupBy(x => x.TareaId).ToDictionary(g => g.Key, g => g.ToList());
 
+        // De que caso viene cada tarea emitida por PQRSD (el numero de radicado).
+        var casosIds = rows.Where(r => r.ModuloOrigenCodigo == OrigenModulo.Pqrsd && r.ModuloOrigenEntidadId.HasValue)
+            .Select(r => r.ModuloOrigenEntidadId!.Value).Distinct().ToList();
+        var casos = casosIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await _db.PqrsdExpedientes.AsNoTracking().Where(x => casosIds.Contains(x.Id))
+                .ToDictionaryAsync(x => x.Id, x => x.NumeroRadicado, ct);
+
         var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
         return rows.Select(r =>
         {
@@ -142,7 +151,8 @@ public partial class TareasService
                 PrioridadId: r.PrioridadId,
                 PrioridadNombre: r.PrioridadNombre,
                 PrioridadColor: r.PrioridadColor,
-                PrioridadOrden: r.PrioridadOrden);
+                PrioridadOrden: r.PrioridadOrden,
+                ModuloOrigenTexto: r.ModuloOrigenCodigo == OrigenModulo.Pqrsd && r.ModuloOrigenEntidadId is { } casoId ? casos.GetValueOrDefault(casoId) : null);
         }).ToList();
     }
 
@@ -264,12 +274,31 @@ public partial class TareasService
             orderby c.CreatedAt
             select new
             {
-                c.Id, c.NumeroTarea, c.Titulo, PrioridadBaseValor = pr == null ? (int?)null : pr.BaseValor,
-                c.EstadoId, EstadoNombre = e.Nombre, EstadoColor = e.Color, EstadoEsTerminal = e.EsTerminal,
-                c.AsignadoPersonaId, c.FechaVencimiento, c.PadreId, c.Progreso, c.Color, c.EsProyecto, c.Valor,
-                c.FechaInicio, c.OrigenTipo, c.OrigenReferencia, c.EstadoDesde, c.MotivoCancelacion, c.CerradaAt,
-                c.ModuloOrigenCodigo, c.PrioridadId,
-                PrioridadNombre = pr == null ? null : pr.Nombre, PrioridadColor = pr == null ? null : pr.Color,
+                c.Id,
+                c.NumeroTarea,
+                c.Titulo,
+                PrioridadBaseValor = pr == null ? (int?)null : pr.BaseValor,
+                c.EstadoId,
+                EstadoNombre = e.Nombre,
+                EstadoColor = e.Color,
+                EstadoEsTerminal = e.EsTerminal,
+                c.AsignadoPersonaId,
+                c.FechaVencimiento,
+                c.PadreId,
+                c.Progreso,
+                c.Color,
+                c.EsProyecto,
+                c.Valor,
+                c.FechaInicio,
+                c.OrigenTipo,
+                c.OrigenReferencia,
+                c.EstadoDesde,
+                c.MotivoCancelacion,
+                c.CerradaAt,
+                c.ModuloOrigenCodigo,
+                c.PrioridadId,
+                PrioridadNombre = pr == null ? null : pr.Nombre,
+                PrioridadColor = pr == null ? null : pr.Color,
                 PrioridadOrden = pr == null ? (int?)null : pr.Orden
             }
         ).ToListAsync(ct);
@@ -287,6 +316,10 @@ public partial class TareasService
             : ((t.SolicitantePersona.Nombres ?? "") + " " + (t.SolicitantePersona.Apellidos ?? "")).Trim();
         var estadoDto = new EstadoTareaDto(t.Estado!.Id, t.Estado.Nombre, t.Estado.Color, t.Estado.Orden, t.Estado.EsTerminal, t.Estado.EsBase, t.Estado.Activo);
 
+        var caso = t.ModuloOrigenCodigo == OrigenModulo.Pqrsd && t.ModuloOrigenEntidadId is { } casoId
+            ? await _db.PqrsdExpedientes.AsNoTracking().Where(x => x.Id == casoId).Select(x => x.NumeroRadicado).FirstOrDefaultAsync(ct)
+            : null;
+
         return new TareaDetalleDto(
             t.Id, t.NumeroTarea, t.Titulo, t.Descripcion, EnumDeOpcion(t.PrioridadOpcion),
             estadoDto, t.AsignadoPersonaId, asigNombre,
@@ -298,7 +331,7 @@ public partial class TareasService
             t.OrigenTipo, t.OrigenReferencia, t.TableroId, adjuntos, checklist, camposValores,
             t.CopiaDeTareaId, t.CopiaDe?.NumeroTarea, t.CopiaDe?.Titulo, copias,
             t.SolicitantePersonaId, string.IsNullOrWhiteSpace(solNombre) ? null : solNombre,
-            t.PrioridadId, t.PrioridadOpcion?.Nombre, t.PrioridadOpcion?.Color, t.PrioridadOpcion?.Orden);
+            t.PrioridadId, t.PrioridadOpcion?.Nombre, t.PrioridadOpcion?.Color, t.PrioridadOpcion?.Orden, caso);
     }
 
     // T-10 (RN-01): namespace (classid) fijo del advisory lock del consecutivo de Tareas, para que

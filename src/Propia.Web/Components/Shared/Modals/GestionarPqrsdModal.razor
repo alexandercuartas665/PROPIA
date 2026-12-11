@@ -12,6 +12,7 @@
 @using Microsoft.AspNetCore.Components.Forms
 
 @inject IHttpClientFactory HttpFactory
+@inject Propia.Web.Services.MisPermisos Permisos
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 
@@ -32,7 +33,7 @@
         }
         else
         {
-            <div class="gpq-title">Cargando expediente...</div>
+            <div class="gpq-title">@(_errorCarga ? "No se pudo abrir el caso" : "Cargando caso...")</div>
         }
     </div>
     @if (_detalle is not null)
@@ -64,6 +65,15 @@
     </div>
 }
 
+@if (_detalle is not null && !_puedeEditar && !_puedeCrear)
+{
+    <div class="gpq-solo-ver"><i class="fi fi-rr-eye"></i> Puedes ver este caso, pero no cambiarlo. Si necesitas hacerlo, pide el permiso de PQRSD.</div>
+}
+@if (!string.IsNullOrEmpty(_msg))
+{
+    <div class="gpq-msg @(_msgError ? "gpq-msg--err" : "gpq-msg--ok")" role="status"><span>@_msg</span><button type="button" aria-label="Cerrar aviso" @onclick="() => _msg = string.Empty">&times;</button></div>
+}
+
 @* ====== BODY (tabs) ====== *@
 <div class="gpq-body">
 
@@ -71,7 +81,7 @@
     <div class="gpq-pane gpq-pane-detalle" style="@(_detalle is null || _tab == "detalle" ? "" : "display:none")">
         @if (_detalle is null)
         {
-            <div class="gpq-loading">Cargando...</div>
+            @if (!_errorCarga) { <div class="gpq-loading">Cargando...</div> }
         }
         else
         {
@@ -80,20 +90,71 @@
             <div class="gpq-col">
 
             @* Tarjeta de datos: la franja de metadatos y los flags van DENTRO de esta tarjeta (canon maqueta modal-pqrs.html) *@
+            <fieldset class="gpq-fs" disabled="@(!_puedeEditar)">
             <div class="gpq-card gpq-card--datos">
             @* Franja de metadatos: tipo, dependencia, radicada, radicado, estado, unidad, responsable *@
             <div class="gpq-metabar">
-                <div class="gpq-meta-f">
+                <div class="gpq-meta-f gpq-meta-f--act">
                     <div class="gpq-meta-lbl">TIPO</div>
-                    <div class="gpq-meta-val"><span class="gpq-pill gpq-pill-tipo">@(_detalle.TipoNombre ?? TipoLabel(_detalle.Tipo))</span></div>
+                    <div class="gpq-meta-val gpq-pop-anchor gpq-pop-anchor--izq">
+                        <button class="gpq-qf-chip" type="button" title="Cambiar" @onclick='() => ToggleClasif("tipo")' disabled="@(!_puedeEditar)">
+                            <span class="gpq-pill gpq-pill-tipo">@(_detalle.TipoNombre ?? TipoLabel(_detalle.Tipo))</span>
+                            <svg class="gpq-qf-pen" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+                        </button>
+                        @if (_editClasif == "tipo")
+                        {
+                            <div class="gpq-pop">
+                                <div class="gpq-pop-head"><span>Cambiar el tipo</span><button class="gpq-qf-x" type="button" @onclick="() => _editClasif = null"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+                                @if (_tiposCat is null) { <div class="gpq-pop-loading">Cargando...</div> }
+                                else
+                                {
+                                    <div class="gpq-pop-list">
+                                        @foreach (var q in _tiposCat)
+                                        {
+                                            var qq = q;
+                                            <button type="button" class="gpq-pop-it @(_detalle.TipoId == q.Id ? "on" : "")" @onclick="() => GuardarClasifAsync(qq.Id, null)">
+                                                <span>@q.Nombre</span>
+                                                @if (_detalle.TipoId == q.Id) { <span class="gpq-pop-check">&#10003;</span> }
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
                 </div>
-                <div class="gpq-meta-f">
-                    <div class="gpq-meta-lbl">DEPENDENCIA</div>
-                    <div class="gpq-meta-val"><span class="gpq-pill gpq-pill-cat">@_detalle.CategoriaNombre</span></div>
+                <div class="gpq-meta-f gpq-meta-f--act">
+                    <div class="gpq-meta-lbl">CATEGORÍA</div>
+                    <div class="gpq-meta-val gpq-pop-anchor gpq-pop-anchor--izq">
+                        <button class="gpq-qf-chip" type="button" title="Cambiar" @onclick='() => ToggleClasif("categoria")' disabled="@(!_puedeEditar)">
+                            <span class="gpq-pill gpq-pill-cat">@_detalle.CategoriaNombre</span>
+                            <svg class="gpq-qf-pen" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+                        </button>
+                        @if (_editClasif == "categoria")
+                        {
+                            <div class="gpq-pop">
+                                <div class="gpq-pop-head"><span>Cambiar la categoría</span><button class="gpq-qf-x" type="button" @onclick="() => _editClasif = null"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+                                @if (_categoriasCat is null) { <div class="gpq-pop-loading">Cargando...</div> }
+                                else
+                                {
+                                    <div class="gpq-pop-list">
+                                        @foreach (var q in _categoriasCat.Where(c => c.Activa))
+                                        {
+                                            var qq = q;
+                                            <button type="button" class="gpq-pop-it @(_detalle.CategoriaId == q.Id ? "on" : "")" @onclick="() => GuardarClasifAsync(null, qq.Id)">
+                                                <span>@q.Nombre</span>
+                                                @if (_detalle.CategoriaId == q.Id) { <span class="gpq-pop-check">&#10003;</span> }
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
                 </div>
                 <div class="gpq-meta-f">
                     <div class="gpq-meta-lbl">RADICADA</div>
-                    <div class="gpq-meta-val gpq-meta-strong">Hace @DiasDesde(_detalle.CreatedAt)</div>
+                    <div class="gpq-meta-val gpq-meta-strong">@HaceDias(_detalle.CreatedAt)</div>
                 </div>
                 <div class="gpq-meta-f">
                     <div class="gpq-meta-lbl">RADICADO</div>
@@ -101,7 +162,7 @@
                 </div>
                 <div class="gpq-meta-f">
                     <div class="gpq-meta-lbl">ESTADO OPERATIVO</div>
-                    <div class="gpq-meta-val gpq-pop-anchor">
+                    <div class="gpq-meta-val gpq-pop-anchor gpq-pop-anchor--izq">
                         <button class="gpq-qf-chip" type="button" title="Cambiar de estado (columna del tablero)" @onclick="ToggleEstado">
                             <span class="gpq-estado-pill @EstadoClass(_detalle.Estado)">@(EstadoColNombre() ?? EstadoLabel(_detalle.Estado))</span>
                             <svg class="gpq-qf-pen" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
@@ -228,6 +289,7 @@
                 </div>
             }
             </div>@* fin gpq-card--datos *@
+            </fieldset>
 
             @* Descripcion del caso (arriba, antes de Unidad afectada) *@
             <div class="gpq-card">
@@ -245,7 +307,8 @@
                     @if (cm is null)
                     {
                         <div class="gpq-prorroga-hint" style="margin-top:0">El Comité es mediador: no impone sanciones (Ley 675, Art. 58). Si no hay acuerdo, la denuncia queda en Vía interna agotada.</div>
-                        @if (!_comiteAbierto)
+                        @if (!_puedeCrear) { }
+                        else if (!_comiteAbierto)
                         {
                             <button class="gpq-btn-brand gpq-btn-sm" type="button" style="margin-top:8px" @onclick="() => _comiteAbierto = true">Escalar a Comité</button>
                         }
@@ -298,6 +361,7 @@
                             <div class="gpq-plazo-row"><span>Resultado</span><strong>@(res == ResultadoComite.Acuerdo ? "Acuerdo" : "Sin acuerdo")</strong></div>
                             @if (!string.IsNullOrWhiteSpace(cm.ActaFinal)) { <div class="gpq-desc" style="margin-top:6px">@cm.ActaFinal</div> }
                         }
+                        else if (!_puedeEditar) { }
                         else if (!_sesionAbierta)
                         {
                             <button class="gpq-btn-brand gpq-btn-sm" type="button" style="margin-top:8px" @onclick="AbrirRegistroSesion">Registrar sesión</button>
@@ -329,7 +393,8 @@
                 </div>
             }
 
-            @* Datos de recepcion (bitacora legal): editables. Se guardan con "Guardar cambios" (abajo). *@
+            @* Datos de recepcion (bitacora legal): editables. Se guardan solos. *@
+            <fieldset class="gpq-fs" disabled="@(!_puedeEditar)">
             <div class="gpq-card">
                 <div class="gpq-card-eyebrow">DATOS DE RECEPCIÓN</div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -339,7 +404,7 @@
                             <option value="">Sin especificar</option>
                             <option value="@MedioRecepcionPqrsd.CorreoElectronico">Correo electrónico</option>
                             <option value="@MedioRecepcionPqrsd.Fisico">Físico</option>
-                            <option value="@MedioRecepcionPqrsd.Telefonico">Telefonico</option>
+                            <option value="@MedioRecepcionPqrsd.Telefonico">Telefónico</option>
                             <option value="@MedioRecepcionPqrsd.Presencial">Presencial</option>
                             <option value="@MedioRecepcionPqrsd.WhatsApp">WhatsApp</option>
                             <option value="@MedioRecepcionPqrsd.PortalWeb">Portal web</option>
@@ -401,9 +466,9 @@
                 }
                 else
                 {
-                    <div class="gpq-noref" style="margin-bottom:8px;">Sin personas asociadas todavia.</div>
+                    <div class="gpq-noref" style="margin-bottom:8px;">Sin personas asociadas todavía.</div>
                 }
-                <label class="gpq-mini-lbl" style="margin-top:8px;">Cambiar solicitante (directorio - se puede crear)</label>
+                <label class="gpq-mini-lbl" style="margin-top:8px;">Cambiar solicitante (del directorio o uno nuevo)</label>
                 <SelectorPersona Jwt="@Jwt" @bind-Seleccionada="_personaSel" @bind-Seleccionada:after="GuardarConRecarga" Placeholder="Buscar o crear persona..." />
                 <div class="gpq-mini-hint">Se guarda solo al seleccionar.</div>
             </div>
@@ -415,14 +480,14 @@
                     <div class="gpq-sla-actions">
                         @if (_detalle.Estado != EstadoPqrsd.Cerrada && _detalle.Estado != EstadoPqrsd.ViaInternaAgotada)
                         {
-                            <button class="gpq-sla-add @(_prorrogaAbierta ? "gpq-sla-add--on" : "")" type="button" title="Agregar prorroga (ampliar el plazo)" @onclick="ToggleProrroga">
+                            <button class="gpq-sla-add @(_prorrogaAbierta ? "gpq-sla-add--on" : "")" type="button" title="Agregar prórroga (ampliar el plazo)" @onclick="ToggleProrroga">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14M5 12h14"/></svg>
-                                Prorroga
+                                Prórroga
                             </button>
                         }
                         @if (!_detalle.TutelaActiva && _detalle.Estado != EstadoPqrsd.Cerrada)
                         {
-                            <button class="gpq-sla-add gpq-sla-add--tutela @(_tutelaAbierta ? "gpq-sla-add--on" : "")" type="button" title="Pasar a tutela (accion de tutela)" @onclick="ToggleTutela">
+                            <button class="gpq-sla-add gpq-sla-add--tutela @(_tutelaAbierta ? "gpq-sla-add--on" : "")" type="button" title="Pasar a tutela (acción de tutela)" @onclick="ToggleTutela">
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                                 Tutela
                             </button>
@@ -438,7 +503,7 @@
                 </div>
                 @if (_detalle.ProrrogaDias > 0)
                 {
-                    <div class="gpq-plazo-row" style="margin-top:9px;"><span>Prorroga aplicada</span><strong style="color:#B45309;">+@_detalle.ProrrogaDias dias habiles</strong></div>
+                    <div class="gpq-plazo-row" style="margin-top:9px;"><span>Prórroga aplicada</span><strong style="color:var(--propia-warning);">+@_detalle.ProrrogaDias @(_detalle.ProrrogaDias == 1 ? "día hábil" : "días hábiles")</strong></div>
                 }
                 <div class="gpq-plazo-row" style="margin-top:9px;"><span>Urgencia</span><strong>@_detalle.NivelUrgencia</strong></div>
                 @if (_detalle.TutelaActiva)
@@ -446,14 +511,14 @@
                     <div class="gpq-plazo-row" style="margin-top:9px;"><span>Estado legal</span><strong style="color:#DC2626;">EN TUTELA</strong></div>
                 }
 
-                @* Mini-menu de prorroga que se despliega (slot) sobre la tarjeta al pulsar "+ Prorroga" *@
+                @* Mini-menu de prorroga (ampliar plazo) que se despliega (slot) sobre la tarjeta al pulsar "+ Prorroga" *@
                 <div class="gpq-prorroga-pop @(_prorrogaAbierta ? "open" : "")">
                     <div class="gpq-prorroga-inner">
                         <label class="gpq-mini-lbl">Días hábiles a agregar</label>
                         <input class="gpq-input" type="number" min="1" max="60" @bind="_prorrogaDias" @bind:event="oninput" placeholder="Ej. 5" />
-                        <label class="gpq-mini-lbl" style="margin-top:8px;">Motivo de la prorroga *</label>
+                        <label class="gpq-mini-lbl" style="margin-top:8px;">Motivo de la prórroga *</label>
                         <textarea data-dictado data-dictado-contexto="Motivo de la prorroga del plazo de una PQRSD" class="gpq-input" rows="2" @bind="_prorrogaMotivo" @bind:event="oninput" placeholder="Ej. Se requiere practicar prueba técnica antes de responder."></textarea>
-                        <div class="gpq-prorroga-hint">Suma @(_prorrogaDias < 1 ? "N" : _prorrogaDias.ToString()) dia(s) habil(es) al vencimiento. El motivo queda en el historial.</div>
+                        <div class="gpq-prorroga-hint">@(_prorrogaDias < 1 ? "Suma días hábiles al plazo." : _prorrogaDias == 1 ? "Suma 1 día hábil al plazo." : $"Suma {_prorrogaDias} días hábiles al plazo.") El motivo queda en el historial.</div>
                         <div class="gpq-prorroga-foot">
                             <button class="gpq-btn-ghost gpq-btn-sm" type="button" @onclick="ToggleProrroga">Cancelar</button>
                             <button class="gpq-btn-brand gpq-btn-sm" type="button" @onclick="EjecutarProrroga" disabled="@(_busy || _prorrogaDias < 1 || string.IsNullOrWhiteSpace(_prorrogaMotivo))">Aplicar</button>
@@ -464,9 +529,9 @@
                 @* Mini-menu de tutela (slot) sobre la tarjeta al pulsar "Tutela" *@
                 <div class="gpq-prorroga-pop @(_tutelaAbierta ? "open" : "")">
                     <div class="gpq-prorroga-inner">
-                        <label class="gpq-mini-lbl">Justificacion de la tutela *</label>
-                        <textarea data-dictado data-dictado-contexto="Motivo por el que una PQRSD queda vinculada a una accion de tutela" class="gpq-input" rows="3" @bind="_tutelaMotivo" @bind:event="oninput" placeholder="Ej. Se recibio notificación de accion de tutela."></textarea>
-                        <div class="gpq-prorroga-hint">Marca el expediente EN TUTELA (prioridad critica). Queda en el historial.</div>
+                        <label class="gpq-mini-lbl">Justificación de la tutela *</label>
+                        <textarea data-dictado data-dictado-contexto="Motivo por el que una PQRSD queda vinculada a una accion de tutela" class="gpq-input" rows="3" @bind="_tutelaMotivo" @bind:event="oninput" placeholder="Ej. Se recibió notificación de acción de tutela."></textarea>
+                        <div class="gpq-prorroga-hint">Marca el caso EN TUTELA (prioridad crítica). Queda en el historial.</div>
                         <div class="gpq-prorroga-foot">
                             <button class="gpq-btn-ghost gpq-btn-sm" type="button" @onclick="ToggleTutela">Cancelar</button>
                             <button class="gpq-btn-warn gpq-btn-sm" type="button" @onclick="EjecutarTutelaSlot" disabled="@(_busy || string.IsNullOrWhiteSpace(_tutelaMotivo))">Activar tutela</button>
@@ -484,7 +549,7 @@
                 @if (_campos.Count > 0)
                 {
                     <div class="gpq-din-grid">
-                    @foreach (var c in _campos.OrderBy(c => c.Orden))
+                    @foreach (var c in _campos.Where(c => c.Tipo != TipoCampoTablero.Separador).OrderBy(c => c.Orden))
                     {
                         <div class="gpq-fld @AnchoClass(c.Columna)">
                         <label class="gpq-mini-lbl">@c.Label</label>
@@ -502,6 +567,42 @@
                                 @* Chip de color del valor elegido (el <select> nativo no colorea sus opciones). *@
                                 <span class="gpq-lchip" style="background:@ChipColorDe(c);color:@PaletaChips.TextoSobre(ChipColorDe(c))">@_campoValores.GetValueOrDefault(c.Id, "")</span>
                             }
+                        }
+                        else if (c.Tipo == TipoCampoTablero.Booleano)
+                        {
+                            <select class="gpq-input" value="@_campoValores.GetValueOrDefault(c.Id, "")" @onchange="(e) => SetCampo(c.Id, e.Value?.ToString())">
+                                <option value="">- elegir -</option>
+                                <option value="true">Sí</option>
+                                <option value="false">No</option>
+                            </select>
+                        }
+                        else if (c.Tipo == TipoCampoTablero.Usuario)
+                        {
+                            @* Guarda el NOMBRE: asi se ve igual en la tabla, el Excel y los filtros. *@
+                            var uv = _campoValores.GetValueOrDefault(c.Id, "");
+                            <select class="gpq-input" value="@uv" @onchange="(e) => SetCampo(c.Id, e.Value?.ToString())">
+                                <option value="">- elegir -</option>
+                                @foreach (var un in UsuariosCampo(uv)) { <option value="@un">@un</option> }
+                            </select>
+                        }
+                        else if (c.Tipo == TipoCampoTablero.Directorio)
+                        {
+                            var dv = _campoValores.GetValueOrDefault(c.Id, "");
+                            @if (string.IsNullOrWhiteSpace(dv))
+                            {
+                                <SelectorPersona Jwt="@Jwt" PermiteEmpresa="true" SeleccionadaChanged="(p) => SetCampo(c.Id, p?.NombreCompleto)" Placeholder="Buscar persona o empresa..." />
+                            }
+                            else
+                            {
+                                <div style="display:flex;gap:6px;">
+                                    <input class="gpq-input" value="@dv" readonly />
+                                    <button type="button" class="gpq-qf-add" title="Quitar" @onclick="() => SetCampo(c.Id, null)">Quitar</button>
+                                </div>
+                            }
+                        }
+                        else if (c.Tipo is TipoCampoTablero.Formula or TipoCampoTablero.Total)
+                        {
+                            <input class="gpq-input" value="@_campoValores.GetValueOrDefault(c.Id, "")" readonly title="Se calcula solo" />
                         }
                         else if (c.Tipo == TipoCampoTablero.AreaTexto)
                         {
@@ -528,6 +629,7 @@
                 }
             </div>
 
+            </fieldset>
             </div>@* fin col 2 *@
             <div class="gpq-col gpq-col--act">
 
@@ -539,7 +641,7 @@
                     <div class="gpqc-scroll">
                         @if (timeline.Count == 0)
                         {
-                            <div class="gpqc-empty">Aun no hay actividad. Escribe un comentario o adjunta un archivo.</div>
+                            <div class="gpqc-empty">Aún no hay actividad. Escribe un comentario o adjunta un archivo.</div>
                         }
                         else
                         {
@@ -551,7 +653,7 @@
                                 }
                                 else
                                 {
-                                    var nombre = string.IsNullOrWhiteSpace(it.Autor) ? (it.EsMio ? "Tu" : "Usuario") : it.Autor;
+                                    var nombre = string.IsNullOrWhiteSpace(it.Autor) ? (it.EsMio ? "T\u00fa" : it.Adj is { SubidoPorUsuarioId: null } ? "Solicitante" : "Usuario") : it.Autor;
                                     <div class="gpqc-msg @(it.EsMio ? "mine" : "")">
                                         <div class="gpqc-ava">@Iniciales(nombre)</div>
                                         <div class="gpqc-col">
@@ -616,8 +718,10 @@
                             }
                         }
                     </div>
+                    @if (_puedeCrear)
+                    {
                     <div class="gpqc-qr-row">
-                        <span class="gpqc-qr-lbl">Respuesta rapida</span>
+                        <span class="gpqc-qr-lbl">Respuesta rápida</span>
                         @foreach (var qr in _respuestasRapidas)
                         {
                             var t = qr;
@@ -652,7 +756,7 @@
                                 else { <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a5 5 0 0 1-7.07-7.07l9.19-9.19a3 3 0 0 1 4.24 4.24l-9.2 9.19a1 1 0 0 1-1.41-1.41l8.49-8.49"/></svg> }
                                 <InputFile OnChange="SeleccionarArchivo" style="display:none" />
                             </label>
-                            <textarea data-dictado data-dictado-contexto="Comentario interno del equipo sobre una PQRSD" class="gpqc-input2" rows="1" @bind="_nuevoComentario" @bind:event="oninput" @bind:after="DetectarMencion" placeholder="@(_pendingFileName is null ? "Escribe un comentario o @menciona..." : "Anade un comentario (opcional)...")"></textarea>
+                            <textarea data-dictado data-dictado-contexto="Comentario interno del equipo sobre una PQRSD" class="gpqc-input2" rows="2" @bind="_nuevoComentario" @bind:event="oninput" @bind:after="DetectarMencion" placeholder="@(_pendingFileName is null ? "Escribe un comentario o @menciona..." : "Anade un comentario (opcional)...")"></textarea>
                             <div class="gpqc-emoji-wrap">
                                 <button type="button" class="gpqc-emoji-btn" @onclick="ToggleEmoji" title="Emoji">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
@@ -673,6 +777,7 @@
                             </button>
                         </div>
                     </div>
+                    }
                 </div>
             </div>
 
@@ -720,53 +825,14 @@
 
             @* === ACCIONES segun estado. La respuesta se redacta en la pestana "Responder"; aqui solo
                  quedan las acciones de cierre/inconformidad cuando el expediente ya esta Respondido. === *@
-            @if (_detalle.Estado == EstadoPqrsd.Respondida)
+            @if (_detalle.Estado == EstadoPqrsd.Respondida && (_puedeAprobar || _puedeEditar))
             {
             <div class="gpq-acciones">
-                <button class="gpq-btn-brand" type="button" @onclick="@(() => SetAccion("cerrar"))">Cerrar definitivamente</button>
-                <button class="gpq-btn-ghost" type="button" @onclick="@(() => SetAccion("inconformidad"))">Registrar inconformidad</button>
+                @if (_puedeAprobar) { <button class="gpq-btn-brand" type="button" @onclick="AbrirCierrePrompt">Cerrar definitivamente</button> }
+                @if (_puedeEditar) { <button class="gpq-btn-ghost" type="button" @onclick="@(() => SetAccion("inconformidad"))">Registrar inconformidad</button> }
             </div>
             }
 
-            @* === FORM accion seleccionada === *@
-            @if (_accion is not null)
-            {
-                <div class="gpq-form">
-                    @switch (_accion)
-                    {
-                        case "cerrar":
-                            <div class="gpq-form-title">Cerrar definitivamente</div>
-                            <label class="gpq-form-lbl">Motivo de cierre *</label>
-                            <select class="gpq-input" @bind="_motivoCierreId">
-                                <option value="">Elige un motivo...</option>
-                                @foreach (var m in _motivos)
-                                {
-                                    <option value="@m.Id">@m.Nombre (@ClasifTexto(m.Clasificacion))</option>
-                                }
-                            </select>
-                            <textarea data-dictado data-dictado-contexto="Respuesta definitiva de la administracion al solicitante de una PQRSD (tono formal y respetuoso)" class="gpq-input" rows="4" @bind="_textoAccion" @bind:event="oninput" placeholder="Respuesta definitiva *"></textarea>
-                            <div class="gpq-form-foot">
-                                <button class="gpq-btn-ghost" type="button" @onclick="CancelarAccion">Cancelar</button>
-                                <button class="gpq-btn-brand" type="button" @onclick="EjecutarCerrar" disabled="@(_busy || string.IsNullOrWhiteSpace(_textoAccion) || string.IsNullOrEmpty(_motivoCierreId))">Cerrar expediente</button>
-                            </div>
-                            <p class="gpq-form-hint">Al cerrar, el expediente pasa a la pestana "Cerrados" y desaparece del tablero activo.</p>
-                            break;
-                        case "inconformidad":
-                            <div class="gpq-form-title">Registrar inconformidad</div>
-                            <textarea data-dictado data-dictado-contexto="Inconformidad del solicitante con la respuesta de una PQRSD" class="gpq-input" rows="3" @bind="_textoAccion" @bind:event="oninput" placeholder="Texto de inconformidad *"></textarea>
-                            <div class="gpq-form-foot">
-                                <button class="gpq-btn-ghost" type="button" @onclick="CancelarAccion">Cancelar</button>
-                                <button class="gpq-btn-brand" type="button" @onclick="EjecutarInconformidad" disabled="@(_busy || string.IsNullOrWhiteSpace(_textoAccion))">Registrar</button>
-                            </div>
-                            break;
-                    }
-                </div>
-            }
-
-            @if (!string.IsNullOrEmpty(_msg))
-            {
-                <div class="gpq-msg @(_msgError ? "gpq-msg--err" : "gpq-msg--ok")">@_msg</div>
-            }
         }
     </div>
 
@@ -786,7 +852,7 @@
                                 @(_verArchivados ? "Ver activas" : $"Archivados ({_archivadas.Count})")
                             </button>
                         }
-                        <button class="gpq-btn-brand" type="button" @onclick="NuevaRespuesta">+ Nueva respuesta</button>
+                        @if (_puedeCrear) { <button class="gpq-btn-brand" type="button" @onclick="NuevaRespuesta">+ Nueva respuesta</button> }
                     </div>
                 </div>
                 <div class="gpq-mini-hint">Redacta con un editor enriquecido; al guardar queda como tarjeta con su trazabilidad (autor y fecha) y puedes adjuntarle archivos. Desde la respuesta guardada se genera el PDF y se envía al solicitante por correo o WhatsApp.</div>
@@ -795,7 +861,7 @@
                 {
                     @if (_activas.Count == 0)
                     {
-                        <div class="gpq-empty" style="margin-top:12px;">Aun no hay respuestas activas. Crea la primera con "+ Nueva respuesta".</div>
+                        <div class="gpq-empty" style="margin-top:12px;">Aún no hay respuestas activas. Crea la primera con "+ Nueva respuesta".</div>
                     }
                     else
                     {
@@ -814,7 +880,7 @@
                                     <div class="gpq-resp-card-prev">@ResumenHtml(r.CuerpoHtml)</div>
                                     <div class="gpq-resp-card-foot">
                                         <span class="gpq-resp-card-meta">@(string.IsNullOrWhiteSpace(r.AutorNombre) ? "Sistema" : r.AutorNombre) &middot; @r.CreatedAt.ToCo().ToString("dd MMM yyyy HH:mm")@(r.Adjuntos.Count > 0 ? $" · {r.Adjuntos.Count} adj." : "")</span>
-                                        <button class="gpq-resp-card-arch" type="button" title="Archivar respuesta" @onclick:stopPropagation="true" @onclick="() => ArchivarRespuestaAsync(rr, true)">Archivar</button>
+                                        <button class="gpq-resp-card-arch" hidden="@(!_puedeCrear)" type="button" title="Archivar respuesta" @onclick:stopPropagation="true" @onclick="() => ArchivarRespuestaAsync(rr, true)">Archivar</button>
                                     </div>
                                 </div>
                             }
@@ -838,7 +904,7 @@
                                         <td>@(string.IsNullOrWhiteSpace(r.AutorNombre) ? "Sistema" : r.AutorNombre)</td>
                                         <td class="gpq-arch-date">@r.CreatedAt.ToCo().ToString("dd MMM yyyy HH:mm")</td>
                                         <td class="gpq-arch-date">@(r.ArchivadaAt?.ToCo().ToString("dd MMM yyyy HH:mm") ?? "-")</td>
-                                        <td><button class="gpq-arch-restore" type="button" @onclick="() => ArchivarRespuestaAsync(rr, false)">Restaurar</button></td>
+                                        <td><button class="gpq-arch-restore" hidden="@(!_puedeCrear)" type="button" @onclick="() => ArchivarRespuestaAsync(rr, false)">Restaurar</button></td>
                                     </tr>
                                 }
                             </tbody>
@@ -877,7 +943,12 @@
                                 <div class="gpq-tl-dot @EstadoClass(h.EstadoNuevo)"></div>
                                 <div class="gpq-tl-content">
                                     <div class="gpq-tl-title">
-                                        @if (h.EstadoAnterior.HasValue)
+                                        @* Sin cambio de estado (responsable, unidad, prorroga...): el titulo es lo que se hizo. *@
+                                        @if (EsSoloNota(h))
+                                        {
+                                            <span>@h.Nota</span>
+                                        }
+                                        else if (h.EstadoAnterior.HasValue)
                                         {
                                             <span>@EstadoLabel(h.EstadoAnterior.Value) → @EstadoLabel(h.EstadoNuevo)</span>
                                         }
@@ -888,9 +959,9 @@
                                     </div>
                                     <div class="gpq-tl-meta">
                                         @h.CreatedAt.ToCo().ToString("dd MMM yyyy HH:mm")
-                                        <span> · @h.Origen</span>
+                                        <span> · @(string.IsNullOrWhiteSpace(h.ActorNombre) ? "Sistema" : h.ActorNombre)</span>
                                     </div>
-                                    @if (!string.IsNullOrEmpty(h.Nota))
+                                    @if (!string.IsNullOrEmpty(h.Nota) && !EsSoloNota(h))
                                     {
                                         <div class="gpq-tl-nota">@h.Nota</div>
                                     }
@@ -913,15 +984,16 @@
                     <div class="gpq-share-head">
                         <div>
                             <div class="gpq-share-tit">Compartir seguimiento con el solicitante</div>
-                            <div class="gpq-share-sub">Genera un link público para que el solicitante consulte el estado de su PQR y la respuesta oficial.</div>
+                            <div class="gpq-share-sub">Con este enlace el solicitante ve cómo va su caso, lee la respuesta y envía documentos. No necesita usuario.</div>
                         </div>
-                        @if (string.IsNullOrEmpty(_shareLink))
+                        @if (!_puedeCrear) { }
+                        else if (string.IsNullOrEmpty(_shareLink))
                         {
-                            <button class="gpq-btn-brand" type="button" @onclick="() => GenerarLinkSeguimiento(false)" disabled="@_shareBusy">@(_shareBusy ? "Generando..." : "Generar link")</button>
+                            <button class="gpq-btn-brand" type="button" @onclick="() => GenerarLinkSeguimiento(false)" disabled="@_shareBusy">@(_shareBusy ? "Generando..." : "Generar enlace")</button>
                         }
-                        else if (!_confirmRegenerar)
+                        else if (!_confirmRegenerar && _puedeEditar)
                         {
-                            <button class="gpq-btn-soft" type="button" @onclick="() => _confirmRegenerar = true" disabled="@_shareBusy">Regenerar link</button>
+                            <button class="gpq-btn-soft" type="button" @onclick="() => _confirmRegenerar = true" disabled="@_shareBusy">Cambiar enlace</button>
                         }
                     </div>
                     @if (_confirmRegenerar)
@@ -929,7 +1001,7 @@
                         <div class="gpq-prorroga-hint" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                             <span>El enlace actual dejará de funcionar y habrá que enviar el nuevo al solicitante.</span>
                             <button class="gpq-btn-ghost gpq-btn-sm" type="button" @onclick="() => _confirmRegenerar = false">Cancelar</button>
-                            <button class="gpq-btn-brand gpq-btn-sm" type="button" @onclick="() => GenerarLinkSeguimiento(true)" disabled="@_shareBusy">Sí, regenerar</button>
+                            <button class="gpq-btn-brand gpq-btn-sm" type="button" @onclick="() => GenerarLinkSeguimiento(true)" disabled="@_shareBusy">Sí, cambiar</button>
                         </div>
                     }
                     @if (!string.IsNullOrEmpty(_shareLink))
@@ -939,6 +1011,14 @@
                             <button class="gpq-btn-soft" type="button" @onclick="CopiarLink">@(_shareCopiado ? "Copiado" : "Copiar")</button>
                             <a class="gpq-btn-soft" href="@_shareLink" target="_blank" rel="noopener">Abrir</a>
                         </div>
+                        <div class="gpq-share-linkrow">
+                            <button class="gpq-btn-soft" type="button" @onclick="EnviarLinkPorCorreo" disabled="@_shareEnviando"><i class="fi fi-rr-envelope"></i> @(_shareEnviando ? "Enviando..." : "Enviar por correo")</button>
+                            <a class="gpq-btn-soft" href="@WhatsAppHref()" target="_blank" rel="noopener"><i class="fi fi-rr-comment-alt"></i> Enviar por WhatsApp</a>
+                        </div>
+                        @if (!string.IsNullOrEmpty(_shareMsg))
+                        {
+                            <div class="gpq-share-msg @(_shareMsgError ? "err" : "")" role="status">@_shareMsg</div>
+                        }
                     }
                 </div>
 
@@ -999,7 +1079,7 @@
     <div class="gpq-cierre-ov" @onclick="() => _cierrePrompt = false">
         <div class="gpq-cierre-box" @onclick:stopPropagation="true">
             <div class="gpq-cierre-tit">Cerrar y archivar PQRSD</div>
-            <div class="gpq-cierre-sub">Al cerrar, el expediente pasa a la pestana "Cerrados" y sale del tablero activo.</div>
+            <div class="gpq-cierre-sub">Al cerrar, el caso pasa a la pestaña «Cerrados» y sale del tablero.</div>
             <label class="gpq-form-lbl">Motivo de cierre *</label>
             <select class="gpq-input" @bind="_motivoCierreId">
                 <option value="">Elige un motivo...</option>
@@ -1013,6 +1093,23 @@
             <div class="gpq-form-foot">
                 <button class="gpq-btn-ghost" type="button" @onclick="() => _cierrePrompt = false">Cancelar</button>
                 <button class="gpq-btn-brand" type="button" @onclick="ConfirmarCierreKanban" disabled="@(_busy || string.IsNullOrEmpty(_motivoCierreId) || string.IsNullOrWhiteSpace(_textoAccion))">@(_busy ? "Cerrando..." : "Cerrar y archivar")</button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Inconformidad del solicitante: ventana propia (antes salia en linea y tapaba la columna de actividad). *@
+@if (_accion == "inconformidad" && _detalle is not null)
+{
+    <div class="gpq-cierre-ov" @onclick="CancelarAccion">
+        <div class="gpq-cierre-box" @onclick:stopPropagation="true">
+            <div class="gpq-cierre-tit">Registrar inconformidad</div>
+            <div class="gpq-cierre-sub">El caso vuelve a «En gestión» para que lo respondas de nuevo.</div>
+            <label class="gpq-form-lbl">¿Qué dijo el solicitante? *</label>
+            <textarea data-dictado data-dictado-contexto="Inconformidad del solicitante con la respuesta de una PQRSD" class="gpq-input" rows="4" @bind="_textoAccion" @bind:event="oninput"></textarea>
+            <div class="gpq-form-foot">
+                <button class="gpq-btn-ghost" type="button" @onclick="CancelarAccion">Cancelar</button>
+                <button class="gpq-btn-brand" type="button" @onclick="EjecutarInconformidad" disabled="@(_busy || string.IsNullOrWhiteSpace(_textoAccion))">Registrar</button>
             </div>
         </div>
     </div>
@@ -1039,10 +1136,23 @@
     private List<Propia.Application.Cierre.MotivoCierreDto> _motivos = new();
     private static string ClasifTexto(Propia.Domain.Enums.ClasificacionCierre c) => c switch
     {
-        Propia.Domain.Enums.ClasificacionCierre.ViaInternaAgotada => "via interna agotada",
-        Propia.Domain.Enums.ClasificacionCierre.Perdida => "perdida",
+        Propia.Domain.Enums.ClasificacionCierre.ViaInternaAgotada => "v\u00eda interna agotada",
+        Propia.Domain.Enums.ClasificacionCierre.Perdida => "p\u00e9rdida",
         _ => "cierre correcto"
     };
+    // Permisos del usuario en PQRSD: lo que no puede hacer no se le ofrece (el servidor igual lo valida).
+    private bool _puedeCrear = true, _puedeEditar = true, _puedeAprobar = true;
+
+    private async Task CargarPermisosAsync()
+    {
+        if (await Permisos.ObtenerAsync() is not { } p) return;
+        _puedeCrear = p.Puede(ModuloCodigo.Pqrs, AccionPermiso.Crear);
+        _puedeEditar = p.Puede(ModuloCodigo.Pqrs, AccionPermiso.Editar);
+        _puedeAprobar = p.Puede(ModuloCodigo.Pqrs, AccionPermiso.Aprobar);
+    }
+
+    private static bool EsSoloNota(PqrsdHistorialDto h) => h.EstadoAnterior == h.EstadoNuevo && !string.IsNullOrWhiteSpace(h.Nota);
+
     private bool _busy;
     private string _msg = "";
     private bool _msgError;
@@ -1123,8 +1233,9 @@
                 await CargarRespuestasAsync();
                 if (!_respuestas.Any(x => x.Archivada)) _verArchivados = false;
             }
+            else ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true);
         }
-        catch { }
+        catch (Exception ex) { ShowMsg("No se pudo guardar: " + ex.Message, true); }
     }
 
     private async Task NuevaRespuesta()
@@ -1134,8 +1245,7 @@
             .Set("DestinatarioCorreo", _detalle?.RadicadorCorreo)
             .Set("DestinatarioTelefono", _detalle?.RadicadorTelefono);
         var options = new ModalOptions { Width = "min(1773px, 96vw)", Height = "min(900px, 92vh)" };
-        await Modals.OpenAsync<RedactarRespuestaPqrsdModal, bool>(parameters, options);
-        _huboCambios = true;
+        _huboCambios |= await Modals.OpenAsync<RedactarRespuestaPqrsdModal, bool>(parameters, options);
         await CargarRespuestasAsync();
     }
 
@@ -1146,8 +1256,7 @@
             .Set("DestinatarioCorreo", _detalle?.RadicadorCorreo)
             .Set("DestinatarioTelefono", _detalle?.RadicadorTelefono);
         var options = new ModalOptions { Width = "min(1773px, 96vw)", Height = "min(900px, 92vh)" };
-        await Modals.OpenAsync<RedactarRespuestaPqrsdModal, bool>(parameters, options);
-        _huboCambios = true;
+        _huboCambios |= await Modals.OpenAsync<RedactarRespuestaPqrsdModal, bool>(parameters, options);
         await CargarRespuestasAsync();
     }
 
@@ -1208,11 +1317,12 @@
     protected override async Task OnInitializedAsync()
     {
         if (!string.IsNullOrEmpty(Jwt)) _miUsuarioId = LeerUsuarioIdDeJwt(Jwt);
+        await CargarPermisosAsync();
         await CargarAsync();
         // Conteo del expediente en la pestana "Documentos (N)" ANTES de abrirla (pedido del cliente, maqueta 2026-12-07).
         if (_detalle is not null) await CargarExpedienteDocsAsync();
         // Abierto desde el board al soltar en la columna terminal: pide el motivo de cierre de una vez.
-        if (AbrirCierre && _detalle is not null
+        if (AbrirCierre && _puedeAprobar && _detalle is not null
             && _detalle.Estado != EstadoPqrsd.Cerrada && _detalle.Estado != EstadoPqrsd.ViaInternaAgotada)
         {
             _motivoCierreId = "";
@@ -1277,7 +1387,7 @@
         try
         {
             var resp = await Auth().PostAsync($"/api/pqrsd/{ExpedienteId}/compartir{(regenerar ? "/regenerar" : "")}", null);
-            if (regenerar && resp.IsSuccessStatusCode) { _confirmRegenerar = false; ShowMsg("Link regenerado: el anterior ya no funciona.", false); }
+            if (regenerar && resp.IsSuccessStatusCode) { _confirmRegenerar = false; ShowMsg("Enlace nuevo listo: el anterior ya no funciona.", false); }
             if (resp.IsSuccessStatusCode)
             {
                 var dto = await resp.Content.ReadFromJsonAsync<PqrsdShareLinkDto>();
@@ -1285,7 +1395,7 @@
                 if (dto is not null && tid is not null)
                     _shareLink = $"{Nav.BaseUri.TrimEnd('/')}/pqr-seguimiento/{tid}/{dto.Token}";
             }
-            else { ShowMsg("No se pudo generar el link.", true); }
+            else { ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true); }
         }
         catch (Exception ex) { ShowMsg(ex.Message, true); }
         finally { _shareBusy = false; }
@@ -1328,6 +1438,39 @@
         try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", _shareLink); _shareCopiado = true; } catch { }
     }
 
+    private bool _shareEnviando, _shareMsgError;
+    private string? _shareMsg;
+
+    private async Task EnviarLinkPorCorreo()
+    {
+        if (_shareEnviando) return;
+        _shareEnviando = true; _shareMsg = null;
+        try
+        {
+            var resp = await Auth().PostAsJsonAsync($"/api/pqrsd/{ExpedienteId}/compartir/enviar", new EnviarSeguimientoRequest(Nav.BaseUri));
+            _shareMsgError = !resp.IsSuccessStatusCode;
+            if (_shareMsgError) _shareMsg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp);
+            else
+            {
+                var para = (await resp.Content.ReadFromJsonAsync<Dictionary<string, string?>>())?.GetValueOrDefault("para");
+                _shareMsg = string.IsNullOrWhiteSpace(para) ? "Enlace enviado al correo del solicitante." : $"Enlace enviado a {para}.";
+            }
+        }
+        catch (Exception ex) { _shareMsgError = true; _shareMsg = ex.Message; }
+        finally { _shareEnviando = false; }
+    }
+
+    // Abre WhatsApp con el mensaje listo. Con identidad reservada no se usa el numero (se elige a mano).
+    private string WhatsAppHref()
+    {
+        var tel = _detalle?.IdentidadReservada == true ? null : _contexto?.Personas.FirstOrDefault(p => p.EsRadicador)?.Telefono;
+        var num = new string((tel ?? "").Where(char.IsDigit).ToArray());
+        if (num.Length == 10 && num[0] == '3') num = "57" + num;
+        if (num.Length < 11) num = "";
+        var texto = $"Hola. Aqu\u00ed puedes ver c\u00f3mo va tu solicitud {_detalle?.NumeroRadicado}: {_shareLink}";
+        return $"https://wa.me/{num}?text={Uri.EscapeDataString(texto)}";
+    }
+
     private async Task SeleccionarTodoLink(FocusEventArgs _) { try { await Js.InvokeVoidAsync("propiaUI.seleccionarActivo"); } catch { } }
 
     // ---- Crear campo dinamico desde el modal (como Tareas): POST /api/pqrsd/campos y recarga ----
@@ -1355,18 +1498,31 @@
         _creandoCampo = false;
     }
 
+    private bool _errorCarga;
+
     private async Task CargarAsync(bool reintento = false)
     {
         try
         {
-            _detalle = await Auth().GetFromJsonAsync<PqrsdExpedienteDetalleDto>($"/api/pqrsd/{ExpedienteId}");
+            using var rd = await Auth().GetAsync($"/api/pqrsd/{ExpedienteId}");
+            if (rd.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.NotFound)
+            {
+                _errorCarga = true;
+                ShowMsg(rd.StatusCode == System.Net.HttpStatusCode.Forbidden
+                    ? await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(rd)
+                    : "Este caso ya no existe o no es de esta copropiedad.", true);
+                return;
+            }
+            rd.EnsureSuccessStatusCode();
+            _detalle = await rd.Content.ReadFromJsonAsync<PqrsdExpedienteDetalleDto>();
+            _errorCarga = false;
         }
         catch (System.Net.Http.HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized && !reintento)
         {
             var nuevo = await Propia.Web.Services.SessionHelper.HandleUnauthorizedAsync(Js, Nav);
             if (!string.IsNullOrEmpty(nuevo)) { Jwt = nuevo; await CargarAsync(reintento: true); return; }
         }
-        catch (Exception ex) { ShowMsg("Error: " + ex.Message, true); }
+        catch (Exception) { _errorCarga = _detalle is null; ShowMsg("No se pudo cargar el caso. Revisa tu conexi\u00f3n e intenta de nuevo.", true); }
         try
         {
             _contexto = await Auth().GetFromJsonAsync<PqrsdContextoDto>($"/api/pqrsd/{ExpedienteId}/contexto");
@@ -1378,6 +1534,7 @@
             var http = Auth();
             _unidades = (await http.GetFromJsonAsync<List<UnidadDto>>("/api/mi-copropiedad/unidades")) ?? new();
             _campos = (await http.GetFromJsonAsync<List<PqrsdCampoDto>>("/api/pqrsd/campos")) ?? new();
+            if (_usuariosSistema is null && _campos.Any(c => c.Tipo == TipoCampoTablero.Usuario)) await CargarUsuariosSistemaAsync();
             _motivos = (await http.GetFromJsonAsync<List<Propia.Application.Cierre.MotivoCierreDto>>("/api/cierre/motivos?modulo=pqrsd")) ?? new();
             // Fuente de @menciones: SOLO usuarios del sistema (con cuenta), para que la mencion llegue
             // como notificacion. No se mencionan personas del directorio sin cuenta.
@@ -1429,7 +1586,7 @@
         }
         else
         {
-            ShowMsg("Error: " + await resp.Content.ReadAsStringAsync(), true);
+            ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true);
         }
     }
 
@@ -1437,6 +1594,14 @@
     {
         _campoValores[id] = valor ?? "";
         await GuardarDatos(recargar: false);  // auto-guardado al salir del campo
+    }
+
+    // Opciones de un campo propio "Usuario": los usuarios activos, mas el valor ya guardado si no esta entre ellos.
+    private IEnumerable<string> UsuariosCampo(string valor)
+    {
+        var l = (_usuariosSistema ?? new()).Select(u => u.NombreCompleto).ToList();
+        if (!string.IsNullOrWhiteSpace(valor) && !l.Contains(valor)) l.Insert(0, valor);
+        return l.Distinct();
     }
 
     // Color del chip del valor elegido en una lista propia (segun la opcion, o neutro si no tiene color).
@@ -1458,7 +1623,9 @@
     private static string CampoInputType(TipoCampoTablero t) => t switch
     {
         TipoCampoTablero.Numero or TipoCampoTablero.Moneda => "number",
+        TipoCampoTablero.Porcentaje => "number",
         TipoCampoTablero.Fecha => "date",
+        TipoCampoTablero.FechaHora => "datetime-local",
         TipoCampoTablero.Hora => "time",
         TipoCampoTablero.Email => "email",
         TipoCampoTablero.Url => "url",
@@ -1505,7 +1672,7 @@
                 {
                     var resp = await Auth().PutAsJsonAsync($"/api/pqrsd/{ExpedienteId}/actualizar", req);
                     if (resp.IsSuccessStatusCode) { _huboCambios = true; }
-                    else { ShowMsg("Error: " + await resp.Content.ReadAsStringAsync(), true); ok = false; }
+                    else { ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true); ok = false; }
                 }
                 catch (Exception ex) { ShowMsg(ex.Message, true); ok = false; }
                 if (_guardarPendienteRecarga) { recargarFinal = true; _guardarPendienteRecarga = false; }
@@ -1525,7 +1692,41 @@
     private void ToggleUnidad()
     {
         _editUnidad = !_editUnidad;
-        if (_editUnidad) _editResp = false;
+        if (_editUnidad) { _editResp = false; _editClasif = null; }
+    }
+
+    // ---- Corregir el tipo o la categoria de un caso mal radicado ----
+    private string? _editClasif;   // "tipo" | "categoria"
+    private List<PqrsdTipoDto>? _tiposCat;
+    private List<PqrsdCategoriaDto>? _categoriasCat;
+
+    private async Task ToggleClasif(string cual)
+    {
+        _editClasif = _editClasif == cual ? null : cual;
+        if (_editClasif is null) return;
+        _editEstado = false; _editUnidad = false; _editResp = false;
+        try
+        {
+            if (cual == "tipo") _tiposCat ??= await Auth().GetFromJsonAsync<List<PqrsdTipoDto>>("/api/pqrsd/tipos") ?? new();
+            else _categoriasCat ??= await Auth().GetFromJsonAsync<List<PqrsdCategoriaDto>>("/api/pqrsd/categorias") ?? new();
+        }
+        catch (Exception ex) { _editClasif = null; ShowMsg(ex.Message, true); }
+    }
+
+    private async Task GuardarClasifAsync(Guid? tipoId, Guid? categoriaId)
+    {
+        if (_detalle is null) return;
+        _editClasif = null;
+        try
+        {
+            var req = new ActualizarExpedienteRequest(_unidadSel, null, null, null, null, _progreso, TipoId: tipoId, CategoriaId: categoriaId);
+            var resp = await Auth().PutAsJsonAsync($"/api/pqrsd/{ExpedienteId}/actualizar", req);
+            if (!resp.IsSuccessStatusCode) { ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true); return; }
+            _huboCambios = true;
+            await CargarAsync();
+            ShowMsg(tipoId is not null ? $"Tipo actualizado. Ahora vence el {_detalle?.FechaVencimiento.ToString("dd/MM/yyyy")}." : "Categor\u00eda actualizada.", false);
+        }
+        catch (Exception ex) { ShowMsg(ex.Message, true); }
     }
 
     // ---- Cambiar de estado (columna del tablero) desde el modal ----
@@ -1540,7 +1741,7 @@
         _editEstado = !_editEstado;
         if (_editEstado)
         {
-            _editUnidad = false; _editResp = false;
+            _editUnidad = false; _editResp = false; _editClasif = null;
             if (_estadosCols is null)
             {
                 try { _estadosCols = await Auth().GetFromJsonAsync<List<PqrsdEstadoDto>>("/api/pqrsd/estados") ?? new(); }
@@ -1556,6 +1757,12 @@
         // (como en Tareas). El cierre define el estado legal (Cerrada / Via interna agotada segun el motivo)
         // y archiva el expediente. Ver ConfirmarCierreKanban.
         var destino = _estadosCols?.FirstOrDefault(e => e.Id == estadoId);
+        if (destino is not null && destino.EsTerminal && !_puedeAprobar)
+        {
+            _editEstado = false;
+            ShowMsg("No tienes permiso para cerrar casos.", true);
+            return;
+        }
         if (destino is not null && destino.EsTerminal)
         {
             _editEstado = false;
@@ -1573,7 +1780,7 @@
                 await CargarAsync();   // refresca estado + SLA + timeline
                 ShowMsg("Estado actualizado.", false);
             }
-            else ShowMsg("No se pudo cambiar el estado: " + await resp.Content.ReadAsStringAsync(), true);
+            else ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true);
         }
         catch (Exception ex) { ShowMsg(ex.Message, true); }
     }
@@ -1582,6 +1789,7 @@
     // llama al endpoint /cerrar (define el estado legal y archiva) y cierra el prompt si todo sale bien.
     private async Task ConfirmarCierreKanban()
     {
+        if (_busy) return;
         if (!Guid.TryParse(_motivoCierreId, out var motivoId)) { ShowMsg("Elige un motivo de cierre.", true); return; }
         if (string.IsNullOrWhiteSpace(_textoAccion)) { ShowMsg("Escribe la respuesta definitiva.", true); return; }
         _busy = true;
@@ -1601,7 +1809,7 @@
         _editResp = !_editResp;
         if (_editResp)
         {
-            _editUnidad = false;
+            _editUnidad = false; _editClasif = null;
             if (_usuariosSistema is null) await CargarUsuariosSistemaAsync();
         }
     }
@@ -1638,7 +1846,7 @@
                 await CargarAsync();
                 ShowMsg("Unidad actualizada.", false);
             }
-            else { ShowMsg("Error: " + await resp.Content.ReadAsStringAsync(), true); }
+            else { ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true); }
         }
         catch (Exception ex) { ShowMsg(ex.Message, true); }
         _guardandoRel = false;
@@ -1730,6 +1938,7 @@
     private void SeleccionarArchivo(InputFileChangeEventArgs e)
     {
         if (e.File is null) return;
+        if (e.File.Size > 25L * 1024 * 1024) { ShowMsg($"\"{e.File.Name}\" supera el m\u00e1ximo de 25 MB.", true); return; }
         _pendingFile = e.File; _pendingFileName = e.File.Name;
     }
     private void QuitarArchivoPendiente() { _pendingFile = null; _pendingFileName = null; }
@@ -1781,7 +1990,7 @@
 
     private async Task AgregarComentario()
     {
-        if (string.IsNullOrWhiteSpace(_nuevoComentario)) return;
+        if (_reportando || string.IsNullOrWhiteSpace(_nuevoComentario)) return;
         _reportando = true;
         try
         {
@@ -1792,7 +2001,7 @@
                 _nuevoComentario = ""; _mencionQuery = null; _mencionMatches.Clear();
                 await CargarAsync();   // recarga el detalle (Comentarios es inmutable en el DTO)
             }
-            else { ShowMsg("No se pudo registrar la actividad.", true); }
+            else { ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true); }
         }
         catch (Exception ex) { ShowMsg(ex.Message, true); }
         _reportando = false;
@@ -1843,15 +2052,6 @@
             : (parts[0][0].ToString() + parts[^1][0].ToString()).ToUpper();
     }
 
-    private async Task EjecutarCerrar()
-    {
-        if (!Guid.TryParse(_motivoCierreId, out var motivoId)) { _msg = "Elige un motivo de cierre."; return; }
-        _busy = true;
-        var resp = await Auth().PutAsJsonAsync($"/api/pqrsd/{ExpedienteId}/cerrar",
-            new CerrarDefinitivoRequest(_textoAccion.Trim(), motivoId));
-        await TrasAccion(resp, "Expediente cerrado.");
-    }
-
     private async Task EjecutarInconformidad()
     {
         _busy = true;
@@ -1870,7 +2070,7 @@
 
     private async Task EjecutarTutelaSlot()
     {
-        if (string.IsNullOrWhiteSpace(_tutelaMotivo)) return;
+        if (_busy || string.IsNullOrWhiteSpace(_tutelaMotivo)) return;
         _busy = true;
         var resp = await Auth().PutAsJsonAsync($"/api/pqrsd/{ExpedienteId}/tutela",
             new ActivarTutelaRequest(_tutelaMotivo.Trim()));
@@ -1887,7 +2087,7 @@
 
     private async Task EjecutarProrroga()
     {
-        if (_prorrogaDias < 1 || string.IsNullOrWhiteSpace(_prorrogaMotivo)) return;
+        if (_busy || _prorrogaDias < 1 || string.IsNullOrWhiteSpace(_prorrogaMotivo)) return;
         _busy = true;
         var dias = _prorrogaDias;
         var resp = await Auth().PutAsJsonAsync($"/api/pqrsd/{ExpedienteId}/prorroga",
@@ -1899,11 +2099,11 @@
             _prorrogaMotivo = "";
             _huboCambios = true;
             await CargarAsync();
-            ShowMsg($"Prorroga aplicada (+{dias} dias habiles).", false);
+            ShowMsg($"Pr\u00f3rroga aplicada (+{dias} {(dias == 1 ? "d\u00eda h\u00e1bil" : "d\u00edas h\u00e1biles")}).", false);
         }
         else
         {
-            ShowMsg("Error: " + await resp.Content.ReadAsStringAsync(), true);
+            ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true);
         }
         _busy = false;
     }
@@ -1937,7 +2137,7 @@
 
     private async Task EscalarComiteAsync()
     {
-        if (_comiteMiembros.Count == 0) return;
+        if (_busy || _comiteMiembros.Count == 0) return;
         _busy = true;
         DateTimeOffset? fecha = _comiteFecha is DateTime f ? EnHoraColombia(f) : null;
         var req = new EscalarAComiteRequest(fecha, _comiteModalidad,
@@ -1959,7 +2159,7 @@
 
     private async Task RegistrarSesionAsync()
     {
-        if (_detalle?.Comite is not { } cm || _sesionFecha is not DateTime f) return;
+        if (_busy || _detalle?.Comite is not { } cm || _sesionFecha is not DateTime f) return;
         _busy = true;
         var req = new RegistrarSesionComiteRequest(EnHoraColombia(f),
             string.IsNullOrWhiteSpace(_sesionActa) ? null : _sesionActa.Trim(), _sesionResultado);
@@ -1982,14 +2182,29 @@
         }
         else
         {
-            ShowMsg("Error: " + await resp.Content.ReadAsStringAsync(), true);
+            ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true);
         }
         _busy = false;
     }
 
+    private void AbrirCierrePrompt() { _accion = null; _motivoCierreId = ""; _textoAccion = ""; _cierrePrompt = true; }
     private void SetAccion(string accion) { _accion = accion; _textoAccion = ""; }
     private void CancelarAccion() { _accion = null; _textoAccion = ""; }
-    private void ShowMsg(string text, bool isError) { _msg = text; _msgError = isError; }
+    // Los avisos de exito se quitan solos; los errores se quedan hasta cerrarlos.
+    private void ShowMsg(string text, bool isError)
+    {
+        _msg = text; _msgError = isError;
+        if (!isError && !string.IsNullOrEmpty(text)) _ = QuitarMsgAsync(text);
+    }
+
+    private async Task QuitarMsgAsync(string text)
+    {
+        await Task.Delay(5000);
+        if (_msg != text) return;
+        _msg = "";
+        try { await InvokeAsync(StateHasChanged); } catch (ObjectDisposedException) { }
+    }
+
     private void Cerrar() => Close(_huboCambios);
 
     // Canales (Fase 2): abre el canal de caso de este PQRSD (o "Nuevo canal" con el registro ya elegido).
@@ -2029,7 +2244,7 @@
 
     private static string TipoLabel(TipoPqrsd t) => t switch
     {
-        TipoPqrsd.Peticion => "Peticion",
+        TipoPqrsd.Peticion => "Petici\u00f3n",
         TipoPqrsd.SolicitudDocumentos => "Solicitud de documentos",
         TipoPqrsd.Consulta => "Consulta",
         TipoPqrsd.Queja => "Queja",
@@ -2042,24 +2257,27 @@
     private static string EstadoLabel(EstadoPqrsd e) => e switch
     {
         EstadoPqrsd.Recibida => "Recibida",
-        EstadoPqrsd.EnGestion => "En gestion",
+        EstadoPqrsd.EnGestion => "En gesti\u00f3n",
         EstadoPqrsd.Respondida => "Respondida",
         EstadoPqrsd.Cerrada => "Cerrada",
-        EstadoPqrsd.ViaInternaAgotada => "Via interna agotada",
+        EstadoPqrsd.ViaInternaAgotada => "V\u00eda interna agotada",
         _ => e.ToString()
     };
 
     // ---- SLA visual: edad de la PQR, % de plazo consumido y clase de color por dias restantes ----
     private string DiasDesde(DateTimeOffset dt)
     {
-        var d = (int)Math.Floor((DateTimeOffset.UtcNow - dt).TotalDays);
-        return d <= 0 ? "hoy" : d == 1 ? "1 dia" : d + " dias";
+        // Dias de calendario (hora de Colombia), no bloques de 24 horas: coincide con las fechas que se ven.
+        var col = TimeSpan.FromHours(-5);
+        var d = (DateTimeOffset.UtcNow.ToOffset(col).Date - dt.ToOffset(col).Date).Days;
+        return d <= 0 ? "hoy" : d == 1 ? "1 d\u00eda" : d + " d\u00edas";
     }
+    private string HaceDias(DateTimeOffset dt) => DiasDesde(dt) == "hoy" ? "Hoy" : "Hace " + DiasDesde(dt);
     private string PlazoTexto()
     {
         var r = _detalle?.DiasHastaVencimiento ?? 0;
         // DiasHastaVencimiento viene en dias HABILES (sin fines de semana ni festivos) desde el servidor.
-        return r < 0 ? $"Vencida hace {Math.Abs(r)} días hábiles" : r == 0 ? "Vence hoy" : $"Quedan {r} días hábiles";
+        return r < 0 ? (r == -1 ? "Vencida hace 1 d\u00eda h\u00e1bil" : $"Vencida hace {Math.Abs(r)} d\u00edas h\u00e1biles") : r == 0 ? "Vence hoy" : r == 1 ? "Queda 1 d\u00eda h\u00e1bil" : $"Quedan {r} d\u00edas h\u00e1biles";
     }
     private string PlazoPillClass()
     {

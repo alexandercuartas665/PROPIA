@@ -45,6 +45,10 @@ else if (_dto is not null)
             <div><span class="pqrseg-k">Tipo</span><span class="pqrseg-v">@_dto.TipoNombre</span></div>
             <div><span class="pqrseg-k">Categoría</span><span class="pqrseg-v">@_dto.CategoriaNombre</span></div>
             <div><span class="pqrseg-k">Radicado el</span><span class="pqrseg-v">@_dto.RadicadoAt.ToCo().ToString("dd MMM yyyy")</span></div>
+            @if (_dto.FechaLimite is DateOnly limite)
+            {
+                <div><span class="pqrseg-k">Te respondemos antes del</span><span class="pqrseg-v">@limite.ToString("dd MMM yyyy")</span></div>
+            }
         </div>
 
         @if (!string.IsNullOrWhiteSpace(_dto.Descripcion))
@@ -59,7 +63,7 @@ else if (_dto is not null)
     @if (_dto.Respuestas is { Count: > 0 })
     {
         <div class="pqrseg-card">
-            <div class="pqrseg-eyebrow">RESPUESTAS DE LA ADMINISTRACION (@_dto.Respuestas.Count)</div>
+            <div class="pqrseg-eyebrow">RESPUESTAS DE LA ADMINISTRACIÓN (@_dto.Respuestas.Count)</div>
             @foreach (var r in _dto.Respuestas)
             {
                 <div class="pqrseg-rta">
@@ -89,7 +93,7 @@ else if (_dto is not null)
         <div class="pqrseg-eyebrow">DOCUMENTOS COMPARTIDOS (@_dto.Adjuntos.Count)</div>
         @if (_dto.Adjuntos.Count == 0)
         {
-            <div class="pqrseg-empty">La administración aun no ha compartido documentos.</div>
+            <div class="pqrseg-empty">La administración aún no ha compartido documentos.</div>
         }
         else
         {
@@ -114,6 +118,22 @@ else if (_dto is not null)
             </div>
         }
     </div>
+
+    @if (_dto.PuedeSubir)
+    {
+        <div class="pqrseg-card">
+            <div class="pqrseg-eyebrow">ENVIAR UN DOCUMENTO</div>
+            <div class="pqrseg-up-txt">¿Necesitas mandarnos una foto o un papel de este caso? Súbelo aquí. Puede ser imagen, video, PDF o Word, de hasta 25 MB.</div>
+            <label class="pqrseg-up-btn @(_subiendo ? "is-busy" : "")">
+                @(_subiendo ? "Enviando..." : "Elegir archivo")
+                <InputFile OnChange="SubirAsync" accept=".jpg,.jpeg,.png,.mp4,.pdf,.docx" disabled="@_subiendo" style="display:none" />
+            </label>
+            @if (!string.IsNullOrEmpty(_upMsg))
+            {
+                <div class="pqrseg-up-msg @(_upError ? "err" : "")" role="status">@_upMsg</div>
+            }
+        </div>
+    }
 
     <div class="pqrseg-foot">Operado por A&amp;D GROUP S.A.S. &middot; PROPIA</div>
 }
@@ -156,6 +176,12 @@ else if (_dto is not null)
     .pqrseg-file-meta { display: flex; flex-direction: column; min-width: 0; }
     .pqrseg-file-nm { font-size: 12.5px; font-weight: 700; color: var(--propia-text-h1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pqrseg-file-sz { font-size: 11px; color: var(--propia-text-muted); }
+    .pqrseg-up-txt { font-size: 13px; line-height: 1.5; color: var(--propia-text-body); margin-bottom: 12px; }
+    .pqrseg-up-btn { display: inline-flex; align-items: center; padding: 10px 18px; border-radius: 9px; background: var(--propia-brand); color: var(--propia-text-inverse); font-size: 13px; font-weight: 700; cursor: pointer; }
+    .pqrseg-up-btn:hover { background: var(--propia-brand-hover, var(--propia-brand)); }
+    .pqrseg-up-btn.is-busy { opacity: .6; cursor: default; }
+    .pqrseg-up-msg { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--propia-success-hover); }
+    .pqrseg-up-msg.err { color: var(--propia-error-strong); }
     .pqrseg-foot { text-align: center; font-size: 11px; color: var(--propia-text-faint); margin-top: 18px; }
 </style>
 
@@ -174,12 +200,45 @@ else if (_dto is not null)
             var http = HttpFactory.CreateClient("PropiaApi");
             var resp = await http.GetAsync($"/api/publico/pqrsd/{TenantId}/seguimiento/{Token}");
             if (!resp.IsSuccessStatusCode)
-                _error = "Este enlace no es valido o el seguimiento no esta disponible.";
+                _error = "Este enlace no es v\u00e1lido o el seguimiento no est\u00e1 disponible.";
             else
                 _dto = await resp.Content.ReadFromJsonAsync<PqrsdSeguimientoPublicoDto>();
         }
-        catch (Exception ex) { _error = ex.Message; }
+        catch { _error = "No pudimos abrir el seguimiento. Intenta de nuevo en unos minutos."; }
         finally { _cargando = false; }
+    }
+
+    private const long MaxBytes = 25L * 1024 * 1024;
+    private bool _subiendo, _upError;
+    private string? _upMsg;
+
+    private async Task SubirAsync(InputFileChangeEventArgs e)
+    {
+        if (_subiendo) return;
+        var f = e.File;
+        _upMsg = null; _upError = false;
+        if (f.Size > MaxBytes) { _upError = true; _upMsg = "El archivo pesa m\u00e1s de 25 MB."; return; }
+        _subiendo = true;
+        try
+        {
+            // A memoria antes de enviar: el archivo del navegador deja de existir si la pagina se repinta.
+            using var ms = new MemoryStream();
+            await using (var s = f.OpenReadStream(MaxBytes)) await s.CopyToAsync(ms);
+            using var content = new MultipartFormDataContent();
+            var parte = new ByteArrayContent(ms.ToArray());
+            parte.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+                string.IsNullOrEmpty(f.ContentType) ? "application/octet-stream" : f.ContentType);
+            content.Add(parte, "file", f.Name);
+            var resp = await HttpFactory.CreateClient("PropiaApi").PostAsync($"/api/publico/pqrsd/{TenantId}/seguimiento/{Token}/documentos", content);
+            if (resp.IsSuccessStatusCode)
+            {
+                _dto = await resp.Content.ReadFromJsonAsync<PqrsdSeguimientoPublicoDto>() ?? _dto;
+                _upMsg = $"Recibimos \u00ab{f.Name}\u00bb. Gracias.";
+            }
+            else { _upError = true; _upMsg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); }
+        }
+        catch { _upError = true; _upMsg = "No pudimos recibir el archivo. Intenta de nuevo."; }
+        finally { _subiendo = false; }
     }
 
     private static bool EsImagen(string mime, string nombre)

@@ -36,7 +36,7 @@ public sealed record AutomationRunResult(int RulesEvaluated, int ActionsFired);
 /// <summary>
 /// Reglas de automatizacion event-driven de la copropiedad (Infraestructura IA). Re-mapeadas de
 /// CUBOT.travels al dominio de copropiedades. CRUD + encendido + corrida manual ("Ejecutar ahora").
-/// El motor real (RunNowAsync) hoy solo ejecuta ChatSinRespuesta -> NotificarAdministracion; el
+/// El motor real (RunNowAsync) ejecuta ChatSinRespuesta -> Notificar y PqrsSinRespuesta -> Notificar o CrearTarea; el
 /// resto es scaffolding. Un job en background llama a RunNowAsync periodicamente por tenant.
 /// </summary>
 public interface IAutomationService
@@ -55,5 +55,6 @@ public interface IAutomationService
 
     /// <summary>true si la combinacion trigger+accion tiene ejecucion real hoy.</summary>
     static bool IsImplemented(AutomationTrigger trigger, AutomationAction action)
-        => trigger == AutomationTrigger.ChatSinRespuesta && action == AutomationAction.NotificarAdministracion;
+        => (trigger is AutomationTrigger.ChatSinRespuesta or AutomationTrigger.PqrsSinRespuesta && action == AutomationAction.NotificarAdministracion)
+           || (trigger == AutomationTrigger.PqrsSinRespuesta && action == AutomationAction.CrearTarea);
 }

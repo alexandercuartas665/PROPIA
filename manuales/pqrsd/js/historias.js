@@ -35,13 +35,14 @@ window.HISTORIAS = [
   { cap: "h2-01", actor: "Administración", titulo: "Pasa a la vista de tabla", texto: "La bandeja abre en tarjetas. Pulsa «Tabla» para ver los casos en filas, como en una hoja de Excel.", a: [["look", 2], ["click", 1]], cu: "cu-11" },
   { cap: "h2-02", actor: "Administración", titulo: "Lee la tabla", texto: "Cada fila es un caso y cada columna un dato. Para dejar solo los que te interesan, pulsa «Filtros».", a: [["look", 1], ["click", 2]], cu: "cu-11" },
   { cap: "h2-03", actor: "Administración", titulo: "Arma el filtro", texto: "Un filtro tiene tres partes: qué dato miras, cómo lo comparas y con qué valor. Aquí: Tipo, es, Reclamo.", a: [["look", 1], ["look", 2], ["click", 3]], cu: "cu-12" },
-  { cap: "h2-04", actor: "Administración", titulo: "Solo quedan los reclamos", texto: "La tabla baja a 3 casos. El botón «Filtros» muestra cuántos filtros hay puestos. «Limpiar todo» los quita.", a: [["look", 1], ["look", 2], ["click", 3]], cu: "cu-12" },
+  { cap: "h2-04", actor: "Administración", titulo: "Solo quedan los reclamos", texto: "La tabla baja a 4 casos. El botón «Filtros» muestra cuántos filtros hay puestos. «Limpiar todo» los quita.", a: [["look", 1], ["look", 2], ["click", 3]], cu: "cu-12" },
   { cap: "h2-05", actor: "Administración", titulo: "Busca una palabra", texto: "Escribe «ascensor» o un número de radicado. La lista se reduce mientras escribes.", a: [["fill", 1], ["look", 2]], cu: "cu-12" },
   { cap: "h2-06", actor: "Administración", titulo: "Ordena la lista", texto: "Pulsa «Ordenar» y luego «Agregar orden».", a: [["click", 1], ["click", 2]], cu: "cu-13" },
   { cap: "h2-07", actor: "Administración", titulo: "Primero lo que vence antes", texto: "Elige «Vence». Con la flecha decides si va de menor a mayor o al contrario.", a: [["pick", 1], ["look", 2]], cu: "cu-13" },
   { cap: "h2-08", actor: "Administración", titulo: "Agrupa los casos", texto: "Pulsa «Agrupar» y luego «Agregar agrupación».", a: [["click", 1], ["click", 2]], cu: "cu-13" },
   { cap: "h2-09", actor: "Administración", titulo: "Por categoría", texto: "Elige «Categoría». Los casos quedan en bloques: Administración, Convivencia, Mantenimiento...", a: [["pick", 1], ["look", 2]], cu: "cu-13" },
   { cap: "h2-10", actor: "Administración", titulo: "Un grupo dentro de otro", texto: "Puedes agregar un segundo nivel. Aquí: primero la categoría y, dentro, la etapa.", a: [["pick", 1], ["look", 2]], cu: "cu-13" },
+  { cap: "h2-25", actor: "Administración", titulo: "O por persona", texto: "Si agrupas por «Responsable», ves cuántos casos tiene cada quien y cuáles no tienen a nadie.", a: [["pick", 1], ["look", 2]], cu: "cu-13" },
   { cap: "h2-11", actor: "Administración", titulo: "Decide qué columnas ver", texto: "Pulsa «Columnas». Con el ojo escondes una, con las flechas la cambias de puesto y con «Restablecer» vuelves al comienzo.", a: [["click", 1], ["click", 2], ["look", 3], ["look", 4]], cu: "cu-14" },
   { cap: "h2-12", actor: "Sistema", titulo: "La columna desaparece", texto: "La columna «Unidad» ya no está en la tabla. El dato no se borra: solo se esconde.", a: [["look", 1], ["look", 2]], cu: "cu-14" },
   { cap: "h2-13", actor: "Administración", titulo: "Cambia el nombre de una columna", texto: "Pulsa la flecha del encabezado. Desde ahí editas, ordenas, filtras, agrupas u ocultas esa columna.", a: [["click", 1], ["look", 2]], cu: "cu-15" },
@@ -50,14 +51,16 @@ window.HISTORIAS = [
   { cap: "h2-16", actor: "Administración", titulo: "Escribe las opciones", texto: "Alta, Media y Baja. Luego pulsa «Crear campo».", a: [["look", 1], ["click", 2]], cu: "cu-15" },
   { cap: "h2-17", actor: "Administración", titulo: "Llénalo en el caso", texto: "El campo nuevo aparece en la ficha, en «Campos dinámicos». Elige «Alta».", a: [["pick", 1]], cu: "cu-15" },
   { cap: "h2-18", actor: "Sistema", titulo: "Ya sale en la tabla", texto: "La columna «Prioridad» aparece en la tabla con lo que elegiste.", a: [["look", 1]], cu: "cu-15" },
+  { cap: "h2-18", actor: "Administración", titulo: "Mira quién responde y hasta cuándo", texto: "Al correr la tabla a la derecha están «Vence», con la fecha y los días que faltan, y «Responsable». Si vence en rojo, ya se pasó.", a: [["look", 3], ["look", 2]], cu: "cu-11" },
   { cap: "h2-19", actor: "Administración", titulo: "Descarga a Excel", texto: "Pulsa el botón de descargar y elige Excel o CSV. Baja lo que estás viendo: las mismas filas y las mismas columnas.", a: [["click", 1], ["click", 2], ["look", 3]], cu: "cu-16" },
   { cap: "h2-20", actor: "Administración", titulo: "Clic derecho sobre un caso", texto: "Con el clic derecho puedes abrir la ficha o copiar el enlace del caso para mandárselo a un compañero.", a: [["look", 1], ["look", 2]], cu: "cu-18" },
   { cap: "h2-21", actor: "Administración", titulo: "Archiva varios a la vez", texto: "Marca la casilla de cada caso. Aparece «Archivar», con la cantidad marcada.", a: [["click", 1], ["click", 2]], cu: "cu-18" },
-  { cap: "h2-22", actor: "Administración", titulo: "Encuéntralos en «Cerrados»", texto: "Los archivados pasan a la pestaña «Cerrados». Desde ahí se pueden reabrir.", a: [["click", 1], ["look", 3]], cu: "cu-18" },
+  { cap: "h2-24", actor: "Administración", titulo: "Di por qué se cierran", texto: "Si alguno sigue abierto, PROPIA te pide el motivo y una nota. Es la misma para todos. Luego, «Cerrar y archivar».", a: [["pick", 1], ["fill", 2], ["click", 3]], cu: "cu-18" },
+  { cap: "h2-22", actor: "Administración", titulo: "Encuéntralos en «Cerrados»", texto: "Pasan a la pestaña «Cerrados», ya con la etapa «Cerrada». Desde ahí se pueden reabrir.", a: [["click", 1], ["look", 3]], cu: "cu-18" },
   { cap: "h2-23", actor: "Administración", titulo: "Mira el calendario", texto: "Pulsa «Calendario» para ver cada caso en el día en que vence.", a: [["click", 1], ["look", 2], ["look", 3]], cu: "cu-17" }
   ] },
 { id: "h3", titulo: "Una residente radica desde el celular y sigue su caso", perfil: "Residente", res: "PASA", movil: true,
-  resumen: "Marta Ruiz, del T1-802, se queja por los perros del 903. Radica desde el celular, la administración le comparte un enlace y con él ve el estado y la respuesta.",
+  resumen: "Marta Ruiz, del T1-802, se queja por los perros del 903. Radica desde el celular, la administración le manda un enlace y con él ve el estado, envía una foto y lee la respuesta.",
   ficha: "PQRSD-2026-0144 · Queja · Formulario público",
   pasos: [
   { cap: "h3-01", actor: "Administración", titulo: "Comparte el formulario", texto: "El conjunto tiene un formulario para que los residentes radiquen solos. Pulsa «Compartir».", a: [["click", 1]], cu: "cu-03" },
@@ -67,14 +70,17 @@ window.HISTORIAS = [
   { cap: "h3-05", actor: "Residente", titulo: "Recibe su número", texto: "PROPIA le muestra el radicado: PQRSD-2026-0144.", a: [["look", 1]], cu: "cu-03" },
   { cap: "h3-06", actor: "Sistema", titulo: "Llega a la administración", texto: "La queja aparece en la columna «Recibida» y sale un aviso en la campana.", a: [["click", 1]], cu: "cu-03" },
   { cap: "h3-07", actor: "Administración", titulo: "Abre el caso", texto: "Ya trae el apartamento, los datos de Marta y lo que escribió. Para mandarle el enlace de seguimiento, entra a «Documentos».", a: [["look", 1], ["click", 2]], cu: "cu-24" },
-  { cap: "h3-08", actor: "Administración", titulo: "Genera el enlace de seguimiento", texto: "En «Compartir seguimiento con el solicitante», pulsa «Generar link».", a: [["click", 1]], cu: "cu-24" },
-  { cap: "h3-09", actor: "Administración", titulo: "Cópialo y mándaselo", texto: "Pulsa «Copiar» y pégalo en WhatsApp o en un correo para Marta. Este enlace es solo de su caso.", a: [["look", 1], ["click", 2], ["look", 3]], cu: "cu-24" },
-  { cap: "h3-10", actor: "Residente", titulo: "Marta ve cómo va", texto: "Abre el enlace en el celular. Su caso dice «Recibida».", a: [["look", 1], ["look", 2]], cu: "cu-24" },
+  { cap: "h3-08", actor: "Administración", titulo: "Genera el enlace de seguimiento", texto: "En «Compartir seguimiento con el solicitante», pulsa «Generar enlace».", a: [["click", 1]], cu: "cu-24" },
+  { cap: "h3-09", actor: "Administración", titulo: "Mándaselo", texto: "Envíalo por correo o por WhatsApp: el mensaje ya sale escrito. También puedes copiarlo. Este enlace es solo de su caso.", a: [["look", 1], ["look", 2], ["click", 3], ["click", 4]], cu: "cu-24" },
+  { cap: "h3-10", actor: "Residente", titulo: "Marta ve cómo va", texto: "Abre el enlace en el celular. Su caso dice «Recibida» y la fecha en que le van a responder.", a: [["look", 1], ["look", 2]], cu: "cu-24" },
+  { cap: "h3-14", actor: "Residente", titulo: "Marta manda una foto", texto: "Más abajo, en «Enviar un documento», pulsa «Elegir archivo».", a: [["click", 1], ["look", 2]], cu: "cu-24" },
+  { cap: "h3-15", actor: "Residente", titulo: "La foto llegó", texto: "PROPIA le confirma que la recibió.", a: [["look", 1], ["look", 2]], cu: "cu-24" },
+  { cap: "h3-16", actor: "Administración", titulo: "La administración la ve", texto: "La foto queda en los documentos del caso, con el permiso «Ve y sube».", a: [["look", 1]], cu: "cu-23" },
   { cap: "h3-11", actor: "Residente", titulo: "Marta lee la respuesta", texto: "Cuando la administración responde, en ese mismo enlace ve la carta y puede bajar el PDF.", a: [["look", 1], ["look", 2]], cu: "cu-24" },
-  { cap: "h3-12", actor: "Administración", titulo: "Cambia el enlace si se filtró", texto: "Si el enlace llegó a quien no debía, pulsa «Regenerar». El anterior deja de servir.", a: [["click", 1]], cu: "cu-24" },
+  { cap: "h3-12", actor: "Administración", titulo: "Cambia el enlace si se filtró", texto: "Si el enlace llegó a quien no debía, pulsa «Cambiar enlace». El anterior deja de servir.", a: [["click", 1]], cu: "cu-24" },
   { cap: "h3-13", actor: "Sistema", titulo: "El enlace viejo ya no abre", texto: "Quien tenga el anterior verá «Seguimiento no disponible».", a: [["look", 1]], cu: "cu-24" }
   ] },
-{ id: "h4", titulo: "Subir, revisar y corregir los documentos del caso", perfil: "Administración", res: "PASA EN PARTE",
+{ id: "h4", titulo: "Subir, revisar y corregir los documentos del caso", perfil: "Administración", res: "PASA",
   resumen: "Marcela sube tres documentos con distinto permiso, revisa cuáles vería la residente, reemplaza uno y consulta la versión anterior.",
   ficha: "PQRSD-2026-0144 · Pestaña Documentos",
   pasos: [
@@ -90,7 +96,7 @@ window.HISTORIAS = [
   { cap: "h4-09", actor: "Administración", titulo: "Consulta las versiones", texto: "En «Versiones» están la de ahora y las anteriores.", a: [["look", 1]], cu: "cu-23" },
   { cap: "h4-10", actor: "Administración", titulo: "Míralos como miniaturas", texto: "El mismo contenido, en cuadros.", a: [["click", 1]], cu: "cu-23" }
   ] },
-{ id: "h5", titulo: "Una filtración que se vuelve tarea", perfil: "Administración y Responsable", res: "PASA EN PARTE",
+{ id: "h5", titulo: "Una filtración que se vuelve tarea", perfil: "Administración y Responsable", res: "PASA",
   resumen: "Hay una filtración en el sótano. Desde el mismo caso, Marcela crea una tarea para Jorge. Se anota qué encontró y la tarea pasa a «En progreso».",
   ficha: "PQRSD-2026-0136 · Tarea T-2026-0108",
   pasos: [
@@ -100,11 +106,12 @@ window.HISTORIAS = [
   { cap: "h5-04", actor: "Administración", titulo: "Escribe qué hay que hacer", texto: "Un título corto y los detalles.", a: [["fill", 1], ["fill", 2]], cu: "cu-22" },
   { cap: "h5-05", actor: "Administración", titulo: "Elige quién la hace", texto: "En «Responsables», busca a Jorge Pérez.", a: [["click", 2]], cu: "cu-22" },
   { cap: "h5-06", actor: "Administración", titulo: "Ponle fechas y guarda", texto: "Cuándo empieza y cuándo debe estar lista.", a: [["look", 1], ["look", 2], ["click", 3]], cu: "cu-22" },
-  { cap: "h5-07", actor: "Sistema", titulo: "Queda en «Pendiente»", texto: "La tarjeta aparece en el tablero del caso, con la persona y la fecha.", a: [["click", 1]], cu: "cu-22" },
-  { cap: "h5-08", actor: "Responsable", titulo: "Cuenta qué encontraste", texto: "Dentro de la tarea dice «Viene de PQRSD». Escribe en «Actividad» y pulsa enviar.", a: [["look", 1], ["fill", 2], ["click", 3]], cu: "cu-22" },
+  { cap: "h5-07", actor: "Sistema", titulo: "Queda en «Pendiente»", texto: "La tarjeta aparece en el tablero del caso, con la persona y la fecha.", a: [["look", 1]], cu: "cu-22" },
   { cap: "h5-09", actor: "Responsable", titulo: "Muévela a «En progreso»", texto: "Arrastra la tarjeta a la columna «En progreso».", a: [["look", 1]], cu: "cu-22" },
   { cap: "h5-10", actor: "Sistema", titulo: "También está en el módulo Tareas", texto: "En Gestión Operativa → Tareas sale junto a las demás, con la misma persona, etapa y fecha.", a: [["look", 1]], cu: "cu-22" },
-  { cap: "h5-11", actor: "Sistema", titulo: "Se sabe de dónde salió", texto: "La columna «Origen» dice «PQRSD».", a: [["look", 1]], cu: "cu-22" }
+  { cap: "h5-11", actor: "Sistema", titulo: "Se sabe de qué caso salió", texto: "La columna «Origen» dice el número del caso: PQRSD-2026-0136.", a: [["look", 1]], cu: "cu-22" },
+  { cap: "h5-08", actor: "Responsable", titulo: "Cuenta qué encontraste", texto: "Abre la tarea. Dice de qué caso viene. Escribe en «Actividad» y pulsa enviar. Para volver al caso, pulsa «Abrir el caso».", a: [["look", 1], ["fill", 2], ["look", 3], ["click", 4]], cu: "cu-22" },
+  { cap: "h5-12", actor: "Sistema", titulo: "Vuelves al caso", texto: "Se abre la PQRSD de la que salió la tarea.", a: [["look", 1]], cu: "cu-22" }
   ] },
 { id: "h6", titulo: "El plazo se acaba: prórroga y tutela", perfil: "Administración", res: "PASA",
   resumen: "A un reclamo le queda un día y hace falta un documento del banco: se pide prórroga. Otro caso ya venció y llegó una tutela: se marca.",
@@ -143,7 +150,7 @@ window.HISTORIAS = [
   { cap: "h8-05", actor: "Administración", titulo: "Di si hubo acuerdo", texto: "La fecha, el resultado y un resumen.", a: [["look", 1], ["pick", 2], ["fill", 3], ["click", 4]], cu: "cu-25" },
   { cap: "h8-06", actor: "Sistema", titulo: "Queda el resultado", texto: "Dice «Acuerdo». Lo que sigue es responder y cerrar la denuncia.", a: [["look", 1]], cu: "cu-25" }
   ] },
-{ id: "h9", titulo: "Se dañaron las luces: de la llamada al trabajo", perfil: "Administración", res: "PASA EN PARTE",
+{ id: "h9", titulo: "Se dañaron las luces: de la llamada al trabajo", perfil: "Administración", res: "PASA",
   resumen: "Luis Herrera llama porque no hay luz en el piso 4. Se radica en segundos, se completa la ficha, se conversa con el equipo y se abre un canal.",
   ficha: "PQRSD-2026-0145 · Reclamo · Mantenimiento",
   pasos: [
@@ -163,7 +170,7 @@ window.HISTORIAS = [
   { cap: "h9-14", actor: "Administración", titulo: "Agrega un emoji", texto: "Pulsa la carita.", a: [["click", 1], ["look", 2]], cu: "cu-20" },
   { cap: "h9-15", actor: "Administración", titulo: "Adjunta una foto", texto: "Pulsa el clip, elige la foto y envíala.", a: [["click", 1], ["look", 2]], cu: "cu-20" },
   { cap: "h9-16", actor: "Sistema", titulo: "La foto queda en la conversación", texto: "También se guarda en los documentos del caso.", a: [["look", 1]], cu: "cu-20" },
-  { cap: "h9-17", actor: "Sistema", titulo: "Los cambios de etapa quedan anotados", texto: "La pestaña «Historial» dice de qué etapa a cuál pasó, cuándo y cómo.", a: [["look", 1]], cu: "cu-26" },
+  { cap: "h9-17", actor: "Sistema", titulo: "Los cambios de etapa quedan anotados", texto: "La pestaña «Historial» dice de qué etapa a cuál pasó, cuándo y quién lo hizo. También guarda los cambios de responsable, de apartamento y de solicitante.", a: [["look", 1]], cu: "cu-26" },
   { cap: "h9-18", actor: "Administración", titulo: "Abre un canal para el caso", texto: "Si hace falta una conversación más larga, pulsa «Canal» arriba. Elige quién entra y crea el canal.", a: [["look", 1], ["click", 2]], cu: "cu-21" },
   { cap: "h9-19", actor: "Administración", titulo: "Escribe en el canal", texto: "El canal queda unido al caso y también está en el menú Inicio → Canales.", a: [["fill", 1]], cu: "cu-21" }
   ] },
@@ -212,15 +219,50 @@ window.HISTORIAS = [
   { cap: "h12-04", actor: "Sistema", titulo: "Ya tiene número", texto: "Quedó como PQRSD-2026-0146. Pulsa «Ver en PQRSD» para abrirla.", a: [["click", 1]], cu: "cu-04" },
   { cap: "h12-05", actor: "Sistema", titulo: "El caso, completo", texto: "Con su apartamento y su medio de recibido. El correo original quedó guardado.", a: [["look", 2]], cu: "cu-04" }
   ] },
-{ id: "h13", titulo: "Qué puede hacer cada persona, y cómo se ve en el celular", perfil: "Todos", res: "PASA EN PARTE", movil: true,
+{ id: "h13", titulo: "Qué puede hacer cada persona, y cómo se ve en el celular", perfil: "Todos", res: "PASA", movil: true,
   resumen: "Se entra como Consejero y como Personal Operativo para ver qué los deja hacer PROPIA. Después, la bandeja en el celular.",
   ficha: "Permisos · Celular",
   pasos: [
-  { cap: "h14-01", actor: "Consejero", titulo: "El consejero puede mirar", texto: "Ve todos los casos y los puede descargar.", a: [["look", 1]], cu: "cu-31" },
-  { cap: "h14-02", actor: "Sistema", titulo: "Pero no puede crear", texto: "Intenta radicar y PROPIA no lo deja. El aviso dice a quién pedirle el permiso.", a: [["look", 2]], cu: "cu-31" },
-  { cap: "h14-03", actor: "Sistema", titulo: "Ni cambiar el estado, ni comentar", texto: "Tampoco puede escribir en la actividad.", a: [["look", 1]], cu: "cu-31" },
-  { cap: "h14-04", actor: "Personal operativo", titulo: "El personal operativo no ve los casos", texto: "PQRSD no está en su menú. Si entra por el enlace, la bandeja sale vacía.", a: [["look", 2]], cu: "cu-31" },
+  { cap: "h14-01", actor: "Administración", titulo: "El consejero puede mirar", texto: "Ve todos los casos y los puede descargar. No le salen los botones para radicar, configurar ni archivar.", a: [["look", 1], ["look", 2]], cu: "cu-31" },
+  { cap: "h14-03", actor: "Administración", titulo: "Pero no puede cambiarlos", texto: "Al abrir un caso, un aviso le dice que solo puede verlo. Los datos salen apagados y no hay caja para escribir.", a: [["look", 1]], cu: "cu-31" },
+  { cap: "h14-04", actor: "Administración", titulo: "El personal operativo no entra", texto: "PQRSD no está en su menú. Si abre el enlace, PROPIA le dice que no tiene acceso y a quién pedírselo.", a: [["look", 1], ["look", 2]], cu: "cu-31" },
   { cap: "h13-01", actor: "Administración", titulo: "La bandeja en el celular", texto: "Los mismos botones, uno debajo de otro. Las columnas se pasan con el dedo.", a: [["click", 1]], cu: "cu-32" },
   { cap: "h13-02", actor: "Administración", titulo: "El caso en el celular", texto: "La ficha se acomoda a la pantalla. Se puede cambiar el estado, responder y comentar.", a: [["look", 1]], cu: "cu-32" }
+  ] },
+{ id: "h14", titulo: "Empezar el día sin entrar a PQRSD", perfil: "Administración", res: "PASA",
+  resumen: "Marcela ve desde el inicio, la campana y la ficha de un apartamento qué solicitudes hay por atender.",
+  ficha: "Inicio · Campana · Ficha de la unidad",
+  pasos: [
+  { cap: "q14-01", actor: "Administración", titulo: "Lo primero: el inicio", texto: "Una tarjeta dice cuántas PQRSD están en gestión y cuántas se vencieron. Al lado, de qué tipo son.", a: [["look", 1], ["look", 2]], cu: "cu-35" },
+  { cap: "q14-02", actor: "Administración", titulo: "Cuáles corren prisa", texto: "Más abajo ves cuántas van al día, cuántas están por vencer y cuáles ya vencieron. «Ir a PQRSD» te lleva a la bandeja.", a: [["look", 1], ["click", 2]], cu: "cu-35" },
+  { cap: "q14-03", actor: "Administración", titulo: "La campana", texto: "Avisa cuando llega un caso o cuando el solicitante manda un documento. «Ver» abre el caso.", a: [["click", 1], ["click", 2]], cu: "cu-35" },
+  { cap: "q14-04", actor: "Administración", titulo: "La ficha del apartamento", texto: "En Mi Copropiedad, cada unidad muestra sus PQRSD abiertas y cuándo vencen. Pulsa el número para abrirla.", a: [["click", 1]], cu: "cu-35" }
+  ] },
+{ id: "h15", titulo: "Un vecino curioso", perfil: "Residente", res: "PASA",
+  resumen: "Se entra con el rol Portal Residente para comprobar que un vecino no puede ver los casos de otro.",
+  ficha: "Rol Portal Residente · Datos de prueba",
+  pasos: [
+  { cap: "q15-01", actor: "Residente", titulo: "Solo sus casos", texto: "En el conjunto hay 14 casos activos, pero el vecino ve los 2 suyos. También puede radicar uno nuevo.", a: [["look", 1], ["look", 2]], cu: "cu-33" },
+  { cap: "q15-02", actor: "Residente", titulo: "Intenta abrir el de otro", texto: "Aunque tenga el enlace, PROPIA no le muestra el caso y le dice por qué.", a: [["look", 1]], cu: "cu-33" }
+  ] },
+{ id: "h16", titulo: "A prueba de errores", perfil: "Todos", res: "PASA",
+  resumen: "Se hacen a propósito los errores más comunes: dejar datos vacíos, pulsar dos veces, cerrar arrastrando y borrar lo que no se debe.",
+  ficha: "Errores a propósito",
+  pasos: [
+  { cap: "q16-01", actor: "Administración", titulo: "Faltan datos", texto: "El botón no se enciende hasta que estén el tipo, la categoría y 20 letras de descripción. Apenas eliges el tipo, te dice qué día vence.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-36" },
+  { cap: "q16-02", actor: "Administración", titulo: "Dos clics seguidos", texto: "Se pulsó dos veces «Radicar». Quedó un solo caso, con un solo número.", a: [["look", 1]], cu: "cu-36" },
+  { cap: "q16-03", actor: "Administración", titulo: "Cerrar arrastrando", texto: "Si arrastras una tarjeta a «Cerrada», PROPIA te pide el motivo y la respuesta. Si cancelas, el caso vuelve a su lugar.", a: [["pick", 1], ["look", 2]], cu: "cu-36" },
+  { cap: "q16-04", actor: "Administración", titulo: "Borrar una etapa de ley", texto: "Las etapas marcadas «Legal» no se borran, porque de ellas dependen los plazos. Puedes cambiarles el nombre u ocultarlas.", a: [["look", 1], ["look", 2]], cu: "cu-36" },
+  { cap: "q16-05", actor: "Residente", titulo: "El vecino olvida algo", texto: "En el celular, si falta un dato, el aviso sale junto al botón.", a: [["look", 1], ["click", 2]], cu: "cu-36" }
+  ] },
+{ id: "h17", titulo: "De noche y en tableta", perfil: "Todos", res: "PASA",
+  resumen: "La bandeja, el calendario y un caso con el tema oscuro. Después, la tabla en una tableta.",
+  ficha: "Tema oscuro · Tableta",
+  pasos: [
+  { cap: "q17-01", actor: "Administración", titulo: "Cambia el tema", texto: "Pulsa tu nombre y luego «Tema». Cada clic pasa a otro: automático, claro u oscuro.", a: [["click", 1], ["click", 2]], cu: "cu-34" },
+  { cap: "q17-02", actor: "Administración", titulo: "La bandeja de noche", texto: "Los mismos casos y los mismos colores de etapa, sobre fondo oscuro.", a: [["look", 1]], cu: "cu-34" },
+  { cap: "q17-03", actor: "Administración", titulo: "Un caso de noche", texto: "Los datos, los documentos y la conversación se leen bien.", a: [["look", 1]], cu: "cu-34" },
+  { cap: "q17-04", actor: "Administración", titulo: "El calendario de noche", texto: "Hoy queda resaltado.", a: [["look", 1], ["look", 2]], cu: "cu-34" },
+  { cap: "q17-05", actor: "Administración", titulo: "En la tableta", texto: "El menú se esconde para dejar más espacio. La tabla se corre con el dedo.", a: [["look", 1]], cu: "cu-34" }
   ] }
 ];

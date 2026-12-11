@@ -22,7 +22,9 @@ public record PqrsdHistorialDto(
     Guid? ActorUsuarioId,
     OrigenCambioEstado Origen,
     string? Nota,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    /// <summary>Quien hizo el cambio (null = el sistema o el solicitante desde su link).</summary>
+    string? ActorNombre = null);
 
 public record PqrsdBandejaItemDto(
     Guid Id,
@@ -49,7 +51,11 @@ public record PqrsdBandejaItemDto(
     Guid? RadicadorPersonaId = null,
     IReadOnlyList<PqrsdCampoValorDto>? Campos = null,
     /// <summary>Nombre del tipo configurable elegido (fallback al label del enum).</summary>
-    string? TipoNombre = null);
+    string? TipoNombre = null,
+    /// <summary>Responsable del caso (null = sin asignar).</summary>
+    Guid? AsignadoPersonaId = null,
+    string? AsignadoNombre = null,
+    Guid? TipoId = null);
 
 /// <summary>Candidato a responsable de un caso. Sin acceso al modulo PQRSD no se le puede asignar.</summary>
 public record PqrsdResponsableDto(Guid PersonaId, string NombreCompleto, string RolNombre, bool TieneAcceso);
@@ -250,7 +256,14 @@ public record PqrsdSeguimientoPublicoDto(
     DateTimeOffset? RespuestaAdminAt,
     IReadOnlyList<PqrsdSeguimientoAdjuntoDto> Adjuntos,
     string? Descripcion = null,
-    IReadOnlyList<PqrsdSeguimientoRespuestaDto>? Respuestas = null);
+    IReadOnlyList<PqrsdSeguimientoRespuestaDto>? Respuestas = null,
+    /// <summary>Fecha limite para responder. Null si ya se respondio o se cerro.</summary>
+    DateOnly? FechaLimite = null,
+    /// <summary>El solicitante puede enviar documentos desde su link (caso abierto).</summary>
+    bool PuedeSubir = false);
+
+/// <summary>Enviar por correo el link de seguimiento al solicitante.</summary>
+public record EnviarSeguimientoRequest(string? BaseUrl);
 
 /// <summary>Resultado de generar/obtener el link publico de seguimiento (token por-expediente).</summary>
 public record PqrsdShareLinkDto(Guid Token);
@@ -343,7 +356,10 @@ public record ActualizarExpedienteRequest(
     MedioRecepcionPqrsd? MedioRecepcion = null,
     string? Seccional = null,
     string? Administrador = null,
-    DateOnly? FechaRecibido = null);
+    DateOnly? FechaRecibido = null,
+    // Corregir un caso mal radicado (null = no tocar). Cambiar el tipo recalcula el plazo.
+    Guid? TipoId = null,
+    Guid? CategoriaId = null);
 
 public record ReportarActividadPqrsdRequest(string Texto);
 

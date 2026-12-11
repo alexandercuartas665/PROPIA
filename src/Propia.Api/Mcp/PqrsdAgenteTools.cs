@@ -92,34 +92,29 @@ public sealed class PqrsdAgenteTools
             unidadId = persona.UnidadId; unidadLabel = persona.UnidadLabel;
         }
 
-        // 6) Radicar dentro de una transaccion (dry-run = rollback; confirmado = commit).
+        if (dryRun)
+            return new ResultadoCreacionMcp(
+                DryRun: true, Exito: true,
+                Mensaje: $"Propuesta de radicaci\u00f3n (aun no radicado): tipo {tipoDto.Nombre}, categor\u00eda {catDto.Nombre}, unidad {unidadLabel ?? "sin unidad"}, a nombre de {persona.Nombre}. Confirma con el residente y vuelve a llamar con dryRun=false para radicar.",
+                Recurso: new { tipo = tipoDto.Nombre, categoria = catDto.Nombre, unidad = unidadLabel, solicitante = persona.Nombre, descripcion = desc });
+
+        // 6) Radicar. La transaccion la abre RadicarAsync (avisos despues de confirmar); la propuesta no toca la base.
         var req = new RadicarPqrsdRequest(
             Tipo: tipoDto.Legal, CategoriaId: catDto.Id, Descripcion: desc,
             IdentidadReservada: false, Adjuntos: null, UnidadPrivadaId: unidadId,
             RadicadorPersonaId: persona.EntidadId, Campos: null, TipoId: tipoDto.Id,
             MedioRecepcion: MedioRecepcionPqrsd.WhatsApp);
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
         {
             var detalle = await pqrsd.RadicarAsync(req, ct);
-            if (dryRun)
-            {
-                await tx.RollbackAsync(ct);
-                return new ResultadoCreacionMcp(
-                    DryRun: true, Exito: true,
-                    Mensaje: $"Propuesta de radicacion (aun no radicado): tipo {tipoDto.Nombre}, categoria {catDto.Nombre}, unidad {unidadLabel ?? "sin unidad"}, a nombre de {persona.Nombre}. Confirma con el residente y vuelve a llamar con dryRun=false para radicar.",
-                    Recurso: new { tipo = tipoDto.Nombre, categoria = catDto.Nombre, unidad = unidadLabel, solicitante = persona.Nombre, descripcion = desc });
-            }
-            await tx.CommitAsync(ct);
             return new ResultadoCreacionMcp(
                 DryRun: false, Exito: true,
-                Mensaje: $"PQR radicado: {detalle.NumeroRadicado} ({tipoDto.Nombre}), a nombre de {persona.Nombre}. Vence el {detalle.FechaVencimiento:yyyy-MM-dd} ({detalle.DiasHastaVencimiento} dias habiles).",
+                Mensaje: $"PQR radicado: {detalle.NumeroRadicado} ({tipoDto.Nombre}), a nombre de {persona.Nombre}. Vence el {detalle.FechaVencimiento:yyyy-MM-dd} ({detalle.DiasHastaVencimiento} d\u00edas h\u00e1biles).",
                 Recurso: new { radicado = detalle.NumeroRadicado, tipo = tipoDto.Nombre, estado = detalle.Estado.ToString(), unidad = unidadLabel, vence = detalle.FechaVencimiento.ToString("yyyy-MM-dd"), diasHabiles = detalle.DiasHastaVencimiento });
         }
         catch (InvalidOperationException ex)
         {
-            await tx.RollbackAsync(ct);
             return Fail(dryRun, $"No se pudo radicar: {ex.Message}");
         }
     }

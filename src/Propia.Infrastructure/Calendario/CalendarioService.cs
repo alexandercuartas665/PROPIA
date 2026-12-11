@@ -135,10 +135,9 @@ public class CalendarioService : ICalendarioService
         // PQRSD (2.9) - vencimientos
         if (wantCat(CategoriaEvento.Pqrsd))
         {
-            var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
             var pqrsd = await _db.PqrsdExpedientes.IgnoreQueryFilters().AsNoTracking()
                 .Where(p => tenants.Contains(p.TenantId)
-                            && p.Estado != EstadoPqrsd.Cerrada
+                            && (p.Estado == EstadoPqrsd.Recibida || p.Estado == EstadoPqrsd.EnGestion) && !p.Archivado
                             && p.FechaVencimiento >= filtro.Desde
                             && p.FechaVencimiento <= filtro.Hasta)
                 .Select(p => new { p.Id, p.TenantId, p.NumeroRadicado, p.FechaVencimiento, p.Tipo })
@@ -149,10 +148,10 @@ public class CalendarioService : ICalendarioService
                     p.FechaVencimiento.ToDateTime(new TimeOnly(17, 0)), DateTimeKind.Utc));
                 eventos.Add(new EventoCalendarioDto(
                     $"pqrsd:{p.Id}", CategoriaEvento.Pqrsd,
-                    $"Vence {p.Tipo} {p.NumeroRadicado}", null,
+                    $"Vence {Pqrsd.PqrsdService.TipoNombreBase(p.Tipo)} {p.NumeroRadicado}", null,
                     p.TenantId, nombrePorTenant.TryGetValue(p.TenantId, out var n3) ? n3 : null, null,
                     dt, null, true, "America/Bogota",
-                    $"/pqrsd/{p.Id}", false));
+                    $"/pqrs?abrir={p.Id}", false));
             }
         }
 
@@ -190,11 +189,11 @@ public class CalendarioService : ICalendarioService
             .ToDictionaryAsync(t => t.Id, t => t.Nombre, ct);
 
         var criticos = new List<CriticoDto>();
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = Propia.Application.Porteria.PorteriaFechas.HoyColombia();
 
         // PQRSD vencidas o por vencer en menos de 3 dias (severidad alta)
         var pqrsd = await _db.PqrsdExpedientes.IgnoreQueryFilters().AsNoTracking()
-            .Where(p => tenants.Contains(p.TenantId) && p.Estado != EstadoPqrsd.Cerrada
+            .Where(p => tenants.Contains(p.TenantId) && (p.Estado == EstadoPqrsd.Recibida || p.Estado == EstadoPqrsd.EnGestion) && !p.Archivado
                        && p.FechaVencimiento <= hoy.AddDays(7))
             .Select(p => new { p.Id, p.TenantId, p.NumeroRadicado, p.FechaVencimiento, p.Tipo })
             .ToListAsync(ct);
@@ -204,12 +203,12 @@ public class CalendarioService : ICalendarioService
             var sev = dias <= 0 ? SeveridadCritico.Rojo : (dias <= 2 ? SeveridadCritico.Naranja : SeveridadCritico.Amarillo);
             criticos.Add(new CriticoDto(
                 $"pqrsd:{p.Id}", sev,
-                $"{p.Tipo} {p.NumeroRadicado} sin respuesta",
+                $"{Pqrsd.PqrsdService.TipoNombreBase(p.Tipo)} {p.NumeroRadicado} sin respuesta",
                 "Plazo legal Ley 1755 de 2015",
                 p.TenantId, nombrePorTenant.TryGetValue(p.TenantId, out var n) ? n : null,
                 new DateTimeOffset(DateTime.SpecifyKind(p.FechaVencimiento.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc)),
                 dias,
-                $"/pqrsd/{p.Id}"));
+                $"/pqrs?abrir={p.Id}"));
         }
 
         // Tareas vencidas (severidad media)

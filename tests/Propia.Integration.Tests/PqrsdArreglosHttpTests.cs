@@ -233,7 +233,7 @@ public partial class PqrsdArreglosHttpTests : IAsyncLifetime
             // ---- 4) Mencion con tilde: llega al usuario de esta copropiedad, no al homonimo de otra.
             var act = await admin.PostAsJsonAsync($"/api/pqrsd/{pqrId}/actividad", new ReportarActividadPqrsdRequest("@jorge.p\u00e9rez revisa este caso por favor"));
             Assert.True(act.IsSuccessStatusCode, await act.Content.ReadAsStringAsync());
-            Assert.True(await ContarAsync($"SELECT count(*) FROM notificaciones WHERE persona_destinataria_id = '{jorge.Id}' AND asunto LIKE 'Mencion en PQR%'") >= 1);
+            Assert.True(await ContarAsync($"SELECT count(*) FROM notificaciones WHERE persona_destinataria_id = '{jorge.Id}' AND asunto LIKE 'Te mencionaron en %'") >= 1);
             Assert.Equal(0L, await ContarAsync($"SELECT count(*) FROM notificaciones WHERE persona_destinataria_id = '{jorgeOtro.Id}'"));
 
             // ---- 5) Regenerar link: el token cambia y el anterior deja de funcionar.

@@ -184,7 +184,8 @@ public class CanalAccionesService : ICanalAccionesService
         var html = HtmlConversacion(c with { Ancla = a }, mensajes, copropiedad, ahora);
         var bytes = await _pdf.RenderAsync(html, ct);
 
-        var carpeta = exp.Subcarpetas.FirstOrDefault()?.Id ?? exp.FolderId;
+        // La charla del equipo es interna: nunca en una carpeta que el solicitante o un externo alcance a ver.
+        var carpeta = exp.Subcarpetas.FirstOrDefault(s => s.RolVista == RolVistaFolder.Interna)?.Id ?? exp.FolderId;
         var archivo = $"Canal {Slug(c.Nombre)} {ahora:yyyy-MM-dd HHmm}.pdf";
         await _folders.CargarDocumentoAsync(carpeta, new CargarDocumentoRequest(
             archivo, "application/pdf", bytes.LongLength, Convert.ToBase64String(bytes),

@@ -57,10 +57,10 @@ public class PqrsdCamposPrepFlowTests : IAsyncLifetime
     public void Catalogo_de_campos_del_sistema_cubre_las_9_columnas_del_tablero()
     {
         // Espejo exacto de _colsFijas de PqrsKanban.razor, en el mismo orden.
-        var esperado = new[] { "radicado", "asunto", "tipo", "categoria", "estado", "semaforo", "radicador", "unidad", "vence" };
+        var esperado = new[] { "radicado", "asunto", "tipo", "categoria", "estado", "semaforo", "radicador", "unidad", "responsable", "vence" };
         Assert.Equal(esperado, PqrsdCamposSistema.Todos.Select(c => c.Clave).ToArray());
 
-        // Todos visibles por defecto (hoy PqrsKanban muestra las 9 columnas fijas).
+        // Todos visibles por defecto (hoy PqrsKanban muestra las 10 columnas fijas).
         Assert.All(PqrsdCamposSistema.Todos, c => Assert.True(c.VisiblePorDefecto));
         Assert.Equal(PqrsdCamposSistema.Todos.Select(c => c.Clave), PqrsdCamposSistema.ClavesVisiblesPorDefecto);
 

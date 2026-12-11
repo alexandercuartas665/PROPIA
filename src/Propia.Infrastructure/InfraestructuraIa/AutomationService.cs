@@ -20,9 +20,12 @@ public sealed class AutomationService : IAutomationService
     private readonly PropiaDbContext _db;
     private readonly ITenantContext _tenant;
     private readonly INotificacionDispatcher _notificaciones;
+    private readonly Propia.Application.Pqrsd.IPqrsdService _pqrsd;
 
-    public AutomationService(PropiaDbContext db, ITenantContext tenant, INotificacionDispatcher notificaciones)
+    public AutomationService(PropiaDbContext db, ITenantContext tenant, INotificacionDispatcher notificaciones,
+        Propia.Application.Pqrsd.IPqrsdService pqrsd)
     {
+        _pqrsd = pqrsd;
         _db = db;
         _tenant = tenant;
         _notificaciones = notificaciones;
@@ -39,7 +42,8 @@ public sealed class AutomationService : IAutomationService
             .Select(r => new AutomationRuleDto(
                 r.Id, r.Name, r.Trigger, r.ThresholdMinutes, r.TimeWindowStart, r.TimeWindowEnd,
                 r.Action, r.MensajePlantilla, r.TareaTitulo, r.IsActive, r.SortOrder, r.ExecutionCount, r.LastRunAt,
-                r.Trigger == AutomationTrigger.ChatSinRespuesta && r.Action == AutomationAction.NotificarAdministracion))
+                (r.Action == AutomationAction.NotificarAdministracion && (r.Trigger == AutomationTrigger.ChatSinRespuesta || r.Trigger == AutomationTrigger.PqrsSinRespuesta))
+                || (r.Trigger == AutomationTrigger.PqrsSinRespuesta && r.Action == AutomationAction.CrearTarea)))
             .ToListAsync(ct);
 
     public async Task<AutomationRuleDto?> CreateAsync(SaveAutomationRuleRequest req, CancellationToken ct = default)
@@ -108,8 +112,9 @@ public sealed class AutomationService : IAutomationService
         // Solo las reglas activas cuya combinacion trigger+accion tiene ejecucion real hoy.
         var reglas = await _db.AutomationRules
             .Where(r => r.IsActive
-                     && r.Trigger == AutomationTrigger.ChatSinRespuesta
-                     && r.Action == AutomationAction.NotificarAdministracion)
+                     && ((r.Trigger == AutomationTrigger.ChatSinRespuesta && r.Action == AutomationAction.NotificarAdministracion)
+                         || (r.Trigger == AutomationTrigger.PqrsSinRespuesta
+                             && (r.Action == AutomationAction.NotificarAdministracion || r.Action == AutomationAction.CrearTarea))))
             .ToListAsync(ct);
         if (reglas.Count == 0) return new AutomationRunResult(0, 0);
 
@@ -127,6 +132,15 @@ public sealed class AutomationService : IAutomationService
         {
             var cutoff = now.AddMinutes(-regla.ThresholdMinutes);
             var desde = regla.LastRunAt; // para no re-notificar la misma conversacion en cada corrida
+
+            if (regla.Trigger == AutomationTrigger.PqrsSinRespuesta)
+            {
+                var n = await EjecutarPqrsSinRespuestaAsync(regla, tenantId, cutoff, desde, adminPersonaIds, ct);
+                actionsFired += n;
+                regla.ExecutionCount += n;
+                regla.LastRunAt = now;
+                continue;
+            }
 
             // Conversaciones no archivadas cuyo ULTIMO mensaje es entrante y ya paso el umbral sin respuesta.
             var candidatas = await _db.Conversations.AsNoTracking()
@@ -147,7 +161,8 @@ public sealed class AutomationService : IAutomationService
                 .Where(c => c.Last != null
                          && c.Last.Direction == MessageDirection.Inbound
                          && c.Last.SentAt < cutoff
-                         && (desde == null || c.Last.SentAt > desde))
+                         // Cruzo el umbral despues de la ultima corrida (comparar SentAt con la corrida dejaba por fuera casi todo).
+                         && (desde == null || c.Last.SentAt.AddMinutes(regla.ThresholdMinutes) > desde))
                 .Take(200)
                 .ToList();
 
@@ -155,7 +170,7 @@ public sealed class AutomationService : IAutomationService
             {
                 var nombre = string.IsNullOrWhiteSpace(c.ContactName) ? c.ContactPhone : c.ContactName!;
                 var cuerpo = string.IsNullOrWhiteSpace(regla.MensajePlantilla)
-                    ? $"El contacto {nombre} ({c.ContactPhone}) lleva mas de {regla.ThresholdMinutes} min sin respuesta en WhatsApp."
+                    ? $"El contacto {nombre} ({c.ContactPhone}) lleva m\u00e1s de {regla.ThresholdMinutes} min sin respuesta en WhatsApp."
                     : $"{regla.MensajePlantilla} - Contacto: {nombre} ({c.ContactPhone}).";
 
                 if (adminPersonaIds.Count == 0)
@@ -189,6 +204,42 @@ public sealed class AutomationService : IAutomationService
 
         await _db.SaveChangesAsync(ct);
         return new AutomationRunResult(reglas.Count, actionsFired);
+    }
+
+    // PQRSD que sigue en Recibida (nadie la ha tomado) y cruzo el umbral desde la ultima corrida: avisa a la
+    // administracion o crea la tarea del caso (una sola por caso).
+    private async Task<int> EjecutarPqrsSinRespuestaAsync(AutomationRule regla, Guid tenantId, DateTimeOffset cutoff,
+        DateTimeOffset? desde, IReadOnlyList<Guid> admins, CancellationToken ct)
+    {
+        var limite = desde?.AddMinutes(-regla.ThresholdMinutes);
+        var casos = await _db.PqrsdExpedientes.AsNoTracking()
+            .Where(x => !x.Archivado && x.Estado == EstadoPqrsd.Recibida && x.CreatedAt < cutoff
+                        && (limite == null || x.CreatedAt >= limite))
+            .OrderBy(x => x.CreatedAt).Take(200)
+            .Select(x => new { x.Id, x.NumeroRadicado }).ToListAsync(ct);
+        foreach (var x in casos)
+        {
+            try
+            {
+                if (regla.Action == AutomationAction.CrearTarea) { await _pqrsd.GenerarTareaAsync(x.Id, ct); continue; }
+                var horas = regla.ThresholdMinutes / 60;
+                var tiempo = horas >= 1 ? $"{horas} {(horas == 1 ? "hora" : "horas")}" : $"{regla.ThresholdMinutes} minutos";
+                foreach (var personaId in admins)
+                    await _notificaciones.EnviarAsync(new EnviarNotificacionRequest(
+                        Canal: CanalNotificacion.InApp,
+                        Cuerpo: string.IsNullOrWhiteSpace(regla.MensajePlantilla)
+                            ? $"El caso {x.NumeroRadicado} lleva m\u00e1s de {tiempo} sin que nadie lo tome."
+                            : $"{regla.MensajePlantilla} Caso: {x.NumeroRadicado}.",
+                        TenantId: tenantId,
+                        PersonaDestinatariaId: personaId,
+                        Asunto: $"PQRSD sin atender: {x.NumeroRadicado}",
+                        Prioridad: PrioridadNotificacion.Alta,
+                        ModuloOrigenCodigo: "2.9",
+                        EntidadOrigenId: x.Id), ct);
+            }
+            catch { /* un caso que falla no frena el resto */ }
+        }
+        return casos.Count;
     }
 
     public async Task<int> SeedDefaultsAsync(CancellationToken ct = default)

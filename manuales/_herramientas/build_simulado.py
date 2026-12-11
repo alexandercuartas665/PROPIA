@@ -37,6 +37,7 @@ for f in sorted(glob.glob(os.path.join(src, '*.json'))):
     n += 1
 w('capturas.js', 'window.CAPTURAS = %s;\n' % json.dumps(caps))
 css = '\n'.join(t for t, _ in sorted(rules.items(), key=lambda kv: kv[1]))
+css = css.replace('/img/brand/', '../img/')  # logo del tema oscuro
 fonts = set(re.findall(r'uicons-[a-z-]+\.woff2', css))
 os.makedirs(os.path.join(out, 'css', 'webfonts'), exist_ok=True)
 for x in fonts: shutil.copy(os.path.join(www, 'assets', 'libs', 'flaticon', 'webfonts', x), os.path.join(out, 'css', 'webfonts', x))

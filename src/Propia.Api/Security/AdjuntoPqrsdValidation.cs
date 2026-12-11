@@ -30,8 +30,8 @@ public static class AdjuntoPqrsdValidation
     /// </summary>
     public static async Task<string?> ValidarAsync(IFormFile file, CancellationToken ct)
     {
-        if (file is null || file.Length == 0) return "El archivo esta vacio.";
-        if (file.Length > MaxBytes) return $"El archivo supera el maximo de 25 MB (\"{file.FileName}\").";
+        if (file is null || file.Length == 0) return "El archivo est\u00e1 vac\u00edo.";
+        if (file.Length > MaxBytes) return $"El archivo supera el m\u00e1ximo de 25 MB (\"{file.FileName}\").";
 
         var ext = System.IO.Path.GetExtension(file.FileName ?? string.Empty);
         if (string.IsNullOrEmpty(ext) || !Permitidos.TryGetValue(ext, out var tiposOk))
@@ -41,14 +41,14 @@ public static class AdjuntoPqrsdValidation
         var ct2 = file.ContentType ?? string.Empty;
         var ctGenerico = string.IsNullOrEmpty(ct2) || ct2.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase);
         if (!ctGenerico && !tiposOk.Contains(ct2, StringComparer.OrdinalIgnoreCase))
-            return $"El tipo del archivo no coincide con su extension (\"{file.FileName}\").";
+            return $"El tipo del archivo no coincide con su extensi\u00f3n (\"{file.FileName}\").";
 
         // Firma real (magic bytes) para imagen y PDF (S-09: el binario no puede hacerse pasar por otro).
         await using var stream = file.OpenReadStream();
         if (ext is ".jpg" or ".jpeg" or ".png")
         {
             if (!await ImageValidation.EsImagenValidaAsync(stream, null, ct))
-                return $"El archivo no es una imagen valida (\"{file.FileName}\").";
+                return $"El archivo no es una imagen v\u00e1lida (\"{file.FileName}\").";
         }
         else if (ext == ".pdf")
         {
@@ -57,7 +57,7 @@ public static class AdjuntoPqrsdValidation
             if (stream.CanSeek) stream.Position = 0;
             // "%PDF-"
             if (n < 5 || head[0] != 0x25 || head[1] != 0x50 || head[2] != 0x44 || head[3] != 0x46 || head[4] != 0x2D)
-                return $"El archivo no es un PDF valido (\"{file.FileName}\").";
+                return $"El archivo no es un PDF v\u00e1lido (\"{file.FileName}\").";
         }
         return null;
     }
