@@ -1,5 +1,17 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **SEGURIDAD: RESIDENTE SOLO PQRSD + LIMITE DE INTENTOS POR PERSONA (2026-12-11): SIN MIGRACION, SIN CONFIG NUEVA. API y Web.**
+> - PRIVACIDAD (conviene subirla pronto): quien entra con rol Portal Residente veia el directorio (documentos, correos,
+>   telefonos), contratos, porteria, correos recibidos y polizas. Ahora el API le responde 403 en todo /api, /hubs y /mcp
+>   salvo /api/pqrsd, /api/mis-permisos, /api/mi-perfil, /api/preferencias y /api/notificaciones
+>   (`ResidenteSoloPqrsdMiddleware`, registrado en Propia.Api Y en Propia.Web). En la Web solo ve PQRSD en el menu.
+> - LIMITE DE INTENTOS (login, OTP, onboarding, PQRSD publico; politica "auth"): el host unificado (Propia.Web) NO tenia
+>   limitador; ahora si (`AddLimiteIntentos` + `UseRateLimiter`). Cuenta por persona: la Web manda la IP del navegador
+>   (`X-Propia-Cliente-Ip`, tomada de la conexion de Blazor) y la API solo la cree en llamadas internas (clave del proceso o
+>   loopback sin proxy). VERIFICAR EN PROD: 16 intentos de login fallidos seguidos desde un navegador -> el 16 dice "Hiciste
+>   muchos intentos seguidos"; desde otro navegador/celular (otra red) se puede entrar normal en ese mismo minuto.
+>   Si prod corre la API como servicio APARTE (no dentro de la Web), el limite vuelve a ser compartido: avisar.
+
 > **PQRSD: PANTALLA DEL VECINO, REPORTES LEGIBLES Y TILDES DE LAS CARTAS (2026-12-11): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
 > - Migracion `20261211182603_TildesPlantillasPqrsd` (owner `propia`, `dotnet ef database update`): pone las tildes en las 5
 >   cartas de PQRSD que vienen de fabrica (`pqrsd_plantillas_semilla` y la copia de cada copropiedad en `plantillas_documento`)

@@ -76,6 +76,16 @@ public partial class PqrsdArreglosHttpTests
             Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/pqrsd/{suyo}/mi-seguimiento")).StatusCode);
             Assert.Equal("[]", await http.GetStringAsync("/api/pqrsd/mis-unidades"));
             await RechazadoAsync(http.PostAsJsonAsync("/api/pqrsd", new RadicarPqrsdRequest(TipoPqrsd.Queja, cat, TextoCaso, false, null, UnidadPrivadaId: Guid.NewGuid())), "unidad tuya");
+            // Fuera de PQRSD y de su cuenta no ve nada: ni el directorio, ni contratos, ni porteria.
+            foreach (var ruta in new[] { "/api/directorio/personas", "/api/mi-copropiedad/contratos", "/api/porteria/vehiculos", "/api/correos-recibidos", "/api/seguros/polizas", "/api/dashboard" })
+            {
+                var neg = await http.GetAsync(ruta);
+                Assert.True(neg.StatusCode == HttpStatusCode.Forbidden, ruta);
+                Assert.Contains("residente", await neg.Content.ReadAsStringAsync());
+            }
+            foreach (var ruta in new[] { "/api/notificaciones", "/api/mi-perfil/notificaciones", "/api/preferencias/ui-theme" })
+                Assert.True((await http.GetAsync(ruta)).StatusCode == HttpStatusCode.OK, ruta);
+            Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/directorio/personas")).StatusCode);
             // Los catalogos para radicar si los ve, y al administrador no le cambia nada.
             Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/api/pqrsd/tipos")).StatusCode);
             Assert.Equal(await sp.GetRequiredService<Propia.Application.Common.ICalendarioHabilService>().SumarDiasHabilesAsync(Propia.Application.Porteria.PorteriaFechas.HoyColombia(), 15, CancellationToken.None),

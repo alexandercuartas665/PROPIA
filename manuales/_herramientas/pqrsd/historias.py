@@ -201,7 +201,7 @@ dict(id='h14', titulo='Empezar el día sin entrar a PQRSD', perfil=A, res='PASA'
 dict(id='h15', titulo='El vecino entra con su usuario', perfil=V, res='PASA',
  resumen='Marcela entra con el rol Portal Residente: ve solo sus solicitudes, sigue una, radica otra y comprueba que no puede abrir la de un vecino.',
  ficha='Rol Portal Residente · Datos de prueba', pasos=[
- ('q15-01', V, 'Mis solicitudes', 'Al entrar a PQRSD no ve el tablero del equipo: ve sus 5 solicitudes, con el estado de cada una.', [('click',1,'Una de sus solicitudes.'),('look',2,'Nueva solicitud.')], 'cu-33'),
+ ('q15-01', V, 'Mis solicitudes', 'Al entrar, el menú solo tiene PQRSD. No ve el tablero del equipo: ve sus 5 solicitudes, con el estado de cada una.', [('click',1,'Una de sus solicitudes.'),('look',2,'Nueva solicitud.')], 'cu-33'),
  ('q15-02', V, 'Sigue su caso', 'Ve en qué va, cuándo le responden y los documentos que le compartió la administración. También puede enviar uno.', [('look',1,'En qué va.'),('look',2,'Lo que le compartieron.'),('look',3,'Enviar un documento.')], 'cu-33'),
  ('q15-03', V, 'Radica una nueva', 'El formulario es más corto que el del equipo: no pregunta quién la pide ni por dónde llegó, porque es él. Apenas elige el tipo, le dice qué día vence.', [('pick',1,'Qué es.'),('fill',2,'Lo que pasa.'),('look',3,'Enviar solicitud.')], 'cu-33'),
  ('q15-04', V, 'Intenta abrir el de otro', 'Aunque tenga el enlace, PROPIA no le muestra el caso.', [('look',1,'El aviso.')], 'cu-33'),

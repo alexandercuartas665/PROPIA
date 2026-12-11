@@ -1,3 +1,4 @@
+using Propia.Api.Security;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -80,6 +81,8 @@ builder.Services.AddRazorComponents()
         o.KeepAliveInterval = TimeSpan.FromSeconds(15);
         o.HandshakeTimeout = TimeSpan.FromSeconds(30);
         o.MaximumReceiveMessageSize = 10 * 1024 * 1024;
+        // Direccion del navegador para el limite de intentos por persona (ClienteIpHandler).
+        Microsoft.AspNetCore.SignalR.HubOptionsExtensions.AddFilter(o, new Propia.Web.Services.ClienteIpCircuito());
     })
     .AddInteractiveWebAssemblyComponents();
 
@@ -98,6 +101,11 @@ builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.Circu
 
 // HttpClient hacia la propia API. Ahora vive en el MISMO proceso; en dev apunta a
 // la propia app (loopback), en prod a PropiaApi:BaseUrl (su propio origen interno).
+// Direccion del navegador en cada llamada a la API: el limite de intentos se cuenta por persona (LimiteIntentos).
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddTransient<Propia.Web.Services.ClienteIpHandler>();
+builder.Services.AddLimiteIntentos(builder.Configuration);
+
 builder.Services.AddHttpClient("PropiaApi", client =>
 {
     var baseUrl = builder.Configuration["PropiaApi:BaseUrl"] ?? "https://localhost:7113";
@@ -114,7 +122,8 @@ builder.Services.AddHttpClient("PropiaApi", client =>
         handler.ServerCertificateCustomValidationCallback =
             HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
     return handler;
-});
+})
+.AddHttpMessageHandler<Propia.Web.Services.ClienteIpHandler>();
 
 // Cliente LARGO hacia la propia API: para la extraccion por VISION (DeepSeek lee las imagenes de un PDF
 // escaneado) que puede tardar minutos. 5 min, igual que el cliente de IA del backend.
@@ -132,7 +141,8 @@ builder.Services.AddHttpClient("PropiaApiLong", client =>
         handler.ServerCertificateCustomValidationCallback =
             HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
     return handler;
-});
+})
+.AddHttpMessageHandler<Propia.Web.Services.ClienteIpHandler>();
 
 // ==================== Servicios: API (controllers, infra, signalr, mcp, jobs) ====================
 // AddApplicationPart: los controllers viven en el ensamblado Propia.Api (referenciado),
@@ -357,6 +367,8 @@ app.UseStaticFiles(new StaticFileOptions
 
 // Routing explicito antes de metricas/auth.
 app.UseRouting();
+// Limite de intentos (login, PQRSD publico...): va despues de UseRouting, como en la API.
+app.UseRateLimiter();
 app.UseHttpMetrics();  // Prometheus: nombre de ruta normalizada
 app.UseCors();
 
@@ -377,6 +389,8 @@ app.UseWhen(
     branch =>
     {
         branch.UseMiddleware<TenantMiddleware>();
+        // Rol de residente: solo PQRSD y su cuenta (necesita el tenant ya fijado para leer su rol).
+        branch.UseMiddleware<Propia.Api.Middleware.ResidenteSoloPqrsdMiddleware>();
         // Lee X-Contact-Phone / X-Conversation-Id (server-set por el McpGateway) para las tools MCP.
         branch.UseMiddleware<Propia.Api.Middleware.AgentCallContextMiddleware>();
     });

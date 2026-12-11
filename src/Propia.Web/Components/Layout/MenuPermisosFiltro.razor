@@ -7,6 +7,8 @@
 @using Propia.Application.Navegacion
 @inject IMenuConfigService MenuSvc
 @inject Propia.Web.Services.MisPermisos Permisos
+@inject NavigationManager Nav
+@implements IDisposable
 
 @if (!string.IsNullOrEmpty(_css))
 {
@@ -23,6 +25,13 @@
         {
             var p = await Permisos.ObtenerAsync();
             if (p is null || p.EsAdministrador) return;
+            if (p.EsResidente)
+            {
+                // El residente solo usa PQRSD: cualquier otra pagina lo lleva a "Mis solicitudes" y no ve el buscador.
+                _residente = true;
+                Nav.LocationChanged += AlCambiarRuta;
+                IrAPqrsdSiHaceFalta(Nav.Uri);
+            }
             var menu = await MenuSvc.GetResolvedMenuAsync();
             var reglas = new List<string>();
             foreach (var s in menu.Sections)
@@ -43,11 +52,31 @@
                 }
                 if (visibles == 0) reglas.Add(Sel("sec", s.Key));
             }
+            if (_residente) reglas.Add(".gs-trigger");
             if (reglas.Count == 0) return;
             _css = string.Join(",", reglas) + "{display:none !important}";
             StateHasChanged();
         }
         catch { /* sin filtro: el menu queda completo */ }
+    }
+
+    private bool _residente;
+
+    // Paginas que el residente si puede abrir: PQRSD y su perfil.
+    private static readonly string[] PaginasResidente = { "/pqrs", "/pqrsd", "/cuenta" };
+
+    private void AlCambiarRuta(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => IrAPqrsdSiHaceFalta(e.Location);
+
+    private void IrAPqrsdSiHaceFalta(string uri)
+    {
+        var ruta = "/" + Nav.ToBaseRelativePath(uri).Split('?', '#')[0].TrimEnd('/');
+        if (!PaginasResidente.Any(p => ruta.Equals(p, StringComparison.OrdinalIgnoreCase) || ruta.StartsWith(p + "/", StringComparison.OrdinalIgnoreCase)))
+            Nav.NavigateTo("/pqrs", replace: true);
+    }
+
+    public void Dispose()
+    {
+        if (_residente) Nav.LocationChanged -= AlCambiarRuta;
     }
 
     // Las claves son del catalogo o "custom-..." (letras, numeros y guiones): se escapan comillas por si acaso.

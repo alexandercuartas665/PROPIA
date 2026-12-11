@@ -62,6 +62,8 @@ public static class MenuPermisos
     /// <summary>true si el usuario puede ver el item (sin mapa = siempre).</summary>
     public static bool PuedeVer(string itemKey, MisPermisosDto p)
     {
+        // El residente solo usa PQRSD: el resto del menu no se le muestra (y el API se lo niega).
+        if (p.EsResidente && !p.EsAdministrador) return string.Equals(itemKey, "gob-pqrs", StringComparison.OrdinalIgnoreCase);
         if (p.EsAdministrador || !Mapa.TryGetValue(itemKey, out var modulo)) return true;
         return modulo != SoloAdmin && p.Puede(modulo, AccionPermiso.Ver);
     }

@@ -132,23 +132,19 @@ public class ExpedientePlanoOla2HttpTests : IAsyncLifetime
 
             Assert.Equal(5, new[] { expU.FolderId, expR.FolderId, expT.FolderId, expM.FolderId, expS.FolderId }.Distinct().Count());
 
-            // Cuenta EXTERNA (Portal Residente) de la misma copropiedad: los expedientes con datos personales son del
-            // equipo. No los ve en el arbol ni puede abrir la carpeta o su archivo.
+            // Cuenta EXTERNA (Portal Residente) de la misma copropiedad: desde 2026-12-11 el residente solo usa PQRSD
+            // (decision de Alex), asi que Documentos entero le responde 403: ni el arbol ni los expedientes ni sus archivos.
             var residente = await LoginAsync(resEmail, tenant.Id);
-            Assert.Equal(HttpStatusCode.OK, (await residente.GetAsync("/api/folders/arbol")).StatusCode);
-            var textos = string.Concat(await residente.GetStringAsync("/api/folders/arbol"),
-                await residente.GetStringAsync("/api/folders/archivo-central"), await residente.GetStringAsync("/api/folders/lista"),
-                await residente.GetStringAsync("/api/folders/tarjetas"));
+            foreach (var ruta in new[] { "/api/folders/arbol", "/api/folders/archivo-central", "/api/folders/lista", "/api/folders/tarjetas" })
+                Assert.Equal(HttpStatusCode.Forbidden, (await residente.GetAsync(ruta)).StatusCode);
             foreach (var exp in new[] { expU, expR, expT, expM, expS })
             {
-                Assert.DoesNotContain(exp.FolderId.ToString(), textos);
-                Assert.Equal(HttpStatusCode.NotFound, (await residente.GetAsync($"/api/folders/{exp.FolderId}")).StatusCode);
+                Assert.Equal(HttpStatusCode.Forbidden, (await residente.GetAsync($"/api/folders/{exp.FolderId}")).StatusCode);
                 var sub = exp.Subcarpetas.Single().Id;
-                Assert.Equal(HttpStatusCode.NotFound, (await residente.GetAsync($"/api/folders/{sub}/plano")).StatusCode);
+                Assert.Equal(HttpStatusCode.Forbidden, (await residente.GetAsync($"/api/folders/{sub}/plano")).StatusCode);
                 var doc = (await DocsDe(admin, sub)).Single();
-                Assert.Equal(HttpStatusCode.NotFound, (await residente.GetAsync($"/api/folders/documentos/{doc.Id}/descargar")).StatusCode);
+                Assert.Equal(HttpStatusCode.Forbidden, (await residente.GetAsync($"/api/folders/documentos/{doc.Id}/descargar")).StatusCode);
             }
-            Assert.DoesNotContain("cedula.txt", textos);
             Assert.Contains(expR.FolderId.ToString(), await admin.GetStringAsync("/api/folders/arbol"));
             // El equipo interno que no es Administrador (Consejero) si los ve.
             var consejero = await LoginAsync(conEmail, tenant.Id);
@@ -206,17 +202,12 @@ public class ExpedientePlanoOla2HttpTests : IAsyncLifetime
             Assert.Equal("poder.txt", Assert.Single(await DocsDe(admin, Sub("Poderes"))).ArchivoNombre);
             Assert.Equal(2, (await Expediente(admin, url)).TotalCargados);   // idempotente
 
-            // Cuenta externa (Portal Residente): no ve NINGUN expediente de modulo, pero si una carpeta comun.
-            var comun = await admin.PostAsJsonAsync("/api/folders", new CrearFolderRequest("Reglamentos"));
-            Assert.True(comun.IsSuccessStatusCode, await comun.Content.ReadAsStringAsync());
+            // Cuenta externa (Portal Residente): desde 2026-12-11 solo usa PQRSD, asi que Documentos le responde 403
+            // (ni el arbol ni el expediente de la asamblea ni sus archivos).
             var residente = await LoginAsync(resEmail, tenant.Id);
-            var arbol = await residente.GetStringAsync("/api/folders/arbol");
-            Assert.Contains("Reglamentos", arbol);
-            Assert.DoesNotContain(exp.FolderId.ToString(), arbol);
-            Assert.DoesNotContain("poder.txt", await residente.GetStringAsync("/api/folders/lista"));
             var poder = Assert.Single(await DocsDe(admin, Sub("Poderes")));
-            foreach (var ruta in new[] { $"/api/folders/{exp.FolderId}", $"/api/folders/{Sub("Poderes")}/plano", $"/api/folders/{Sub("Poderes")}/zip", $"/api/folders/documentos/{poder.Id}/descargar" })
-                Assert.Equal(HttpStatusCode.NotFound, (await residente.GetAsync(ruta)).StatusCode);
+            foreach (var ruta in new[] { "/api/folders/arbol", "/api/folders/lista", $"/api/folders/{exp.FolderId}", $"/api/folders/{Sub("Poderes")}/plano", $"/api/folders/{Sub("Poderes")}/zip", $"/api/folders/documentos/{poder.Id}/descargar" })
+                Assert.Equal(HttpStatusCode.Forbidden, (await residente.GetAsync(ruta)).StatusCode);
             Assert.Contains(exp.FolderId.ToString(), await admin.GetStringAsync("/api/folders/arbol"));
 
             var ajeno = await LoginAsync(otroEmail, otro.Id);

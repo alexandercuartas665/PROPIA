@@ -242,7 +242,7 @@ window.HISTORIAS = [
   resumen: "Marcela entra con el rol Portal Residente: ve solo sus solicitudes, sigue una, radica otra y comprueba que no puede abrir la de un vecino.",
   ficha: "Rol Portal Residente · Datos de prueba",
   pasos: [
-  { cap: "q15-01", actor: "Residente", titulo: "Mis solicitudes", texto: "Al entrar a PQRSD no ve el tablero del equipo: ve sus 5 solicitudes, con el estado de cada una.", a: [["click", 1], ["look", 2]], cu: "cu-33" },
+  { cap: "q15-01", actor: "Residente", titulo: "Mis solicitudes", texto: "Al entrar, el menú solo tiene PQRSD. No ve el tablero del equipo: ve sus 5 solicitudes, con el estado de cada una.", a: [["click", 1], ["look", 2]], cu: "cu-33" },
   { cap: "q15-02", actor: "Residente", titulo: "Sigue su caso", texto: "Ve en qué va, cuándo le responden y los documentos que le compartió la administración. También puede enviar uno.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-33" },
   { cap: "q15-03", actor: "Residente", titulo: "Radica una nueva", texto: "El formulario es más corto que el del equipo: no pregunta quién la pide ni por dónde llegó, porque es él. Apenas elige el tipo, le dice qué día vence.", a: [["pick", 1], ["fill", 2], ["look", 3]], cu: "cu-33" },
   { cap: "q15-04", actor: "Residente", titulo: "Intenta abrir el de otro", texto: "Aunque tenga el enlace, PROPIA no le muestra el caso.", a: [["look", 1]], cu: "cu-33" }

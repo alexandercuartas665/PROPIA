@@ -1,3 +1,4 @@
+using Propia.Api.Security;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -55,26 +56,9 @@ builder.Host.UseSerilog((ctx, lc) =>
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
-// S-03: rate limiting en endpoints anonimos sensibles (login, token, mfa, OTP, invitacion, PQRSD publico).
-// Politica "auth" particionada por IP real (normalizada por UseForwardedHeaders). Complementa el lockout
-// por cuenta: frena fuerza bruta distribuida y enumeracion. 429 al exceder.
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    // Limite configurable (alto en pruebas de integracion para no interferir): RateLimit:AuthPermitPerMinute.
-    var authPermit = int.TryParse(builder.Configuration["RateLimit:AuthPermitPerMinute"], out var lim) ? lim : 15;
-    options.AddPolicy("auth", httpContext =>
-    {
-        var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        return System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(ip, _ =>
-            new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
-            {
-                PermitLimit = authPermit,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0
-            });
-    });
-});
+// S-03: limite de intentos en endpoints anonimos sensibles (login, token, mfa, OTP, invitacion, PQRSD publico),
+// contado por persona. Complementa el lockout por cuenta. 429 al exceder. Ver Security/LimiteIntentos.
+builder.Services.AddLimiteIntentos(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddSignalR();
 builder.Services.AddScoped<Propia.Application.InfraestructuraIa.IChatBroadcaster, Propia.Api.Hubs.ChatBroadcaster>();
@@ -364,6 +348,8 @@ app.UseWhen(
     branch =>
     {
         branch.UseMiddleware<TenantMiddleware>();
+        // Rol de residente: solo PQRSD y su cuenta (necesita el tenant ya fijado para leer su rol).
+        branch.UseMiddleware<Propia.Api.Middleware.ResidenteSoloPqrsdMiddleware>();
         // Lee X-Contact-Phone / X-Conversation-Id (server-set por el McpGateway) para las tools MCP.
         branch.UseMiddleware<Propia.Api.Middleware.AgentCallContextMiddleware>();
     });
