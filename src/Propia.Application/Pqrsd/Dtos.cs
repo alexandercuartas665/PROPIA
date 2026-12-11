@@ -64,6 +64,9 @@ public record PqrsdKpisDto(
     int Total, int Recibidas, int EnGestion, int Respondidas, int Cerradas,
     int PorVencer, int Vencidas, int ConTutela, int ConComite);
 
+/// <summary>Una unidad de la persona que entra (para que el residente elija por cual radica).</summary>
+public record PqrsdMiUnidadDto(Guid Id, string Nombre);
+
 public record PqrsdBandejaDto(PqrsdKpisDto Kpis, IReadOnlyList<PqrsdBandejaItemDto> Items);
 
 public record PqrsdComiteSesionDto(

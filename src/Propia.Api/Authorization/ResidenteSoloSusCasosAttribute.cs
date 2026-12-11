@@ -27,11 +27,12 @@ public sealed class ResidenteSoloSusCasosFilter : IAsyncActionFilter
     /// <summary>Clave en HttpContext.Items: persona a la que se limita la bandeja (null = sin limite).</summary>
     public const string SoloDe = "pqrsd_solo_de";
 
-    // Sobre un caso propio: ver la ficha, sus campos y adjuntar.
+    // Sobre un caso propio: ver la ficha, sus campos, adjuntar y abrir su seguimiento.
     private static readonly HashSet<string> EnSuCaso = new(StringComparer.Ordinal)
     {
         nameof(PqrsdController.GetExpediente), nameof(PqrsdController.ListarCamposValoresExpediente),
-        nameof(PqrsdController.SubirAdjuntoBinario)
+        nameof(PqrsdController.SubirAdjuntoBinario),
+        nameof(PqrsdController.MiSeguimiento), nameof(PqrsdController.SubirMiDocumento)
     };
 
     // Consultas que no son catalogo y muestran gente o casos del conjunto.
@@ -53,7 +54,7 @@ public sealed class ResidenteSoloSusCasosFilter : IAsyncActionFilter
     {
         var http = context.HttpContext;
         var ct = http.RequestAborted;
-        if (!Guid.TryParse(http.User.FindFirstValue("persona_id"), out var personaId) || !await EsResidenteAsync(http.User, personaId, ct))
+        if (!Guid.TryParse(http.User.FindFirstValue("persona_id"), out var personaId) || !await RolResidente.EsAsync(_db, _roles, http.User, personaId, ct))
         {
             await next();
             return;
@@ -76,7 +77,15 @@ public sealed class ResidenteSoloSusCasosFilter : IAsyncActionFilter
         {
             // Radica a su nombre, aunque el cuerpo traiga a otra persona.
             if (context.ActionArguments.TryGetValue("req", out var v) && v is RadicarPqrsdRequest req)
-                context.ActionArguments["req"] = req with { RadicadorPersonaId = null };
+            {
+                if (req.UnidadPrivadaId is { } unidad && !await _db.UnidadPersonas.AsNoTracking()
+                        .AnyAsync(u => u.UnidadId == unidad && u.PersonaId == personaId && u.Activo, ct))
+                {
+                    context.Result = new BadRequestObjectResult(new { error = "Solo puedes radicar por una unidad tuya." });
+                    return;
+                }
+                context.ActionArguments["req"] = req with { RadicadorPersonaId = null, MedioRecepcion = MedioRecepcionPqrsd.PortalWeb };
+            }
             var hecho = await next();
             if (hecho.Result is ObjectResult { Value: PqrsdExpedienteDetalleDto d } r) r.Value = ParaResidente(d, http.User);
             return;
@@ -87,16 +96,6 @@ public sealed class ResidenteSoloSusCasosFilter : IAsyncActionFilter
         if (esConsulta && !ConsultasInternas.Contains(accion)) { await next(); return; }
 
         context.Result = PermisoDenegado.Respuesta("pqrsd_ajena");
-    }
-
-    private async Task<bool> EsResidenteAsync(ClaimsPrincipal user, Guid personaId, CancellationToken ct)
-    {
-        var rolActivo = RequiereRolFilter.RolActivo(user);
-        if (await _roles.GetRolActivoIdAsync(personaId, ct, rolActivo) is Guid rolId)
-            return await _db.RolesCopropiedad.AsNoTracking().AnyAsync(r => r.Id == rolId && r.Categoria == CategoriaRol.PortalResidente, ct);
-        var nombre = await _roles.GetRolActorAsync(personaId, ct, rolActivo);
-        return nombre is not null
-            && await _db.RolesCopropiedad.AsNoTracking().AnyAsync(r => r.Nombre == nombre && r.Categoria == CategoriaRol.PortalResidente, ct);
     }
 
     // Lo mismo que veria por su link de seguimiento: sin comentarios del equipo, notas internas, comite ni archivos no compartidos.

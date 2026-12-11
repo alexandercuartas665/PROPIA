@@ -1,0 +1,149 @@
+@* Pantalla de PQRSD para quien entra como residente (rol Portal Residente): sus solicitudes, en que van y radicar
+   una nueva. El tablero de la administracion (columnas, filtros, configurar, compartir) no es para el. El detalle es
+   el MISMO seguimiento que recibe por enlace. *@
+@using Propia.Application.Pqrsd
+@using Propia.Domain.Enums
+@using Propia.Web.Components.Pages.Publico
+@using Propia.Web.Components.Shared.Modals
+@inject IHttpClientFactory HttpFactory
+@inject IModalService Modals
+
+@if (_abierto is { } caso)
+{
+    <button type="button" class="mpq-volver" @onclick="VolverAsync">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 6l-6 6 6 6"/></svg>
+        Mis solicitudes
+    </button>
+    <SeguimientoPqrsdPublico Caso="caso" Jwt="@Jwt" @key="caso" />
+}
+else
+{
+    <div class="pk-head">
+        <div>
+            <h1 class="pk-title">Mis solicitudes</h1>
+            <p class="pk-sub">Lo que le has pedido a la administración y en qué va.</p>
+        </div>
+        <div class="pk-head-actions">
+            <button class="pk-cta-brand" type="button" @onclick="NuevaAsync">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+                Nueva solicitud
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_msg))
+    {
+        <div class="mpq-msg @(_msgError ? "err" : "")" role="status">@_msg</div>
+    }
+
+    @if (_items is null)
+    {
+        <div class="mpq-vacio">Cargando...</div>
+    }
+    else if (_items.Count == 0)
+    {
+        <div class="mpq-vacio">
+            <b>Aún no tienes solicitudes</b>
+            <span>Cuando necesites algo de la administración, pulsa «Nueva solicitud».</span>
+        </div>
+    }
+    else
+    {
+        <div class="mpq-lista">
+            @foreach (var i in _items)
+            {
+                var item = i;
+                <button type="button" class="mpq-card" @onclick="() => _abierto = item.Id">
+                    <span class="mpq-card-top">
+                        <span class="mpq-rad">@i.NumeroRadicado</span>
+                        <span class="mpq-est mpq-est--@EstadoClase(i.Estado)">@EstadoTxt(i.Estado)</span>
+                    </span>
+                    <span class="mpq-txt">@i.DescripcionResumen</span>
+                    <span class="mpq-pie">
+                        <span>@(i.TipoNombre ?? i.CategoriaNombre) &middot; @i.CreatedAt.ToCo().ToString("d MMM yyyy", Co)</span>
+                        @if (i.Estado is EstadoPqrsd.Recibida or EstadoPqrsd.EnGestion)
+                        {
+                            <span>Te respondemos antes del @i.FechaVencimiento.ToString("d MMM yyyy", Co)</span>
+                        }
+                    </span>
+                </button>
+            }
+        </div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public string Jwt { get; set; } = "";
+    /// <summary>Caso que hay que abrir al entrar (viene de un aviso de la campana).</summary>
+    [Parameter] public Guid? AbrirCaso { get; set; }
+    /// <summary>Abrir de una vez el formulario (enlace ?nueva=1).</summary>
+    [Parameter] public bool AbrirNueva { get; set; }
+
+    private static readonly System.Globalization.CultureInfo Co = new("es-CO");
+    private IReadOnlyList<PqrsdBandejaItemDto>? _items;
+    private Guid? _abierto;
+    private Guid? _casoAviso;
+    private bool _msgError, _nuevaHecha;
+    private string? _msg;
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (AbrirNueva && !_nuevaHecha) { _nuevaHecha = true; await NuevaAsync(); StateHasChanged(); }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (AbrirCaso != _casoAviso) { _casoAviso = AbrirCaso; _abierto = AbrirCaso ?? _abierto; }
+    }
+
+    private async Task CargarAsync()
+    {
+        try { _items = await Auth().GetFromJsonAsync<List<PqrsdBandejaItemDto>>("/api/pqrsd/mis-pqrsd") ?? new(); }
+        catch { _items ??= new List<PqrsdBandejaItemDto>(); Aviso("No se pudieron cargar tus solicitudes. Recarga la p\u00e1gina.", true); }
+    }
+
+    private async Task VolverAsync()
+    {
+        _abierto = null;
+        await CargarAsync();
+    }
+
+    private async Task NuevaAsync()
+    {
+        _msg = null;
+        var parameters = new ModalParameters().Set("Jwt", Jwt).Set("EsResidente", true);
+        if (await Modals.OpenAsync<NuevaPqrsdWizardModal, bool>(parameters, new ModalOptions { Width = "880px" }) == true)
+        {
+            await CargarAsync();
+            Aviso("Recibimos tu solicitud.", false);
+        }
+    }
+
+    private void Aviso(string m, bool error) { _msg = m; _msgError = error; }
+
+    private static string EstadoTxt(EstadoPqrsd e) => e switch
+    {
+        EstadoPqrsd.Recibida => "Recibida",
+        EstadoPqrsd.EnGestion => "La estamos revisando",
+        EstadoPqrsd.Respondida => "Respondida",
+        EstadoPqrsd.ViaInternaAgotada => "V\u00eda interna agotada",
+        _ => "Cerrada"
+    };
+
+    private static string EstadoClase(EstadoPqrsd e) => e switch
+    {
+        EstadoPqrsd.Recibida => "nueva",
+        EstadoPqrsd.EnGestion => "curso",
+        EstadoPqrsd.Respondida => "lista",
+        _ => "fin"
+    };
+
+    private HttpClient Auth()
+    {
+        var http = HttpFactory.CreateClient("PropiaApi");
+        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", Jwt);
+        return http;
+    }
+}

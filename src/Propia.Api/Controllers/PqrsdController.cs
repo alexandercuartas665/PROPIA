@@ -404,6 +404,50 @@ public class PqrsdController : ControllerBase
     [HttpGet("mis-pqrsd")]
     public async Task<IActionResult> MisPqrsd(CancellationToken ct) => Ok(await _svc.ListarMisPqrsdAsync(ct));
 
+    // --- El caso como lo ve quien lo radico (lo mismo que su enlace de seguimiento), entrando con su usuario ---
+    [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Ver)]
+    [HttpGet("{id:guid}/mi-seguimiento")]
+    public async Task<IActionResult> MiSeguimiento(Guid id, CancellationToken ct)
+    {
+        if (GetTenantId() is not { } tenantId || await TokenSiEsMioAsync(id, ct) is not { } token) return NotFound();
+        var dto = await _svc.GetSeguimientoPublicoAsync(tenantId, token, ct);
+        return dto is null ? NotFound() : Ok(dto);
+    }
+
+    [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Crear)]
+    [HttpPost("{id:guid}/mi-seguimiento/documentos")]
+    [RequestSizeLimit(27_000_000)]
+    public async Task<IActionResult> SubirMiDocumento(Guid id, IFormFile file, CancellationToken ct)
+    {
+        if (GetTenantId() is not { } tenantId || await TokenSiEsMioAsync(id, ct) is not { } token) return NotFound();
+        if (await Propia.Api.Security.AdjuntoPqrsdValidation.ValidarAsync(file, ct) is { } err) return BadRequest(new { error = err });
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            if (await _svc.SubirDesdeSeguimientoAsync(tenantId, token, PqrsdReglas.NombreArchivoSeguro(file.FileName),
+                string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType, file.Length, stream, ct) is null) return NotFound();
+            await ReflejarEnExpedienteAsync(id, ct);
+            return Ok(await _svc.GetSeguimientoPublicoAsync(tenantId, token, ct));
+        }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
+    private async Task<Guid?> TokenSiEsMioAsync(Guid id, CancellationToken ct)
+        => Guid.TryParse(User.FindFirstValue("persona_id"), out var personaId)
+            && await _db.PqrsdExpedientes.AsNoTracking().AnyAsync(e => e.Id == id && e.RadicadorPersonaId == personaId, ct)
+            ? await _svc.ObtenerOCrearShareTokenAsync(id, ct) : null;
+
+    [HttpGet("mis-unidades")]
+    public async Task<IActionResult> MisUnidades(CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue("persona_id"), out var personaId)) return Ok(Array.Empty<PqrsdMiUnidadDto>());
+        var unidades = await _db.UnidadPersonas.AsNoTracking()
+            .Where(u => u.PersonaId == personaId && u.Activo && u.Unidad != null)
+            .Select(u => new { u.UnidadId, u.Unidad!.Numero })
+            .Distinct().ToListAsync(ct);
+        return Ok(unidades.Select(u => new PqrsdMiUnidadDto(u.UnidadId, u.Numero)).OrderBy(u => u.Nombre).ToList());
+    }
+
     // --- Ciclo de gestion ---
     [RequierePermiso(ModuloCodigo.Pqrs, AccionPermiso.Editar)]
     [HttpPut("{id:guid}/tomar")]

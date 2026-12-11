@@ -67,6 +67,15 @@ public partial class PqrsdArreglosHttpTests
                 Assert.True((await http.PostAsJsonAsync($"/api/pqrsd/{ruta}", cuerpo)).StatusCode == HttpStatusCode.Forbidden, ruta);
             Assert.Equal(HttpStatusCode.Forbidden, (await SubirAsync(http, ajeno, null)).StatusCode);
             Assert.Equal(HttpStatusCode.Created, (await SubirAsync(http, suyo, null)).StatusCode);
+            // "Mis solicitudes": ve el seguimiento de lo suyo y no puede radicar por una unidad que no es suya.
+            Assert.True((await http.GetFromJsonAsync<JsonElement>("/api/mis-permisos")).GetProperty("esResidente").GetBoolean());
+            Assert.False((await admin.GetFromJsonAsync<JsonElement>("/api/mis-permisos")).GetProperty("esResidente").GetBoolean());
+            Assert.Contains(suyo.ToString(), await http.GetStringAsync("/api/pqrsd/mis-pqrsd"));
+            Assert.DoesNotContain("Nota interna", await http.GetStringAsync($"/api/pqrsd/{suyo}/mi-seguimiento"));
+            Assert.Equal(HttpStatusCode.Forbidden, (await http.GetAsync($"/api/pqrsd/{ajeno}/mi-seguimiento")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/pqrsd/{suyo}/mi-seguimiento")).StatusCode);
+            Assert.Equal("[]", await http.GetStringAsync("/api/pqrsd/mis-unidades"));
+            await RechazadoAsync(http.PostAsJsonAsync("/api/pqrsd", new RadicarPqrsdRequest(TipoPqrsd.Queja, cat, TextoCaso, false, null, UnidadPrivadaId: Guid.NewGuid())), "unidad tuya");
             // Los catalogos para radicar si los ve, y al administrador no le cambia nada.
             Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/api/pqrsd/tipos")).StatusCode);
             Assert.Equal(await sp.GetRequiredService<Propia.Application.Common.ICalendarioHabilService>().SumarDiasHabilesAsync(Propia.Application.Porteria.PorteriaFechas.HoyColombia(), 15, CancellationToken.None),
@@ -74,6 +83,46 @@ public partial class PqrsdArreglosHttpTests
             Assert.Contains(suyo.ToString(), await admin.GetStringAsync("/api/pqrsd/bandeja"));
         }
         finally { await CleanAsync(new[] { t.Id }, new[] { p.Id, res.Id }); }
+    }
+
+    [Fact]
+    public async Task Olas_reportes_de_pqrsd_legibles()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        var (t, p, http, cat) = await CopropiedadAsync(sp, "CP Olas Informes");
+        try
+        {
+            var vencido = (await RadicarOkAsync(http, TipoPqrsd.Queja, cat)).GetProperty("id").GetGuid();
+            await RadicarOkAsync(http, TipoPqrsd.Felicitacion, cat);
+            var db = sp.GetRequiredService<PropiaDbContext>();
+            await SqlTenantAsync(db, t.Id, $"UPDATE pqrsd_expedientes SET fecha_vencimiento = current_date - 5 WHERE id = '{vencido}'");
+
+            var catalogo = await http.GetFromJsonAsync<JsonElement>("/api/reportes/catalogo");
+            var hoy = Propia.Application.Porteria.PorteriaFechas.HoyColombia();
+            var vistos = 0;
+            foreach (var rep in catalogo.EnumerateArray().Where(x => x.GetProperty("clave").GetString()!.StartsWith("pqrsd.")))
+            {
+                var r = await http.PostAsJsonAsync("/api/reportes/generar", new { catalogoId = rep.GetProperty("id").GetGuid(), periodoInicio = hoy.AddDays(-7), periodoFin = hoy });
+                Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync());
+                var d = await r.Content.ReadFromJsonAsync<JsonElement>();
+                var informe = Propia.Application.Reportes.InformeDto.Leer(d.GetProperty("resultadoJson").GetString());
+                Assert.NotNull(informe);
+                if (rep.GetProperty("clave").GetString() == "pqrsd.resumen")
+                {
+                    Assert.Equal("2", informe!.Cifras[0].Valor);
+                    Assert.Equal("1 con el plazo vencido", informe.Cifras[1].Nota);
+                    Assert.Single(informe.Tablas[1].Filas);
+                    var excel = await http.GetAsync($"/api/reportes/{d.GetProperty("id").GetGuid()}/excel");
+                    Assert.Equal(HttpStatusCode.OK, excel.StatusCode);
+                    using var wb = new ClosedXML.Excel.XLWorkbook(await excel.Content.ReadAsStreamAsync());
+                    Assert.Equal(2, wb.Worksheet(1).Cell(5, 2).GetValue<int>());
+                }
+                vistos++;
+            }
+            Assert.Equal(4, vistos);
+        }
+        finally { await CleanAsync(new[] { t.Id }, new[] { p.Id }); }
     }
 
     [Fact]

@@ -348,7 +348,11 @@ else if (_cfg is not null)
         {
             var http = HttpFactory.CreateClient("PropiaApi");
             var resp = await http.GetAsync($"/api/publico/pqrsd/{TenantId}/config");
-            if (!resp.IsSuccessStatusCode)
+            if (resp.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            {
+                _configError = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp);
+            }
+            else if (!resp.IsSuccessStatusCode)
             {
                 _configError = "Este enlace no es válido o la copropiedad no está disponible.";
             }

@@ -263,8 +263,9 @@ public class InvitacionesPublicasController : ControllerBase
 public class MisPermisosController : ControllerBase
 {
     private readonly IRolesService _roles;
+    private readonly Propia.Infrastructure.Persistence.PropiaDbContext _db;
 
-    public MisPermisosController(IRolesService roles) => _roles = roles;
+    public MisPermisosController(IRolesService roles, Propia.Infrastructure.Persistence.PropiaDbContext db) { _roles = roles; _db = db; }
 
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
@@ -275,7 +276,8 @@ public class MisPermisosController : ControllerBase
         var rol = await _roles.GetRolActorAsync(personaId, ct, rolActivo);
         var esAdmin = string.Equals(rol, "Administrador", StringComparison.OrdinalIgnoreCase);
         var permisos = esAdmin ? Array.Empty<PermisoMatrizDto>() : await _roles.GetPermisosEfectivosAsync(personaId, ct, rolActivo);
-        return Ok(new MisPermisosDto(esAdmin, permisos));
+        var esResidente = !esAdmin && await RolResidente.EsAsync(_db, _roles, User, personaId, ct);
+        return Ok(new MisPermisosDto(esAdmin, permisos, esResidente));
     }
 }
 

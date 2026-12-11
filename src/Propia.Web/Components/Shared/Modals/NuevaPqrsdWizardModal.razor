@@ -21,11 +21,11 @@
                 </svg>
             </span>
             <div>
-                <h2 class="npq-title">Radicar nueva PQRSD</h2>
-                <p class="npq-sub">Completa los datos y queda asignada al solicitante. El plazo legal arranca inmediatamente.</p>
+                <h2 class="npq-title">@(EsResidente ? "Nueva solicitud" : "Radicar nueva PQRSD")</h2>
+                <p class="npq-sub">@(EsResidente ? "Cuéntanos qué necesitas. Te damos un número para que le hagas seguimiento." : "Completa los datos y queda asignada al solicitante. El plazo legal arranca inmediatamente.")</p>
             </div>
         </div>
-        <ModalHeaderActions EnEdicion="true" MostrarEditar="false" MostrarEliminar="false"
+        <ModalHeaderActions EnEdicion="@(!EsResidente)" MostrarEditar="false" MostrarEliminar="false"
                             MostrarCancelar="true" Guardando="_busy"
                             PuedeGuardar="@(PuedeRadicar && _radicadoNumero is null)"
                             TituloGuardar="@(PuedeRadicar ? "Radicar" : FaltaParaRadicar)" OnGuardar="Radicar"
@@ -37,8 +37,8 @@
         {
             <div class="npq-done">
                 <div class="npq-done-ico">&#10003;</div>
-                <h3 class="npq-done-title">PQRSD radicada con éxito</h3>
-                <p class="npq-done-txt">Se creó el radicado con el número:</p>
+                <h3 class="npq-done-title">@(EsResidente ? "Recibimos tu solicitud" : "PQRSD radicada con éxito")</h3>
+                <p class="npq-done-txt">@(EsResidente ? "Tu número es:" : "Se creó el radicado con el número:")</p>
                 <div class="npq-done-num">@_radicadoNumero</div>
                 @if (_archFallidos.Count > 0)
                 {
@@ -54,7 +54,7 @@
         {
         <div class="npq-grid">
             <div class="npq-field">
-                <label class="npq-lbl">Tipo de PQRSD</label>
+                <label class="npq-lbl">@(EsResidente ? "¿Qué es?" : "Tipo de PQRSD")</label>
                 <select class="npq-input" @bind="_tipoIdSel" @bind:after="OnTipoChange">
                     <option value="">- elegir -</option>
                     @foreach (var t in _tipos)
@@ -68,11 +68,14 @@
                 }
             </div>
 
+            @if (!EsResidente)
+            {
             <div class="npq-field">
                 <label class="npq-lbl">Tiempo de respuesta (días hábiles) <span class="npq-tag-edit">según el tipo</span></label>
                 <input class="npq-input" type="number" value="@_plazoEditable" readonly disabled />
                 <span class="npq-helper-muted">El plazo lo define el tipo. Los tipos y categorías se administran en "Configurar PQRSD".</span>
             </div>
+            }
 
             <div class="npq-field">
                 <label class="npq-lbl">Categoría</label>
@@ -85,6 +88,20 @@
                 </select>
             </div>
 
+            @if (EsResidente)
+            {
+                @if (_misUnidades.Count > 1)
+                {
+                    <div class="npq-field">
+                        <label class="npq-lbl">Unidad</label>
+                        <select class="npq-input" @bind="_unidadIdStr">
+                            @foreach (var u in _misUnidades) { <option value="@u.Id">@u.Nombre</option> }
+                        </select>
+                    </div>
+                }
+            }
+            else
+            {
             <div class="npq-field">
                 <label class="npq-lbl">Propiedad relacionada (código de unidad)</label>
                 <SelectorUnidadCodigo Unidades="_unidades" UnidadId="_unidadSel"
@@ -134,20 +151,21 @@
                 </select>
                 <span class="npq-helper-muted">Cómo llegó la solicitud a la administración (queda en la bitácora legal).</span>
             </div>
+            }
 
             @if (TipoSel()?.Legal == TipoPqrsd.Denuncia)
             {
                 <div class="npq-field npq-field--full">
                     <label class="npq-check">
                         <input type="checkbox" @bind="_identidadReservada" />
-                        <span><b>Reservar la identidad del denunciante</b><br />El nombre queda guardado, pero no se muestra en la bandeja, en la ficha ni en las respuestas.</span>
+                        <span><b>@(EsResidente ? "Reservar mi identidad" : "Reservar la identidad del denunciante")</b><br />El nombre queda guardado, pero no se muestra en la bandeja, en la ficha ni en las respuestas.</span>
                     </label>
                 </div>
             }
 
             <div class="npq-field npq-field--full">
                 <label class="npq-lbl">Asunto</label>
-                <input class="npq-input" @bind="_asunto" @bind:event="oninput" placeholder="Resumen del caso" />
+                <input class="npq-input" @bind="_asunto" @bind:event="oninput" placeholder="@(EsResidente ? "En pocas palabras, ¿qué pasa?" : "Resumen del caso")" />
             </div>
 
             <div class="npq-field npq-field--full">
@@ -199,6 +217,13 @@
         }
     </div>
 
+    @if (EsResidente && _radicadoNumero is null)
+    {
+        <div class="npq-foot">
+            @if (!PuedeRadicar && !_busy) { <span class="npq-helper-muted npq-foot-falta">@FaltaParaRadicar</span> }
+            <button type="button" class="npq-btn-brand" @onclick="Radicar" disabled="@(_busy || !PuedeRadicar)">@(_busy ? "Enviando..." : "Enviar solicitud")</button>
+        </div>
+    }
     @if (_radicadoNumero is not null)
     {
         <div class="npq-foot">
@@ -270,6 +295,7 @@
     .npq-msg--ok { background: var(--propia-ok-soft); color: #15703F; }
     .npq-msg--err { background: #FEE2E2; color: #B91C1C; }
 
+    .npq-foot-falta { margin-right: auto; font-size: 11.5px; color: var(--propia-text-secondary); }
     .npq-foot { display: flex; align-items: center; justify-content: flex-end; gap: 9px; padding: 14px 26px; border-top: 1px solid var(--propia-border-divider); background: var(--propia-bg-hover); }
     .npq-btn-ghost { padding: 9px 16px; border-radius: 9px; border: 1px solid var(--propia-border-card); background: var(--propia-bg-card); font-size: 13px; font-weight: 600; color: var(--propia-text-secondary); cursor: pointer; font-family: inherit; }
     .npq-btn-ghost:hover { border-color: var(--propia-brand, var(--propia-brand)); color: var(--propia-brand, var(--propia-brand)); }
@@ -298,6 +324,9 @@
 
 @code {
     [Parameter] public string? Jwt { get; set; }
+    /// <summary>Radica un residente: a su nombre y por su unidad; sin los datos que llena la administracion.</summary>
+    [Parameter] public bool EsResidente { get; set; }
+    private List<PqrsdMiUnidadDto> _misUnidades = new();
 
     private string _tipoIdSel = "";
     private List<PqrsdTipoDto> _tipos = new();
@@ -359,7 +388,7 @@
         ObligatoriosVacios.Count == 0;
 
     // Los calculados no se llenan a mano.
-    private List<PqrsdCampoDto> CamposDelFormulario => _campos.Where(c => c.Activo
+    private List<PqrsdCampoDto> CamposDelFormulario => _campos.Where(c => c.Activo && (!EsResidente || c.MostrarEnPublico)   // al residente, solo los del formulario publico
         && c.Tipo is not (TipoCampoTablero.Formula or TipoCampoTablero.Total or TipoCampoTablero.Separador)).OrderBy(c => c.Orden).ToList();
     // Campos propios marcados como obligatorios (antes salia el asterisco, pero dejaba radicar sin ellos).
     private List<string> ObligatoriosVacios => CamposDelFormulario
@@ -376,7 +405,7 @@
             var largo = _descripcion?.Trim().Length ?? 0;
             if (largo < MinDescripcion) falta.Add($"la descripción (mínimo {MinDescripcion} caracteres, faltan {MinDescripcion - largo})");
             falta.AddRange(ObligatoriosVacios.Select(x => $"\u00ab{x}\u00bb"));
-            return falta.Count == 0 ? "Radicar" : "Para radicar falta: " + string.Join(", ", falta);
+            return falta.Count == 0 ? "Radicar" : $"Para {(EsResidente ? "enviarla" : "radicar")} falta: " + string.Join(", ", falta);
         }
     }
 
@@ -393,7 +422,12 @@
             _categorias = (await http.GetFromJsonAsync<List<PqrsdCategoriaDto>>("/api/pqrsd/categorias")) ?? new();
             _tipos = (await http.GetFromJsonAsync<List<PqrsdTipoDto>>("/api/pqrsd/tipos")) ?? new();
             _campos = (await http.GetFromJsonAsync<List<PqrsdCampoDto>>("/api/pqrsd/campos")) ?? new();
-            _unidades = (await http.GetFromJsonAsync<List<UnidadDto>>("/api/mi-copropiedad/unidades")) ?? new();
+            if (EsResidente)
+            {
+                _misUnidades = (await http.GetFromJsonAsync<List<PqrsdMiUnidadDto>>("/api/pqrsd/mis-unidades")) ?? new();
+                _unidadIdStr = _misUnidades.FirstOrDefault()?.Id.ToString() ?? "";
+            }
+            else _unidades = (await http.GetFromJsonAsync<List<UnidadDto>>("/api/mi-copropiedad/unidades")) ?? new();
             foreach (var c in _campos.Where(c => !string.IsNullOrEmpty(c.ValorPorDefecto)))
                 _campoValores[c.Id] = c.ValorPorDefecto!;
         }

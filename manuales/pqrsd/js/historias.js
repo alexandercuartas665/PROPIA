@@ -238,12 +238,14 @@ window.HISTORIAS = [
   { cap: "q14-03", actor: "Administración", titulo: "La campana", texto: "Avisa cuando llega un caso o cuando el solicitante manda un documento. «Ver» abre el caso.", a: [["click", 1], ["click", 2]], cu: "cu-35" },
   { cap: "q14-04", actor: "Administración", titulo: "La ficha del apartamento", texto: "En Mi Copropiedad, cada unidad muestra sus PQRSD abiertas y cuándo vencen. Pulsa el número para abrirla.", a: [["click", 1]], cu: "cu-35" }
   ] },
-{ id: "h15", titulo: "Un vecino curioso", perfil: "Residente", res: "PASA",
-  resumen: "Se entra con el rol Portal Residente para comprobar que un vecino no puede ver los casos de otro.",
+{ id: "h15", titulo: "El vecino entra con su usuario", perfil: "Residente", res: "PASA",
+  resumen: "Marcela entra con el rol Portal Residente: ve solo sus solicitudes, sigue una, radica otra y comprueba que no puede abrir la de un vecino.",
   ficha: "Rol Portal Residente · Datos de prueba",
   pasos: [
-  { cap: "q15-01", actor: "Residente", titulo: "Solo sus casos", texto: "En el conjunto hay 14 casos activos, pero el vecino ve los 2 suyos. También puede radicar uno nuevo.", a: [["look", 1], ["look", 2]], cu: "cu-33" },
-  { cap: "q15-02", actor: "Residente", titulo: "Intenta abrir el de otro", texto: "Aunque tenga el enlace, PROPIA no le muestra el caso y le dice por qué.", a: [["look", 1]], cu: "cu-33" }
+  { cap: "q15-01", actor: "Residente", titulo: "Mis solicitudes", texto: "Al entrar a PQRSD no ve el tablero del equipo: ve sus 5 solicitudes, con el estado de cada una.", a: [["click", 1], ["look", 2]], cu: "cu-33" },
+  { cap: "q15-02", actor: "Residente", titulo: "Sigue su caso", texto: "Ve en qué va, cuándo le responden y los documentos que le compartió la administración. También puede enviar uno.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-33" },
+  { cap: "q15-03", actor: "Residente", titulo: "Radica una nueva", texto: "El formulario es más corto que el del equipo: no pregunta quién la pide ni por dónde llegó, porque es él. Apenas elige el tipo, le dice qué día vence.", a: [["pick", 1], ["fill", 2], ["look", 3]], cu: "cu-33" },
+  { cap: "q15-04", actor: "Residente", titulo: "Intenta abrir el de otro", texto: "Aunque tenga el enlace, PROPIA no le muestra el caso.", a: [["look", 1]], cu: "cu-33" }
   ] },
 { id: "h16", titulo: "A prueba de errores", perfil: "Todos", res: "PASA",
   resumen: "Se hacen a propósito los errores más comunes: dejar datos vacíos, pulsar dos veces, cerrar arrastrando y borrar lo que no se debe.",
@@ -264,5 +266,13 @@ window.HISTORIAS = [
   { cap: "q17-03", actor: "Administración", titulo: "Un caso de noche", texto: "Los datos, los documentos y la conversación se leen bien.", a: [["look", 1]], cu: "cu-34" },
   { cap: "q17-04", actor: "Administración", titulo: "El calendario de noche", texto: "Hoy queda resaltado.", a: [["look", 1], ["look", 2]], cu: "cu-34" },
   { cap: "q17-05", actor: "Administración", titulo: "En la tableta", texto: "El menú se esconde para dejar más espacio. La tabla se corre con el dedo.", a: [["look", 1]], cu: "cu-34" }
+  ] },
+{ id: "h18", titulo: "El informe para el consejo", perfil: "Administración", res: "PASA",
+  resumen: "Marcela saca el reporte de tiempos de respuesta de los últimos dos meses y lo descarga en PDF para la reunión del consejo.",
+  ficha: "Reportes · 1 oct al 11 dic",
+  pasos: [
+  { cap: "h18-01", actor: "Administración", titulo: "Busca el reporte", texto: "En Reportes, elige la categoría «PQRSD y Convivencia». Hay cuatro reportes. Pulsa «Generar» en «Tiempos de respuesta».", a: [["click", 1], ["look", 2], ["click", 3]], cu: "cu-37" },
+  { cap: "h18-02", actor: "Administración", titulo: "Elige las fechas", texto: "Por defecto trae el último mes. Marcela cambia «Desde» al 1 de octubre.", a: [["fill", 1], ["look", 2], ["click", 3]], cu: "cu-37" },
+  { cap: "h18-03", actor: "Administración", titulo: "Lee el informe", texto: "Una frase resume lo importante; debajo, las cifras y la tabla por tipo con el plazo de ley. El mismo informe se descarga en PDF, con el membrete, o en Excel.", a: [["look", 1], ["look", 2], ["look", 3], ["click", 4], ["look", 5]], cu: "cu-37" }
   ] }
 ];

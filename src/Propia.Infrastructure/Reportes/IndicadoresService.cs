@@ -149,7 +149,7 @@ public class IndicadoresService : IIndicadoresService
         static bool Terminada(EstadoPqrsd e) => e is EstadoPqrsd.Cerrada or EstadoPqrsd.ViaInternaAgotada;
         static bool SinResponder(EstadoPqrsd e, bool archivado) => !archivado && e is (EstadoPqrsd.Recibida or EstadoPqrsd.EnGestion);
 
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = Propia.Application.Porteria.PorteriaFechas.HoyColombia();
         var resueltas = pqrsd.Count(p => Terminada(p.Estado));
         var vencidas = pqrsd.Count(p => SinResponder(p.Estado, p.Archivado) && p.FechaVencimiento < hoy);
         var enTramite = pqrsd.Count(p => !Terminada(p.Estado));

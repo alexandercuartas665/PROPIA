@@ -3,19 +3,21 @@
 @using Propia.Application.Reportes
 @using Propia.Domain.Enums
 @using Propia.Web.Components.Shared.Modals
+@using Propia.Web.Components.Shared
 @inject IHttpClientFactory HttpFactory
 @inject IJSRuntime Js
 @inject IModalService Modals
+@inject Propia.Web.Services.MisPermisos Permisos
 
 <PageTitle>Reportes e Indicadores - PROPIA</PageTitle>
 
 <div class="mb-4 d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div>
         <h1 class="h3 mb-1 fw-semibold">Reportes e Indicadores</h1>
-        <p class="text-muted mb-0">Centro de inteligencia operativa: catalogo extensible + historial + programaciones</p>
+        <p class="text-muted mb-0">Centro de inteligencia operativa: catálogo, historial y programaciones</p>
     </div>
     <div class="btn-group">
-        <button class="btn btn-sm btn-outline-dark @(_tab == "catalogo" ? "active" : "")" @onclick='() => CambiarTab("catalogo")'>Catalogo</button>
+        <button class="btn btn-sm btn-outline-dark @(_tab == "catalogo" ? "active" : "")" @onclick='() => CambiarTab("catalogo")'>Catálogo</button>
         <button class="btn btn-sm btn-outline-dark @(_tab == "historial" ? "active" : "")" @onclick='() => CambiarTab("historial")'>Historial</button>
         <button class="btn btn-sm btn-outline-dark @(_tab == "programaciones" ? "active" : "")" @onclick='() => CambiarTab("programaciones")'>Programaciones</button>
         <button class="btn btn-sm btn-outline-dark @(_tab == "consejo" ? "active" : "")" @onclick='() => CambiarTab("consejo")'>Vista consejo</button>
@@ -103,7 +105,7 @@
                                             Generar
                                         </button>
                                         <button class="btn btn-sm btn-outline-dark" @onclick="() => AbrirProgramar(rid)">
-                                            Programar envio
+                                            Programar envío
                                         </button>
                                     </div>
                                 </div>
@@ -125,7 +127,7 @@
     }
     else if (_historial.Count == 0)
     {
-        <div class="card p-4 text-center text-muted">Aun no se han generado reportes.</div>
+        <div class="card p-4 text-center text-muted">Aún no se han generado reportes.</div>
     }
     else
     {
@@ -147,7 +149,7 @@
                             <td><small>@h.PeriodoInicio.ToString("yyyy-MM-dd") &harr; @h.PeriodoFin.ToString("yyyy-MM-dd")</small></td>
                             <td>@h.Origen</td>
                             <td>@RenderEstado(h.Estado)</td>
-                            <td>@(h.CompartidoConsejo ? "Si" : "-")</td>
+                            <td>@(h.CompartidoConsejo ? "Sí" : "-")</td>
                             <td><small>@h.CreadoAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</small></td>
                             <td>
                                 <button class="btn btn-sm btn-link p-0" @onclick:stopPropagation="true" @onclick="() => Regenerar(hid)">&#x21bb;</button>
@@ -187,9 +189,9 @@
                         <div>
                             <strong>@(string.IsNullOrEmpty(p.Nombre) ? p.CatalogoNombre : p.Nombre)</strong>
                             <br><small class="text-muted">
-                                @p.Frecuencia &middot; Dia @p.DiaEnvio &middot; @string.Join(" + ", p.Canales) &middot; @p.NumeroDestinatarios destinatarios
+                                @p.Frecuencia &middot; Día @p.DiaEnvio &middot; @string.Join(" + ", p.Canales) &middot; @p.NumeroDestinatarios destinatarios
                             </small>
-                            <br><small>Proximo envio: @(p.ProximoEnvio?.ToString("yyyy-MM-dd") ?? "-")</small>
+                            <br><small>Próximo envío: @(p.ProximoEnvio?.ToString("yyyy-MM-dd") ?? "-")</small>
                         </div>
                         <div class="d-flex gap-2">
                             @if (p.Estado == EstadoProgramacion.Activa)
@@ -235,7 +237,7 @@
         <h6 class="mb-2">Reportes compartidos por el administrador</h6>
         @if (_vistaConsejo.ReportesCompartidos.Count == 0)
         {
-            <div class="card p-3 text-center text-muted small">Aun no hay reportes compartidos con el consejo.</div>
+            <div class="card p-3 text-center text-muted small">Aún no hay reportes compartidos con el consejo.</div>
         }
         else
         {
@@ -406,7 +408,15 @@
                     {
                         <div class="alert alert-danger py-2 small">@f.ErrorMensaje</div>
                     }
-                    @if (!string.IsNullOrEmpty(f.ResultadoJson))
+                    @if (InformeDto.Leer(f.ResultadoJson) is { } informe)
+                    {
+                        <InformeVista Informe="informe" />
+                    }
+                    else if (EsPqrsdViejo(f))
+                    {
+                        <div class="alert alert-info py-2 small">Este reporte se generó antes, sin formato. Pulsa «Regenerar» para verlo bien.</div>
+                    }
+                    else if (!string.IsNullOrEmpty(f.ResultadoJson))
                     {
                         <div class="card bg-light p-3 mb-3">
                             <h6 class="mb-2">Resultado del reporte</h6>
@@ -423,10 +433,19 @@
                             <button class="btn btn-sm btn-outline-dark" @onclick="() => Compartir(f.Id, false)">Dejar de compartir</button>
                         }
                         <button class="btn btn-sm btn-outline-secondary" @onclick="() => Regenerar(f.Id)">Regenerar</button>
+                        @if (_puedeExportar && InformeDto.Leer(f.ResultadoJson) is not null)
+                        {
+                            <button class="btn btn-sm btn-outline-secondary" disabled="@_busy" @onclick='() => DescargarAsync(f, "pdf")'>@(_busy ? "Preparando..." : "Descargar PDF")</button>
+                            <button class="btn btn-sm btn-outline-secondary" disabled="@_busy" @onclick='() => DescargarAsync(f, "excel")'>Descargar Excel</button>
+                        }
                     </div>
+                    @if (!string.IsNullOrEmpty(_msg) && _msgClass == "alert-danger") { <div class="alert alert-danger mt-3 mb-0 py-2 small">@_msg</div> }
+                    @if (InformeDto.Leer(f.ResultadoJson) is null && !EsPqrsdViejo(f))
+                    {
                     <div class="alert alert-info mt-3 mb-0 py-2 small">
                         <strong>MVP:</strong> el resultado se entrega como JSON estructurado para integracion con visor/PDF. La exportacion a PDF con logo (RN-12) y a Excel se habilita en Fase 2 junto con el motor IA T.1 y el despacho automatico T.2.
                     </div>
+                    }
                 </div>
             </div>
         </div>
@@ -481,7 +500,7 @@
     // Generar
     private bool _showGenerar;
     private Guid? _catalogoActivoId;
-    private DateOnly _genDesde = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-30));
+    private DateOnly _genDesde = Propia.Application.Porteria.PorteriaFechas.HoyColombia().AddDays(-30);
     private DateOnly _genHasta = DateOnly.FromDateTime(DateTime.UtcNow);
 
     // Programar
@@ -506,6 +525,7 @@
             if (!string.IsNullOrWhiteSpace(stored))
             {
                 _jwt = stored;
+                _puedeExportar = await Permisos.PuedeAsync(ModuloCodigo.Reportes, AccionPermiso.Exportar);
                 await CargarTodoAsync();
                 StateHasChanged();
             }
@@ -578,8 +598,8 @@
     private void AbrirGenerar(Guid catalogoId)
     {
         _catalogoActivoId = catalogoId;
-        _genDesde = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-30));
-        _genHasta = DateOnly.FromDateTime(DateTime.UtcNow);
+        _genDesde = Propia.Application.Porteria.PorteriaFechas.HoyColombia().AddDays(-30);
+        _genHasta = Propia.Application.Porteria.PorteriaFechas.HoyColombia();
         _showGenerar = true;
     }
 
@@ -647,7 +667,7 @@
             }
             _showProgramar = false;
             _tab = "programaciones";
-            _msg = "Programacion creada"; _msgClass = "alert-success";
+            _msg = "Programaci\u00f3n creada"; _msgClass = "alert-success";
             await CargarProgramacionesAsync();
             await CargarTodoAsync();
         }
@@ -727,6 +747,28 @@
         EstadoReporteGenerado.Error => new MarkupString("<span class='badge bg-danger'>Error</span>"),
         _ => new MarkupString("")
     };
+
+    // Reportes de PQRSD generados antes de que tuvieran formato (solo datos sueltos).
+    private static bool EsPqrsdViejo(ReporteGeneradoDetalleDto f)
+        => f.ResultadoJson is { } j && j.Contains("\"porTipo\"") && j.Contains("\"felicitaciones\"");
+
+    private bool _puedeExportar;
+
+    private async Task DescargarAsync(ReporteGeneradoDetalleDto f, string tipo)
+    {
+        if (_busy) return;
+        _busy = true; _msg = null;
+        try
+        {
+            var resp = await Auth().GetAsync($"/api/reportes/{f.Id}/{tipo}");
+            if (!resp.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgClass = "alert-danger"; return; }
+            var b64 = Convert.ToBase64String(await resp.Content.ReadAsByteArrayAsync());
+            await Js.InvokeVoidAsync("propiaUI.downloadBase64", $"{f.Nombre} {f.PeriodoInicio:yyyy-MM-dd} a {f.PeriodoFin:yyyy-MM-dd}.{(tipo == "pdf" ? "pdf" : "xlsx")}",
+                resp.Content.Headers.ContentType?.MediaType ?? "application/octet-stream", b64);
+        }
+        catch { _msg = "No se pudo descargar. Intenta de nuevo."; _msgClass = "alert-danger"; }
+        finally { _busy = false; }
+    }
 
     private HttpClient Auth()
     {

@@ -23,6 +23,12 @@
    compositor rapido, tab Archivados y edicion de columnas. *@
 
 <div class="pk-page">
+    @if (_esResidente && !string.IsNullOrEmpty(_jwt))
+    {
+        <MisPqrsdResidente Jwt="@_jwt" AbrirCaso="_casoResidente" AbrirNueva="_nuevaResidente" />
+    }
+    else if (_permisosListos || (_authChecked && string.IsNullOrEmpty(_jwt)))
+    {
     <div class="pk-head">
         <div>
             <h1 class="pk-title">PQRSD</h1>
@@ -889,6 +895,7 @@
             </div>
         </div>
     }
+    }
 </div>
 
 @* Menu contextual de la fila (clic derecho), canon vista-tabla (reusa TablaCtxMenu). *@
@@ -997,9 +1004,15 @@
     private bool _authChecked;
     private bool _sinAcceso;   // el rol no ve PQRSD (403)
     private bool _puedeCrear = true, _puedeEditar = true, _puedeAprobar = true;
+    // Residente: ve "Mis solicitudes" en vez del tablero. Hasta saberlo no se pinta nada (si no, parpadea el tablero).
+    private bool _esResidente, _permisosListos, _nuevaResidente;
+    private Guid? _casoResidente;
     private async Task CargarPermisosAsync()
     {
-        if (await Permisos.ObtenerAsync() is not { } p) return;
+        var permisos = await Permisos.ObtenerAsync();
+        _permisosListos = true;
+        if (permisos is not { } p) return;
+        _esResidente = p.EsResidente;
         _puedeCrear = p.Puede(ModuloCodigo.Pqrs, AccionPermiso.Crear);
         _puedeEditar = p.Puede(ModuloCodigo.Pqrs, AccionPermiso.Editar);
         _puedeAprobar = p.Puede(ModuloCodigo.Pqrs, AccionPermiso.Aprobar);
@@ -2202,12 +2215,18 @@
             catch { _jwt = null; }
             await RestaurarPrefsAsync();
             await CargarPermisosAsync();
-            if (!string.IsNullOrEmpty(_jwt)) { await CargarAsync(); await CargarTiposCatAsync(); StateHasChanged(); await AbrirDesdeQueryAsync(); }
+            if (!string.IsNullOrEmpty(_jwt))
+            {
+                if (!_esResidente) { StateHasChanged(); await CargarAsync(); await CargarTiposCatAsync(); }
+                StateHasChanged();
+                await AbrirDesdeQueryAsync();
+            }
             // Estando ya en PQRSD, un aviso de la campana solo cambia la direccion: sin esto el caso no abria.
             if (!_cerrado) Nav.LocationChanged += AlCambiarDireccion;
             StateHasChanged();
         }
         // Doble scroll horizontal (barra superior espejo) para la vista Tabla, igual que en Tareas.
+        if (_esResidente) return;
         if (_boardMode == "tabla")
         {
             try { await Js.InvokeVoidAsync("propiaUI.syncTopScroll", "pkTopScroll", "pkTopScrollInner", "pkTableWrap"); } catch { }
@@ -3199,13 +3218,13 @@
             if (q.TryGetValue("abrir", out var v) && Guid.TryParse(v, out var id))
             {
                 Nav.NavigateTo(uri.GetLeftPart(UriPartial.Path), replace: true);  // limpia el query
-                await IrA(id);
+                if (_esResidente) { _casoResidente = null; StateHasChanged(); _casoResidente = id; } else await IrA(id);
             }
             // ?nueva=1 (auditoria UX D-01): abre "Radicar nueva PQRSD", como el boton del encabezado.
             else if (q.TryGetValue("nueva", out var n) && n == "1")
             {
                 Nav.NavigateTo(uri.GetLeftPart(UriPartial.Path), replace: true);  // limpia el query
-                await IrNueva();
+                if (_esResidente) _nuevaResidente = true; else await IrNueva();
             }
         }
         catch { }

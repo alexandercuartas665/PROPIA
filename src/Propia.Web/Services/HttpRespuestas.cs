@@ -53,6 +53,7 @@ public static class HttpRespuestas
             HttpStatusCode.Unauthorized => "Tu sesi\u00f3n expir\u00f3. Recarga la p\u00e1gina (F5) o vuelve a iniciar sesi\u00f3n.",
             HttpStatusCode.Forbidden => "No tienes permiso para esta acci\u00f3n. P\u00eddele a un Administrador que lo habilite en "
                                         + "Usuarios y Accesos > Roles y permisos.",
+            HttpStatusCode.TooManyRequests => "Hay muchas personas entrando al mismo tiempo. Espera un minuto e intenta de nuevo.",
             HttpStatusCode.NotFound => "No se encontr\u00f3 el registro (puede que otra persona lo haya eliminado).",
             _ => $"Ocurri\u00f3 un error ({(int)resp.StatusCode}). Intenta de nuevo."
         };

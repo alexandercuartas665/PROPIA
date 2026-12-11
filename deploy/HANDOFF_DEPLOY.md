@@ -1,5 +1,14 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **PQRSD: PANTALLA DEL VECINO, REPORTES LEGIBLES Y TILDES DE LAS CARTAS (2026-12-11): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
+> - Migracion `20261211182603_TildesPlantillasPqrsd` (owner `propia`, `dotnet ef database update`): pone las tildes en las 5
+>   cartas de PQRSD que vienen de fabrica (`pqrsd_plantillas_semilla` y la copia de cada copropiedad en `plantillas_documento`)
+>   y en los 4 reportes de PQRSD de `reporte_catalogo`. Cambia frases puntuales: lo que cada copropiedad escribio se conserva.
+>   Idempotente, sin cambio de modelo. Las dos ultimas tablas tienen RLS FORCE: la migracion lo quita solo mientras actualiza.
+> - Portal Residente: al entrar a PQRSD ve "Mis solicitudes" (sus casos y radicar), no el tablero. Solo radica por sus unidades.
+> - Reportes de PQRSD: cifras y tablas en pantalla, PDF con membrete (Chromium) y Excel. Los ya generados piden "Regenerar".
+> - CSS con version nueva: pqrs.css?v=36.
+
 > **PQRSD: CORRECCIONES DEL MANUAL (2026-12-11): SIN MIGRACION. API y Web.**
 > - Graves (7aebb5be): reserva oculta el apartamento, editar respuestas, documentos compartidos en el enlace del solicitante,
 >   hora de Colombia, responsables solo con permiso de PQRSD.

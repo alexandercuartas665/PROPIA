@@ -19,9 +19,11 @@ public class ReportesController : ControllerBase
 {
     private readonly IReportesService _svc;
     private readonly IContratosPorVencerReporteService _contratosPorVencer;
+    private readonly IInformeExportador _informes;
 
-    public ReportesController(IReportesService svc, IContratosPorVencerReporteService contratosPorVencer)
+    public ReportesController(IReportesService svc, IContratosPorVencerReporteService contratosPorVencer, IInformeExportador informes)
     {
+        _informes = informes;
         _svc = svc;
         _contratosPorVencer = contratosPorVencer;
     }
@@ -91,6 +93,17 @@ public class ReportesController : ControllerBase
         var r = await _svc.GetReporteAsync(id, ct);
         return r is null ? NotFound() : Ok(r);
     }
+
+    [RequierePermiso(ModuloCodigo.Reportes, AccionPermiso.Exportar)]
+    [HttpGet("{id:guid}/pdf")]
+    public async Task<IActionResult> Pdf(Guid id, CancellationToken ct)
+        => await _informes.PdfAsync(id, ct) is { } a ? File(a.Contenido, "application/pdf", a.Nombre) : NotFound();
+
+    [RequierePermiso(ModuloCodigo.Reportes, AccionPermiso.Exportar)]
+    [HttpGet("{id:guid}/excel")]
+    public async Task<IActionResult> Excel(Guid id, CancellationToken ct)
+        => await _informes.ExcelAsync(id, ct) is { } a
+            ? File(a.Contenido, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", a.Nombre) : NotFound();
 
     [RequierePermiso(ModuloCodigo.Reportes, AccionPermiso.Crear)]
     [HttpPost("{id:guid}/regenerar")]
