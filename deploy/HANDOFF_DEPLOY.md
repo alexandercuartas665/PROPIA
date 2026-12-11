@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.359 (2026-12-10): tildes en menus (commit 9fc7eb5f). 1 MIGRACION, solo datos (`20261210221256_TildeMenuServiciosPublicos`, en menu_overrides pone tilde a "Servicios Publicos" -> "Servicios Públicos"; idempotente). Resto de tildes del menu base + consola A&D + menu de usuario va en codigo. Sin config. API y Web.**
+
 > **v0.0.358 (2026-12-10): URGENTE privacidad - cuentas Portal Residente/Terceros/sin rol ya NO ven expedientes de modulo en Documentos (PQRSD, contratos, polizas, tareas, asambleas, etc.) (commits 547ca804, d1b1f50f, f0cf19fb). Incluye Servicios publicos + Siniestros Ola 4 (gasto mensual, campana por recibo fuera de tope, estado Rechazada=5, totales al agrupar). Sin migracion ni config. API y Web.**
 
 > **v0.0.357 (2026-12-10): Seguros Olas A+B+C (commits 4e58bfd1, ec9b57bd, 17dce57b). 2 MIGRACIONES nuevas, solo datos: `20261208182220_TildesReportePolizas` (tildes al reporte global `seguros.polizas_por_vencer`, idempotente) + `20261209154115_SegurosPermisoPropio` (siembra permiso SEGUROS al rol base Administrador, copia de SINIESTROS, NOT EXISTS). CAMBIOS: Seguros pasa a permiso propio (16 escrituras piden [RequierePermiso(SEGUROS,...)] en vez de rol Administrador); job ContratosVencimiento avisa polizas con nivel "vencida" + campana (/seguros#poliza-{id}); columnas nuevas Valor asegurado/Prima/NIT aseguradora/Tomador/Asegurado/Deducible; expediente de poliza conservado al borrar; tareas emitidas por Seguros/Contratos traen enlace "Abrir la poliza/el contrato". Sin config. API y Web.**
@@ -60,6 +62,11 @@
 >   chips pastel, fila recien creada violeta fuerte. Ficha de unidad muestra nombre en Directorio y Usuario (Formula
 >   es solo lectura). (3) Usuario no admin: sin Crear => sin fila de alta ni "Cargar plantilla" ni boton flotante;
 >   sin Editar => celdas y ficha solo lectura; menu oculta modulos sin permiso Ver.
+> **TILDES EN LOS MENUS (2026-12-10): 1 MIGRACION NUEVA, SOLO DATOS. API y Web.**
+> - Migracion `20261210221256_TildeMenuServiciosPublicos` (owner `propia`, `dotnet ef database update`): en `menu_overrides`
+>   (global, sin RLS) cambia "Servicios Publicos" por la misma palabra con tilde, solo si sigue sin tilde. Idempotente, sin cambio
+>   de modelo. El resto de las tildes (menu base, consola A&D, menu de usuario) va en el codigo.
+
 > **PRIVACIDAD DE EXPEDIENTES + SERVICIOS PUBLICOS Y SINIESTROS OLA 4 (2026-12-10): SIN MIGRACION. API y Web.**
 > - PRIVACIDAD (conviene subirla pronto): las cuentas Portal Residente, Terceros o sin rol ya NO ven en Documentos ningun
 >   expediente de modulo (PQRSD, contratos, polizas, tareas, asambleas, etc.); antes los veian. El equipo los ve igual.

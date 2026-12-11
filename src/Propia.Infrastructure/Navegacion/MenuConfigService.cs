@@ -46,7 +46,7 @@ public sealed class MenuConfigService : IMenuConfigService
                     NodeKey = s.Key,
                     IsCustom = true,
                     NodeType = "section",
-                    Label = Clean(s.Label) ?? "Seccion",
+                    Label = Clean(s.Label) ?? "Secci\u00f3n",
                     SortOrder = s.Order,
                     Icon = Clean(s.Icon) ?? "fi-rr-apps",
                     Hidden = s.Hidden
