@@ -27,6 +27,8 @@ public class OnboardingService : IOnboardingService
 {
     private const int OtpTtlMinutes = 15;
     private const int MaxOtpIntentos = 5;  // S-03b: limite de intentos del OTP por sesion
+    private const int EsperaReenvioSegundos = 60;  // Ola C: espera minima entre codigos
+    private const int MaxReenvios = 5;             // Ola C: codigos nuevos por sesion
 
     // Estado del wizard por session - singleton del proceso (Fase 2: persistir)
     private static readonly ConcurrentDictionary<Guid, OnboardingState> _sessions = new();
@@ -61,11 +63,11 @@ public class OnboardingService : IOnboardingService
     public async Task<RegistroResponse> Paso1RegistrarAsync(RegistroRequest req, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.NombreCompleto))
-            throw new InvalidOperationException("Nombre completo obligatorio.");
+            throw new InvalidOperationException("Escribe tu nombre completo.");
         if (string.IsNullOrWhiteSpace(req.Email) || !req.Email.Contains('@'))
-            throw new InvalidOperationException("Email invalido.");
-        if (req.Password.Length < 10)
-            throw new InvalidOperationException("Password minimo 10 caracteres.");
+            throw new InvalidOperationException("Escribe un correo v\u00e1lido.");
+        if (string.IsNullOrEmpty(req.Password) || req.Password.Length < 10)
+            throw new InvalidOperationException("La contrase\u00f1a debe tener m\u00ednimo 10 caracteres.");
         // Ley 1581: sin autorizacion de tratamiento de datos no se crea la cuenta.
         if (!req.AceptaTerminos)
             throw new InvalidOperationException("Para crear la cuenta debes aceptar los t\u00e9rminos y la pol\u00edtica de privacidad.");
@@ -88,7 +90,16 @@ public class OnboardingService : IOnboardingService
                 _logger.LogWarning(ex, "S-04b: no se pudo enviar aviso de cuenta existente");
             }
             _logger.LogInformation("Registro con correo ya existente (respuesta neutra)");
-            return new RegistroResponse(Guid.NewGuid(), Guid.Empty, req.Email);
+            return new RegistroResponse(Guid.NewGuid(), Guid.Empty, req.Email, CorreoEnviado: true);
+        }
+
+        // Ola C: la clave se valida ANTES de crear la persona (antes quedaba una persona huerfana y el
+        // error de Identity salia en ingles, p. ej. "Passwords must have at least one uppercase").
+        foreach (var validador in _userManager.PasswordValidators)
+        {
+            var r = await validador.ValidateAsync(_userManager, null!, req.Password);
+            if (!r.Succeeded)
+                throw new InvalidOperationException(MensajeClave(r.Errors));
         }
 
         // 1. Crear Persona (perfil humano) - documento sintetico hasta capturar el real
@@ -122,49 +133,100 @@ public class OnboardingService : IOnboardingService
         };
         var created = await _userManager.CreateAsync(user, req.Password);
         if (!created.Succeeded)
-            throw new InvalidOperationException("No se pudo crear el usuario: " + string.Join(", ", created.Errors.Select(e => e.Description)));
+            throw new InvalidOperationException(MensajeClave(created.Errors));
 
-        // 3. Generar OTP de 6 digitos + guardar hash en estado (no en BD por MVP)
-        var otp = GenerateOtp6();
-        var otpHash = HashOtp(otp, sessionId);
-
-        _sessions[sessionId] = new OnboardingState
+        // 3. Estado del wizard (no en BD por MVP) + 4. correo con el OTP. Si el correo no sale, la cuenta
+        //    queda creada igual y la pantalla ofrece "Reenviar codigo" (Ola C).
+        var st0 = new OnboardingState
         {
             Email = req.Email,
             NombreCompleto = req.NombreCompleto,
             UserId = user.Id,
             PersonaId = persona.Id,
             EmailConfirmado = false,
-            OtpHash = otpHash,
-            OtpExpiresAt = DateTimeOffset.UtcNow.AddMinutes(OtpTtlMinutes),
             PasoActual = 1
         };
+        _sessions[sessionId] = st0;
+        var enviado = await EnviarOtpAsync(sessionId, st0, ct);
 
-        // 4. Enviar correo de bienvenida + OTP. Si SMTP falla, el usuario igualmente queda
-        //    creado y puede reintentar pidiendo reenvio (Fase 2). Logueamos la falla.
+        return new RegistroResponse(sessionId, user.Id, user.Email!, enviado);
+    }
+
+    /// <summary>Errores de Identity al crear la cuenta, en espanol (Ola C).</summary>
+    private static string MensajeClave(IEnumerable<IdentityError> errores)
+    {
+        var faltas = new List<string>();
+        var otros = new List<string>();
+        foreach (var e in errores)
+        {
+            switch (e.Code)
+            {
+                case "PasswordTooShort": faltas.Add("m\u00ednimo 10 caracteres"); break;
+                case "PasswordRequiresUpper": faltas.Add("una may\u00fascula"); break;
+                case "PasswordRequiresLower": faltas.Add("una min\u00fascula"); break;
+                case "PasswordRequiresDigit": faltas.Add("un n\u00famero"); break;
+                case "PasswordRequiresNonAlphanumeric": faltas.Add("un s\u00edmbolo"); break;
+                case "InvalidEmail": case "InvalidUserName": otros.Add("Escribe un correo v\u00e1lido."); break;
+                default: otros.Add("No se pudo crear la cuenta. Revisa los datos e intenta de nuevo."); break;
+            }
+        }
+        if (faltas.Count > 0) return "La contrase\u00f1a debe tener " + string.Join(", ", faltas) + ".";
+        return otros.FirstOrDefault() ?? "No se pudo crear la cuenta.";
+    }
+
+    // ---------- Paso 1.2: Reenviar codigo (Ola C, 2026-12-12) ----------
+    public async Task<ReenviarCodigoResponse> Paso1ReenviarCodigoAsync(ReenviarCodigoRequest req, CancellationToken ct)
+    {
+        // Sesion desconocida (p. ej. la respuesta neutra de un correo ya registrado, S-04b): misma forma
+        // de respuesta, sin enviar nada, para no revelar si la cuenta existe.
+        if (!_sessions.TryGetValue(req.OnboardingSessionId, out var st) || st.EmailConfirmado)
+            return new ReenviarCodigoResponse(true, EsperaReenvioSegundos);
+
+        if (st.OtpEnviadoAt is DateTimeOffset ultimo)
+        {
+            var falta = EsperaReenvioSegundos - (int)(DateTimeOffset.UtcNow - ultimo).TotalSeconds;
+            if (falta > 0)
+                throw new InvalidOperationException($"Espera {falta} segundos para pedir otro c\u00f3digo.");
+        }
+        if (st.OtpReenvios >= MaxReenvios)
+            throw new InvalidOperationException("Ya pediste varios c\u00f3digos. Revisa la carpeta de spam o escr\u00edbenos a soporte.");
+
+        st.OtpReenvios++;
+        var enviado = await EnviarOtpAsync(req.OnboardingSessionId, st, ct);
+        return new ReenviarCodigoResponse(enviado, EsperaReenvioSegundos);
+    }
+
+    /// <summary>Genera un OTP nuevo (invalida el anterior), lo guarda en la sesion y lo envia por correo.
+    /// Devuelve false si el correo no salio.</summary>
+    private async Task<bool> EnviarOtpAsync(Guid sessionId, OnboardingState st, CancellationToken ct)
+    {
+        var otp = GenerateOtp6();
+        st.OtpHash = HashOtp(otp, sessionId);
+        st.OtpExpiresAt = DateTimeOffset.UtcNow.AddMinutes(OtpTtlMinutes);
+        st.OtpIntentos = 0;
+        st.OtpEnviadoAt = DateTimeOffset.UtcNow;
+
+        var enviado = false;
         try
         {
-            var (subject, body) = OnboardingEmailTemplates.BienvenidaConOtp(req.NombreCompleto, otp);
-            var result = await _emailSender.SendAsync(req.Email, subject, body, ct);
+            var (subject, body) = OnboardingEmailTemplates.BienvenidaConOtp(st.NombreCompleto ?? "", otp);
+            var result = await _emailSender.SendAsync(st.Email!, subject, body, ct);
+            enviado = result.Success;
             if (!result.Success)
-            {
-                _logger.LogWarning("OTP onboarding NO enviado a {Email}: {Error}", req.Email, result.Error);
-            }
+                _logger.LogWarning("OTP onboarding NO enviado a {Email}: {Error}", st.Email, result.Error);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Fallo enviando OTP de onboarding a {Email}", req.Email);
+            _logger.LogError(ex, "Fallo enviando OTP de onboarding a {Email}", st.Email);
         }
 
         // [DEV-ONLY] En entorno Development logueamos el OTP en plano para poder
         // probar el wizard sin depender de SMTP real. El guard IsDevelopment evita
         // que el OTP termine en logs de produccion.
         if (_env.IsDevelopment())
-        {
-            _logger.LogWarning("[DEV-ONLY] OTP onboarding {Email} -> {Otp}", req.Email, otp);
-        }
+            _logger.LogWarning("[DEV-ONLY] OTP onboarding {Email} -> {Otp}", st.Email, otp);
 
-        return new RegistroResponse(sessionId, user.Id, user.Email!);
+        return enviado;
     }
 
     // ---------- Paso 1.5: Confirmar email con OTP -> emite JWT ----------
@@ -172,17 +234,17 @@ public class OnboardingService : IOnboardingService
     {
         if (!_sessions.TryGetValue(req.OnboardingSessionId, out var st)) return null;
         if (string.IsNullOrWhiteSpace(req.Codigo))
-            throw new InvalidOperationException("Codigo obligatorio.");
+            throw new InvalidOperationException("Escribe el c\u00f3digo de 6 d\u00edgitos.");
         if (st.OtpExpiresAt is null || st.OtpExpiresAt.Value < DateTimeOffset.UtcNow)
-            throw new InvalidOperationException("El codigo expiro. Solicita uno nuevo.");
+            throw new InvalidOperationException("El c\u00f3digo venci\u00f3. Pide uno nuevo con \u00abReenviar c\u00f3digo\u00bb.");
         if (string.IsNullOrEmpty(st.OtpHash))
-            throw new InvalidOperationException("No hay codigo pendiente en esta sesion.");
+            throw new InvalidOperationException("Este c\u00f3digo ya no sirve. Pide uno nuevo con \u00abReenviar c\u00f3digo\u00bb.");
         // S-03b: limite de intentos del OTP (6 digitos). Sin esto se podia forzar el codigo por
         // fuerza bruta dentro del TTL. Al 5o fallo se invalida el codigo y hay que pedir uno nuevo.
         if (st.OtpIntentos >= MaxOtpIntentos)
         {
             st.OtpHash = null;
-            throw new InvalidOperationException("Demasiados intentos. Solicita un codigo nuevo.");
+            throw new InvalidOperationException("Demasiados intentos. Pide un c\u00f3digo nuevo con \u00abReenviar c\u00f3digo\u00bb.");
         }
 
         var hash = HashOtp(req.Codigo.Trim(), req.OnboardingSessionId);
@@ -191,13 +253,13 @@ public class OnboardingService : IOnboardingService
         {
             st.OtpIntentos++;
             if (st.OtpIntentos >= MaxOtpIntentos) st.OtpHash = null;  // agota el codigo
-            throw new InvalidOperationException("Codigo invalido.");
+            throw new InvalidOperationException("El c\u00f3digo no es correcto. Rev\u00edsalo e intenta de nuevo.");
         }
         st.OtpIntentos = 0;
 
-        if (st.UserId is not Guid uid) throw new InvalidOperationException("La sesion no tiene usuario.");
+        if (st.UserId is not Guid uid) throw new InvalidOperationException("Tu registro qued\u00f3 incompleto. Vuelve a empezar desde Crear cuenta.");
         var user = await _userManager.FindByIdAsync(uid.ToString())
-            ?? throw new InvalidOperationException("Usuario no encontrado.");
+            ?? throw new InvalidOperationException("Tu registro qued\u00f3 incompleto. Vuelve a empezar desde Crear cuenta.");
 
         if (!user.EmailConfirmed)
         {
@@ -230,7 +292,7 @@ public class OnboardingService : IOnboardingService
     public Task<OnboardingStatusDto?> Paso2ClasificarAsync(ClasificacionRequest req, CancellationToken ct)
     {
         if (!_sessions.TryGetValue(req.OnboardingSessionId, out var st)) return Task.FromResult<OnboardingStatusDto?>(null);
-        if (!st.EmailConfirmado) throw new InvalidOperationException("Email aun no confirmado.");
+        if (!st.EmailConfirmado) throw new InvalidOperationException("Primero confirma tu correo con el c\u00f3digo.");
         st.Perfil = req.Perfil;
         st.PasoActual = Math.Max(st.PasoActual, 2);
         return Task.FromResult<OnboardingStatusDto?>(BuildStatus(req.OnboardingSessionId, st));
@@ -240,9 +302,11 @@ public class OnboardingService : IOnboardingService
     public Task<OnboardingStatusDto?> Paso3OrganizacionAsync(DatosOrganizacionRequest req, CancellationToken ct)
     {
         if (!_sessions.TryGetValue(req.OnboardingSessionId, out var st)) return Task.FromResult<OnboardingStatusDto?>(null);
-        if (st.Perfil is null) throw new InvalidOperationException("Falta seleccionar perfil (paso 2).");
+        if (st.Perfil is null) throw new InvalidOperationException("Primero elige tu perfil.");
         if (string.IsNullOrWhiteSpace(req.NombreOrganizacion))
-            throw new InvalidOperationException("Nombre de la organizacion obligatorio.");
+            throw new InvalidOperationException(st.Perfil == TipoPerfilCliente.AdministradorIndependiente
+                ? "Escribe tu nombre."
+                : "Escribe el nombre de la organizaci\u00f3n.");
 
         st.NombreOrganizacion = req.NombreOrganizacion;
         st.NitOrganizacion = req.Nit;
@@ -257,7 +321,7 @@ public class OnboardingService : IOnboardingService
     {
         if (!_sessions.TryGetValue(req.OnboardingSessionId, out var st)) return Task.FromResult<OnboardingStatusDto?>(null);
         if (string.IsNullOrWhiteSpace(req.NombreCopropiedad))
-            throw new InvalidOperationException("Nombre de la copropiedad obligatorio.");
+            throw new InvalidOperationException("Escribe el nombre de la copropiedad.");
 
         st.NombreCopropiedad = req.NombreCopropiedad;
         st.NitCopropiedad = req.Nit;
@@ -273,17 +337,17 @@ public class OnboardingService : IOnboardingService
     public async Task<ActivacionResponse?> Paso5ActivarAsync(ActivacionRequest req, CancellationToken ct)
     {
         if (!_sessions.TryGetValue(req.OnboardingSessionId, out var st)) return null;
-        if (st.Activado) throw new InvalidOperationException("Esta sesion ya fue activada.");
-        if (!st.EmailConfirmado) throw new InvalidOperationException("Email no confirmado.");
+        if (st.Activado) throw new InvalidOperationException("Esta cuenta ya fue activada. Inicia sesi\u00f3n.");
+        if (!st.EmailConfirmado) throw new InvalidOperationException("Primero confirma tu correo con el c\u00f3digo.");
         if (string.IsNullOrWhiteSpace(st.NombreCopropiedad))
-            throw new InvalidOperationException("Falta nombre de la copropiedad (paso 4).");
+            throw new InvalidOperationException("Falta el nombre de la copropiedad.");
         if (st.UserId is not Guid userId || st.PersonaId is not Guid personaId)
-            throw new InvalidOperationException("La sesion no tiene usuario asociado (Paso 1 incompleto).");
+            throw new InvalidOperationException("Tu registro qued\u00f3 incompleto. Vuelve a empezar desde Crear cuenta.");
 
         var user = await _userManager.FindByIdAsync(userId.ToString())
-            ?? throw new InvalidOperationException("Usuario no encontrado para esta sesion.");
+            ?? throw new InvalidOperationException("Tu registro qued\u00f3 incompleto. Vuelve a empezar desde Crear cuenta.");
         var persona = await _db.Personas.FirstOrDefaultAsync(p => p.Id == personaId, ct)
-            ?? throw new InvalidOperationException("Persona no encontrada para esta sesion.");
+            ?? throw new InvalidOperationException("Tu registro qued\u00f3 incompleto. Vuelve a empezar desde Crear cuenta.");
         // Ley 1581: quien entro con Google no paso por el formulario de registro; acepta aqui antes de activar.
         if (!persona.AceptoTratamientoDatos)
         {
@@ -468,6 +532,8 @@ public class OnboardingService : IOnboardingService
         public string? OtpHash { get; set; }
         public DateTimeOffset? OtpExpiresAt { get; set; }
         public int OtpIntentos { get; set; }  // S-03b: intentos fallidos del OTP en esta sesion
+        public DateTimeOffset? OtpEnviadoAt { get; set; }  // Ola C: ultimo envio (espera de 60 s)
+        public int OtpReenvios { get; set; }                // Ola C: codigos nuevos pedidos
         // Paso 2
         public TipoPerfilCliente? Perfil { get; set; }
         // Paso 3

@@ -54,6 +54,14 @@ public class MiCopropiedadController : ControllerBase
         return r is null ? NotFound() : Ok(r);
     }
 
+    /// <summary>Ola C (2026-12-12): conteos para la guia de primeros pasos de Mi Copropiedad.</summary>
+    [HttpGet("primeros-pasos")]
+    public async Task<IActionResult> GetPrimerosPasos(CancellationToken ct)
+    {
+        if (GetTenantId() is null) return BadRequest(new { error = "no_active_tenant" });
+        return Ok(await _svc.GetPrimerosPasosAsync(GetPersonaId(), ct));
+    }
+
     // ---------- Seccion 1: Identidad ----------
     [RequierePermiso(ModuloCodigo.MiCopropiedad, AccionPermiso.Editar)]
     [HttpPut("identidad")]

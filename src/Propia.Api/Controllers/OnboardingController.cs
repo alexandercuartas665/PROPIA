@@ -39,6 +39,15 @@ public class OnboardingController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    /// <summary>Ola C (2026-12-12): codigo nuevo si el primero no llego. 60 s entre envios.</summary>
+    [HttpPost("paso1/reenviar-codigo")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Paso1ReenviarCodigo([FromBody] ReenviarCodigoRequest req, CancellationToken ct)
+    {
+        try { return Ok(await _svc.Paso1ReenviarCodigoAsync(req, ct)); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
     [HttpPost("paso2/clasificar")]
     [AllowAnonymous]
     public async Task<IActionResult> Paso2Clasificar([FromBody] ClasificacionRequest req, CancellationToken ct)

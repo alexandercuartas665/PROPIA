@@ -1,5 +1,12 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **REGISTRO DE CUENTAS NUEVAS (2026-12-12, Ola C): SIN MIGRACION, SIN CONFIG NUEVA. API y Web.** Endpoint nuevo
+> `POST /api/onboarding/paso1/reenviar-codigo` (anonimo, politica "auth": 60 s entre codigos, maximo 5 por registro) y
+> `GET /api/mi-copropiedad/primeros-pasos` (guia en Mi Copropiedad, solo Administrador). Errores del registro en espanol;
+> la persona natural da nombre y cedula. OJO: las sesiones del registro viven en memoria (como antes): un reinicio del
+> servicio a mitad de un registro obliga a empezar de nuevo. VERIFICAR en prod: /registro con un correo real -> llega el
+> codigo; "Reenviar codigo" se habilita a los 60 s y el codigo anterior deja de servir.
+
 > **MIGRACION `AddRolVigilante` (2026-12-12, Ola B): SOLO DATOS, sin cambios de esquema.** Crea el rol del sistema
 > "Vigilante" (id fijo `a0000000-0000-0000-0000-000000000008`, categoria Personal Operativo) con PORTERIA Ver/Crear/
 > Editar/Aprobar (cerrar turno pide Aprobar), DASHBOARD Ver y TAREAS Ver (propio). Idempotente (ON CONFLICT DO NOTHING);

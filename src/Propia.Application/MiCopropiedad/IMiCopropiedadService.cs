@@ -29,6 +29,7 @@ public interface IMiCopropiedadService
     Task<IReadOnlyList<UnidadPersonaDto>> ListPersonasUnidadAsync(Guid unidadId, CancellationToken ct);
     // Modulo Residentes: TODAS las personas/empresas de las unidades del tenant (con el codigo de unidad).
     Task<IReadOnlyList<ResidenteResumenDto>> ListResidentesAsync(CancellationToken ct);
+    Task<PrimerosPasosDto> GetPrimerosPasosAsync(Guid? personaId, CancellationToken ct);
     /// <summary>Todos los vehiculos de la copropiedad con su unidad (modulo /vehiculos).</summary>
     Task<IReadOnlyList<VehiculoResumenDto>> ListVehiculosAsync(CancellationToken ct);
     /// <summary>Todas las mascotas de la copropiedad con su unidad (modulo /mascotas).</summary>

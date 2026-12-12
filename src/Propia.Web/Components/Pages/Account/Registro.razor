@@ -6,6 +6,7 @@
 @inject IHttpClientFactory HttpClientFactory
 @inject NavigationManager Nav
 @inject IJSRuntime Js
+@implements IDisposable
 
 <PageTitle>Crea tu cuenta - PROPIA</PageTitle>
 
@@ -54,7 +55,7 @@
             <div class="password-wrapper">
                 <InputText type="@(_showPwd ? "text" : "password")"
                            @bind-Value="_register.Password" @bind-Value:after="EvaluarFortaleza"
-                           class="form-control" placeholder="Mínimo 10 caracteres" autocomplete="new-password" />
+                           class="form-control" placeholder="Mínimo 10 caracteres, una mayúscula y un número" autocomplete="new-password" />
                 <button type="button" class="password-toggle" @onclick="TogglePwd"
                         aria-label="Mostrar u ocultar contraseña">
                     @if (_showPwd)
@@ -93,10 +94,21 @@ else
 {
     @* Paso 2: input del codigo OTP de 6 digitos recibido por correo *@
     <h2 class="h4 mb-1 text-center fw-semibold">Verifica tu correo</h2>
-    <p class="text-muted text-center mb-4">
-        Enviamos un código de 6 dígitos a <strong>@_emailEnviado</strong>.<br />
-        Revisa tu bandeja y pegalo aquí.
-    </p>
+    @* Ola C (L-03, 2026-12-12): mensaje honesto si el correo no salio + "Reenviar codigo" con espera de 60 s. *@
+    @if (_correoEnviado)
+    {
+        <p class="text-muted text-center mb-4">
+            Enviamos un código de 6 dígitos a <strong>@_emailEnviado</strong>.<br />
+            Revisa tu bandeja y escríbelo aquí.
+        </p>
+    }
+    else
+    {
+        <div class="alert alert-warning py-2 small mb-4" role="status">
+            No pudimos enviar el correo a <strong>@_emailEnviado</strong>. Toca <strong>Reenviar código</strong> en un momento;
+            si sigue fallando, revisa que el correo esté bien escrito.
+        </div>
+    }
 
     <EditForm Model="@_otp" OnValidSubmit="HandleVerifyOtpAsync" FormName="otp">
         <DataAnnotationsValidator />
@@ -117,12 +129,17 @@ else
             else { <span>Verificar y continuar</span> }
         </button>
 
-        <button type="button" class="btn btn-link w-100 small" @onclick="VolverAlFormulario">
-            Usar otro correo
-        </button>
+        <div class="d-flex justify-content-between">
+            <button type="button" class="btn btn-link small px-0" id="reg-reenviar" @onclick="ReenviarCodigoAsync" disabled="@(_espera > 0 || _reenviando)">
+                @(_espera > 0 ? $"Reenviar c\u00f3digo en {_espera} s" : (_reenviando ? "Enviando..." : "Reenviar c\u00f3digo"))
+            </button>
+            <button type="button" class="btn btn-link small px-0" @onclick="VolverAlFormulario">
+                Usar otro correo
+            </button>
+        </div>
 
         <p class="text-center text-muted small mt-3 mb-0">
-            No te llego el código? Revisa la carpeta de spam. El código expira en 15 minutos.
+            ¿No te llegó el código? Revisa la carpeta de spam. El código vence en 15 minutos.
         </p>
     </EditForm>
 }
@@ -143,8 +160,57 @@ else
 
     private void TogglePwd() => _showPwd = !_showPwd;
 
+    // Ola C: reenvio del codigo con espera de 60 s.
+    private bool _correoEnviado = true;
+    private int _espera;
+    private bool _reenviando;
+    private CancellationTokenSource? _cuenta;
+
+    private void IniciarEspera(int segundos)
+    {
+        _cuenta?.Cancel();
+        _cuenta = new CancellationTokenSource();
+        var token = _cuenta.Token;
+        _espera = segundos;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (_espera > 0 && !token.IsCancellationRequested)
+                {
+                    await Task.Delay(1000, token);
+                    _espera--;
+                    await InvokeAsync(StateHasChanged);
+                }
+            }
+            catch (TaskCanceledException) { }
+        });
+    }
+
+    private async Task ReenviarCodigoAsync()
+    {
+        if (_espera > 0 || _reenviando) return;
+        _errorMessage = null; _successMessage = null; _reenviando = true;
+        try
+        {
+            var http = HttpClientFactory.CreateClient("PropiaApi");
+            var resp = await http.PostAsJsonAsync("/api/onboarding/paso1/reenviar-codigo", new { OnboardingSessionId = _sessionId });
+            if (!resp.IsSuccessStatusCode) { _errorMessage = await ExtractErrorAsync(resp); return; }
+            var r = await resp.Content.ReadFromJsonAsync<ReenvioResp>();
+            _correoEnviado = r?.CorreoEnviado ?? false;
+            _otp = new OtpModel();
+            if (_correoEnviado) _successMessage = "Te enviamos un c\u00f3digo nuevo. El anterior ya no sirve.";
+            IniciarEspera(r?.EsperaSegundos ?? 60);
+        }
+        catch (HttpRequestException) { _errorMessage = "No pudimos conectarnos. Revisa tu internet e intenta de nuevo."; }
+        finally { _reenviando = false; }
+    }
+
+    public void Dispose() { _cuenta?.Cancel(); _cuenta?.Dispose(); }
+
     private void VolverAlFormulario()
     {
+        _cuenta?.Cancel(); _espera = 0;
         _step = Step.Form;
         _errorMessage = null;
         _successMessage = null;
@@ -169,7 +235,7 @@ else
 
     private static string FortalezaLabel(string f) => f switch
     {
-        "weak" => "Debil",
+        "weak" => "D\u00e9bil",
         "medium" => "Media",
         "strong" => "Fuerte",
         _ => ""
@@ -180,22 +246,22 @@ else
     private class RegisterModel
     {
         [Required(ErrorMessage = "Tu nombre es obligatorio")]
-        [MinLength(3, ErrorMessage = "Minimo 3 caracteres")]
+        [MinLength(3, ErrorMessage = "M\u00ednimo 3 caracteres")]
         public string NombreCompleto { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "El correo es obligatorio")]
-        [EmailAddress(ErrorMessage = "Correo invalido")]
+        [EmailAddress(ErrorMessage = "Correo inv\u00e1lido")]
         public string Email { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "La contrasena es obligatoria")]
-        [MinLength(10, ErrorMessage = "Minimo 10 caracteres")]
+        [Required(ErrorMessage = "La contrase\u00f1a es obligatoria")]
+        [MinLength(10, ErrorMessage = "M\u00ednimo 10 caracteres")]
         public string Password { get; set; } = string.Empty;
     }
 
     private class OtpModel
     {
-        [Required(ErrorMessage = "Ingresa el codigo")]
-        [StringLength(6, MinimumLength = 6, ErrorMessage = "El codigo tiene 6 digitos")]
+        [Required(ErrorMessage = "Escribe el c\u00f3digo")]
+        [StringLength(6, MinimumLength = 6, ErrorMessage = "El c\u00f3digo tiene 6 d\u00edgitos")]
         public string Codigo { get; set; } = string.Empty;
     }
 
@@ -230,10 +296,12 @@ else
             // Mostrar paso 2 (input OTP). No guardamos JWT todavia - eso pasa al confirmar.
             _sessionId = r.OnboardingSessionId;
             _emailEnviado = r.Email;
+            _correoEnviado = r.CorreoEnviado;
             _step = Step.Otp;
+            IniciarEspera(60);
             StateHasChanged();
         }
-        catch (HttpRequestException ex) { _errorMessage = $"No se pudo conectar al API: {ex.Message}"; }
+        catch (HttpRequestException) { _errorMessage = "No pudimos conectarnos. Revisa tu internet e intenta de nuevo."; }
         finally { _isSubmitting = false; }
     }
 
@@ -271,7 +339,7 @@ else
             await Task.Delay(400);
             Nav.NavigateTo("/onboarding/continuar", forceLoad: true);
         }
-        catch (HttpRequestException ex) { _errorMessage = $"No se pudo conectar al API: {ex.Message}"; }
+        catch (HttpRequestException) { _errorMessage = "No pudimos conectarnos. Revisa tu internet e intenta de nuevo."; }
         finally { _isSubmitting = false; }
     }
 
@@ -284,10 +352,18 @@ else
             if (doc.RootElement.TryGetProperty("error", out var e)) return e.GetString() ?? body;
         }
         catch { }
-        return $"Error {(int)resp.StatusCode}";
+        // Ola C (L-02): nunca mostrar el cuerpo tecnico (ProblemDetails en ingles).
+        return (int)resp.StatusCode switch
+        {
+            429 => "Hiciste muchos intentos seguidos. Espera un minuto e intenta de nuevo.",
+            404 => "Tu registro ya no est\u00e1 activo. Vuelve a empezar con Usar otro correo.",
+            >= 500 => "Algo fall\u00f3 de nuestro lado. Intenta de nuevo en un momento.",
+            _ => "Revisa los datos e intenta de nuevo."
+        };
     }
 
-    private sealed record RegistroResp(Guid OnboardingSessionId, Guid UserId, string Email);
+    private sealed record RegistroResp(Guid OnboardingSessionId, Guid UserId, string Email, bool CorreoEnviado = true);
+    private sealed record ReenvioResp(bool CorreoEnviado, int EsperaSegundos);
 
     private sealed record ConfirmarResp(
         Guid OnboardingSessionId, Guid UserId, string Email,
