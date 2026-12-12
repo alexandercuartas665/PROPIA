@@ -104,7 +104,7 @@ public class SegurosRbacFlowTests : IAsyncLifetime
         var cuerpo = await crear1.Content.ReadFromJsonAsync<Dictionary<string, string>>();
         Assert.Equal(ModuloCodigo.Seguros, cuerpo!["modulo"]);
         Assert.Equal("No tienes permiso para crear en Seguros. P\u00eddele a un Administrador que lo habilite en "
-            + "Usuarios y Accesos > Roles y permisos.", cuerpo["error"]);
+            + "Configuraci\u00f3n \u203a Roles y Permisos.", cuerpo["error"]);
 
         var coment1 = await cons.PostAsJsonAsync($"/api/seguros/polizas/{polizaId}/comentarios", new { texto = "hola" });
         Assert.Equal(HttpStatusCode.Forbidden, coment1.StatusCode);

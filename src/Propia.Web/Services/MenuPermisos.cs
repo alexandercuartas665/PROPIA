@@ -32,7 +32,7 @@ public static class MenuPermisos
         ["mi-roles"] = ModuloCodigo.UsuariosAccesos,
         ["cfg-plantillas"] = ModuloCodigo.Plantillas,
         ["cfg-buzones"] = ModuloCodigo.Comunicaciones,
-        ["com-correos"] = ModuloCodigo.Comunicaciones,
+        ["com-correos"] = SoloAdmin, // Ola A (2026-12-12): los correos recibidos solo los lee el Administrador
         ["com-comunicaciones"] = ModuloCodigo.Comunicaciones,
         ["fin-presupuesto"] = ModuloCodigo.Presupuesto,
         ["fin-cartera"] = ModuloCodigo.Cartera,

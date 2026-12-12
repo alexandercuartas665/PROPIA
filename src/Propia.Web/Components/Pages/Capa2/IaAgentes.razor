@@ -18,7 +18,7 @@
         <h1 class="ai-title">Agentes <span>IA</span></h1>
         <p class="ai-sub">Configura cada agente: proveedor, comportamiento, recursos y ponlo en produccion</p>
     </div>
-    <button class="ai-btn-primary" @onclick="AbrirNuevo">+ Nuevo agente</button>
+    @if (!_sinPermiso) { <button class="ai-btn-primary" @onclick="AbrirNuevo">+ Nuevo agente</button> }
 </div>
 
 @if (!_authChecked)
@@ -30,6 +30,12 @@
 @if (string.IsNullOrEmpty(_jwt))
 {
     <AuthMessage />
+    return;
+}
+@* Ola B (2026-12-12): los agentes de IA son del Administrador; antes quedaba el error y el spinner girando sin fin. *@
+@if (_sinPermiso)
+{
+    <SinPermiso Mensaje="Los agentes de IA de la copropiedad solo los configura el Administrador." />
     return;
 }
 
@@ -1098,6 +1104,8 @@ else
         catch { /* prerender */ }
     }
 
+    private bool _sinPermiso;
+
     private async Task CargarAsync()
     {
         try
@@ -1112,6 +1120,7 @@ else
                 http = Auth();
                 resp = await http.GetAsync("/api/ia/agentes");
             }
+            if (resp.StatusCode == System.Net.HttpStatusCode.Forbidden) { _sinPermiso = true; _agents = new(); return; }
             await Propia.Web.Services.HttpRespuestas.AsegurarOkAsync(resp);
             _agents = await resp.Content.ReadFromJsonAsync<List<AiAgentDto>>() ?? new();
             _usage = await http.GetFromJsonAsync<AiUsageSummaryDto>("/api/ia/consumo");

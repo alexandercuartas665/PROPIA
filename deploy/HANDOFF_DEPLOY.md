@@ -1,5 +1,18 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddRolVigilante` (2026-12-12, Ola B): SOLO DATOS, sin cambios de esquema.** Crea el rol del sistema
+> "Vigilante" (id fijo `a0000000-0000-0000-0000-000000000008`, categoria Personal Operativo) con PORTERIA Ver/Crear/
+> Editar/Aprobar (cerrar turno pide Aprobar), DASHBOARD Ver y TAREAS Ver (propio). Idempotente (ON CONFLICT DO NOTHING);
+> Down solo si nadie tiene el rol. Sin config nueva. Tambien en Web: menu/botones segun permisos (Tareas, Porteria, Vistas
+> del sistema), Agentes de IA con aviso de "sin acceso" y el aviso 403 apunta a "Configuracion > Roles y Permisos".
+> VERIFICAR en prod: Usuarios > asignar a alguien el rol "Vigilante" -> en Porteria puede "Registrar ingreso" (antes 403)
+> y su menu muestra solo Inicio, Tareas, Tableros y Porteria.
+
+> **PRIVACIDAD Y TERMINOS (2026-12-12, Ola A, commit 8039a439): SIN MIGRACION, SIN CONFIG NUEVA.** Correos recibidos
+> (`/api/correos-recibidos` y `/{id}`) solo para el rol Administrador; paginas publicas `/terminos` y `/privacidad`
+> (BORRADOR: Alex debe pasarlas por un abogado y completar NIT/direccion/correo de A&D antes de anunciarlas); casilla
+> obligatoria de aceptacion en `/registro` y en "Activar mi cuenta" (cuentas creadas con Google). propia-auth.js?v=8.
+
 > **MIGRACION `AddExpedienteEnlaces` (2026-12-11): TABLA NUEVA, sin tocar datos.** Crea `expediente_enlaces` (enlace
 > publico de un expediente: token unico, vence_at, anulado_at, accesos, archivos_recibidos) con indices, ENABLE + FORCE
 > RLS, policy tenant_isolation y GRANT a propia_app. Sin config nueva. Rutas nuevas: `/api/folders/{id}/enlaces`

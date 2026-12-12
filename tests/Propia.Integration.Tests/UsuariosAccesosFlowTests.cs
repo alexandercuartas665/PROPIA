@@ -67,21 +67,23 @@ public class UsuariosAccesosFlowTests : IAsyncLifetime
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
-    public async Task Catalogo_seed_tiene_7_base_y_0_extendidos_globales()
+    public async Task Catalogo_seed_tiene_8_base_y_0_extendidos_globales()
     {
         // B-4: tras el reseed Roles V2 (migracion D2, spec 2.5 v2.0 3.2/11) el catalogo canonico GLOBAL
         // visible para una copropiedad nueva son 7 roles base (Administrador, Consejero, Personal
         // Operativo, Coordinador, Asistente, Portal Residente, Terceros) y 0 extendidos globales: D2
         // promovio Coordinador+Asistente de Extendido a Base, fusiono Propietario+Residente en Portal
         // Residente, convirtio Contador en Personalizado de un tenant y borro los extendidos sin uso
-        // (Inmobiliaria, Revisor Fiscal, Vigilante de Seguridad).
+        // (Inmobiliaria, Revisor Fiscal, Vigilante de Seguridad). Ola B (2026-12-12, AddRolVigilante): se suma el rol
+        // base "Vigilante" (Porteria) -> 8.
         var (svc, _, _, _) = BuildRoles(await SeedTenantAsync("CP Roles"));
         var roles = await svc.ListarRolesAsync(CancellationToken.None);
 
-        Assert.Equal(7, roles.Count(r => r.Tipo == TipoRol.Base));
+        Assert.Equal(8, roles.Count(r => r.Tipo == TipoRol.Base));
         Assert.Equal(0, roles.Count(r => r.Tipo == TipoRol.Extendido));
         Assert.Contains(roles, r => r.Nombre == "Administrador" && r.Tipo == TipoRol.Base);
         Assert.Contains(roles, r => r.Nombre == "Portal Residente" && r.Tipo == TipoRol.Base);
+        Assert.Contains(roles, r => r.Nombre == "Vigilante" && r.Tipo == TipoRol.Base);
     }
 
     [Fact]
