@@ -234,3 +234,25 @@ public class FolderPermiso : TenantEntity
 
     public NivelAccesoFolder Nivel { get; set; }
 }
+
+/// <summary>
+/// Enlace publico de un expediente (Ola 5): quien lo tiene entra sin usuario y ve SOLO las carpetas que el solicitante
+/// puede ver (Lectura / Escritura, heredado); sube en las de Escritura. Vence (por defecto a los 30 dias) y se puede anular.
+/// El token es aleatorio (no un Guid) y se guarda para poder volver a copiar el enlace.
+/// </summary>
+public class ExpedienteEnlace : TenantEntity
+{
+    /// <summary>Carpeta del expediente del registro (la que tiene OrigenTipo + OrigenId).</summary>
+    public Guid FolderId { get; set; }
+    public Folder? Folder { get; set; }
+
+    public string Token { get; set; } = null!;
+
+    /// <summary>Null = sin vencimiento.</summary>
+    public DateTimeOffset? VenceAt { get; set; }
+    public DateTimeOffset? AnuladoAt { get; set; }
+
+    public int Accesos { get; set; }
+    public DateTimeOffset? UltimoAccesoAt { get; set; }
+    public int ArchivosRecibidos { get; set; }
+}

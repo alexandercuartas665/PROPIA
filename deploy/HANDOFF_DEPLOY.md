@@ -1,5 +1,14 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddExpedienteEnlaces` (2026-12-11): TABLA NUEVA, sin tocar datos.** Crea `expediente_enlaces` (enlace
+> publico de un expediente: token unico, vence_at, anulado_at, accesos, archivos_recibidos) con indices, ENABLE + FORCE
+> RLS, policy tenant_isolation y GRANT a propia_app. Sin config nueva. Rutas nuevas: `/api/folders/{id}/enlaces`
+> (equipo, autenticado) y `/api/publico/expedientes/{tenantId}/{token}` (anonimo, politica de limite "auth", maximo 10
+> archivos por 10 min y 30 por enlace). Pagina publica `/expediente/{tenantId}/{token}` (agregada a las rutas publicas
+> de App.razor y propia-auth.js?v=7). VERIFICAR en prod: ficha de un contrato > Documentos > "Compartir expediente" >
+> Crear enlace; abrirlo en ventana privada (sin sesion) muestra solo las carpetas "solo lee / ve y sube"; Anular -> el
+> enlace dice "Este enlace no es valido, vencio o fue anulado". Borrar el enlace de prueba (Anular).
+
 > **MIGRACION `TildesCatalogoReportes` (2026-12-11): SOLO DATOS, sin cambios de esquema.** Pone tildes en el catalogo
 > global de Reportes: categoria "Gestion Operativa" -> "Gestión Operativa" y 5 nombres + 10 descripciones de reportes
 > (ej. "Recaudo de cuota de administración", "Evolución de la mora"). UPDATE por texto exacto, idempotente; quita y

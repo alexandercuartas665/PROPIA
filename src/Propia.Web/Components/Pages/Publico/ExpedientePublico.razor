@@ -1,0 +1,210 @@
+@page "/expediente/{TenantId:guid}/{Token}"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using Propia.Application.Documentos
+@layout Propia.Web.Components.Layout.PublicLayout
+@inject IHttpClientFactory HttpFactory
+@*
+    Ola 5 de Expedientes: lo que ve quien abre el enlace publico de un expediente (sin usuario). Solo las carpetas del
+    solicitante (solo lee / ve y sube); en las de "ve y sube" puede enviar archivos. Mismo estilo que el seguimiento de PQRSD.
+*@
+
+<PageTitle>Documentos compartidos - PROPIA</PageTitle>
+
+<div class="xpub-wrap">
+@if (_cargando)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border" style="color: var(--propia-brand);"></div>
+        <p class="text-muted mt-3 small">Cargando documentos...</p>
+    </div>
+}
+else if (_error is not null)
+{
+    <div class="xpub-card text-center">
+        <h4 class="mb-2">Enlace no disponible</h4>
+        <p class="text-muted mb-0">@_error</p>
+    </div>
+}
+else if (_dto is not null)
+{
+    <div class="xpub-hero">
+        @if (!string.IsNullOrWhiteSpace(_dto.LogoUrl))
+        {
+            <img src="@_dto.LogoUrl" alt="@_dto.CopropiedadNombre" class="xpub-logo" />
+        }
+        <div class="xpub-hero-name">@_dto.CopropiedadNombre</div>
+        <div class="xpub-hero-sub">Documentos compartidos contigo</div>
+    </div>
+
+    <div class="xpub-card">
+        <div class="xpub-eyebrow">@_dto.Modulo.ToUpperInvariant()</div>
+        <div class="xpub-titulo">@_dto.Titulo</div>
+        @if (!string.IsNullOrWhiteSpace(_dto.Codigo)) { <div class="xpub-codigo">@_dto.Codigo</div> }
+        <div class="xpub-vence">
+            @if (_dto.VenceAt is { } v)
+            {
+                <span>Este enlace sirve hasta el <b>@v.ToCo().ToString("dd MMM yyyy")</b>.</span>
+            }
+            else
+            {
+                <span>Este enlace sirve hasta que la administración lo anule.</span>
+            }
+        </div>
+    </div>
+
+    @foreach (var c in _dto.Carpetas)
+    {
+        var cid = c.Id;
+        <div class="xpub-card">
+            <div class="xpub-carpeta-head">
+                <div class="xpub-carpeta"><i class="fi fi-rr-folder"></i> @c.Ruta</div>
+                <span class="xpub-perm @(c.PuedeSubir ? "rw" : "ro")">@(c.PuedeSubir ? "Puedes ver y enviar archivos" : "Solo lectura")</span>
+            </div>
+            @if (c.Archivos.Count == 0)
+            {
+                <div class="xpub-empty">Todavía no hay archivos en esta carpeta.</div>
+            }
+            else
+            {
+                <div class="xpub-files">
+                    @foreach (var a in c.Archivos)
+                    {
+                        <a class="xpub-file" href="@a.Url" target="_blank" rel="noopener">
+                            <div class="xpub-file-ic">@Extension(a.Nombre)</div>
+                            <div class="xpub-file-meta">
+                                <span class="xpub-file-nm">@a.Nombre</span>
+                                <span class="xpub-file-sz">@FormatSize(a.Tamano) · @a.Fecha.ToCo().ToString("dd MMM yyyy")</span>
+                            </div>
+                        </a>
+                    }
+                </div>
+            }
+            @if (c.PuedeSubir)
+            {
+                <div class="xpub-up">
+                    <label class="xpub-up-btn @(_subiendo == cid ? "is-busy" : "")">
+                        @(_subiendo == cid ? "Enviando..." : "Enviar un archivo")
+                        <InputFile OnChange="e => SubirAsync(cid, e)" accept=".jpg,.jpeg,.png,.mp4,.pdf,.docx" disabled="@(_subiendo is not null)" style="display:none" />
+                    </label>
+                    <span class="xpub-up-txt">Imagen, video, PDF o Word, de hasta 25 MB.</span>
+                </div>
+                @if (_upCarpeta == cid && !string.IsNullOrEmpty(_upMsg))
+                {
+                    <div class="xpub-up-msg @(_upError ? "err" : "")" role="status">@_upMsg</div>
+                }
+            }
+        </div>
+    }
+
+    @if (_dto.Carpetas.Count == 0)
+    {
+        <div class="xpub-card"><div class="xpub-empty">Por ahora no hay documentos compartidos en este enlace.</div></div>
+    }
+
+    <div class="xpub-foot">Operado por A&amp;D GROUP S.A.S. &middot; PROPIA</div>
+}
+</div>
+
+<style>
+    .xpub-wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+    .xpub-hero { text-align: center; margin-bottom: 18px; }
+    .xpub-logo { max-height: 62px; max-width: 220px; object-fit: contain; margin-bottom: 10px; }
+    .xpub-hero-name { font-size: 19px; font-weight: 800; color: var(--propia-text-h1); }
+    .xpub-hero-sub { font-size: 13px; color: var(--propia-text-secondary); margin-top: 2px; }
+    .xpub-card { background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; box-shadow: 0 2px 10px rgba(27,42,58,.04); }
+    .xpub-eyebrow { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; color: var(--propia-text-muted); margin-bottom: 6px; }
+    .xpub-titulo { font-size: 18px; font-weight: 800; color: var(--propia-text-h1); }
+    .xpub-codigo { font-size: 12.5px; font-weight: 700; color: var(--propia-brand); margin-top: 2px; }
+    .xpub-vence { font-size: 12.5px; color: var(--propia-text-secondary); margin-top: 10px; }
+    .xpub-carpeta-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .xpub-carpeta { font-size: 14.5px; font-weight: 700; color: var(--propia-text-h1); display: inline-flex; align-items: center; gap: 8px; }
+    .xpub-carpeta i { color: var(--propia-brand); }
+    .xpub-perm { font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+    .xpub-perm.rw { color: var(--propia-success); background: var(--propia-ok-soft); }
+    .xpub-perm.ro { color: var(--propia-text-secondary); background: var(--propia-bg-app); border: 1px solid var(--propia-border-card); }
+    .xpub-empty { font-size: 13px; color: var(--propia-text-muted); }
+    .xpub-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .xpub-file { display: flex; align-items: center; gap: 10px; border: 1px solid var(--propia-border-card); border-radius: 10px; padding: 9px 11px; text-decoration: none; background: var(--propia-bg-hover); transition: background .12s, border-color .12s; }
+    .xpub-file:hover { background: var(--propia-brand-soft); border-color: var(--propia-brand-border); }
+    .xpub-file-ic { width: 42px; height: 42px; border-radius: 8px; flex: 0 0 auto; background: var(--propia-brand); color: var(--propia-text-inverse); font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; text-transform: uppercase; }
+    .xpub-file-meta { display: flex; flex-direction: column; min-width: 0; }
+    .xpub-file-nm { font-size: 12.5px; font-weight: 700; color: var(--propia-text-h1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .xpub-file-sz { font-size: 11px; color: var(--propia-text-muted); }
+    .xpub-up { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--propia-border-divider); }
+    .xpub-up-btn { display: inline-flex; align-items: center; padding: 9px 16px; border-radius: 9px; background: var(--propia-brand); color: var(--propia-text-inverse); font-size: 13px; font-weight: 700; cursor: pointer; margin: 0; }
+    .xpub-up-btn:hover { background: var(--propia-brand-hover, var(--propia-brand)); }
+    .xpub-up-btn.is-busy { opacity: .6; cursor: default; }
+    .xpub-up-txt { font-size: 12px; color: var(--propia-text-muted); }
+    .xpub-up-msg { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--propia-success-hover); }
+    .xpub-up-msg.err { color: var(--propia-error-strong); }
+    .xpub-foot { text-align: center; font-size: 11px; color: var(--propia-text-faint); margin-top: 18px; }
+</style>
+
+@code {
+    [Parameter] public Guid TenantId { get; set; }
+    [Parameter] public string Token { get; set; } = "";
+
+    private string Base => $"/api/publico/expedientes/{TenantId}/{Uri.EscapeDataString(Token)}";
+    private bool _cargando = true;
+    private string? _error;
+    private ExpedientePublicoDto? _dto;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var resp = await HttpFactory.CreateClient("PropiaApi").GetAsync(Base);
+            if (resp.IsSuccessStatusCode) _dto = await resp.Content.ReadFromJsonAsync<ExpedientePublicoDto>();
+            else _error = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp);
+        }
+        catch { _error = "No pudimos abrir el enlace. Intenta de nuevo en unos minutos."; }
+        finally { _cargando = false; }
+    }
+
+    private const long MaxBytes = 25L * 1024 * 1024;
+    private Guid? _subiendo, _upCarpeta;
+    private bool _upError;
+    private string? _upMsg;
+
+    private async Task SubirAsync(Guid carpetaId, InputFileChangeEventArgs e)
+    {
+        if (_subiendo is not null) return;
+        var f = e.File;
+        _upCarpeta = carpetaId; _upMsg = null; _upError = false;
+        if (f.Size > MaxBytes) { _upError = true; _upMsg = "El archivo pesa m\u00e1s de 25 MB."; return; }
+        _subiendo = carpetaId;
+        try
+        {
+            // A memoria antes de enviar: el archivo del navegador deja de existir si la pagina se repinta.
+            using var ms = new MemoryStream();
+            await using (var s = f.OpenReadStream(MaxBytes)) await s.CopyToAsync(ms);
+            using var content = new MultipartFormDataContent();
+            var parte = new ByteArrayContent(ms.ToArray());
+            parte.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+                string.IsNullOrEmpty(f.ContentType) ? "application/octet-stream" : f.ContentType);
+            content.Add(parte, "file", f.Name);
+            var resp = await HttpFactory.CreateClient("PropiaApi").PostAsync($"{Base}/carpetas/{carpetaId}/documentos", content);
+            if (resp.IsSuccessStatusCode)
+            {
+                _dto = await resp.Content.ReadFromJsonAsync<ExpedientePublicoDto>() ?? _dto;
+                _upMsg = $"Recibimos \u00ab{f.Name}\u00bb. Gracias.";
+            }
+            else { _upError = true; _upMsg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); }
+        }
+        catch { _upError = true; _upMsg = "No pudimos recibir el archivo. Intenta de nuevo."; }
+        finally { _subiendo = null; }
+    }
+
+    private static string Extension(string nombre)
+    {
+        var ext = System.IO.Path.GetExtension(nombre)?.TrimStart('.');
+        return string.IsNullOrEmpty(ext) ? "FILE" : ext.ToUpperInvariant();
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:0.#} KB";
+        return $"{bytes / (1024.0 * 1024.0):0.#} MB";
+    }
+}

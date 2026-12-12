@@ -1,0 +1,187 @@
+@using Propia.Application.Documentos
+@inject IHttpClientFactory HttpFactory
+@inject Microsoft.JSInterop.IJSRuntime Js
+@inject NavigationManager Nav
+@*
+    Ola 5 de Expedientes: "Compartir expediente" con alguien de afuera (sin usuario). Va debajo de la tarjeta del
+    expediente (ExpedienteResumen). Muestra que carpetas vera quien abra el enlace (las del solicitante: solo lee / ve y
+    sube) y los enlaces creados: copiar, cambiar el vencimiento y anular. Estilos .xenl-* en pqrsd-modal.css.
+*@
+<div class="xenl">
+    @if (!_abierto)
+    {
+        <button type="button" class="xenl-toggle" @onclick="AbrirAsync">
+            <i class="fi fi-rr-share"></i> Compartir expediente con alguien de afuera
+        </button>
+    }
+    else
+    {
+        <div class="xenl-panel">
+            <div class="xenl-head">
+                <div>
+                    <div class="xenl-tit"><i class="fi fi-rr-share"></i> Compartir expediente</div>
+                    <div class="xenl-sub">Quien tenga el enlace entra sin usuario. Solo ve estas carpetas:</div>
+                </div>
+                <button type="button" class="xenl-x" title="Cerrar" aria-label="Cerrar" @onclick="() => _abierto = false"><i class="fi fi-rr-cross-small"></i></button>
+            </div>
+
+            @if (_dto is null)
+            {
+                <div class="xenl-note">@(_error ?? "Cargando...")</div>
+            }
+            else
+            {
+                @if (_dto.Carpetas.Count == 0)
+                {
+                    <div class="xenl-warn" role="status">
+                        <i class="fi fi-rr-info"></i>
+                        <span>Ninguna carpeta de este expediente está abierta para alguien de afuera: con el enlace no vería nada.
+                        Abre el expediente y, en <b>Permisos</b> de una carpeta, elige <b>solo lee</b> o <b>ve y sube</b>.</span>
+                    </div>
+                }
+                else
+                {
+                    <ul class="xenl-carpetas">
+                        @foreach (var c in _dto.Carpetas)
+                        {
+                            <li>
+                                <i class="fi fi-rr-folder"></i>
+                                <span class="xenl-ruta">@c.Ruta</span>
+                                <span class="xenl-perm @(c.PuedeSubir ? "rw" : "ro")">
+                                    <i class="fi @(c.PuedeSubir ? "fi-rr-cloud-upload" : "fi-rr-lock")"></i> @(c.PuedeSubir ? "Ve y sube" : "Solo lee")
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @foreach (var e in _dto.Enlaces.Where(x => x.Activo))
+                {
+                    var eid = e.Id;
+                    <div class="xenl-link">
+                        <input class="xenl-url" readonly value="@UrlDe(e)" aria-label="Enlace del expediente" />
+                        <div class="xenl-link-row">
+                            <button type="button" class="xenl-btn xenl-btn--brand" @onclick="() => CopiarAsync(e)">
+                                <i class="fi @(_copiado == eid ? "fi-rr-check" : "fi-rr-copy")"></i> @(_copiado == eid ? "Copiado" : "Copiar enlace")
+                            </button>
+                            <label class="xenl-vence">
+                                Vence el
+                                <input type="date" value="@(e.VenceAt?.ToCo().ToString("yyyy-MM-dd"))" min="@Manana" @onchange="ev => CambiarVenceAsync(eid, ev.Value?.ToString())" />
+                            </label>
+                            @if (e.VenceAt is null) { <span class="xenl-meta">Sin vencimiento</span> }
+                            <span class="xenl-meta">@Uso(e)</span>
+                            <button type="button" class="xenl-btn xenl-btn--warn" @onclick="() => AnularAsync(eid)"><i class="fi fi-rr-ban"></i> Anular</button>
+                        </div>
+                    </div>
+                }
+
+                @if (!_dto.Enlaces.Any(x => x.Activo))
+                {
+                    <button type="button" class="xenl-btn xenl-btn--brand xenl-crear" disabled="@(_ocupado || _dto.Carpetas.Count == 0)" @onclick="CrearAsync">
+                        <i class="fi fi-rr-link"></i> Crear enlace (vence en 30 días)
+                    </button>
+                }
+                @if (_dto.Enlaces.Count(x => !x.Activo) is var viejos and > 0)
+                {
+                    <div class="xenl-meta xenl-viejos">@(viejos == 1 ? "1 enlace anterior ya no sirve (vencido o anulado)." : $"{viejos} enlaces anteriores ya no sirven (vencidos o anulados).")</div>
+                }
+                @if (_msg is not null) { <div class="xenl-msg @(_msgError ? "err" : "")" role="status">@_msg</div> }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Jwt { get; set; }
+    [Parameter, EditorRequired] public Guid FolderId { get; set; }
+
+    private bool _abierto, _ocupado, _msgError;
+    private string? _error, _msg;
+    private Guid? _copiado;
+    private ExpedienteCompartirDto? _dto;
+    private Guid _cargado;
+
+    private static string Manana => DateTime.Today.AddDays(1).ToString("yyyy-MM-dd");
+
+    protected override void OnParametersSet()
+    {
+        // Otro registro en la misma ficha: se cierra y se vuelve a pedir al abrir.
+        if (_cargado != FolderId) { _abierto = false; _dto = null; _msg = null; }
+    }
+
+    private HttpClient Cliente()
+    {
+        var http = HttpFactory.CreateClient("PropiaApi");
+        if (!string.IsNullOrEmpty(Jwt)) http.DefaultRequestHeaders.Authorization = new("Bearer", Jwt);
+        return http;
+    }
+
+    private string UrlDe(ExpedienteEnlaceDto e) => $"{Nav.BaseUri}expediente/{_dto!.TenantId}/{e.Token}";
+
+    private static string Uso(ExpedienteEnlaceDto e)
+    {
+        var abierto = e.Accesos == 0 ? "A\u00fan no lo abren" : e.Accesos == 1 ? "Abierto 1 vez" : $"Abierto {e.Accesos} veces";
+        return e.ArchivosRecibidos == 0 ? abierto : $"{abierto} \u00b7 {e.ArchivosRecibidos} archivo(s) recibido(s)";
+    }
+
+    private async Task AbrirAsync()
+    {
+        _abierto = true;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        _error = null;
+        try
+        {
+            var r = await Cliente().GetAsync($"/api/folders/{FolderId}/enlaces");
+            if (r.IsSuccessStatusCode) { _dto = await r.Content.ReadFromJsonAsync<ExpedienteCompartirDto>(); _cargado = FolderId; }
+            else _error = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r);
+        }
+        catch { _error = "No se pudo cargar. Intenta de nuevo."; }
+    }
+
+    private async Task CrearAsync()
+    {
+        _ocupado = true; _msg = null;
+        try
+        {
+            var r = await Cliente().PostAsJsonAsync($"/api/folders/{FolderId}/enlaces", new CrearExpedienteEnlaceRequest());
+            if (r.IsSuccessStatusCode)
+            {
+                var e = await r.Content.ReadFromJsonAsync<ExpedienteEnlaceDto>();
+                await CargarAsync();
+                if (e is not null) await CopiarAsync(e);
+                Aviso(_copiado == e?.Id ? "Enlace creado y copiado: p\u00e9galo en un correo o en WhatsApp." : "Enlace creado.");
+            }
+            else Aviso(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r), true);
+        }
+        catch { Aviso("No se pudo crear el enlace.", true); }
+        finally { _ocupado = false; }
+    }
+
+    private async Task CopiarAsync(ExpedienteEnlaceDto e)
+    {
+        try { if (await Js.InvokeAsync<bool>("propiaUI.copiarTexto", UrlDe(e))) _copiado = e.Id; } catch { }
+    }
+
+    private async Task CambiarVenceAsync(Guid id, string? valor)
+    {
+        if (!DateOnly.TryParse(valor, out var dia)) return;
+        // Fin del dia elegido en hora de Colombia (UTC-5).
+        var vence = new DateTimeOffset(dia.ToDateTime(new TimeOnly(23, 59, 59)), TimeSpan.FromHours(-5));
+        var r = await Cliente().PutAsJsonAsync($"/api/folders/enlaces/{id}", new ActualizarExpedienteEnlaceRequest(VenceAt: vence));
+        if (r.IsSuccessStatusCode) { await CargarAsync(); Aviso($"Ahora vence el {dia:dd MMM yyyy}."); }
+        else Aviso(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r), true);
+    }
+
+    private async Task AnularAsync(Guid id)
+    {
+        var r = await Cliente().DeleteAsync($"/api/folders/enlaces/{id}");
+        if (r.IsSuccessStatusCode) { await CargarAsync(); Aviso("Enlace anulado: ya no abre."); }
+        else Aviso(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r), true);
+    }
+
+    private void Aviso(string m, bool error = false) { _msg = m; _msgError = error; }
+}

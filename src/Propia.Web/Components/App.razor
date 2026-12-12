@@ -16,7 +16,7 @@
 
     @* Capa de sesion: hidrata sessionStorage desde localStorage para que el JWT sobreviva al cierre
        del navegador / la pestaña. Debe correr ANTES del auth-guard. *@
-    <script src="js/propia-auth.js?v=6"></script>
+    <script src="js/propia-auth.js?v=7"></script>
 
     @* Marca de plataforma (white-label): aplica el logo/icono configurado en el Super Admin
        a login + sidebar + favicon. Si no hay marca configurada, deja el asset PropIA por defecto. *@
@@ -49,10 +49,10 @@
                 var publicExact = ['/', '/login', '/registro', '/error', '/signin-google', '/admin/login', '/dev/login',
                     '/recuperar-contrasena', '/restablecer-contrasena'];
                 // /publico/ = voto self-service de Asambleas; /pqr/ y /pqr-seguimiento/ = radicar y seguir PQRSD
-                // sin cuenta; /terceros/registro/ = registro de proveedores por link. Sus APIs son anonimas y validan
+                // sin cuenta; /terceros/registro/ = registro de proveedores por link; /expediente/ = enlace publico de un expediente. Sus APIs son anonimas y validan
                 // token/tenant. Misma lista en propia-auth.js.
                 var publicPrefix = ['/onboarding/', '/invitacion/', '/c/', '/restaurar', '/olvidaste', '/admin/login/',
-                    '/publico/', '/pqr/', '/pqr-seguimiento/', '/terceros/registro/'];
+                    '/publico/', '/pqr/', '/pqr-seguimiento/', '/terceros/registro/', '/expediente/'];
                 var isPublic = publicExact.indexOf(path) !== -1
                     || publicPrefix.some(function (p) { return path.indexOf(p) === 0; });
 
@@ -147,7 +147,7 @@
     <link rel="stylesheet" href="css/modules/tabla-unidades.css?v=11" />
     <link rel="stylesheet" href="css/modules/config-campos.css?v=11" />
     <link rel="stylesheet" href="css/modules/config-hub.css?v=1" />
-    <link rel="stylesheet" href="css/modules/pqrsd-modal.css?v=25" />
+    <link rel="stylesheet" href="css/modules/pqrsd-modal.css?v=26" />
     <link rel="stylesheet" href="css/modules/mantenimiento.css?v=10" />
     <link rel="stylesheet" href="css/modules/folders.css?v=16" />
     <link rel="stylesheet" href="css/modules/plantillas.css?v=1" />
