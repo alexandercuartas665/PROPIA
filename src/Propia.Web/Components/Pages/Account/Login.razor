@@ -226,6 +226,7 @@ else
                 {
                     await Js.InvokeVoidAsync("propiaAuth.save", login.AccessToken!, null, null);
                     await Js.InvokeVoidAsync("sessionStorage.setItem", "propia_onboarding_session_id", pend.OnboardingSessionId.ToString());
+                    await Js.InvokeVoidAsync("sessionStorage.removeItem", "propia_onb_acepto");
                     await Js.InvokeVoidAsync("sessionStorage.setItem", "propia_user_email", login.Email ?? "");
                     try { await Js.InvokeVoidAsync("propiaUI.refreshAuthCta"); } catch { }
                     _successMessage = "Retomando tu configuracion...";

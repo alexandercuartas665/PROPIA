@@ -66,6 +66,9 @@ public class OnboardingService : IOnboardingService
             throw new InvalidOperationException("Email invalido.");
         if (req.Password.Length < 10)
             throw new InvalidOperationException("Password minimo 10 caracteres.");
+        // Ley 1581: sin autorizacion de tratamiento de datos no se crea la cuenta.
+        if (!req.AceptaTerminos)
+            throw new InvalidOperationException("Para crear la cuenta debes aceptar los t\u00e9rminos y la pol\u00edtica de privacidad.");
 
         // S-04b: respuesta NEUTRA ante correo ya registrado. No se revela la existencia por el
         // mensaje/estado (antes lanzaba "Ya existe un usuario con ese email"). En su lugar se
@@ -98,7 +101,9 @@ public class OnboardingService : IOnboardingService
             Documento = $"PENDIENTE-{Guid.NewGuid().ToString("N")[..10]}",
             Nombres = nombres,
             Apellidos = apellidos,
-            Email = req.Email
+            Email = req.Email,
+            AceptoTratamientoDatos = true,
+            FechaAceptacionDatos = DateTimeOffset.UtcNow
         };
         _db.Personas.Add(persona);
         await _db.SaveChangesAsync(ct);
@@ -279,6 +284,13 @@ public class OnboardingService : IOnboardingService
             ?? throw new InvalidOperationException("Usuario no encontrado para esta sesion.");
         var persona = await _db.Personas.FirstOrDefaultAsync(p => p.Id == personaId, ct)
             ?? throw new InvalidOperationException("Persona no encontrada para esta sesion.");
+        // Ley 1581: quien entro con Google no paso por el formulario de registro; acepta aqui antes de activar.
+        if (!persona.AceptoTratamientoDatos)
+        {
+            if (!req.AceptaTerminos) throw new InvalidOperationException("Para crear la cuenta debes aceptar los t\u00e9rminos y la pol\u00edtica de privacidad.");
+            persona.AceptoTratamientoDatos = true;
+            persona.FechaAceptacionDatos = DateTimeOffset.UtcNow;
+        }
 
         // 2. Crear Organizacion (si aplica)
         Guid? orgId = null;

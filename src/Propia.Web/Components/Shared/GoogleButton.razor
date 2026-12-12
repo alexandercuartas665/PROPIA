@@ -9,7 +9,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 
-<button type="button" class="btn google-btn w-100 mb-3" @onclick="ContinueAsync" disabled="@_busy">
+<button type="button" class="btn google-btn w-100 mb-3" @onclick="ContinueAsync" disabled="@(_busy || Deshabilitado)">
     @if (_busy)
     {
         <span class="spinner-border spinner-border-sm me-2"></span><span>Conectando con Google...</span>
@@ -46,6 +46,8 @@
 </style>
 
 @code {
+    /// <summary>En /registro: desactivado hasta que la persona acepte los terminos y la politica de datos.</summary>
+    [Parameter] public bool Deshabilitado { get; set; }
     private bool _busy;
     private string? _error;
 

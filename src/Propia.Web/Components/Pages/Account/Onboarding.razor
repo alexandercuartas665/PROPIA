@@ -156,10 +156,21 @@
                 </div>
             </div>
         </div>
+        @if (!_aceptoEnRegistro)
+        {
+            @* Ley 1581: quien entro con Google no paso por el formulario de registro. *@
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="onb-acepto" @bind="_aceptaAhora" />
+                <label class="form-check-label small" for="onb-acepto">
+                    Acepto los <a href="/terminos" target="_blank" rel="noopener">términos y condiciones</a> y la
+                    <a href="/privacidad" target="_blank" rel="noopener">política de tratamiento de datos personales</a> (Ley 1581 de 2012).
+                </label>
+            </div>
+        }
         @ErrorAlert
         <div class="d-flex gap-2">
             <button class="btn btn-outline-secondary flex-grow-1" @onclick="() => _paso = 5">Atrás</button>
-            <button class="btn flex-grow-1" style="background: var(--propia-primary); color: white;" @onclick="Paso5Activar" disabled="@_busy">
+            <button class="btn flex-grow-1" style="background: var(--propia-primary); color: white;" @onclick="Paso5Activar" disabled="@(_busy || (!_aceptoEnRegistro && !_aceptaAhora))">
                 @(_busy ? "Activando..." : "Activar mi cuenta")
             </button>
         </div>
@@ -237,6 +248,9 @@
     private OrgModel _org = new();
     private CopropiedadModel _cp = new();
 
+    // Ley 1581: true si acepto en /registro (sessionStorage propia_onb_acepto); si no, se pide en "Activar".
+    private bool _aceptoEnRegistro, _aceptaAhora;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || _booted) return;
@@ -246,6 +260,7 @@
             var jwt = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_jwt");
             var sid = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_onboarding_session_id");
             var email = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_user_email");
+            _aceptoEnRegistro = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_onb_acepto") == "1";
             if (string.IsNullOrEmpty(jwt) || string.IsNullOrEmpty(sid) || !Guid.TryParse(sid, out var parsed))
             {
                 Nav.NavigateTo("/login", forceLoad: false);
@@ -333,7 +348,7 @@
         {
             var http = HttpFactory.CreateClient("PropiaApi");
             var resp = await http.PostAsJsonAsync("/api/onboarding/paso5/activar",
-                new ActivacionRequest(_sessionId!.Value, null));
+                new ActivacionRequest(_sessionId!.Value, null, _aceptoEnRegistro || _aceptaAhora));
             if (!resp.IsSuccessStatusCode) { _error = await ExtractError(resp); return; }
             var r = await resp.Content.ReadFromJsonAsync<ActivacionResponse>();
             if (r is not null)

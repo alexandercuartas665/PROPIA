@@ -110,6 +110,8 @@ else if (_estado == Estado.Error)
             if (r.OnboardingSessionId.HasValue)
             {
                 await Js.InvokeVoidAsync("sessionStorage.setItem", "propia_onboarding_session_id", r.OnboardingSessionId.Value.ToString());
+                // Cuenta creada con Google: acepta los terminos en el paso "Activar".
+                await Js.InvokeVoidAsync("sessionStorage.removeItem", "propia_onb_acepto");
                 Nav.NavigateTo("/onboarding/continuar", forceLoad: true);
                 return;
             }

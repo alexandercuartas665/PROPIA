@@ -14,7 +14,8 @@ public enum TipoPerfilCliente
 }
 
 // ----- Paso 1: Registro -----
-public record RegistroRequest(string NombreCompleto, string Email, string Password);
+/// <summary>AceptaTerminos: la persona marco "Acepto los terminos y la politica de privacidad" (Ley 1581). Obligatorio.</summary>
+public record RegistroRequest(string NombreCompleto, string Email, string Password, bool AceptaTerminos = false);
 /// <summary>
 /// Respuesta de Paso 1: el usuario YA quedo creado en BD pero con EmailConfirmed=false.
 /// El sistema envia un OTP de 6 digitos al correo y el frontend muestra un input para
@@ -49,7 +50,8 @@ public record DatosCopropiedadRequest(
     TipoCopropiedad? Tipo, Estrato? Estrato);
 
 // ----- Paso 5: Activacion final -----
-public record ActivacionRequest(Guid OnboardingSessionId, Guid? PlanId);
+/// <summary>AceptaTerminos: obligatorio si la persona aun no acepto (cuenta creada con Google, sin pasar por el formulario).</summary>
+public record ActivacionRequest(Guid OnboardingSessionId, Guid? PlanId, bool AceptaTerminos = false);
 
 public record ActivacionResponse(
     string AccessToken, DateTimeOffset ExpiresAt,
