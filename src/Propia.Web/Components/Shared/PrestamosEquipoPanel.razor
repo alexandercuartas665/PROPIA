@@ -33,6 +33,7 @@
         </div>
     }
 
+    @if (_ok != null) { <div class="pep-ok">@_ok</div> }
     @if (_nuevoOpen)
     {
         <div class="pep-nuevo">
@@ -73,7 +74,7 @@
     private PersonaCandidatoDto? _persona;
     private DateTime _fecha = DateTime.Today;
     private DateTime? _hIni, _hFin;
-    private string? _obs, _error;
+    private string? _obs, _error, _ok;
 
     private HttpClient Auth()
     {
@@ -91,7 +92,7 @@
         catch { _prestamos = new(); }
     }
 
-    private void AbrirNuevo() { _persona = null; _fecha = DateTime.Today; _hIni = _hFin = null; _obs = _error = null; _nuevoOpen = true; }
+    private void AbrirNuevo() { _persona = null; _fecha = DateTime.Today; _hIni = _hFin = null; _obs = _error = _ok = null; _nuevoOpen = true; }
 
     private async Task Crear()
     {
@@ -113,6 +114,7 @@
             if (!resp.IsSuccessStatusCode) { _error = await resp.Content.ReadAsStringAsync(); return; }
             _nuevoOpen = false;
             await Recargar();
+            _ok = "Pr\u00e9stamo registrado.";
         }
         catch (Exception ex) { _error = ex.Message; }
         finally { _busy = false; }
@@ -163,6 +165,7 @@
     .pep-inp { width: 100%; box-sizing: border-box; border: 1px solid var(--propia-border-card); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; color: var(--propia-text-body); outline: none; font-family: inherit; }
     .pep-inp:focus { border-color: var(--propia-brand); }
     .pep-err { color: #D7263D; font-size: 12px; }
+    .pep-ok { color: var(--propia-ok); font-size: 12px; margin: 6px 0; }
     .pep-acts { display: flex; justify-content: flex-end; gap: 8px; }
     .pep-btn { border: 1px solid var(--propia-border-card); background: var(--propia-bg-card); border-radius: 8px; padding: 7px 13px; font-size: 12.5px; font-weight: 700; color: var(--propia-text-secondary); cursor: pointer; font-family: inherit; }
     .pep-btn-primary { background: var(--propia-brand,var(--propia-brand)); border-color: var(--propia-brand,var(--propia-brand)); color: var(--propia-text-inverse); }

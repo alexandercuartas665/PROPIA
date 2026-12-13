@@ -282,7 +282,7 @@ public class MantenimientoService : IMantenimientoService
         if (req.Frecuencia == FrecuenciaMantenimiento.Personalizada)
         {
             if (req.FrecuenciaDias is not int dias || dias < 1 || dias > 365)
-                throw new InvalidOperationException("Frecuencia personalizada: dias entre 1 y 365.");
+                throw new InvalidOperationException("Frecuencia personalizada: entre 1 y 365 d\u00edas.");
         }
 
         if (req.DiasAlertaPrevio < 0 || req.DiasAlertaPrevio > 90)
@@ -321,7 +321,7 @@ public class MantenimientoService : IMantenimientoService
         if (req.Frecuencia == FrecuenciaMantenimiento.Personalizada)
         {
             if (req.FrecuenciaDias is not int dias || dias < 1 || dias > 365)
-                throw new InvalidOperationException("Frecuencia personalizada: dias entre 1 y 365.");
+                throw new InvalidOperationException("Frecuencia personalizada: entre 1 y 365 d\u00edas.");
         }
 
         plan.Nombre = req.Nombre.Trim();
@@ -494,13 +494,13 @@ public class MantenimientoService : IMantenimientoService
             IntervencionId = intervencion.Id,
             AutorUsuarioId = GetUsuarioActualId(),
             TipoAutor = TipoAutorBitacoraMantenimiento.Sistema,
-            Contenido = $"Intervencion {codigo} creada. Origen: {req.Origen}. Tarea vinculada generada."
+            Contenido = $"Intervenci\u00f3n {codigo} creada. Origen: {LblOrigen(req.Origen)}. Tarea vinculada generada."
         });
         await _db.SaveChangesAsync(ct);
 
         await NotificarAdminsAsync("2.11", intervencion.Id,
-            $"Intervencion de mantenimiento creada: {codigo}",
-            $"Se creo una intervencion {req.Tipo} para el activo. Prioridad: {req.Prioridad}. Fecha programada: {req.FechaProgramada:yyyy-MM-dd}.",
+            $"Intervenci\u00f3n de mantenimiento creada: {codigo}",
+            $"Se cre\u00f3 una intervenci\u00f3n {LblTipo(req.Tipo)} para el activo. Prioridad: {LblPrioridad(req.Prioridad)}. Fecha programada: {req.FechaProgramada:yyyy-MM-dd}.",
             req.Prioridad == PrioridadIntervencion.Alta || req.Prioridad == PrioridadIntervencion.Urgente
                 ? Domain.Enums.PrioridadNotificacion.Alta
                 : Domain.Enums.PrioridadNotificacion.Normal,
@@ -592,7 +592,7 @@ public class MantenimientoService : IMantenimientoService
             AutorUsuarioId = GetUsuarioActualId(),
             TipoAutor = TipoAutorBitacoraMantenimiento.Administrador,
             Contenido = string.IsNullOrWhiteSpace(req.Detalle)
-                ? $"Ejecucion registrada el {req.FechaEjecucion:yyyy-MM-dd}."
+                ? $"Ejecuci\u00f3n registrada el {req.FechaEjecucion:yyyy-MM-dd}."
                 : req.Detalle.Trim()
         });
 
@@ -611,7 +611,7 @@ public class MantenimientoService : IMantenimientoService
 
         await NotificarAdminsAsync("2.11", intervencion.Id,
             $"Mantenimiento ejecutado: {codigo}",
-            $"Se registro la ejecucion de un mantenimiento {req.Tipo} el {req.FechaEjecucion:yyyy-MM-dd}.",
+            $"Se registr\u00f3 la ejecuci\u00f3n de un mantenimiento {LblTipo(req.Tipo)} el {req.FechaEjecucion:yyyy-MM-dd}.",
             Domain.Enums.PrioridadNotificacion.Normal, ct);
 
         return (await GetIntervencionAsync(intervencion.Id, ct))!;
@@ -622,7 +622,7 @@ public class MantenimientoService : IMantenimientoService
         var i = await _db.MantenimientoIntervenciones.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (i is null) return false;
         if (i.Estado == EstadoIntervencion.Completada || i.Estado == EstadoIntervencion.Cancelada)
-            throw new InvalidOperationException("No se puede editar una intervencion terminal.");
+            throw new InvalidOperationException("No se puede editar una intervenci\u00f3n ya terminada.");
 
         i.Titulo = req.Titulo.Trim();
         i.Descripcion = req.Descripcion?.Trim();
@@ -641,12 +641,12 @@ public class MantenimientoService : IMantenimientoService
         var i = await _db.MantenimientoIntervenciones.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (i is null) return false;
         if (i.Estado == EstadoIntervencion.Completada || i.Estado == EstadoIntervencion.Cancelada)
-            throw new InvalidOperationException("No se puede cambiar el estado de una intervencion terminal.");
+            throw new InvalidOperationException("No se puede cambiar el estado de una intervenci\u00f3n ya terminada.");
 
         if (req.NuevoEstado == EstadoIntervencion.Completada)
-            throw new InvalidOperationException("Use CerrarIntervencion para cerrar (requiere bitacora).");
+            throw new InvalidOperationException("Para completarla usa \u00abCerrar intervenci\u00f3n\u00bb (pide una nota de cierre).");
         if (req.NuevoEstado == EstadoIntervencion.Cancelada)
-            throw new InvalidOperationException("Use CancelarIntervencion para cancelar (requiere motivo).");
+            throw new InvalidOperationException("Para cancelarla usa \u00abCancelar\u00bb (pide el motivo).");
 
         var anterior = i.Estado;
         i.Estado = req.NuevoEstado;
@@ -660,7 +660,7 @@ public class MantenimientoService : IMantenimientoService
             AutorUsuarioId = GetUsuarioActualId(),
             TipoAutor = TipoAutorBitacoraMantenimiento.Sistema,
             Contenido = string.IsNullOrWhiteSpace(req.ContenidoBitacora)
-                ? $"Cambio de estado: {anterior} -> {req.NuevoEstado}. {req.Motivo ?? ""}".Trim()
+                ? $"Cambio de estado: {LblEstado(anterior)} \u2192 {LblEstado(req.NuevoEstado)}. {req.Motivo ?? ""}".Trim()
                 : req.ContenidoBitacora.Trim()
         });
 
@@ -673,10 +673,10 @@ public class MantenimientoService : IMantenimientoService
         var i = await _db.MantenimientoIntervenciones.Include(x => x.Plan).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (i is null) return false;
         if (i.Estado == EstadoIntervencion.Completada || i.Estado == EstadoIntervencion.Cancelada)
-            throw new InvalidOperationException("Intervencion ya esta cerrada.");
+            throw new InvalidOperationException("La intervenci\u00f3n ya est\u00e1 cerrada.");
 
         if (string.IsNullOrWhiteSpace(req.ContenidoBitacora))
-            throw new InvalidOperationException("Cerrar requiere una entrada de bitacora (validacion seccion 16).");
+            throw new InvalidOperationException("Para cerrar escribe la nota de cierre.");
 
         // Bitacora final
         _db.MantenimientoBitacora.Add(new MantenimientoBitacora
@@ -694,12 +694,18 @@ public class MantenimientoService : IMantenimientoService
         i.UpdatedAt = DateTimeOffset.UtcNow;
 
         // Cambio de estado del activo (si aplica). RN-07 manual y deliberado.
+        // Si el activo ya esta en ese estado no hay cambio que hacer: se cierra igual (antes fallaba el cierre entero).
         if (req.CambiarEstadoActivo && !string.IsNullOrWhiteSpace(req.EstadoActivoNuevo))
         {
-            await EjecutarCambioEstadoActivoAsync(
+            var cambio = await EjecutarCambioEstadoActivoAsync(
                 i.ActivoTipo, i.ActivoId, req.EstadoActivoNuevo!,
-                req.MotivoCambioEstado ?? $"Cierre intervencion {i.Codigo}",
-                req.NotificarResidentes, i.Id, ct);
+                req.MotivoCambioEstado ?? $"Cierre de la intervenci\u00f3n {i.Codigo}",
+                req.NotificarResidentes, i.Id, ct, omitirSiIgual: true);
+            if (!cambio)
+            {
+                i.CambioEstadoActivo = false;
+                i.EstadoActivoNuevo = null;
+            }
         }
 
         // Si es preventivo con plan, recalcular proxima_ejecucion
@@ -713,9 +719,9 @@ public class MantenimientoService : IMantenimientoService
         await _db.SaveChangesAsync(ct);
 
         await NotificarAdminsAsync("2.11", i.Id,
-            $"Intervencion cerrada: {i.Codigo}",
-            $"La intervencion {i.Titulo} se cerro el {req.FechaCierre:yyyy-MM-dd}." +
-            (req.CambiarEstadoActivo ? $" Estado activo cambiado a {req.EstadoActivoNuevo}." : string.Empty),
+            $"Intervenci\u00f3n cerrada: {i.Codigo}",
+            $"La intervenci\u00f3n {i.Titulo} se cerr\u00f3 el {req.FechaCierre:yyyy-MM-dd}." +
+            (i.CambioEstadoActivo ? $" Estado del activo cambiado a {LblEstadoActivo(i.EstadoActivoNuevo)}." : string.Empty),
             Domain.Enums.PrioridadNotificacion.Normal, ct);
 
         return true;
@@ -724,12 +730,12 @@ public class MantenimientoService : IMantenimientoService
     public async Task<bool> CancelarIntervencionAsync(Guid id, CancelarIntervencionRequest req, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(req.MotivoCancelacion))
-            throw new InvalidOperationException("Motivo de cancelacion obligatorio.");
+            throw new InvalidOperationException("Escribe el motivo de la cancelaci\u00f3n.");
 
         var i = await _db.MantenimientoIntervenciones.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (i is null) return false;
         if (i.Estado == EstadoIntervencion.Completada || i.Estado == EstadoIntervencion.Cancelada)
-            throw new InvalidOperationException("Intervencion ya esta cerrada.");
+            throw new InvalidOperationException("La intervenci\u00f3n ya est\u00e1 cerrada.");
 
         i.Estado = EstadoIntervencion.Cancelada;
         i.MotivoCancelacion = req.MotivoCancelacion.Trim();
@@ -740,7 +746,7 @@ public class MantenimientoService : IMantenimientoService
             IntervencionId = i.Id,
             AutorUsuarioId = GetUsuarioActualId(),
             TipoAutor = TipoAutorBitacoraMantenimiento.Administrador,
-            Contenido = $"Intervencion cancelada. Motivo: {req.MotivoCancelacion.Trim()}"
+            Contenido = $"Intervenci\u00f3n cancelada. Motivo: {req.MotivoCancelacion.Trim()}"
         });
 
         await _db.SaveChangesAsync(ct);
@@ -910,7 +916,7 @@ public class MantenimientoService : IMantenimientoService
             throw new InvalidOperationException("Contenido obligatorio.");
 
         var existe = await _db.MantenimientoIntervenciones.AnyAsync(i => i.Id == intervencionId, ct);
-        if (!existe) throw new InvalidOperationException("Intervencion no encontrada.");
+        if (!existe) throw new InvalidOperationException("Intervenci\u00f3n no encontrada.");
 
         var entrada = new MantenimientoBitacora
         {
@@ -969,16 +975,20 @@ public class MantenimientoService : IMantenimientoService
 
     private async Task<bool> EjecutarCambioEstadoActivoAsync(
         TipoActivoMantenimiento tipo, Guid activoId, string estadoNuevoStr,
-        string? motivo, bool notificarResidentes, Guid? intervencionId, CancellationToken ct)
+        string? motivo, bool notificarResidentes, Guid? intervencionId, CancellationToken ct,
+        bool omitirSiIgual = false)
     {
         if (tipo == TipoActivoMantenimiento.Equipo)
         {
             var equipo = await _db.EquiposActivos.FirstOrDefaultAsync(e => e.Id == activoId, ct);
             if (equipo is null) throw new InvalidOperationException("Equipo no encontrado.");
             if (!Enum.TryParse<EstadoEquipoActivo>(estadoNuevoStr, true, out var nuevo))
-                throw new InvalidOperationException($"Estado invalido: {estadoNuevoStr}");
+                throw new InvalidOperationException($"Estado inv\u00e1lido: {estadoNuevoStr}");
             if (equipo.Estado == nuevo)
+            {
+                if (omitirSiIgual) return false;
                 throw new InvalidOperationException("El nuevo estado debe ser diferente al actual.");
+            }
             var anterior = equipo.Estado.ToString();
             equipo.Estado = nuevo;
             equipo.UpdatedAt = DateTimeOffset.UtcNow;
@@ -999,9 +1009,12 @@ public class MantenimientoService : IMantenimientoService
             var zona = await _db.ZonasComunes.FirstOrDefaultAsync(z => z.Id == activoId, ct);
             if (zona is null) throw new InvalidOperationException("Zona no encontrada.");
             if (!Enum.TryParse<EstadoZonaComunMantenimiento>(estadoNuevoStr, true, out var nuevo))
-                throw new InvalidOperationException($"Estado invalido: {estadoNuevoStr}");
+                throw new InvalidOperationException($"Estado inv\u00e1lido: {estadoNuevoStr}");
             if (zona.Estado == nuevo)
+            {
+                if (omitirSiIgual) return false;
                 throw new InvalidOperationException("El nuevo estado debe ser diferente al actual.");
+            }
             var anterior = zona.Estado.ToString();
             zona.Estado = nuevo;
             zona.UpdatedAt = DateTimeOffset.UtcNow;
@@ -1036,4 +1049,35 @@ public class MantenimientoService : IMantenimientoService
             h.Id, h.EstadoAnterior, h.EstadoNuevo, h.Motivo, h.NotificadoResidentes,
             h.ActorUsuarioId, h.IntervencionId, h.Intervencion?.Codigo, h.CreatedAt)).ToList();
     }
+    // Etiquetas en espanol para los textos que ve el usuario (bitacora, avisos); el valor guardado sigue siendo el enum.
+    private static string LblEstado(EstadoIntervencion e) => e switch
+    {
+        EstadoIntervencion.Programada => "Programada",
+        EstadoIntervencion.EnEjecucion => "En ejecuci\u00f3n",
+        EstadoIntervencion.EnRevision => "En revisi\u00f3n",
+        EstadoIntervencion.Completada => "Completada",
+        EstadoIntervencion.Cancelada => "Cancelada",
+        _ => e.ToString()
+    };
+
+    private static string LblOrigen(OrigenIntervencion o) => o switch
+    {
+        OrigenIntervencion.Manual => "Manual",
+        OrigenIntervencion.Automatico => "Autom\u00e1tico",
+        OrigenIntervencion.Pqrsd => "PQRSD",
+        OrigenIntervencion.WhatsAppIa => "WhatsApp (IA)",
+        OrigenIntervencion.Porteria => "Porter\u00eda",
+        _ => o.ToString()
+    };
+
+    private static string LblTipo(TipoIntervencionMantenimiento t) => t == TipoIntervencionMantenimiento.Correctivo ? "correctivo" : "preventivo";
+
+    private static string LblPrioridad(PrioridadIntervencion p) => p.ToString();
+
+    private static string LblEstadoActivo(string? estado) => estado switch
+    {
+        "EnMantenimiento" => "En mantenimiento",
+        "FueraDeServicio" => "Fuera de servicio",
+        _ => estado ?? ""
+    };
 }

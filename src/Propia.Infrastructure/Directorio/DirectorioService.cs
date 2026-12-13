@@ -394,7 +394,7 @@ public class DirectorioService : IDirectorioService
         if (string.IsNullOrEmpty(dv))
             dv = CalcularDigitoVerificacionNit(nitN);
         else if (dv != CalcularDigitoVerificacionNit(nitN))
-            throw new InvalidOperationException($"DV invalido. El DV correcto para {nitN} es {CalcularDigitoVerificacionNit(nitN)}.");
+            throw new InvalidOperationException($"DV inv\u00e1lido. El DV correcto para {nitN} es {CalcularDigitoVerificacionNit(nitN)}.");
 
         var e = new Empresa
         {

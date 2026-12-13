@@ -42,9 +42,9 @@
             @foreach (var f in _fotos)
             {
                 var url = f.Url;
-                <button type="button" class="tz-foto" title="@(f.Momento == MomentoEntrega.Entrega ? "Entrega" : "Devolucion")" @onclick="() => _visor = url">
+                <button type="button" class="tz-foto" title="@(f.Momento == MomentoEntrega.Entrega ? "Entrega" : "Devoluci\u00f3n")" @onclick="() => _visor = url">
                     <img src="@f.Url" alt="foto" />
-                    <span class="tz-foto-tag @(f.Momento == MomentoEntrega.Devolucion ? "dev" : "")">@(f.Momento == MomentoEntrega.Entrega ? "entrega" : "devolucion")</span>
+                    <span class="tz-foto-tag @(f.Momento == MomentoEntrega.Devolucion ? "dev" : "")">@(f.Momento == MomentoEntrega.Entrega ? "entrega" : "devoluci\u00f3n")</span>
                 </button>
             }
         </div>
@@ -55,7 +55,7 @@
 {
     <div class="tz-ov" @onclick="() => _capturaOpen = false"></div>
     <div class="tz-modal" @onclick:stopPropagation="true">
-        <div class="tz-modal-h">Registrar @(_momento == MomentoEntrega.Entrega ? "entrega" : "devolucion")</div>
+        <div class="tz-modal-h">Registrar @(_momento == MomentoEntrega.Entrega ? "entrega" : "devoluci\u00f3n")</div>
         <label class="tz-drop">
             @if (string.IsNullOrEmpty(_fotoBase64)) { <span><i class="fi fi-rr-camera"></i> Toma o elige una foto de como se @(_momento == MomentoEntrega.Entrega ? "entrega" : "devuelve")</span> }
             else { <img src="data:@_fotoMime;base64,@_fotoBase64" class="tz-preview" /> }

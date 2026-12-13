@@ -405,6 +405,36 @@ public class MantenimientoFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Cerrar_con_el_mismo_estado_del_activo_cierra_sin_cambiar_el_activo()
+    {
+        // Antes: elegir para el activo el estado que ya tenia hacia fallar el cierre entero
+        // ("El nuevo estado debe ser diferente al actual.") y no se guardaba nada.
+        var tenantId = await SeedTenantAsync("Mant Cerrar Mismo Estado");
+        await SeedPersonaConApplicationUser(tenantId);
+        var eqId = await SeedEquipoAsync(tenantId, "Ascensor torre 9");
+        var (svc, db, _) = Build(tenantId);
+
+        var i = await svc.CrearIntervencionAsync(new CrearIntervencionRequest(
+            TipoIntervencionMantenimiento.Correctivo, TipoActivoMantenimiento.Equipo, eqId, null,
+            OrigenIntervencion.Manual, null, "Puerta no cierra", null, PrioridadIntervencion.Alta,
+            null, null, null, false), CancellationToken.None);
+
+        var ok = await svc.CerrarIntervencionAsync(i.Id, new CerrarIntervencionRequest(
+            DateOnly.FromDateTime(DateTime.UtcNow), "Ajustada.",
+            true, nameof(EstadoEquipoActivo.Operativo), false, null), CancellationToken.None);
+
+        Assert.True(ok);
+        var cerrada = await db.MantenimientoIntervenciones.AsNoTracking().FirstAsync(x => x.Id == i.Id);
+        Assert.Equal(EstadoIntervencion.Completada, cerrada.Estado);
+        Assert.False(cerrada.CambioEstadoActivo);
+        var eq = await db.EquiposActivos.AsNoTracking().FirstAsync(e => e.Id == eqId);
+        Assert.Equal(EstadoEquipoActivo.Operativo, eq.Estado);
+        Assert.Equal(0, await db.MantenimientoHistorialEstados.AsNoTracking().CountAsync(h => h.ActivoId == eqId));
+
+        await CleanTenant(tenantId);
+    }
+
+    [Fact]
     public async Task Cerrar_requiere_bitacora_validacion_seccion16()
     {
         var tenantId = await SeedTenantAsync("Mant Bitacora Obligatoria");
