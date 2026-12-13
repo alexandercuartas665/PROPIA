@@ -11,14 +11,14 @@
 
 <div class="d-flex align-items-center justify-content-between mb-4">
     <h1 class="h3 mb-0">Organizaciones</h1>
-    <button class="btn btn-dark" @onclick="MostrarFormulario">+ Crear organizacion</button>
+    <button class="btn btn-dark" @onclick="MostrarFormulario">+ Crear organización</button>
 </div>
 
 @if (_mostrarForm)
 {
     <div class="card mb-4 border-dark">
         <div class="card-body">
-            <h5>Nueva organizacion</h5>
+            <h5>Nueva organización</h5>
             <div class="row g-3">
                 <div class="col-md-6">
                     <label class="form-label">Nombre</label>
@@ -94,8 +94,8 @@ else
                             <td>
                                 <span class="fw-semibold">@o.CopropiedadesCount</span>
                                 <span class="text-muted">/ @LimiteTxt(o)</span>
-                                @if (o.LimiteOverride.HasValue) { <span class="badge bg-dark ms-1" title="Limite propio de la organizacion (override del plan)">propio</span> }
-                                <button class="btn btn-sm btn-link p-0 ms-2 align-baseline" title="Editar limite de copropiedades" disabled="@_busy" @onclick="() => AbrirEditarLimite(o)">Editar</button>
+                                @if (o.LimiteOverride.HasValue) { <span class="badge bg-dark ms-1" title="Límite propio de la organización (override del plan)">propio</span> }
+                                <button class="btn btn-sm btn-link p-0 ms-2 align-baseline" title="Editar límite de copropiedades" disabled="@_busy" @onclick="() => AbrirEditarLimite(o)">Editar</button>
                             </td>
                             <td><small>@o.CreatedAt.ToString("yyyy-MM-dd")</small></td>
                             <td class="text-end">
@@ -197,14 +197,14 @@ else
                     <button type="button" class="btn-close" @onclick="() => _ingresosOrg = null"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="text-muted small mb-3">Registro de ingresos (exitosos y fallidos) de los usuarios de las copropiedades de la organizacion. Mas recientes primero.</p>
+                    <p class="text-muted small mb-3">Registro de ingresos (exitosos y fallidos) de los usuarios de las copropiedades de la organización. Más recientes primero.</p>
                     @if (_ingresosCargando)
                     {
                         <div class="text-center py-4"><div class="spinner-border"></div></div>
                     }
                     else if (_ingresos.Count == 0)
                     {
-                        <div class="text-center text-muted py-4">Sin ingresos registrados todavia.</div>
+                        <div class="text-center text-muted py-4">Sin ingresos registrados todavía.</div>
                     }
                     else
                     {
@@ -247,7 +247,7 @@ else
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Limite de copropiedades</h5>
+                    <h5 class="modal-title">Límite de copropiedades</h5>
                     <button type="button" class="btn-close" @onclick="() => _limiteOrg = null"></button>
                 </div>
                 <div class="modal-body">
@@ -257,9 +257,9 @@ else
                         Plan: <strong>@(string.IsNullOrEmpty(_limiteOrg.PlanNombre) ? "sin plan" : _limiteOrg.PlanNombre)</strong>
                         (limite del plan: <strong>@(_limiteOrg.LimitePlan.HasValue ? _limiteOrg.LimitePlan.Value.ToString() : "ilimitado")</strong>).
                     </p>
-                    <label class="form-label">Limite para esta organizacion</label>
-                    <input class="form-control" type="number" min="0" @bind="_limiteValor" placeholder="Vacio = usar el limite del plan" />
-                    <div class="form-text">Deja el campo vacio para que rija el limite del plan. Un numero lo sobrescribe solo para esta organizacion. 0 = no puede crear mas.</div>
+                    <label class="form-label">Límite para esta organización</label>
+                    <input class="form-control" type="number" min="0" @bind="_limiteValor" placeholder="Vacío = usar el límite del plan" />
+                    <div class="form-text">Deja el campo vacío para que rija el límite del plan. Un número lo sobrescribe solo para esta organización. 0 = no puede crear más.</div>
                     @if (!string.IsNullOrEmpty(_limiteError)) { <div class="alert alert-danger py-2 mt-3 mb-0">@_limiteError</div> }
                 </div>
                 <div class="modal-footer">

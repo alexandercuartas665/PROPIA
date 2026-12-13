@@ -78,9 +78,10 @@
             <ValidationMessage For="@(() => _register.Password)" class="text-danger small mt-1" />
         </div>
 
-        @if (!string.IsNullOrEmpty(_errorMessage)) { <div class="alert alert-danger py-2 mb-3">@_errorMessage</div> }
+        @if (!string.IsNullOrEmpty(_errorMessage)) { <div class="alert alert-danger py-2 mb-3" role="alert">@_errorMessage</div> }
 
-        <button type="submit" class="btn btn-auth-primary w-100 text-white mb-3" disabled="@_isSubmitting">
+        <button type="submit" class="btn btn-auth-primary w-100 text-white mb-3" disabled="@_isSubmitting"
+                aria-label="@(_isSubmitting ? "Creando cuenta" : "Crear mi cuenta")" aria-busy="@(_isSubmitting ? "true" : "false")">
             @if (_isSubmitting) { <span class="spinner-border spinner-border-sm me-2"></span><span>Creando cuenta...</span> }
             else { <span>Crear mi cuenta</span> }
         </button>
@@ -114,17 +115,18 @@ else
         <DataAnnotationsValidator />
 
         <div class="mb-3">
-            <label class="form-label">Código de verificación</label>
-            <InputText @bind-Value="_otp.Codigo" class="form-control form-control-lg text-center"
+            <label for="reg-codigo" class="form-label">Código de verificación</label>
+            <InputText id="reg-codigo" @bind-Value="_otp.Codigo" class="form-control form-control-lg text-center"
                        maxlength="6" inputmode="numeric" autocomplete="one-time-code"
                        placeholder="000000" style="letter-spacing: 8px; font-weight: 600;" />
             <ValidationMessage For="@(() => _otp.Codigo)" class="text-danger small mt-1" />
         </div>
 
-        @if (!string.IsNullOrEmpty(_errorMessage)) { <div class="alert alert-danger py-2 mb-3">@_errorMessage</div> }
+        @if (!string.IsNullOrEmpty(_errorMessage)) { <div class="alert alert-danger py-2 mb-3" role="alert">@_errorMessage</div> }
         @if (!string.IsNullOrEmpty(_successMessage)) { <div class="alert alert-success py-2 mb-3">@_successMessage</div> }
 
-        <button type="submit" class="btn btn-auth-primary w-100 text-white mb-2" disabled="@_isSubmitting">
+        <button type="submit" class="btn btn-auth-primary w-100 text-white mb-2" disabled="@_isSubmitting"
+                aria-label="@(_isSubmitting ? "Verificando" : "Verificar y continuar")" aria-busy="@(_isSubmitting ? "true" : "false")">
             @if (_isSubmitting) { <span class="spinner-border spinner-border-sm me-2"></span><span>Verificando...</span> }
             else { <span>Verificar y continuar</span> }
         </button>

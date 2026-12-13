@@ -141,8 +141,12 @@ public class AuthController : ControllerBase
     private string? UserAgent() => Request.Headers.UserAgent.ToString() is { Length: > 0 } ua ? ua : null;
 
     /// <summary>Info del usuario autenticado + lista de copropiedades accesibles.</summary>
+    /// <remarks>Ola E (2026-12-12): sin limite de intentos. Requiere sesion (no es blanco de fuerza bruta) y el menu
+    /// de usuario y el selector de copropiedad la llaman en CADA pagina: con el cupo "auth" (15/min por persona)
+    /// navegar rapido daba 429 y el menu mostraba "Ingresar" con la sesion viva.</remarks>
     [HttpGet("me")]
     [Authorize]
+    [DisableRateLimiting]
     public async Task<IActionResult> Me(CancellationToken ct)
     {
         var userId = GetUserId();

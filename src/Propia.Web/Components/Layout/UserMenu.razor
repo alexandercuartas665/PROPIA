@@ -75,7 +75,7 @@
                     @* Cambiar rol activo (2.5 v2.0): solo si el usuario tiene mas de un rol en la copropiedad activa. *@
                     @if ((_me.AvailableRoles?.Count ?? 0) > 1)
                     {
-                        <button class="um-item" type="button" @onclick="ToggleRolPicker" title="Cambiar el rol con el que operas esta sesion">
+                        <button class="um-item" type="button" @onclick="ToggleRolPicker" title="Cambiar el rol con el que operas esta sesión">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><path d="M7 23l-4-4 4-4" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
                             <span>Cambiar rol</span>
                             <span class="um-thememode">@(RolActivo ?? "Elegir")</span>
@@ -215,6 +215,12 @@
                 var nuevo = await Propia.Web.Services.SessionHelper.HandleUnauthorizedAsync(Js, Nav);
                 if (string.IsNullOrEmpty(nuevo)) return;
                 _jwt = nuevo;
+                resp = await Auth().GetAsync("/connect/me");
+            }
+            // Ola E: un 429/5xx pasajero no es "sin sesion": un reintento corto antes de mostrar "Ingresar".
+            if (!resp.IsSuccessStatusCode && resp.StatusCode != System.Net.HttpStatusCode.Unauthorized)
+            {
+                await Task.Delay(1500);
                 resp = await Auth().GetAsync("/connect/me");
             }
             if (resp.IsSuccessStatusCode)

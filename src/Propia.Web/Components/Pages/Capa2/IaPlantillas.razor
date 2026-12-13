@@ -88,7 +88,7 @@
                     <tr>
                         <th>Nombre</th>
                         <th>Idioma</th>
-                        <th>Categoria</th>
+                        <th>Categoría</th>
                         <th>Estado</th>
                         <th>Encabezado</th>
                         <th>Botones</th>
@@ -143,7 +143,7 @@
             @if (!string.IsNullOrEmpty(_importError)) { <div class="pw-err">@_importError</div> }
             @if (_lineasYCloud is null)
             {
-                <p class="pw-sub">Cargando lineas...</p>
+                <p class="pw-sub">Cargando líneas...</p>
             }
             else if (_lineasYCloud.Count == 0)
             {
@@ -161,7 +161,7 @@
                         }
                     </select>
                 </div>
-                <p class="pw-sub" style="margin:-2px 0 6px;font-size:12px">Se traen las plantillas aprobadas de la cuenta y se crean o actualizan aqui (no se borra nada).</p>
+                <p class="pw-sub" style="margin:-2px 0 6px;font-size:12px">Se traen las plantillas aprobadas de la cuenta y se crean o actualizan aquí (no se borra nada).</p>
             }
             @if (_importReporte is not null)
             {
@@ -186,7 +186,7 @@
             <h5>@_ver.Name <span class="pw-badge" style="@EstadoStyle(_ver.Estado)">@EstadoLabel(_ver.Estado)</span></h5>
             <div class="pw-det-meta">
                 <span>Idioma: <b>@_ver.Language</b></span>
-                <span>Categoria: <b>@CategoriaLabel(_ver.Categoria)</b></span>
+                <span>Categoría: <b>@CategoriaLabel(_ver.Categoria)</b></span>
                 @if (!string.IsNullOrWhiteSpace(_ver.LineaNombre)) { <span>Linea: <b>@_ver.LineaNombre</b></span> }
             </div>
             @if (_ver.Encabezado is not null && _ver.Encabezado != PlantillaWaEncabezado.None)
@@ -250,7 +250,7 @@
             <h5>Probar "@_probar.Name"</h5>
             @if (!string.IsNullOrEmpty(_probarMsg)) { <div class="@(_probarOk ? "pw-ok" : "pw-err")">@_probarMsg</div> }
             <div class="pw-fld">
-                <label>Numero destino (con codigo de pais, sin +)</label>
+                <label>Número destino (con código de país, sin +)</label>
                 <input class="pw-input" @bind="_probarPhone" @bind:event="oninput" placeholder="573000000000" />
             </div>
             @if (_probarValores.Count > 0)
@@ -267,7 +267,7 @@
                     }
                 </div>
             }
-            <p class="pw-sub" style="margin:-2px 0 4px;font-size:12px">En lineas YCloud/Cloud la plantilla debe estar aprobada; en Evolution se envia como texto.</p>
+            <p class="pw-sub" style="margin:-2px 0 4px;font-size:12px">En líneas YCloud/Cloud la plantilla debe estar aprobada; en Evolution se envía como texto.</p>
             <div class="pw-modal-foot">
                 <button class="pw-btn-ghost" @onclick="() => _showProbar = false">Cerrar</button>
                 <button class="pw-btn-primary" @onclick="ProbarEnvioAsync" disabled="@_busy">Enviar</button>
