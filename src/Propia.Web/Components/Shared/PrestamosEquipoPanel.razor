@@ -16,7 +16,7 @@
                 <span class="pep-cod">@p.Codigo</span>
                 <span class="pep-badge pep-e@(p.Estado)">@EstadoLabel(p.Estado)</span>
                 <div class="pep-who">@p.PersonaNombre@(string.IsNullOrEmpty(p.UnidadNumero) ? "" : " · " + p.UnidadNumero)</div>
-                <div class="pep-fecha">@p.Fecha.ToString("dd MMM yyyy")@(p.HoraInicio.HasValue ? $" · {p.HoraInicio:HH\\:mm}" : "")</div>
+                <div class="pep-fecha">@p.Fecha.ToString("dd MMM yyyy")@(p.HoraInicio.HasValue ? $" · {p.HoraInicio:HH\\:mm}" : "")@(p.HoraInicio.HasValue && p.HoraFin.HasValue ? $"\u2013{p.HoraFin:HH\\:mm}" : "")</div>
                 @if (p.Estado != Propia.Domain.Enums.EstadoPrestamoEquipo.Cancelado && p.Estado != Propia.Domain.Enums.EstadoPrestamoEquipo.Devuelto)
                 {
                     <button class="pep-x" title="Cancelar préstamo" @onclick="() => Cancelar(pp.Id)">&times;</button>
@@ -25,7 +25,7 @@
             @if (!string.IsNullOrEmpty(p.Observaciones)) { <div class="pep-obs">@p.Observaciones</div> }
             @if (p.Estado != Propia.Domain.Enums.EstadoPrestamoEquipo.Cancelado)
             {
-                <TrazabilidadEntrega Jwt="@Jwt" BasePath="/api/prestamos-equipo" Id="@p.Id"
+                <TrazabilidadEntrega Jwt="@Jwt" BasePath="/api/prestamos-equipo" Id="@p.Id" FechaReservada="@p.Fecha"
                                      EntregadoAt="@p.EntregadoAt" DevueltoAt="@p.DevueltoAt"
                                      EntregaObs="@p.EntregaObservacion" DevolucionObs="@p.DevolucionObservacion"
                                      OnCambio="Recargar" />

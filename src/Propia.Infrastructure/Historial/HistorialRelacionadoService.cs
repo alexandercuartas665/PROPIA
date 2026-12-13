@@ -19,6 +19,9 @@ public class HistorialRelacionadoService : IHistorialRelacionadoService
     public async Task<HistorialRelacionadoDto> GetAsync(TipoEntidadHistorial tipo, Guid entidadId, CancellationToken ct)
     {
         var items = new List<HistorialItemDto>();
+        // Tareas ligadas a las intervenciones de este activo: la intervencion guarda TareaId pero la
+        // tarea no siempre trae OrigenEntidadId (las creadas antes de 2026-12-13), asi que se suman por aqui.
+        var tareasDeMant = new List<Guid>();
 
         // --- Mantenimiento: vinculo fuerte por ActivoTipo + ActivoId (solo zona/equipo) ---
         if (tipo is TipoEntidadHistorial.ZonaComun or TipoEntidadHistorial.Equipo)
@@ -29,8 +32,9 @@ public class HistorialRelacionadoService : IHistorialRelacionadoService
 
             var mant = await _db.MantenimientoIntervenciones.AsNoTracking()
                 .Where(i => i.ActivoTipo == activoTipo && i.ActivoId == entidadId)
-                .Select(i => new { i.Id, i.Titulo, i.Codigo, i.Estado, i.FechaCierre, i.FechaInicioReal, i.FechaProgramada, i.CreatedAt })
+                .Select(i => new { i.Id, i.Titulo, i.Codigo, i.Estado, i.FechaCierre, i.FechaInicioReal, i.FechaProgramada, i.CreatedAt, i.TareaId })
                 .ToListAsync(ct);
+            tareasDeMant = mant.Where(i => i.TareaId.HasValue).Select(i => i.TareaId!.Value).ToList();
 
             items.AddRange(mant.Select(i => new HistorialItemDto(
                 i.Id, OrigenHistorial.Mantenimiento, i.Titulo, i.Codigo, i.Estado.ToString(),
@@ -49,7 +53,7 @@ public class HistorialRelacionadoService : IHistorialRelacionadoService
 
         var tareas = await _db.Tareas.AsNoTracking()
             .Where(t => !t.Eliminada &&
-                (t.OrigenEntidadId == entidadId ||
+                (t.OrigenEntidadId == entidadId || tareasDeMant.Contains(t.Id) ||
                  (t.OrigenEntidadId == null && nombreEntidad != null &&
                   t.OrigenTipo == origenTipoTxt && t.OrigenReferencia == nombreEntidad)))
             .Select(t => new { t.Id, t.Titulo, t.NumeroTarea, Estado = t.Estado != null ? t.Estado.Nombre : null, t.FechaCompletada, t.CreatedAt })

@@ -367,7 +367,7 @@ public class ReservasFlowTests : IAsyncLifetime
             svc.CrearReservaAsync(new CrearReservaRequest(
                 zonaId, _personaId, unidadId, manana,
                 new TimeOnly(14, 0), new TimeOnly(16, 0), true), CancellationToken.None));
-        Assert.Contains("RN-08", ex.Message);
+        Assert.Contains("en mantenimiento", ex.Message);
 
         await CleanTenant(tenantId);
     }
@@ -389,7 +389,7 @@ public class ReservasFlowTests : IAsyncLifetime
             svc.CrearReservaAsync(new CrearReservaRequest(
                 zonaId, _personaId, unidadId, manana,
                 new TimeOnly(10, 0), new TimeOnly(12, 0), true), CancellationToken.None));
-        Assert.Contains("RN-01", ex.Message);
+        Assert.Contains("inactiva", ex.Message);
 
         await CleanTenant(tenantId);
     }

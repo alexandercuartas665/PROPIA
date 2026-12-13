@@ -718,6 +718,9 @@ public class MantenimientoService : IMantenimientoService
 
         await _db.SaveChangesAsync(ct);
 
+        // La intervencion termino: su tarea se cierra como Completada (antes quedaba pendiente).
+        if (i.TareaId is Guid tareaCerrar) await CompletarTareaAsync(tareaCerrar, ct);
+
         await NotificarAdminsAsync("2.11", i.Id,
             $"Intervenci\u00f3n cerrada: {i.Codigo}",
             $"La intervenci\u00f3n {i.Titulo} se cerr\u00f3 el {req.FechaCierre:yyyy-MM-dd}." +
@@ -750,6 +753,9 @@ public class MantenimientoService : IMantenimientoService
         });
 
         await _db.SaveChangesAsync(ct);
+
+        // Su tarea ya no se va a hacer: pasa a Cancelada (decision de Alex 2026-12-13).
+        if (i.TareaId is Guid tareaCancelar) await CerrarTareaVinculadaAsync(tareaCancelar, cancelar: true, ct);
         return true;
     }
 
@@ -855,6 +861,10 @@ public class MantenimientoService : IMantenimientoService
             Origen = OrigenTarea.ModuloExterno,
             ModuloOrigenCodigo = OrigenModulo.Mantenimiento,
             ModuloOrigenEntidadId = i.Id,
+            // El activo de la intervencion, para que la tarea salga en el historial del equipo o la zona.
+            OrigenTipo = i.ActivoTipo == TipoActivoMantenimiento.ZonaComun ? "zona" : "equipo",
+            OrigenEntidadId = i.ActivoId,
+            OrigenReferencia = nombreActivo,
             CreadoPorUsuarioId = GetUsuarioActualId()
         };
         _db.Tareas.Add(tarea);
@@ -886,21 +896,40 @@ public class MantenimientoService : IMantenimientoService
     /// <summary>Cierra la tarea como Completada en la columna terminal de SU tablero, con el primer motivo
     /// de cierre "correcto" de Tareas (cerrar una tarea exige motivo). Usa el servicio de Tareas para que
     /// queden historial, fecha de completada y progreso igual que al cerrarla a mano.</summary>
-    private async Task CompletarTareaAsync(Guid tareaId, CancellationToken ct)
+    private Task CompletarTareaAsync(Guid tareaId, CancellationToken ct) =>
+        CerrarTareaVinculadaAsync(tareaId, cancelar: false, ct);
+
+    /// <summary>Cierra la tarea ligada a una intervencion: Completada (motivo "correcto") al cerrar la
+    /// intervencion, o Cancelada (motivo de clasificacion "perdida"/no aplica) al cancelarla. Si la tarea ya
+    /// esta cerrada, o el tablero no tiene la columna o no hay motivo, no hace nada (la intervencion manda).</summary>
+    private async Task CerrarTareaVinculadaAsync(Guid tareaId, bool cancelar, CancellationToken ct)
     {
         var t = await _db.Tareas.AsNoTracking().Where(x => x.Id == tareaId)
             .Select(x => new { x.TableroId, x.Cerrada }).FirstOrDefaultAsync(ct);
         if (t is null || t.Cerrada) return;
-        var estadoId = await _db.TareasEstados
-                .Where(e => e.TableroId == t.TableroId && e.EsTerminal && e.Nombre == EstadoTareaBase.Completada)
-                .Select(e => (Guid?)e.Id).FirstOrDefaultAsync(ct)
-            ?? await _db.TareasEstados
-                .Where(e => e.TableroId == t.TableroId && e.EsTerminal && e.Nombre != EstadoTareaBase.Cancelada)
-                .OrderBy(e => e.Orden).Select(e => (Guid?)e.Id).FirstOrDefaultAsync(ct);
+        Guid? estadoId;
+        if (cancelar)
+        {
+            estadoId = await _db.TareasEstados
+                .Where(e => e.TableroId == t.TableroId && e.EsTerminal && e.Nombre == EstadoTareaBase.Cancelada)
+                .Select(e => (Guid?)e.Id).FirstOrDefaultAsync(ct);
+        }
+        else
+        {
+            estadoId = await _db.TareasEstados
+                    .Where(e => e.TableroId == t.TableroId && e.EsTerminal && e.Nombre == EstadoTareaBase.Completada)
+                    .Select(e => (Guid?)e.Id).FirstOrDefaultAsync(ct)
+                ?? await _db.TareasEstados
+                    .Where(e => e.TableroId == t.TableroId && e.EsTerminal && e.Nombre != EstadoTareaBase.Cancelada)
+                    .OrderBy(e => e.Orden).Select(e => (Guid?)e.Id).FirstOrDefaultAsync(ct);
+        }
         if (estadoId is null) return;
         var motivos = await new Propia.Infrastructure.Cierre.MotivosCierreService(_db, _tenantContext)
             .ListarAsync(Propia.Application.Cierre.ModuloCierre.Tareas, false, ct);
-        var motivo = motivos.FirstOrDefault(m => m.Clasificacion == ClasificacionCierre.CierreCorrecto);
+        var motivo = cancelar
+            ? motivos.FirstOrDefault(m => m.Clasificacion == ClasificacionCierre.Perdida)
+                ?? motivos.FirstOrDefault(m => m.Clasificacion != ClasificacionCierre.CierreCorrecto)
+            : motivos.FirstOrDefault(m => m.Clasificacion == ClasificacionCierre.CierreCorrecto);
         if (motivo is null) return;
         await _tareas.CambiarEstadoAsync(tareaId,
             new Propia.Application.Tareas.CambiarEstadoRequest(estadoId.Value, null, motivo.Id), ct);

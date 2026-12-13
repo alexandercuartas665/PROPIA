@@ -34,25 +34,25 @@ window.HISTORIAS = [
   { cap: "h4-01", actor: "Administración", titulo: "La novedad", texto: "Cada equipo tiene un muro de novedades con texto e imagen.", a: [["fill", 1], ["fill", 2], ["look", 3], ["click", 4]], cu: "cu-05" },
   { cap: "h4-02", actor: "Sistema", titulo: "Publicada", texto: "Se puede comentar y dar «me gusta».", a: [["look", 1], ["look", 2], ["look", 3], ["fill", 4], ["look", 5]], cu: "cu-05" }
   ] },
-{ id: "h5", titulo: "El video beam para la novena", perfil: "Administración", res: "PASA EN PARTE",
+{ id: "h5", titulo: "El video beam para la novena", perfil: "Administración", res: "PASA",
   resumen: "Camilo Cardona pide el video beam del salón social para la novena del 19 de diciembre. Marcela registra el préstamo, la entrega con foto y la devolución.",
   ficha: "PRE-2026-0001 · 19 dic 17:00 a 22:00",
   pasos: [
   { cap: "h5-01", actor: "Administración", titulo: "Hacerlo prestable", texto: "Al marcar el equipo como reservable aparecen sus condiciones de uso, horarios y préstamos.", a: [["click", 1], ["fill", 3], ["look", 4], ["click", 5], ["click", 7], ["click", 2]], cu: "cu-06" },
   { cap: "h5-02", actor: "Administración", titulo: "El préstamo", texto: "Quién lo pide, qué día, de qué hora a qué hora y para qué.", a: [["pick", 1], ["fill", 2], ["fill", 3], ["fill", 4], ["fill", 5], ["look", 6], ["click", 7]], cu: "cu-06" },
-  { cap: "h5-03", actor: "Sistema", titulo: "Reservado", texto: "Queda PRE-2026-0001 «Reservado». Ojo: la tarjeta solo dice la hora de inicio, no hasta qué hora.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 5], ["click", 4]], cu: "cu-06" },
-  { cap: "h5-04", actor: "Administración", titulo: "La entrega", texto: "Se toma una foto de cómo sale el equipo. Ojo: deja registrar la entrega días antes de la fecha reservada.", a: [["look", 1], ["click", 2], ["look", 3]], cu: "cu-06" },
-  { cap: "h5-05", actor: "Sistema", titulo: "Entregado", texto: "El préstamo pasa a «Entregado» con la hora y la foto.", a: [["look", 1], ["look", 2], ["look", 3], ["click", 4]], cu: "cu-06" },
-  { cap: "h5-06", actor: "Sistema", titulo: "Devuelto", texto: "Con la devolución se cierra el préstamo.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4]], cu: "cu-06" }
+  { cap: "h5-03", actor: "Sistema", titulo: "Reservado", texto: "Queda PRE-2026-0001 «Reservado», con el día y de qué hora a qué hora.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 6], ["look", 5], ["click", 4]], cu: "cu-06" },
+  { cap: "h5-04", actor: "Administración", titulo: "La entrega", texto: "Se toma una foto de cómo sale el equipo. Si la fecha reservada todavía no llega, la ventana lo avisa; se puede registrar igual si el equipo sale antes.", a: [["look", 4], ["look", 1], ["click", 2], ["look", 3]], cu: "cu-06" },
+  { cap: "h5-05", actor: "Sistema", titulo: "Entregado", texto: "El préstamo pasa a «Entregado» con la hora y la foto.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 5], ["click", 4]], cu: "cu-06" },
+  { cap: "h5-06", actor: "Sistema", titulo: "Devuelto", texto: "Con la devolución se cierra el préstamo.", a: [["look", 1], ["look", 2], ["look", 5], ["look", 3], ["look", 4]], cu: "cu-06" }
   ] },
-{ id: "h6", titulo: "El gimnasio cerrado por arreglo", perfil: "Administración", res: "PASA EN PARTE",
+{ id: "h6", titulo: "El gimnasio cerrado por arreglo", perfil: "Administración", res: "PASA",
   resumen: "Una caminadora del gimnasio se dañó. Marcela pone la zona en mantenimiento y el sistema ya no deja reservarla.",
   ficha: "Gimnasio · En mantenimiento",
   pasos: [
   { cap: "s02-zonas", actor: "Administración", titulo: "Las zonas comunes", texto: "La otra pestaña: salón social, gimnasio, portería, parqueadero. Con su aforo (más a la derecha), si se pueden reservar y su estado.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 5], ["click", 6], ["look", 7]], cu: "cu-07" },
   { cap: "h6-01", actor: "Administración", titulo: "Cambiar el estado", texto: "El estado se cambia en la misma tabla.", a: [["look", 1], ["look", 2], ["pick", 3]], cu: "cu-08" },
   { cap: "h6-02", actor: "Sistema", titulo: "En mantenimiento", texto: "Queda guardado al instante.", a: [["look", 2], ["look", 3]], cu: "cu-08" },
-  { cap: "h6-03", actor: "Administración", titulo: "Alguien intenta reservarlo", texto: "En Reservas, el gimnasio sigue en la lista. Solo al pulsar «Crear reserva» sale el error, y con el código interno «RN-08» y sin tildes.", a: [["pick", 1], ["fill", 2], ["pick", 4], ["click", 6], ["look", 5]], cu: "cu-09" }
+  { cap: "h6-03", actor: "Administración", titulo: "Alguien intenta reservarlo", texto: "En Reservas, «Nueva reserva» ya no ofrece el gimnasio. Si se pulsa su casilla en la agenda, sale el aviso y no abre el formulario.", a: [["look", 1], ["click", 2], ["look", 3], ["look", 4]], cu: "cu-09" }
   ] },
 { id: "h7", titulo: "La ficha del salón social", perfil: "Administración", res: "PASA",
   resumen: "Marcela actualiza la descripción y las condiciones del salón. Después lo quita de reservas desde la vista de la ficha, y el cambio queda guardado al instante.",
@@ -73,13 +73,13 @@ window.HISTORIAS = [
   { cap: "h8-04", actor: "Administración", titulo: "Responsables y anticipación", texto: "Quién recibe las tareas, con cuánta anticipación se crean y si se avisa por correo.", a: [["fill", 1], ["click", 2], ["click", 3], ["look", 4], ["look", 5], ["click", 6]], cu: "cu-13" },
   { cap: "h8-05", actor: "Sistema", titulo: "Guardada", texto: "El formulario se cierra y arriba sale «Programación actualizada.». Al volver a abrirla, ahí están los responsables marcados y la anticipación escogida.", a: [["look", 1], ["look", 2]], cu: "cu-13" }
   ] },
-{ id: "h9", titulo: "Dónde se ve lo programado", perfil: "Administración", res: "PASA EN PARTE",
+{ id: "h9", titulo: "Dónde se ve lo programado", perfil: "Administración", res: "PASA",
   resumen: "La programación del ascensor se ve en tarjetas y en el calendario. El sistema crea la tarea del 15 de diciembre en Tareas.",
   ficha: "Tarjetas · Calendario · la tarea del 15",
   pasos: [
   { cap: "h9-01", actor: "Sistema", titulo: "Tarjetas", texto: "Cada programación en una tarjeta, con su próxima fecha.", a: [["look", 1], ["look", 2], ["look", 3], ["click", 4]], cu: "cu-14" },
   { cap: "h9-02", actor: "Sistema", titulo: "Calendario", texto: "Cada programación se pinta en sus fechas. La visita del 15, cuya tarea ya se creó, sigue en el calendario hasta registrarla (si la fecha ya pasó, sale en rojo). Clic en una visita para registrar que se hizo.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["look", 5]], cu: "cu-14" },
-  { cap: "h9-03", actor: "Sistema", titulo: "La tarea que llega", texto: "Un proceso automático crea la tarea en el tablero escogido. Ojo: dice origen «Manual», no enlaza al ascensor ni a la programación, y su lista de estados repite los de todos los tableros (25 opciones).", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["look", 5], ["look", 6]], cu: "cu-15" }
+  { cap: "h9-03", actor: "Sistema", titulo: "La tarea que llega", texto: "Un proceso automático crea la tarea en el tablero escogido. Dice que viene de Mantenimiento, queda ligada al ascensor y su lista de estados es la de su tablero.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["look", 5], ["look", 6]], cu: "cu-15" }
   ] },
 { id: "h10", titulo: "Schindler vino el 15", perfil: "Administración", res: "PASA",
   resumen: "El técnico de Schindler hizo la revisión. Marcela la registra desde la visita del calendario; el sistema deja la intervención completada y cierra la tarea de esa visita.",
@@ -90,7 +90,7 @@ window.HISTORIAS = [
   { cap: "h10-02", actor: "Sistema", titulo: "Completada y ligada", texto: "Arriba sale «Ejecución registrada; la tarea de la visita quedó completada.». La intervención queda «Completada» y ligada a la tarea de la visita (columna Tarea, a la derecha). La visita sale del calendario.", a: [["look", 1], ["look", 2], ["click", 3]], cu: "cu-16" },
   { cap: "h10-03", actor: "Sistema", titulo: "La tarea, cerrada", texto: "La tarea de la visita quedó «Completada», con el motivo de cierre «Resuelta satisfactoriamente» en su historial. No se creó ninguna tarea nueva.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4]], cu: "cu-16" }
   ] },
-{ id: "h11", titulo: "La puerta del ascensor", perfil: "Administración", res: "PASA EN PARTE",
+{ id: "h11", titulo: "La puerta del ascensor", perfil: "Administración", res: "PASA",
   resumen: "La puerta del ascensor de la torre 1 no cierra bien en el piso 3. Marcela abre una correctiva, sigue el trabajo en la bitácora y la cierra.",
   ficha: "MNT-2026-0009 · Correctivo · Alta",
   pasos: [
@@ -99,31 +99,31 @@ window.HISTORIAS = [
   { cap: "h11-03", actor: "Administración", titulo: "La ficha", texto: "Estado, prioridad, proveedor y la bitácora. Cada entrada dice quién la escribió y cuándo.", a: [["look", 1], ["look", 2], ["look", 3], ["click", 4], ["look", 5], ["look", 6], ["look", 7], ["look", 8]], cu: "cu-18" },
   { cap: "h11-04", actor: "Administración", titulo: "La bitácora", texto: "Cada cambio de estado queda escrito en la bitácora («Programada → En ejecución») y arriba de la ficha sale el aviso. Aquí se anota cómo va el trabajo.", a: [["look", 1], ["look", 2], ["fill", 3], ["pick", 4], ["click", 5], ["click", 6]], cu: "cu-18" },
   { cap: "h11-05", actor: "Administración", titulo: "Cerrar", texto: "Fecha, nota de cierre y, si se quiere, el estado en que queda el activo. El ascensor ya estaba «Operativo»: se deja igual.", a: [["look", 1], ["fill", 2], ["fill", 3], ["click", 4], ["pick", 5], ["click", 6]], cu: "cu-18" },
-  { cap: "h11-06", actor: "Sistema", titulo: "Completada", texto: "Queda «Completada» con su nota y sale «Intervención cerrada.». Ojo: la tarea T-2026-0027 sigue pendiente aunque la intervención está cerrada.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4]], cu: "cu-18" }
+  { cap: "h11-06", actor: "Sistema", titulo: "Completada", texto: "Queda «Completada» con su nota y sale «Intervención cerrada.». Su tarea T-2026-0027 también se cierra en Tareas, como Completada.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4]], cu: "cu-18" }
   ] },
 { id: "h12", titulo: "La demarcación ya no hace falta", perfil: "Administración", res: "PASA",
   resumen: "La demarcación de los parqueaderos quedó incluida en el contrato de pintura general. Marcela cancela la intervención con su motivo.",
   ficha: "MNT-2026-0010 · Cancelada",
   pasos: [
   { cap: "h12-01", actor: "Administración", titulo: "Cancelar", texto: "Pide el motivo, que queda en la bitácora.", a: [["look", 1], ["fill", 2], ["click", 3], ["look", 4]], cu: "cu-19" },
-  { cap: "h12-02", actor: "Sistema", titulo: "Cancelada", texto: "Queda «Cancelada» con el motivo en la bitácora, y el aviso dice «Intervención cancelada.».", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-19" }
+  { cap: "h12-02", actor: "Sistema", titulo: "Cancelada", texto: "Queda «Cancelada» con el motivo en la bitácora, y el aviso dice «Intervención cancelada.». Su tarea T-2026-0028 también pasa a Cancelada en Tareas.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-19" }
   ] },
-{ id: "h13", titulo: "El portero reporta un daño", perfil: "Portería", res: "PASA EN PARTE",
-  resumen: "En la noche la motobomba 1 gotea. El portero lo anota en la minuta y pide seguimiento. La primera vez no pasa nada: la opción estaba apagada en la configuración.",
+{ id: "h13", titulo: "El portero reporta un daño", perfil: "Portería", res: "PASA",
+  resumen: "En la noche la motobomba 1 gotea. El portero lo anota en la minuta. La primera vez la ventana le avisa que las tareas de seguimiento están apagadas; el administrador las enciende y la segunda novedad sí llega a Mantenimiento.",
   ficha: "Portería → MNT-2026-0005",
   pasos: [
-  { cap: "h13-01", actor: "Portería", titulo: "La novedad", texto: "Portería → Minuta → «Registrar novedad»: tipo Daño, el equipo y qué pasó, con «Generar tarea de seguimiento».", a: [["pick", 1], ["pick", 2], ["pick", 3], ["fill", 4], ["click", 5], ["click", 6]], cu: "cu-20" },
-  { cap: "h13-02", actor: "Sistema", titulo: "Solo en la minuta", texto: "La novedad queda en la minuta, pero no se creó nada en Mantenimiento: la configuración de Portería tenía apagada la tarea automática. La casilla se ignoró sin aviso.", a: [["look", 1], ["look", 2]], cu: "cu-20" },
+  { cap: "h13-01", actor: "Portería", titulo: "La novedad", texto: "Portería → Minuta → «Registrar novedad»: tipo Daño, el equipo y qué pasó. En vez de la casilla «Generar tarea de seguimiento», la ventana avisa que esas tareas están apagadas y dónde se activan.", a: [["pick", 1], ["pick", 2], ["pick", 3], ["fill", 4], ["look", 5], ["click", 6]], cu: "cu-20" },
+  { cap: "h13-02", actor: "Sistema", titulo: "Solo en la minuta", texto: "La novedad queda solo en la minuta: con la opción apagada no se crea nada en Mantenimiento, tal como avisó la ventana.", a: [["look", 1], ["look", 2]], cu: "cu-20" },
   { cap: "h13-03", actor: "Administración", titulo: "La configuración", texto: "Portería → Configuración: activar «Generar tarea automática desde novedad» y guardar.", a: [["look", 1], ["click", 2], ["click", 3]], cu: "cu-20" },
   { cap: "h13-04", actor: "Portería", titulo: "Otra vez", texto: "Con la opción encendida, la novedad muestra su «Tarea».", a: [["look", 1], ["look", 2]], cu: "cu-20" },
   { cap: "h13-05", actor: "Sistema", titulo: "La correctiva", texto: "En Mantenimiento nace MNT-2026-0005, correctiva, prioridad Alta, con su tarea y «Origen: Portería». Ojo: sin fecha programada.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4]], cu: "cu-20" }
   ] },
-{ id: "h14", titulo: "Todo lo de la motobomba", perfil: "Administración", res: "PASA EN PARTE",
+{ id: "h14", titulo: "Todo lo de la motobomba", perfil: "Administración", res: "PASA",
   resumen: "Marcela abre la ficha de la motobomba 1 para ver sus tareas, mantenimientos y su historia.",
   ficha: "Motobomba 1 · Tareas y mant. · Historial",
   pasos: [
   { cap: "h14-01", actor: "Sistema", titulo: "Tareas y mantenimientos", texto: "La correctiva del portero y su tarea.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["look", 5], ["look", 6]], cu: "cu-21" },
-  { cap: "h14-02", actor: "Sistema", titulo: "Historial", texto: "Mantenimientos y siniestros del equipo. Ojo: dice «0 tareas» aunque la pestaña anterior muestra una.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["look", 5]], cu: "cu-21" }
+  { cap: "h14-02", actor: "Sistema", titulo: "Historial", texto: "Tareas, mantenimientos y siniestros del equipo, del más reciente al más antiguo.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["look", 5], ["look", 6]], cu: "cu-21" }
   ] },
 { id: "h15", titulo: "Hablarlo en un canal", perfil: "Administración", res: "PASA",
   resumen: "Desde la ficha de la motobomba, Marcela abre un canal del caso y desde ahí programa una revisión trimestral del sello.",

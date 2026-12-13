@@ -61,6 +61,10 @@
             else { <img src="data:@_fotoMime;base64,@_fotoBase64" class="tz-preview" /> }
             <InputFile OnChange="OnFoto" accept="image/*" style="display:none" />
         </label>
+        @if (EntregaAnticipada)
+        {
+            <div class="tz-aviso">La reserva es para el @FechaReservada!.Value.ToString("dd MMM yyyy"). Puedes registrar la entrega igual si el equipo sale antes.</div>
+        }
         <textarea class="tz-input" rows="2" placeholder="Observación (opcional)" @bind="_obs" @bind:event="oninput"></textarea>
         @if (_error != null) { <div class="tz-err">@_error</div> }
         <div class="tz-modal-foot">
@@ -84,6 +88,12 @@
     [Parameter] public string? EntregaObs { get; set; }
     [Parameter] public string? DevolucionObs { get; set; }
     [Parameter] public EventCallback OnCambio { get; set; }
+    /// <summary>Dia reservado del prestamo/reserva. Si la entrega se registra antes, se avisa (sin bloquear:
+    /// decision de Alex 2026-12-13, el equipo puede salir antes de verdad).</summary>
+    [Parameter] public DateOnly? FechaReservada { get; set; }
+
+    private bool EntregaAnticipada => _momento == MomentoEntrega.Entrega && FechaReservada is DateOnly f
+        && f > DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToCo().DateTime);
 
     private List<FotoDto> _fotos = new();
     private bool _capturaOpen, _busy;
@@ -166,6 +176,7 @@
     .tz-input { border: 1px solid var(--propia-border-card); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; color: var(--propia-text-body); outline: none; resize: vertical; font-family: inherit; }
     .tz-input:focus { border-color: var(--propia-brand); }
     .tz-err { color: #D7263D; font-size: 12px; }
+    .tz-aviso { color: var(--propia-warning); background: var(--propia-warning-bg); border: 1px solid var(--propia-warning-border); border-radius: 8px; padding: 6px 10px; font-size: 12px; }
     .tz-modal-foot { display: flex; justify-content: flex-end; gap: 8px; }
     .tz-visor-ov { position: fixed; inset: 0; background: rgba(10,15,25,.85); z-index: 2300; display: flex; align-items: center; justify-content: center; padding: 24px; cursor: zoom-out; }
     .tz-visor-img { max-width: 92vw; max-height: 92vh; border-radius: 8px; }

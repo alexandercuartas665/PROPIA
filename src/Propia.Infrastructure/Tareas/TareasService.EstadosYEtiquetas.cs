@@ -61,10 +61,12 @@ public partial class TareasService
 
     // ===================== Estados =====================
 
-    public async Task<IReadOnlyList<EstadoTareaDto>> ListarEstadosAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<EstadoTareaDto>> ListarEstadosAsync(CancellationToken ct, Guid? tableroId = null)
     {
         await AsegurarEstadosBaseAsync(ct);
-        return await _db.TareasEstados.AsNoTracking()
+        var q = _db.TareasEstados.AsNoTracking();
+        if (tableroId is Guid tid) q = q.Where(e => e.TableroId == tid);
+        return await q
             .OrderBy(e => e.Orden).ThenBy(e => e.Nombre)
             .Select(e => new EstadoTareaDto(e.Id, e.Nombre, e.Color, e.Orden, e.EsTerminal, e.EsBase, e.Activo))
             .ToListAsync(ct);

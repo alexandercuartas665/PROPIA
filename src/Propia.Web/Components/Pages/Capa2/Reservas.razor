@@ -304,7 +304,7 @@ else
                 <div class="rs-fld">
                     <label>Zona común</label>
                     <select @bind="_resZona">
-                        @foreach (var z in ZonasReservables) { <option value="@z.ZonaComunId">@z.Nombre</option> }
+                        @foreach (var z in ZonasParaReservar) { <option value="@z.ZonaComunId">@z.Nombre</option> }
                     </select>
                 </div>
                 <div class="rs-fld">
@@ -412,7 +412,7 @@ else
 
                 <div class="rs-traza">
                     <div class="rs-traza-lbl">Trazabilidad del préstamo</div>
-                    <TrazabilidadEntrega Jwt="@(_jwt ?? "")" BasePath="/api/reservas" Id="@_editId"
+                    <TrazabilidadEntrega Jwt="@(_jwt ?? "")" BasePath="/api/reservas" Id="@_editId" FechaReservada="@DateOnly.FromDateTime(_editFecha)"
                                          EntregadoAt="@_editEntregadaAt" DevueltoAt="@_editDevueltaAt"
                                          EntregaObs="@_editEntregaObs" DevolucionObs="@_editDevolucionObs"
                                          OnCambio="RecargarEditAsync" />
@@ -769,6 +769,11 @@ else
 
     private List<ZonaGaleriaDto> ZonasReservables =>
         _galeria?.Where(z => z.Reservable).ToList() ?? new();
+
+    // Las que se pueden reservar HOY: reservables y activas. Una zona en mantenimiento o inactiva sigue
+    // en la agenda (y en bloqueos/config), pero no se ofrece en "Nueva reserva" (antes el error salia al guardar).
+    private List<ZonaGaleriaDto> ZonasParaReservar =>
+        ZonasReservables.Where(z => z.Estado == nameof(EstadoZonaComunMantenimiento.Activa)).ToList();
 
     // ===== Barra canonica: vista, busqueda, filtros, orden, agrupar, columnas (canon = Mantenimiento) =====
     private string _vista = "calendario";   // calendario | tabla (persistida por navegador)
@@ -1236,8 +1241,23 @@ else
     // ---------- Nueva reserva ----------
     private void AbrirReservar(Guid? zonaId, DateOnly? fecha)
     {
-        var zonas = ZonasReservables;
-        _resZona = zonaId ?? (zonas.FirstOrDefault()?.ZonaComunId ?? Guid.Empty);
+        var zonas = ZonasParaReservar;
+        if (zonaId is Guid zSel && !zonas.Any(z => z.ZonaComunId == zSel))
+        {
+            var z = ZonasReservables.FirstOrDefault(x => x.ZonaComunId == zSel);
+            _msg = z?.Estado == nameof(EstadoZonaComunMantenimiento.EnMantenimiento)
+                ? $"{z.Nombre} est\u00e1 en mantenimiento y no admite reservas."
+                : $"{z?.Nombre ?? "La zona"} no admite reservas por ahora (est\u00e1 inactiva).";
+            _msgClass = "alert-warning";
+            return;
+        }
+        if (zonas.Count == 0)
+        {
+            _msg = "No hay zonas disponibles para reservar: todas est\u00e1n en mantenimiento o inactivas.";
+            _msgClass = "alert-warning";
+            return;
+        }
+        _resZona = zonaId ?? zonas[0].ZonaComunId;
         _resUnidad = Guid.Empty; _resPersona = Guid.Empty; _responsables = null; _resError = null;
 
         // Hora por defecto: si la fecha elegida es HOY, arranca en la proxima hora valida
