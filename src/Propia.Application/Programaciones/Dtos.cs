@@ -21,7 +21,10 @@ public record ProgramacionTareaDto(
     Guid? ProveedorId = null,
     Guid? ContratoId = null,
     string? ProveedorNombre = null,
-    decimal? CostoEstimado = null);
+    decimal? CostoEstimado = null,
+    // Fechas de las visitas ya creadas como tarea y aun abiertas (solo en el listado). El calendario de
+    // Mantenimiento las pinta: desde FechaProximaEjecucion en adelante solo estan las que faltan por crear.
+    IReadOnlyList<DateOnly>? VisitasAbiertas = null);
 
 public record CrearProgramacionRequest(
     string Titulo, string? Descripcion, PrioridadTarea Prioridad,

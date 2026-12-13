@@ -548,8 +548,43 @@ public class MantenimientoService : IMantenimientoService
         await _db.SaveChangesAsync(ct);
 
         // Opcion B de Alex: el mantenimiento queda ligado a una tarea (misma via que RN-03), para que
-        // se vea tanto en el calendario de Mantenimiento como en el tablero de Tareas.
-        intervencion.TareaId = await CrearTareaVinculadaAsync(intervencion, ct);
+        // se vea tanto en el calendario de Mantenimiento como en el tablero de Tareas. Si viene de una
+        // programacion, se liga a la tarea abierta que ella ya creo para esa visita (o la de fecha mas
+        // cercana) en vez de crear otra: antes quedaban dos tareas y la de la programacion pendiente.
+        Guid? tareaDeLaProgramacion = null;
+        ProgramacionTarea? prog = null;
+        var fechaVisita = req.FechaOcurrencia ?? req.FechaEjecucion;
+        if (req.ProgramacionId is Guid progId)
+        {
+            prog = await _db.ProgramacionTareas.AsNoTracking().FirstOrDefaultAsync(p => p.Id == progId, ct);
+            var abiertas = await _db.Tareas.AsNoTracking()
+                .Where(t => t.ProgramacionTareaId == progId && !t.Eliminada && !t.Cerrada)
+                .Select(t => new { t.Id, t.FechaVencimiento })
+                .ToListAsync(ct);
+            // Con la fecha de la visita (clic en el calendario) solo vale la tarea de ESA fecha: la de otra
+            // visita atrasada no se da por hecha. Sin ella, la abierta mas cercana a la ejecucion.
+            if (req.FechaOcurrencia is DateOnly fo)
+                abiertas = abiertas.Where(t => t.FechaVencimiento == fo).ToList();
+            tareaDeLaProgramacion = abiertas
+                .OrderBy(t => t.FechaVencimiento is DateOnly f ? Math.Abs(f.DayNumber - fechaVisita.DayNumber) : int.MaxValue)
+                .ThenBy(t => t.FechaVencimiento)
+                .Select(t => (Guid?)t.Id)
+                .FirstOrDefault();
+        }
+        if (tareaDeLaProgramacion is null)
+        {
+            intervencion.TareaId = await CrearTareaVinculadaAsync(intervencion, ct);
+            // La tarea nueva ES la visita de la programacion: se marca como su ocurrencia para que el job
+            // no vuelva a generar esa misma visita pendiente (dedupe por ProgramacionTareaId + OcurrenciaUtc).
+            if (prog is not null)
+                await _db.Tareas.Where(t => t.Id == intervencion.TareaId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(t => t.ProgramacionTareaId, prog.Id)
+                        .SetProperty(t => t.OcurrenciaUtc, prog.Tipo == TipoProgramacion.Periodicidad
+                            ? Propia.Infrastructure.Programaciones.PlanificadorOcurrencias.Instante(fechaVisita)
+                            : (DateTimeOffset?)null), ct);
+        }
+        else intervencion.TareaId = tareaDeLaProgramacion;
 
         _db.MantenimientoBitacora.Add(new MantenimientoBitacora
         {
@@ -570,6 +605,9 @@ public class MantenimientoService : IMantenimientoService
         }
 
         await _db.SaveChangesAsync(ct);
+
+        // El trabajo ya se hizo: la tarea ligada se cierra como Completada.
+        if (intervencion.TareaId is Guid tareaId) await CompletarTareaAsync(tareaId, ct);
 
         await NotificarAdminsAsync("2.11", intervencion.Id,
             $"Mantenimiento ejecutado: {codigo}",
@@ -753,8 +791,6 @@ public class MantenimientoService : IMantenimientoService
             }
             await _db.SaveChangesAsync(ct);
         }
-        var estadoPendienteId = await _db.TareasEstados.Where(e => e.Nombre == EstadoTareaBase.Pendiente)
-            .Select(e => e.Id).FirstAsync(ct);
 
         // Numero secuencial T-{ANO}-{SEQ}
         var year = HoyLocal().Year;
@@ -789,6 +825,12 @@ public class MantenimientoService : IMantenimientoService
         // tarea nazca con tablero y se pueda resolver su prioridad por la opcion del tablero.
         var tgId = await _tareas.AsegurarTableroGeneralAsync(ct);
         Guid? tableroGeneralId = tgId;
+        // Estado inicial: la primera columna abierta DEL tablero General. Antes se tomaba cualquier
+        // "Pendiente" por nombre y, con varios tableros, la tarea quedaba con el estado de otro tablero.
+        var estadoPendienteId = await _db.TareasEstados.Where(e => e.TableroId == tgId && !e.EsTerminal && e.Activo)
+            .OrderBy(e => e.Orden).Select(e => (Guid?)e.Id).FirstOrDefaultAsync(ct)
+            ?? await _db.TareasEstados.Where(e => e.Nombre == EstadoTareaBase.Pendiente)
+                .Select(e => e.Id).FirstAsync(ct);
         // Mantenimiento crea la Tarea directamente (no via el servicio de Tareas): resuelve el enum mapeado a la
         // opcion BASE equivalente del tablero general.
         var prioridadOpId = await _db.TareasPrioridades.Where(p => p.TableroId == tgId && p.EsBase && p.BaseValor == (int)prioridadTarea)
@@ -833,6 +875,29 @@ public class MantenimientoService : IMantenimientoService
 
         await _db.SaveChangesAsync(ct);
         return tarea.Id;
+    }
+
+    /// <summary>Cierra la tarea como Completada en la columna terminal de SU tablero, con el primer motivo
+    /// de cierre "correcto" de Tareas (cerrar una tarea exige motivo). Usa el servicio de Tareas para que
+    /// queden historial, fecha de completada y progreso igual que al cerrarla a mano.</summary>
+    private async Task CompletarTareaAsync(Guid tareaId, CancellationToken ct)
+    {
+        var t = await _db.Tareas.AsNoTracking().Where(x => x.Id == tareaId)
+            .Select(x => new { x.TableroId, x.Cerrada }).FirstOrDefaultAsync(ct);
+        if (t is null || t.Cerrada) return;
+        var estadoId = await _db.TareasEstados
+                .Where(e => e.TableroId == t.TableroId && e.EsTerminal && e.Nombre == EstadoTareaBase.Completada)
+                .Select(e => (Guid?)e.Id).FirstOrDefaultAsync(ct)
+            ?? await _db.TareasEstados
+                .Where(e => e.TableroId == t.TableroId && e.EsTerminal && e.Nombre != EstadoTareaBase.Cancelada)
+                .OrderBy(e => e.Orden).Select(e => (Guid?)e.Id).FirstOrDefaultAsync(ct);
+        if (estadoId is null) return;
+        var motivos = await new Propia.Infrastructure.Cierre.MotivosCierreService(_db, _tenantContext)
+            .ListarAsync(Propia.Application.Cierre.ModuloCierre.Tareas, false, ct);
+        var motivo = motivos.FirstOrDefault(m => m.Clasificacion == ClasificacionCierre.CierreCorrecto);
+        if (motivo is null) return;
+        await _tareas.CambiarEstadoAsync(tareaId,
+            new Propia.Application.Tareas.CambiarEstadoRequest(estadoId.Value, null, motivo.Id), ct);
     }
 
     // ===========================================================================

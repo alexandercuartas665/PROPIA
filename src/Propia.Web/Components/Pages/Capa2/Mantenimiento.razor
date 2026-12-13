@@ -838,7 +838,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                     <button type="button" class="mt-cal-vbtn @(_calVista == "mes" ? "on" : "")" @onclick='() => _calVista = "mes"'>Mes</button>
                     <button type="button" class="mt-cal-vbtn @(_calVista == "semana" ? "on" : "")" @onclick='() => _calVista = "semana"'>Semana</button>
                 </div>
-                <span class="mt-cal-hint">Cada programación se pinta en sus fechas de ejecución. Clic para editarla.</span>
+                <span class="mt-cal-hint">Cada programación se pinta en sus fechas de ejecución. Clic en una visita para registrar que se hizo.</span>
             </div>
             <div class="mt-cal-head">
                 @foreach (var dw in new[] { "LUN", "MAR", "MIE", "JUE", "VIE", "SAB", "DOM" }) { <div class="mt-cal-dow">@dw</div> }
@@ -851,7 +851,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                         @foreach (var ev in celda.Items.Take(_calVista == "semana" ? 20 : 3))
                         {
                             var evLocal = ev;
-                            <div class="mt-cal-ev @ev.Clase" title="Registrar ejecucion de: @ev.Titulo" @onclick="() => AbrirRegistrarEjecucion(evLocal.ProgId, evLocal.Fecha)">
+                            <div class="mt-cal-ev @ev.Clase" title="Registrar ejecución de: @ev.Titulo" @onclick="() => AbrirRegistrarEjecucion(evLocal.ProgId, evLocal.Fecha)">
                                 @ev.Texto
                             </div>
                         }
@@ -871,7 +871,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
             <div class="mtm-head">
                 <div class="mtm-head-tt">
                     <div class="mtm-title">Registrar ejecución del mantenimiento</div>
-                    <div class="mtm-sub">Etapa A: fecha y detalle del trabajo</div>
+                    <div class="mtm-sub">Fecha y detalle del trabajo realizado</div>
                 </div>
                 <ModalHeaderActions EnEdicion="true" MostrarEditar="false" MostrarEliminar="false"
                                     MostrarCancelar="true" Guardando="_busy"
@@ -891,12 +891,12 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                                @onchange="(e) => _ejecFecha = string.IsNullOrEmpty(e.Value?.ToString()) ? null : DateOnly.Parse(e.Value!.ToString()!)" />
                     </div>
                     <div class="mtm-fld mtm-c12">
-                        <label class="mtm-lbl">Que se hizo (detalle)</label>
+                        <label class="mtm-lbl">Qué se hizo (detalle)</label>
                         <textarea class="mtm-inp" rows="4" placeholder="Describe el trabajo realizado..."
                                   @bind="_ejecDetalle" @bind:event="oninput"></textarea>
                     </div>
                 </div>
-                <p class="mtm-hint">Las fotos y la factura se agregan en la siguiente etapa.</p>
+                <p class="mtm-hint">Queda como intervención completada y cierra la tarea de esta visita en Tareas. Las fotos o la factura se suben en los documentos de esa tarea.</p>
                 @if (!string.IsNullOrEmpty(_ejecMsg)) { <div class="mtm-msg @(_ejecMsgClass.Contains("success") ? "mtm-msg--ok" : "mtm-msg--err")">@_ejecMsg</div> }
             </div>
         </div>
@@ -2595,6 +2595,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
     // Registrar ejecucion (Etapa A): modal abierto desde el calendario.
     private bool _showRegistrarEjec;
     private Guid _ejecProgId;
+    private DateOnly? _ejecFechaOcurrencia;   // fecha de la visita en el calendario (la de ejecucion se puede cambiar)
     private TipoActivoMantenimiento _ejecActivoTipo;
     private Guid _ejecActivoId;
     private string? _ejecTitulo;
@@ -2784,13 +2785,21 @@ else if (_tab == "prog" && _vistaProg == "calendario")
             var clase = !p.Activa ? "" : (p.FechaProximaEjecucion < hoy ? "mt-cal-ev--err" : "mt-cal-ev--plan");
             var texto = string.IsNullOrWhiteSpace(p.OrigenReferencia) ? p.Titulo : $"{p.OrigenReferencia}: {p.Titulo}";
             var titulo = $"{p.Titulo} ({p.OrigenReferencia}) - {PeriodicidadProgLabel(p.Periodicidad)}";
+            // Visitas ya creadas como tarea y aun abiertas (anteriores a la proxima ejecucion): se pintan para
+            // poder registrar su ejecucion; en rojo si ya pasaron.
+            var pintadas = new HashSet<DateOnly>();
+            foreach (var va in p.VisitasAbiertas ?? Array.Empty<DateOnly>())
+            {
+                if (va < winIni || va > winFin || !pintadas.Add(va)) continue;
+                Add(va, new MtCalItem(p.Id, texto, va < hoy ? "mt-cal-ev--err" : "mt-cal-ev--plan", titulo, va));
+            }
             // Proyecta ocurrencias desde la proxima ejecucion hasta el fin de la ventana (o FechaFin).
             var f = p.FechaProximaEjecucion;
             int guard = 0;
             while (f <= winFin && guard++ < 400)
             {
                 if (p.FechaFin is { } ff && f > ff) break;
-                if (f >= winIni) Add(f, new MtCalItem(p.Id, texto, clase, titulo, f));
+                if (f >= winIni && pintadas.Add(f)) Add(f, new MtCalItem(p.Id, texto, clase, titulo, f));
                 var next = PasoPeriodicidad(f, p.Periodicidad);
                 if (next == DateOnly.MaxValue || next <= f) break; // Unica o sin avance
                 f = next;
@@ -2831,6 +2840,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
         _ejecActivoId = aid;
         _ejecTitulo = p.Titulo;
         _ejecFecha = fecha;
+        _ejecFechaOcurrencia = fecha;
         _ejecDetalle = null;
         _ejecMsg = null;
         _showRegistrarEjec = true;
@@ -2851,11 +2861,11 @@ else if (_tab == "prog" && _vistaProg == "calendario")
         {
             var req = new RegistrarEjecucionRequest(
                 _ejecActivoTipo, _ejecActivoId, TipoIntervencionMantenimiento.Preventivo,
-                _ejecTitulo ?? "Mantenimiento", _ejecDetalle, _ejecFecha.Value, null);
+                _ejecTitulo ?? "Mantenimiento", _ejecDetalle, _ejecFecha.Value, null, _ejecProgId, _ejecFechaOcurrencia);
             var r = await Auth().PostAsJsonAsync("/api/mantenimiento/intervenciones/registrar-ejecucion", req);
             if (!r.IsSuccessStatusCode) { _ejecMsg = await r.Content.ReadAsStringAsync(); _ejecMsgClass = "alert-danger"; return; }
             _showRegistrarEjec = false;
-            _msg = "Ejecucion registrada y ligada a una tarea."; _msgClass = "alert-success";
+            _msg = "Ejecuci\u00f3n registrada; la tarea de la visita qued\u00f3 completada."; _msgClass = "alert-success";
             await CargarAsync();
         }
         catch (Exception ex) { _ejecMsg = ex.Message; _ejecMsgClass = "alert-danger"; }

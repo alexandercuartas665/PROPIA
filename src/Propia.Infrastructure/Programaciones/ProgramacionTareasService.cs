@@ -23,7 +23,18 @@ public class ProgramacionTareasService : IProgramacionTareasService
         if (entidadOrigenId.HasValue) q = q.Where(p => p.EntidadOrigenId == entidadOrigenId.Value);
         var progs = await q.OrderByDescending(p => p.Activa).ThenBy(p => p.FechaProximaEjecucion).ToListAsync(ct);
         var tableros = await TableroNombresAsync(ct);
-        return progs.Select(p => ToDto(p, tableros)).ToList();
+        var ids = progs.Select(p => p.Id).ToList();
+        var visitas = (await _db.Tareas.AsNoTracking()
+                .Where(t => t.ProgramacionTareaId != null && ids.Contains(t.ProgramacionTareaId.Value)
+                    && !t.Eliminada && !t.Cerrada && t.FechaVencimiento != null)
+                .Select(t => new { Prog = t.ProgramacionTareaId!.Value, Fecha = t.FechaVencimiento!.Value })
+                .ToListAsync(ct))
+            .GroupBy(x => x.Prog)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<DateOnly>)g.Select(x => x.Fecha).Distinct().OrderBy(f => f).ToList());
+        return progs.Select(p => ToDto(p, tableros) with
+        {
+            VisitasAbiertas = visitas.TryGetValue(p.Id, out var v) ? v : Array.Empty<DateOnly>()
+        }).ToList();
     }
 
     public async Task<ProgramacionTareaDto?> GetAsync(Guid id, CancellationToken ct)
@@ -141,6 +152,9 @@ public class ProgramacionTareasService : IProgramacionTareasService
         _db.ProgramacionTareaResponsables.RemoveRange(p.Responsables);
         p.Responsables.Clear();
         AplicarResponsables(p, req.Responsables);
+        // Los responsables nuevos traen Id ya asignado (BaseEntity): por la sola navegacion EF los toma
+        // como existentes y hace UPDATE de 0 filas (DbUpdateConcurrencyException). Se agregan por su DbSet.
+        _db.ProgramacionTareaResponsables.AddRange(p.Responsables);
 
         if (regenerar || responsablesCambiaron)
         {

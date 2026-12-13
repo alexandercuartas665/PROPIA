@@ -88,12 +88,160 @@ public class MantenimientoFlowTests : IAsyncLifetime
         Assert.Equal(hoy, inter.FechaCierre);
         Assert.NotNull(inter.TareaId);
 
-        // La tarea vinculada existe de verdad en 2.10 (RN-03).
-        Assert.True(await db.Tareas.AsNoTracking().AnyAsync(t => t.Id == inter.TareaId));
+        // La tarea vinculada existe de verdad en 2.10 (RN-03) y queda cerrada como Completada: el trabajo
+        // ya se hizo (antes nacia Pendiente aunque la intervencion estuviera completada).
+        var tarea = await db.Tareas.AsNoTracking().Include(t => t.Estado).FirstAsync(t => t.Id == inter.TareaId);
+        Assert.True(tarea.Cerrada);
+        Assert.NotNull(tarea.FechaCompletada);
+        Assert.Equal(EstadoTareaBase.Completada, tarea.Estado!.Nombre);
+        Assert.Equal(tarea.TableroId, tarea.Estado.TableroId);
 
         // El detalle quedo en la bitacora.
         Assert.True(await db.MantenimientoBitacora.AsNoTracking()
             .AnyAsync(b => b.IntervencionId == det.Id && b.Contenido.Contains("Cambio de aceite")));
+
+        await CleanTenant(tenantId);
+    }
+
+    [Fact]
+    public async Task RegistrarEjecucion_desde_programacion_completa_su_tarea_sin_crear_otra()
+    {
+        // Manual de Mantenimiento 2026-12-13 (decision de Alex): registrar la ejecucion desde el calendario
+        // creaba una tarea NUEVA pendiente y dejaba pendiente la que ya habia creado la programacion.
+        var tenantId = await SeedTenantAsync("Mant Ejecucion Prog");
+        await SeedPersonaConApplicationUser(tenantId);
+        var eqId = await SeedEquipoAsync(tenantId, "Ascensor torre 1");
+        var (svc, db, scope) = Build(tenantId);
+        var ctx = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+        var http = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
+        var noti = scope.ServiceProvider.GetRequiredService<Propia.Application.Notificaciones.INotificacionDispatcher>();
+        var tareasSvc = new Propia.Infrastructure.Tareas.TareasService(db, ctx, http, noti);
+        await tareasSvc.ListarTablerosAsync(CancellationToken.None);   // como al abrir Tareas: siembra estados y el General
+        var tgId = await tareasSvc.AsegurarTableroGeneralAsync(CancellationToken.None);
+        var abierto = await db.TareasEstados.Where(e => e.TableroId == tgId && !e.EsTerminal).OrderBy(e => e.Orden).Select(e => e.Id).FirstAsync();
+
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var prog = new ProgramacionTarea
+        {
+            Titulo = "Mantenimiento preventivo mensual",
+            Periodicidad = PeriodicidadProgramacion.Mensual,
+            FechaProximaEjecucion = hoy.AddDays(30),
+            TableroId = tgId,
+            ModuloOrigenCodigo = "equipo",
+            EntidadOrigenId = eqId,
+            CreadoPorUsuarioId = _userId
+        };
+        db.ProgramacionTareas.Add(prog);
+        // Dos visitas ya creadas por la programacion: la de hace 2 dias y la del proximo mes.
+        var visita = new Tarea
+        {
+            NumeroTarea = "T-2099-0001",
+            Titulo = prog.Titulo,
+            TableroId = tgId,
+            EstadoId = abierto,
+            FechaVencimiento = hoy.AddDays(-2),
+            ProgramacionTareaId = prog.Id,
+            CreadoPorUsuarioId = _userId
+        };
+        var siguiente = new Tarea
+        {
+            NumeroTarea = "T-2099-0002",
+            Titulo = prog.Titulo,
+            TableroId = tgId,
+            EstadoId = abierto,
+            FechaVencimiento = hoy.AddDays(28),
+            ProgramacionTareaId = prog.Id,
+            CreadoPorUsuarioId = _userId
+        };
+        db.Tareas.AddRange(visita, siguiente);
+        await db.SaveChangesAsync();
+        var antes = await db.Tareas.CountAsync();
+
+        var det = await svc.RegistrarEjecucionAsync(new RegistrarEjecucionRequest(
+            TipoActivoMantenimiento.Equipo, eqId, TipoIntervencionMantenimiento.Preventivo,
+            prog.Titulo, "Frenos, cables y puertas.", hoy, null, prog.Id, hoy.AddDays(-2)), CancellationToken.None);
+
+        var inter = await db.MantenimientoIntervenciones.AsNoTracking().FirstAsync(x => x.Id == det.Id);
+        Assert.Equal(visita.Id, inter.TareaId);                 // la visita de fecha mas cercana
+        Assert.Equal(antes, await db.Tareas.CountAsync());       // no se creo otra tarea
+        var cerrada = await db.Tareas.AsNoTracking().Include(t => t.Estado).FirstAsync(t => t.Id == visita.Id);
+        Assert.True(cerrada.Cerrada);
+        Assert.Equal(EstadoTareaBase.Completada, cerrada.Estado!.Nombre);
+        Assert.Equal(tgId, cerrada.Estado.TableroId);
+        Assert.False((await db.Tareas.AsNoTracking().FirstAsync(t => t.Id == siguiente.Id)).Cerrada);
+
+        // Visita sin tarea abierta (ej. la retiro una edicion de la regla): se crea ya completada y queda
+        // marcada como esa ocurrencia, para que el job no la vuelva a generar pendiente. La visita de otra
+        // fecha (siguiente) NO se toca.
+        var otraFecha = hoy.AddDays(58);
+        var det2 = await svc.RegistrarEjecucionAsync(new RegistrarEjecucionRequest(
+            TipoActivoMantenimiento.Equipo, eqId, TipoIntervencionMantenimiento.Preventivo,
+            prog.Titulo, "Visita de febrero.", otraFecha, null, prog.Id, otraFecha), CancellationToken.None);
+        var inter2 = await db.MantenimientoIntervenciones.AsNoTracking().FirstAsync(x => x.Id == det2.Id);
+        Assert.NotEqual(siguiente.Id, inter2.TareaId);
+        var nueva = await db.Tareas.AsNoTracking().FirstAsync(t => t.Id == inter2.TareaId);
+        Assert.True(nueva.Cerrada);
+        Assert.Equal(prog.Id, nueva.ProgramacionTareaId);
+        Assert.Equal(Propia.Infrastructure.Programaciones.PlanificadorOcurrencias.Instante(otraFecha), nueva.OcurrenciaUtc);
+        Assert.False((await db.Tareas.AsNoTracking().FirstAsync(t => t.Id == siguiente.Id)).Cerrada);
+
+        await CleanTenant(tenantId);
+    }
+
+    [Fact]
+    public async Task Indicadores_de_mantenimiento_cuentan_intervenciones_reales_y_activos_vencidos()
+    {
+        // Manual de Mantenimiento 2026-12-13: el reporte de Mantenimiento salia en 0 (stub).
+        var tenantId = await SeedTenantAsync("Mant Indicadores");
+        await SeedPersonaConApplicationUser(tenantId);
+        var planta = await SeedEquipoAsync(tenantId, "Planta electrica");
+        var bomba = await SeedEquipoAsync(tenantId, "Motobomba 1");
+        var (svc, db, _) = Build(tenantId);
+        var hoy = Propia.Infrastructure.Jobs.MantenimientoPreventivoJob.HoyEnColombia(DateTime.UtcNow);
+
+        await svc.RegistrarEjecucionAsync(new RegistrarEjecucionRequest(
+            TipoActivoMantenimiento.Equipo, planta, TipoIntervencionMantenimiento.Preventivo,
+            "Cambio de aceite", "Aceite y filtros.", hoy), CancellationToken.None);
+        // Correctivo abierto y atrasado en la motobomba (vencido) y uno cancelado que no cuenta.
+        db.MantenimientoIntervenciones.AddRange(
+            new MantenimientoIntervencion
+            {
+                Codigo = "MNT-T-1",
+                Titulo = "Fuga",
+                Tipo = TipoIntervencionMantenimiento.Correctivo,
+                ActivoTipo = TipoActivoMantenimiento.Equipo,
+                ActivoId = bomba,
+                Estado = EstadoIntervencion.Programada,
+                FechaProgramada = hoy.AddDays(-5)
+            },
+            new MantenimientoIntervencion
+            {
+                Codigo = "MNT-T-2",
+                Titulo = "Duplicada",
+                Tipo = TipoIntervencionMantenimiento.Correctivo,
+                ActivoTipo = TipoActivoMantenimiento.Equipo,
+                ActivoId = bomba,
+                Estado = EstadoIntervencion.Cancelada,
+                FechaProgramada = hoy.AddDays(-4)
+            });
+        await db.SaveChangesAsync();
+
+        var ind = await new Propia.Infrastructure.Reportes.IndicadoresService(db)
+            .GetMantenimientoAsync(hoy.AddDays(-30), hoy, CancellationToken.None);
+
+        Assert.Equal(2, ind.Intervenciones);
+        Assert.Equal(1, ind.Preventivos);
+        Assert.Equal(1, ind.Correctivos);
+        Assert.Equal(1, ind.ActivosVencidos);
+        Assert.Equal(1, ind.ActivosOk);
+        Assert.Equal(new[] { "Motobomba 1", "Planta electrica" }, ind.PorActivo.Select(a => a.Activo).OrderBy(x => x));
+        Assert.Equal(0m, ind.PorActivo.Single(a => a.Activo == "Planta electrica").MttrHoras);
+        Assert.Null(ind.PorActivo.Single(a => a.Activo == "Motobomba 1").MttrHoras);
+
+        // Fuera del periodo no cuenta.
+        var viejo = await new Propia.Infrastructure.Reportes.IndicadoresService(db)
+            .GetMantenimientoAsync(hoy.AddDays(-90), hoy.AddDays(-60), CancellationToken.None);
+        Assert.Equal(0, viejo.Intervenciones);
 
         await CleanTenant(tenantId);
     }
@@ -643,6 +791,8 @@ public class MantenimientoFlowTests : IAsyncLifetime
         await ctx.Database.ExecuteSqlAsync($"ALTER TABLE tarea_historial ENABLE TRIGGER ALL");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM tarea_campo_valores WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM tareas WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM programacion_tareas WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM motivos_cierre WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM tarea_estados WHERE tenant_id = {tenantId}");
 
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM equipos_activos WHERE tenant_id = {tenantId}");
