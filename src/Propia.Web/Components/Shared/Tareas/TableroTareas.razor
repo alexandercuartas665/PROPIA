@@ -521,7 +521,8 @@ else
                 }
                 @* CTA de alta (.row-add--sm): ABRE la fila de alta inline (estilo Tablero); mientras la fila
                    esta abierta el boton se oculta (la propia fila + su hint quedan a la vista). *@
-                @if (!_altaTblOpen)
+                @* Ola B (2026-12-12): sin permiso de crear en Tareas no se ofrece el alta (antes salia el 403 al guardar). *@
+                @if (!_altaTblOpen && PuedeCrear)
                 {
                     @* Fila CTA (alta cerrada): renderiza el MISMO juego de celdas de columna (vacias) que las
                        filas de datos para que mida el ancho completo de la tabla (max-content = 2511) y su banda
@@ -556,7 +557,7 @@ else
             </div>
             @* FAB flotante: aparece al desplazar (cuando la fila de alta no esta a la vista); oculto si se agrupa. *@
             @* Embebido como Sub-tareas (dentro del modal): sin FAB, la lista es corta y el FAB tapaba la CTA. *@
-            <button type="button" class="tbl-fab" hidden="@(_ctaVisible || _gruposT.Count > 0 || _altaTblOpen || PadreTareaId is not null)" @onclick="FabAgregarTarea" title="Agregar tarea">
+            <button type="button" class="tbl-fab" hidden="@(!PuedeCrear || _ctaVisible || _gruposT.Count > 0 || _altaTblOpen || PadreTareaId is not null)" @onclick="FabAgregarTarea" title="Agregar tarea">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
                 Agregar registro
             </button>
@@ -1244,7 +1245,7 @@ else
                             <div class="tbc-chat tbc-chat-scroll">
                                 @if (timeline.Count == 0)
                                 {
-                                    <div class="tbc-act-empty">Aun no hay actividad. Escribe un comentario o adjunta un archivo.</div>
+                                    <div class="tbc-act-empty">Aún no hay actividad. Escribe un comentario o adjunta un archivo.</div>
                                 }
                                 else
                                 {
@@ -1387,7 +1388,7 @@ else
                 {
                     var expC = ExpDeLaCard;
                     var esPqr = expC?.Sistema == Propia.Application.Documentos.ExpedienteReglas.SistemaPqrsd;
-                    <Propia.Web.Components.Shared.Folders.ExpedienteResumen Expediente="expC" Error="@_expError"
+                    <Propia.Web.Components.Shared.Folders.ExpedienteResumen Expediente="expC" Jwt="@(_jwt ?? Jwt)" Error="@_expError"
                         Titulo="@ExpTitulo(expC)" MostrarPermisos="@esPqr" OnAbrir="AbrirExpediente">
                         <Descripcion>
                             @if (esPqr)
@@ -1651,7 +1652,7 @@ else
                         <button class="tbcfg-del" title="Eliminar etiqueta" @onclick="() => EliminarEtiquetaCfg(tag.Id)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
                     </div>
                 }
-                @if (_etiquetasCat.Count == 0) { <div class="tbcfg-help">Aun no hay etiquetas en este tablero.</div> }
+                @if (_etiquetasCat.Count == 0) { <div class="tbcfg-help">Aún no hay etiquetas en este tablero.</div> }
             </div>
             <div class="tbcfg-add">
                 <input @bind="_nuevaEtiqueta" @bind:event="oninput" placeholder="Nueva etiqueta de este tablero" @onkeydown="EtiquetaKeyDown" />
@@ -1672,7 +1673,7 @@ else
             <button type="button" class="tbfld-x" @onclick="() => _prioEditorOpen = false" title="Cerrar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
         </div>
         <div class="tbfld-pop-b">
-            <div class="tbcfg-help">Click en el nombre para renombrar, en el punto para el color, y las flechas para reordenar. Las 4 de fabrica no se pueden borrar.</div>
+            <div class="tbcfg-help">Click en el nombre para renombrar, en el punto para el color, y las flechas para reordenar. Las 4 de fábrica no se pueden borrar.</div>
             <div class="tbcfg-list">
                 @{ var _prios = PrioridadesDelBoard.OrderBy(p => p.Orden).ToList(); }
                 @for (var iP = 0; iP < _prios.Count; iP++)
@@ -2155,7 +2156,7 @@ else
     }
     private RenderFragment FilaNuevaSubtarea(TareaListaDto padre, int depth) => __builder =>
     {
-        if (_board is null) { return; }
+        if (_board is null || !PuedeCrear) { return; }
         var sf = SubfilaDe(padre);
         <div class="tb-newrow tb-subadd-row" data-tbu="@_uid" data-padre="@padre.Id" @key="sf">
             <div class="tb-row-selc"></div>
@@ -2501,7 +2502,7 @@ else
             @if (colorDot is not null) { <span class="tb-col-dot" style="background:@colorDot"></span> }
             <span class="tb-group-nom">@nombre</span>
             <span class="tb-col-count">@count</span>
-            @if (estadoId is not null)
+            @if (estadoId is not null && PuedeCrear)
             {
                 <button class="tb-group-add" @onclick="() => AbrirCardDraft(null, estadoId.Value)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Agregar</button>
             }

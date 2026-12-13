@@ -83,21 +83,21 @@ else
                         @if (_detalleEdit.Tipo == TipoRol.Base) { <div class="usr-hint">Los roles base no se renombran (RN-03).</div> }
                     </div>
                     <div style="width:220px;flex-shrink:0">
-                        <label class="usr-label">Categoria</label>
+                        <label class="usr-label">Categoría</label>
                         <select class="usr-select" @bind="_edCategoria" disabled="@(_detalleEdit.TenantId is null)">
                             @foreach (var c in Enum.GetValues<CategoriaRol>())
                             {
                                 <option value="@c">@LabelCategoria(c)</option>
                             }
                         </select>
-                        @if (_detalleEdit.TenantId is null) { <div class="usr-hint">Los roles base tienen categoria fija.</div> }
+                        @if (_detalleEdit.TenantId is null) { <div class="usr-hint">Los roles base tienen categoría fija.</div> }
                     </div>
                 </div>
             </div>
 
             <div class="usr-matrix">
                 <div class="usr-matrix-head">
-                    <div style="flex:1;font-size:11px;letter-spacing:.4px;font-weight:700;color:var(--propia-text-faint)">MODULO</div>
+                    <div style="flex:1;font-size:11px;letter-spacing:.4px;font-weight:700;color:var(--propia-text-faint)">MÓDULO</div>
                     @foreach (var a in Enum.GetValues<AccionPermiso>())
                     {
                         <div class="usr-matrix-col">@a.ToString().ToUpper()</div>
@@ -119,7 +119,7 @@ else
                             {
                                 @* Simetria: en vez de un punto, una casilla DESHABILITADA (esta accion no se puede
                                    otorgar en este modulo). Misma forma que la activa, pero apagada e inerte. *@
-                                <div class="usr-cell"><button class="usr-chk usr-chk--na" disabled aria-label="No aplica en este modulo"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-11"/></svg></button></div>
+                                <div class="usr-cell"><button class="usr-chk usr-chk--na" disabled aria-label="No aplica en este módulo"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-11"/></svg></button></div>
                             }
                             else
                             {
@@ -362,7 +362,7 @@ else
                                     case "base":
                                         <td>
                                             <select class="rol-inp" @bind="_copiarDe">
-                                                <option value="">(Empezar vacio)</option>
+                                                <option value="">(Empezar vacío)</option>
                                                 @foreach (var r in _roles.Where(r => r.Tipo != TipoRol.Sistema)) { <option value="@r.Id">Copiar de @r.Nombre</option> }
                                             </select>
                                         </td>

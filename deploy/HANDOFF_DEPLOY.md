@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.361 (2026-12-13): fix de seguridad Expedientes - enlace publico anulado ya no sirve (incluye commit f84782ad). SIN MIGRACION, SIN CONFIG NUEVA. API y Web.** Los archivos del enlace publico `/expediente/{tenant}/{token}` ahora se descargan por `GET /api/publico/expedientes/{tenant}/{token}/archivos/{documento}`, que revisa en cada descarga que el enlace siga activo (vigente + no anulado). Antes, al anular el enlace, los archivos se seguian bajando con la direccion directa de R2. Arrastra ademas las olas de main de 2026-12-11 y 2026-12-12 (Olas A/B/C de registro+vigilante+privacidad terminos, Ola D tablet, Ola E login, Ola 1 Mantenimiento, simuladores de manuales). Limite conocido: una direccion de R2 copiada antes de este cambio sigue abriendo mientras el bucket sea publico (S-09, ola aparte). VERIFICAR en prod: (1) expediente con archivos > crear enlace > abrir en incognito > las direcciones empiezan por `/api/publico/expedientes/...` (no `uploads.propia...`); (2) anular el enlace y recargar el archivo > 404 "Este enlace no es valido, vencio o fue anulado"; (3) borrar el enlace de prueba.**
+
 > **v0.0.360 (2026-12-11): paquete PQRSD + privacidad Portal Residente + rate limit (commit eed93f56). 1 MIGRACION, solo datos (`20261211182603_TildesPlantillasPqrsd`, tildes en 5 cartas semilla + copia por copropiedad en plantillas_documento + 4 reportes PQRSD; idempotente, suspende FORCE RLS en plantillas_documento y reporte_catalogo mientras actualiza). PRIVACIDAD: Portal Residente responde 403 fuera de /api/pqrsd, /api/mis-permisos, /api/mi-perfil, /api/preferencias y /api/notificaciones (ResidenteSoloPqrsdMiddleware en Api y Web; en Web solo ve PQRSD en el menu). RATE LIMIT: AddLimiteIntentos+UseRateLimiter en host unificado (16 intentos de auth fallidos por persona desde un navegador, con X-Propia-Cliente-Ip). PQRSD: pantalla "Mis solicitudes" del vecino + reportes legibles (pantalla+PDF Chromium+Excel) + correcciones manual (reserva oculta unidad, editar respuestas, enlace solicitante con docs, hora Colombia, responsables con permiso, subir docs desde enlace 25MB, enlace por correo/WhatsApp, motivo al archivar varios, columna Responsable, historial con autor, tarea abre caso). Al arrancar: UPDATE idempotente "Via interna agotada" con tilde. CSS: pqrs.css?v=36. Sin config. API y Web.**
 
 > **v0.0.359 (2026-12-10): tildes en menus (commit 9fc7eb5f). 1 MIGRACION, solo datos (`20261210221256_TildeMenuServiciosPublicos`, en menu_overrides pone tilde a "Servicios Publicos" -> "Servicios Públicos"; idempotente). Resto de tildes del menu base + consola A&D + menu de usuario va en codigo. Sin config. API y Web.**
@@ -64,6 +66,40 @@
 >   chips pastel, fila recien creada violeta fuerte. Ficha de unidad muestra nombre en Directorio y Usuario (Formula
 >   es solo lectura). (3) Usuario no admin: sin Crear => sin fila de alta ni "Cargar plantilla" ni boton flotante;
 >   sin Editar => celdas y ficha solo lectura; menu oculta modulos sin permiso Ver.
+> **REGISTRO DE CUENTAS NUEVAS (2026-12-12, Ola C): SIN MIGRACION, SIN CONFIG NUEVA. API y Web.** Endpoint nuevo
+> `POST /api/onboarding/paso1/reenviar-codigo` (anonimo, politica "auth": 60 s entre codigos, maximo 5 por registro) y
+> `GET /api/mi-copropiedad/primeros-pasos` (guia en Mi Copropiedad, solo Administrador). Errores del registro en espanol;
+> la persona natural da nombre y cedula. OJO: las sesiones del registro viven en memoria (como antes): un reinicio del
+> servicio a mitad de un registro obliga a empezar de nuevo. VERIFICAR en prod: /registro con un correo real -> llega el
+> codigo; "Reenviar codigo" se habilita a los 60 s y el codigo anterior deja de servir.
+
+> **MIGRACION `AddRolVigilante` (2026-12-12, Ola B): SOLO DATOS, sin cambios de esquema.** Crea el rol del sistema
+> "Vigilante" (id fijo `a0000000-0000-0000-0000-000000000008`, categoria Personal Operativo) con PORTERIA Ver/Crear/
+> Editar/Aprobar (cerrar turno pide Aprobar), DASHBOARD Ver y TAREAS Ver (propio). Idempotente (ON CONFLICT DO NOTHING);
+> Down solo si nadie tiene el rol. Sin config nueva. Tambien en Web: menu/botones segun permisos (Tareas, Porteria, Vistas
+> del sistema), Agentes de IA con aviso de "sin acceso" y el aviso 403 apunta a "Configuracion > Roles y Permisos".
+> VERIFICAR en prod: Usuarios > asignar a alguien el rol "Vigilante" -> en Porteria puede "Registrar ingreso" (antes 403)
+> y su menu muestra solo Inicio, Tareas, Tableros y Porteria.
+
+> **PRIVACIDAD Y TERMINOS (2026-12-12, Ola A, commit 8039a439): SIN MIGRACION, SIN CONFIG NUEVA.** Correos recibidos
+> (`/api/correos-recibidos` y `/{id}`) solo para el rol Administrador; paginas publicas `/terminos` y `/privacidad`
+> (BORRADOR: Alex debe pasarlas por un abogado y completar NIT/direccion/correo de A&D antes de anunciarlas); casilla
+> obligatoria de aceptacion en `/registro` y en "Activar mi cuenta" (cuentas creadas con Google). propia-auth.js?v=8.
+
+> **MIGRACION `AddExpedienteEnlaces` (2026-12-11): TABLA NUEVA, sin tocar datos.** Crea `expediente_enlaces` (enlace
+> publico de un expediente: token unico, vence_at, anulado_at, accesos, archivos_recibidos) con indices, ENABLE + FORCE
+> RLS, policy tenant_isolation y GRANT a propia_app. Sin config nueva. Rutas nuevas: `/api/folders/{id}/enlaces`
+> (equipo, autenticado) y `/api/publico/expedientes/{tenantId}/{token}` (anonimo, politica de limite "auth", maximo 10
+> archivos por 10 min y 30 por enlace). Pagina publica `/expediente/{tenantId}/{token}` (agregada a las rutas publicas
+> de App.razor y propia-auth.js?v=7). VERIFICAR en prod: ficha de un contrato > Documentos > "Compartir expediente" >
+> Crear enlace; abrirlo en ventana privada (sin sesion) muestra solo las carpetas "solo lee / ve y sube"; Anular -> el
+> enlace dice "Este enlace no es valido, vencio o fue anulado". Borrar el enlace de prueba (Anular).
+
+> **MIGRACION `TildesCatalogoReportes` (2026-12-11): SOLO DATOS, sin cambios de esquema.** Pone tildes en el catalogo
+> global de Reportes: categoria "Gestion Operativa" -> "Gestión Operativa" y 5 nombres + 10 descripciones de reportes
+> (ej. "Recaudo de cuota de administración", "Evolución de la mora"). UPDATE por texto exacto, idempotente; quita y
+> vuelve a poner FORCE RLS en reporte_categorias y reporte_catalogo. VERIFICAR: Reportes muestra "Gestión Operativa".
+
 > **SEGURIDAD: RESIDENTE SOLO PQRSD + LIMITE DE INTENTOS POR PERSONA (2026-12-11): SIN MIGRACION, SIN CONFIG NUEVA. API y Web.**
 > - PRIVACIDAD (conviene subirla pronto): quien entra con rol Portal Residente veia el directorio (documentos, correos,
 >   telefonos), contratos, porteria, correos recibidos y polizas. Ahora el API le responde 403 en todo /api, /hubs y /mcp

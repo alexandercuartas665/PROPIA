@@ -28,7 +28,7 @@
 }
 else if (_estado == Estado.Error)
 {
-    <div class="alert alert-danger py-2 mb-3">@_error</div>
+    <div class="alert alert-danger py-2 mb-3" role="alert">@_error</div>
     <div class="text-center">
         <a href="/login" class="btn btn-auth-primary text-white">Volver al login</a>
     </div>
@@ -110,6 +110,8 @@ else if (_estado == Estado.Error)
             if (r.OnboardingSessionId.HasValue)
             {
                 await Js.InvokeVoidAsync("sessionStorage.setItem", "propia_onboarding_session_id", r.OnboardingSessionId.Value.ToString());
+                // Cuenta creada con Google: acepta los terminos en el paso "Activar".
+                await Js.InvokeVoidAsync("sessionStorage.removeItem", "propia_onb_acepto");
                 Nav.NavigateTo("/onboarding/continuar", forceLoad: true);
                 return;
             }

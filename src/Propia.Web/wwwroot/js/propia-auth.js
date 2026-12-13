@@ -145,8 +145,8 @@
      * muestren modulos vacios o el banner "Sesion expirada" cuando la sesion ya no sirve. */
     function rutaEsPublica(path) {
         var publics = ['/', '/login', '/registro', '/signin-google', '/operador/info', '/_probe', '/dev/login',
-            '/recuperar-contrasena', '/restablecer-contrasena'];
-        // /onboarding y /onboarding/continuar requieren JWT temporal del registro: NO publicas.
+            '/recuperar-contrasena', '/restablecer-contrasena', '/terminos', '/privacidad'];
+        // /terminos y /privacidad = paginas legales (Ola A). /onboarding y /onboarding/continuar requieren JWT temporal del registro: NO publicas.
         if (publics.indexOf(path) !== -1) return true;
         if (path.indexOf('/invitacion/') === 0) return true; // links de invitacion publicos
         if (path.indexOf('/c/') === 0) return true;           // comunicados publicos
@@ -154,6 +154,7 @@
         if (path.indexOf('/pqr/') === 0) return true;         // radicar PQRSD sin cuenta
         if (path.indexOf('/pqr-seguimiento/') === 0) return true; // seguimiento PQRSD por enlace
         if (path.indexOf('/terceros/registro/') === 0) return true; // registro de proveedores por link
+        if (path.indexOf('/expediente/') === 0) return true;  // enlace publico de un expediente (Ola 5)
         if (path.indexOf('/_dev/') === 0) return true;        // paginas de desarrollo
         return false;
     }

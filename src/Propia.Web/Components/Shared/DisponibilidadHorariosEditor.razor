@@ -37,7 +37,7 @@
     </table>
     @if (_ventanas.Count == 0)
     {
-        <div class="dhe-empty">Sin ventanas. Agrega una con el boton de abajo o aplica una plantilla.</div>
+        <div class="dhe-empty">Sin ventanas. Agrega una con el botón de abajo o aplica una plantilla.</div>
     }
     <div class="dhe-actions">
         <button class="dhe-btn-ghost" type="button" @onclick="AgregarFila">+ Agregar ventana</button>
@@ -71,10 +71,15 @@
     [Parameter] public EventCallback<List<NuevaVentanaItem>> OnCambio { get; set; }
 
     private List<Fila> _ventanas = new();
+    private IReadOnlyList<VentanaDisponibilidadDto>? _inicialesCargadas;
 
+    // Carga los iniciales UNA vez por cada lista que llega del padre (nueva lista = recargo del servidor).
+    // Antes la guarda era "_ventanas.Count > 0": al quitar TODAS las franjas, el siguiente repintado del padre
+    // (p. ej. al pulsar Guardar) las volvia a cargar y se guardaban otra vez; no habia forma de dejarlo vacio.
     protected override void OnParametersSet()
     {
-        if (Iniciales is null || _ventanas.Count > 0) return;
+        if (Iniciales is null || ReferenceEquals(Iniciales, _inicialesCargadas)) return;
+        _inicialesCargadas = Iniciales;
         _ventanas = Iniciales.Select(v => new Fila { Dia = v.DiaSemana, Inicio = v.HoraInicio, Fin = v.HoraFin, Activa = v.Activa }).ToList();
     }
 

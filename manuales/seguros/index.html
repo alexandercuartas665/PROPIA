@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Seguros | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css?v=202612130025">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Seguros<small>Manual de usuario</small></span></div>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+  <h4>A. Registrar pólizas</h4>
+  <a href="#cu-01"><span class="n">01</span>Crear con un PDF</a>
+  <a href="#cu-02"><span class="n">02</span>Varios PDF</a>
+  <a href="#cu-03"><span class="n">03</span>Alta en la tabla</a>
+  <a href="#cu-04"><span class="n">04</span>Lo que PROPIA no deja</a>
+  <h4>B. La ficha de la póliza</h4>
+  <a href="#cu-05"><span class="n">05</span>La ficha</a>
+  <a href="#cu-06"><span class="n">06</span>Actividad</a>
+  <a href="#cu-07"><span class="n">07</span>Documentos</a>
+  <a href="#cu-08"><span class="n">08</span>Reclamaciones</a>
+  <a href="#cu-09"><span class="n">09</span>Renovar</a>
+  <h4>C. Encontrar y ordenar</h4>
+  <a href="#cu-10"><span class="n">10</span>Buscar y filtrar</a>
+  <a href="#cu-11"><span class="n">11</span>Ordenar</a>
+  <a href="#cu-12"><span class="n">12</span>Agrupar</a>
+  <h4>D. Ajustar la tabla</h4>
+  <a href="#cu-13"><span class="n">13</span>Campos propios</a>
+  <a href="#cu-14"><span class="n">14</span>Descargar</a>
+  <a href="#cu-15"><span class="n">15</span>Menú de columna</a>
+  <a href="#cu-16"><span class="n">16</span>Enlace del registro</a>
+  <a href="#cu-17"><span class="n">17</span>Tarjetas</a>
+  <h4>E. Eliminar y avisos</h4>
+  <a href="#cu-18"><span class="n">18</span>Eliminar</a>
+  <a href="#cu-19"><span class="n">19</span>Avisos de vencimiento</a>
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Seguros: las pólizas de la copropiedad y su vigencia</h1>
+    <p>Aquí se registran las pólizas del conjunto (áreas comunes, responsabilidad civil, manejo, vida del personal, vehículos, maquinaria). La IA llena la póliza desde su PDF, PROPIA vigila la vigencia y avisa antes de que venza. Cada póliza guarda sus reclamaciones y su expediente.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres, empresas y datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: 11 historias, 42 pasos</a><a class="sec" href="#cu-01">Ir a crear una póliza</a></div>
+    <div class="stats">
+      <div class="stat"><b>19</b><span>casos probados</span></div>
+      <div class="stat ok"><b>8</b><span>pasan</span></div>
+      <div class="stat warn"><b>11</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>0</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>La vigencia y su estado</h3><p>Con la fecha de inicio y la de fin, PROPIA calcula cuánto le queda a cada póliza: <b>Al día</b>, <b>Por vencer</b> (queda el 20% de la vigencia), <b>Crítico</b> (queda el 10%) o <b>Vencida</b>.</p></div>
+    <div class="card"><h3>La IA lee el PDF</h3><p>Al subir la póliza en PDF, la IA llena aseguradora, corredor, número, valores y vigencia. <b>Siempre revisa antes de guardar:</b> en la prueba confundió la prima con el valor de la póliza.</p></div>
+    <div class="card"><h3>Tres pestañas en la ficha</h3>
+      <ul>
+        <li><b>Póliza</b>: los datos, los campos propios y la actividad del equipo.</li>
+        <li><b>Documentos</b>: el expediente de la póliza.</li>
+        <li><b>Reclamaciones</b>: lo reclamado a la aseguradora y lo que reconoció.</li>
+      </ul></div>
+    <div class="card"><h3>La vida de una póliza</h3>
+      <div class="flowline"><span>PDF</span><i>&rarr;</i><span>Revisar</span><i>&rarr;</i><span>Al día</span><i>&rarr;</i><span>Aviso</span><i>&rarr;</i><span>Renovar</span></div>
+      <p>El aviso llega al Inicio, a la campana del Administrador y como tarea.</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Gestión Operativa &rarr; Seguros</b>.</p>
+  <figure class="cap" data-cap="s01-tabla">
+    <ul class="leg">
+      <li data-n="1">Crea una póliza (con su PDF o a mano).</li>
+      <li data-n="2">Buscador por número, aseguradora o corredor.</li>
+      <li data-n="3">Ordenar (también hay filtros, agrupar, campos y descargar).</li>
+      <li data-n="4">Cambia entre tarjetas y tabla.</li>
+      <li data-n="5">Cada fila es una póliza; la flecha abre su ficha.</li>
+      <li data-n="7">Agrega una póliza en la tabla.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">11 historias con 42 pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<a class="card hist" href="simulador.html#h1/1"><span class="pill warn">PASA EN PARTE</span><h3>La póliza de áreas comunes llega en PDF</h3><p>La aseguradora manda la nueva póliza todo riesgo de las zonas comunes. Marcela la sube en PDF, la IA llena la ficha y ella corrige lo que quedó mal antes de crearla.</p></a><a class="card hist" href="simulador.html#h2/1"><span class="pill warn">PASA EN PARTE</span><h3>Varias pólizas de una vez</h3><p>Marcela sube juntos los PDF de responsabilidad civil y de manejo. Los revisa uno por uno y los guarda.</p></a><a class="card hist" href="simulador.html#h3/1"><span class="pill ok">PASA</span><h3>Una póliza rápida en la tabla</h3><p>Para una póliza de cumplimiento sin PDF a la mano, Marcela usa la fila de alta. PROPIA la frena dos veces antes de guardar.</p></a><a class="card hist" href="simulador.html#h4/1"><span class="pill ok">PASA</span><h3>La ficha de la póliza</h3><p>Marcela abre la póliza de áreas comunes, que vence en un mes: deja una nota sobre la renovación y revisa su expediente.</p></a><a class="card hist" href="simulador.html#h5/1"><span class="pill ok">PASA</span><h3>Un vendaval daña la puerta del parqueadero</h3><p>Marcela registra la reclamación a la aseguradora por la puerta eléctrica. Semanas después la aseguradora reconoce parte del valor y ella la cierra.</p></a><a class="card hist" href="simulador.html#h6/1"><span class="pill warn">PASA EN PARTE</span><h3>Llega la renovación</h3><p>La aseguradora renueva la póliza todo riesgo. Marcela sube el PDF de la renovación sobre la misma póliza y la IA actualiza la vigencia y los valores.</p></a><a class="card hist" href="simulador.html#h7/1"><span class="pill warn">PASA EN PARTE</span><h3>¿Qué vence primero?</h3><p>Antes del comité, Marcela busca las pólizas en riesgo: busca por corredor, filtra por estado, ordena y agrupa por vencimiento.</p></a><a class="card hist" href="simulador.html#h8/1"><span class="pill warn">PASA EN PARTE</span><h3>Ajustar la tabla a la copropiedad</h3><p>Marcela agrega un campo propio «Ramo», lo llena en una póliza, prueba el menú de columna y descarga la tabla a Excel.</p></a><a class="card hist" href="simulador.html#h9/1"><span class="pill warn">PASA EN PARTE</span><h3>Enlaces, fechas y tarjetas</h3><p>Marcela comparte el enlace de una póliza con el contador, se equivoca con una fecha en la ficha y mira las pólizas en tarjetas.</p></a><a class="card hist" href="simulador.html#h10/1"><span class="pill ok">PASA</span><h3>Quitar pólizas que sobran</h3><p>Marcela elimina la póliza de cumplimiento desde su ficha y luego dos pólizas de prueba de una vez.</p></a><a class="card hist" href="simulador.html#h11/1"><span class="pill warn">PASA EN PARTE</span><h3>El aviso de vencimiento</h3><p>PROPIA revisa las pólizas dos veces al día. Cuando una entra en «Por vencer», «Crítico» o «Vencida», avisa en el Inicio, en la campana y crea una tarea.</p></a>
+  </div>
+</section>
+
+<section class="block">
+  <h2>A. Registrar pólizas</h2>
+
+  <article class="cu" id="cu-01" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-01</span><div><h3>Crear una póliza desde su PDF</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la póliza queda registrada con su vigencia, sus valores y el PDF en su expediente.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/1">H1, pasos 1 a 6</a></div>
+    <div class="cu-antes"><b>«Nueva póliza»</b> abre la ventana. Suelta el PDF (hasta 10 MB) y la IA llena el formulario. Lo único obligatorio es la aseguradora y la fecha de inicio.</div>
+    <ol class="steps">
+      <li><p><b>La pantalla.</b> Marcela abre Gestión Operativa → Seguros. Cada fila es una póliza; la columna <b>«Vencimiento»</b> dice cuánto le queda.</p>
+        <figure class="cap" data-cap="s01-tabla" data-marks="1,2,5"><ul class="leg"><li data-n="1">Nueva póliza.</li><li data-n="2">El buscador.</li><li data-n="5">Una póliza.</li></ul></figure></li>
+      <li><p><b>La ventana de la póliza nueva.</b> Arriba se sueltan los PDF. Con <b>«Leer con IA automáticamente»</b> marcado, la IA lee la póliza apenas se sube. Abajo está el formulario.</p>
+        <figure class="cap" data-cap="h1-01" data-marks="2,3,4"><ul class="leg"><li data-n="2">Suelta aquí el PDF.</li><li data-n="3">Leer con IA.</li><li data-n="4">La aseguradora es obligatoria.</li></ul></figure></li>
+      <li><p><b>La IA lee el PDF.</b> El archivo queda en la lista mientras la IA lo lee. Tarda unos segundos.</p>
+        <figure class="cap" data-cap="h1-02" data-marks="1"><ul class="leg"><li data-n="1">El PDF.</li></ul></figure></li>
+      <li><p><b>El formulario lleno.</b> La IA trajo la aseguradora, el corredor, el número, el NIT, el tomador, los valores y la vigencia. Los campos que llenó se resaltan.</p>
+        <figure class="cap" data-cap="h1-03" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Aseguradora.</li><li data-n="2">Corredor.</li><li data-n="3">Número de póliza.</li><li data-n="4">Valor de póliza.</li></ul></figure></li>
+      <li><p><b>Revisar antes de crear.</b> Ojo: la IA puso la prima ($18.600.000) como valor de la póliza. Marcela lo corrige a $2.400.000.000, anota una cuota y el deducible, y pulsa <b>«Crear póliza»</b>.</p>
+        <figure class="cap" data-cap="h1-04" data-marks="1,2,3,5"><ul class="leg"><li data-n="1">Valor de póliza.</li><li data-n="2">Forma de pago (cuotas).</li><li data-n="3">Deducible.</li><li data-n="5">Crear póliza.</li></ul></figure></li>
+      <li><p><b>Póliza creada.</b> La ventana se cierra y la póliza aparece en la tabla con sus días de vigencia. El PDF queda guardado en su expediente.</p>
+        <figure class="cap" data-cap="h1-05" data-marks="1"><ul class="leg"><li data-n="1">La póliza nueva.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Revisa los campos resaltados antes de crear: la IA puede equivocarse.</li><li>Si no pones fecha de fin, PROPIA toma un año de vigencia para calcular el estado.</li><li>Puedes escribir los datos a mano sin subir PDF.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> En las tres pólizas de la prueba la IA puso la prima como <b>«Valor de póliza»</b> (por ejemplo $18.600.000 en vez de $2.400.000.000). Además, la aseguradora y el corredor quedaron como texto: no se vincularon con el Directorio. Y al crear no sale ningún mensaje.</div>
+  </article>
+
+  <article class="cu" id="cu-02" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-02</span><div><h3>Subir varias pólizas a la vez</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cada PDF queda como una póliza, revisada una por una.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/1">H2, pasos 1 a 3</a></div>
+    <div class="cu-antes">Suelta dos o más PDF en la misma ventana. A la izquierda queda la lista con su estado; <b>«Guardar y siguiente»</b> pasa a la próxima.</div>
+    <ol class="steps">
+      <li><p><b>Uno por uno.</b> Con dos o más PDF, a la izquierda queda la lista de documentos con su estado (Pendiente, Revisar, Listo). La IA dice cuántos campos llenó. También aquí puso la prima como valor de la póliza.</p>
+        <figure class="cap" data-cap="h2-01" data-marks="1,3,5"><ul class="leg"><li data-n="1">La lista de documentos.</li><li data-n="3">Lo que llenó la IA.</li><li data-n="5">Guardar y siguiente.</li></ul></figure></li>
+      <li><p><b>El último.</b> El primero quedó <b>«Listo»</b>. Con el segundo, el botón cambia a <b>«Guardar y finalizar»</b>.</p>
+        <figure class="cap" data-cap="h2-02" data-marks="2,3,4"><ul class="leg"><li data-n="2">2 de 2.</li><li data-n="3">Número de póliza.</li><li data-n="4">Guardar y finalizar.</li></ul></figure></li>
+      <li><p><b>Las dos creadas.</b> Sale el mensaje <b>«2 pólizas creadas.»</b> y las dos quedan en la tabla.</p>
+        <figure class="cap" data-cap="h2-03" data-marks="2,3"><ul class="leg"><li data-n="2">Responsabilidad civil.</li><li data-n="3">Manejo.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li><b>«Descartar»</b> saca un PDF de la lista sin crear la póliza.</li><li>Si cierras la ventana, se pierden las que no guardaste.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Mismo error de la IA con el valor de la póliza (puso la prima en las dos).</div>
+  </article>
+
+  <article class="cu" id="cu-03" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-03</span><div><h3>Crear una póliza en la fila de la tabla</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> registras una póliza sin abrir ventanas.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/1">H3, pasos 1 a 4</a></div>
+    <div class="cu-antes"><b>«Agregar póliza»</b> abre una fila al final. Obligatorios: aseguradora y fecha de inicio (sale la de hoy). Enter, Tab o clic fuera guardan; Esc cancela.</div>
+    <ol class="steps">
+      <li><p><b>Falta la aseguradora.</b> Marcela escribió número y valor y pulsó Enter. La aseguradora es obligatoria y PROPIA no guarda.</p>
+        <figure class="cap" data-cap="h3-01" data-marks="1,2"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">Aseguradora.</li></ul></figure></li>
+      <li><p><b>La fila completa.</b> Aseguradora, número nuevo, corredor, inicio (sale hoy), fin y valor. El vencimiento lo calcula PROPIA. Enter, Tab o clic fuera guardan; Esc cancela.</p>
+        <figure class="cap" data-cap="h3-03" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Aseguradora.</li><li data-n="2">Número.</li><li data-n="3">Inicio.</li><li data-n="4">Fin.</li><li data-n="5">Valor.</li><li data-n="6">La ayuda.</li></ul></figure></li>
+      <li><p><b>Póliza creada.</b> Sale <b>«Póliza creada.»</b> y la fila queda resaltada hasta que se recarga la página.</p>
+        <figure class="cap" data-cap="h3-04" data-marks="1,2"><ul class="leg"><li data-n="1">El mensaje.</li><li data-n="2">La fila nueva.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La flecha de la fila de alta pasa lo escrito a la ventana completa, sin guardar.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-04" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-04</span><div><h3>Datos que PROPIA no acepta</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no quedan pólizas con datos imposibles.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/2">H3, paso 2</a></div>
+    <div class="cu-antes">Se probó: número repetido (<b>«Ya existe una póliza con el número…»</b>), fin antes del inicio y reclamación sin monto.</div>
+    <ol class="steps">
+      <li><p><b>Número repetido.</b> Puso un número que ya existe (RCE-88123). No puede haber dos pólizas con el mismo número.</p>
+        <figure class="cap" data-cap="h3-02" data-marks="1,2"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">Número de póliza.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>También rechaza valores negativos y menos de una cuota.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>B. La ficha de la póliza</h2>
+
+  <article class="cu" id="cu-05" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-05</span><div><h3>Ver y cambiar una póliza</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> tienes todos los datos de la póliza en un solo lugar.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/1">H4, paso 1</a><a href="simulador.html#h9/3">H9, paso 3</a></div>
+    <div class="cu-antes">Se abre con la flecha de la fila, con clic derecho → <b>«Abrir ficha»</b> o con el enlace del registro.</div>
+    <ol class="steps">
+      <li><p><b>Tres pestañas y la actividad.</b> La ficha tiene <b>«Póliza»</b> (los datos), <b>«Documentos»</b> (su expediente) y <b>«Reclamaciones»</b>. A la derecha, la actividad: mensajes del equipo sobre esta póliza.</p>
+        <figure class="cap" data-cap="h4-01" data-marks="1,2,3,4,7"><ul class="leg"><li data-n="1">Póliza.</li><li data-n="2">Documentos.</li><li data-n="3">Reclamaciones.</li><li data-n="4">Actualizar desde un PDF.</li><li data-n="7">Guardar póliza.</li></ul></figure></li>
+      <li><p><b>Una fecha al revés.</b> Marcela puso un fin anterior al inicio. Al guardar, PROPIA no deja y dice por qué.</p>
+        <figure class="cap" data-cap="h9-03" data-marks="1,3"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="3">Guardar póliza.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los campos propios de la copropiedad salen al final, en <b>«Campos personalizados»</b>.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Al guardar no sale ningún mensaje. Si cierras la ventana con cambios sin guardar, se pierden sin aviso.</div>
+  </article>
+
+  <article class="cu" id="cu-06" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-06</span><div><h3>Notas del equipo sobre la póliza</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> queda escrito quién hizo qué con la póliza.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/2">H4, paso 2</a></div>
+    <div class="cu-antes">El panel <b>«Actividad»</b> de la ficha. Escribe y pulsa <b>«Enviar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Una nota para el equipo.</b> Escribe que pidió cotizaciones de renovación y pulsa <b>«Enviar»</b>. La nota queda con su nombre y la hora. Las respuestas rápidas escriben frases comunes.</p>
+        <figure class="cap" data-cap="h4-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">La nota.</li><li data-n="2">Respuesta rápida.</li><li data-n="3">Escribe un mensaje.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Las respuestas rápidas (<b>«Gracias, lo reviso»</b>, <b>«En proceso»</b>…) escriben frases comunes.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-07" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-07</span><div><h3>El expediente de la póliza</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> los archivos de la póliza quedan en el módulo Documentos.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/3">H4, paso 3</a></div>
+    <div class="cu-antes">Pestaña <b>«Documentos»</b> de la ficha. El PDF con el que se creó la póliza queda ahí solo.</div>
+    <ol class="steps">
+      <li><p><b>El expediente.</b> En <b>«Documentos»</b> está la carpeta de la póliza en el módulo Documentos. <b>«Abrir expediente»</b> muestra los archivos; también se puede compartir con alguien de afuera.</p>
+        <figure class="cap" data-cap="h4-03" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Documentos.</li><li data-n="2">El expediente.</li><li data-n="3">Abrir expediente.</li><li data-n="4">Compartir.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li><b>«Compartir expediente con alguien de afuera»</b> crea un enlace para personas sin usuario.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-08" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-08</span><div><h3>Reclamar a la aseguradora</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> llevas la cuenta de lo reclamado y lo que la aseguradora reconoció.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/1">H5, pasos 1 a 5</a></div>
+    <div class="cu-antes">Pestaña <b>«Reclamaciones»</b> de la ficha: fecha, monto y qué se reclama. Después, <b>«Cerrar»</b> con el monto reconocido.</div>
+    <ol class="steps">
+      <li><p><b>Sin monto no se puede.</b> En <b>«Reclamaciones»</b> escribió qué reclama pero dejó el monto en cero. PROPIA no la agrega.</p>
+        <figure class="cap" data-cap="h5-01" data-marks="1,2"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">Monto a reclamar.</li></ul></figure></li>
+      <li><p><b>La reclamación.</b> Fecha del daño, monto y qué se reclama. La fecha tiene que estar dentro de la vigencia de la póliza.</p>
+        <figure class="cap" data-cap="h5-02" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Fecha.</li><li data-n="2">Monto.</li><li data-n="3">Qué va a reclamar.</li><li data-n="4">Agregar reclamación.</li></ul></figure></li>
+      <li><p><b>Queda vigente.</b> La reclamación queda en la lista como <b>«Vigente»</b>. Cuando la aseguradora responda, se cierra.</p>
+        <figure class="cap" data-cap="h5-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">La reclamación.</li><li data-n="2">Vigente.</li><li data-n="3">Cerrar.</li></ul></figure></li>
+      <li><p><b>Lo que reconoció la aseguradora.</b> Escribe el monto que reconoció la aseguradora: $6.500.000.</p>
+        <figure class="cap" data-cap="h5-04" data-marks="2,3"><ul class="leg"><li data-n="2">Monto reconocido.</li><li data-n="3">Cerrar reclamación.</li></ul></figure></li>
+      <li><p><b>Cerrada.</b> La reclamación queda <b>«Cerrada»</b> con lo reclamado y lo reconocido.</p>
+        <figure class="cap" data-cap="h5-05" data-marks="2,3"><ul class="leg"><li data-n="2">Cerrada.</li><li data-n="3">Reconocido.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La fecha debe estar dentro de la vigencia.</li><li>Las reclamaciones son distintas de los siniestros: el siniestro (módulo Siniestros) es el daño; aquí solo se lleva la cuenta con la aseguradora.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-09" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-09</span><div><h3>Renovar con el PDF nuevo</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la póliza queda con la vigencia y los valores de la renovación.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/1">H6, pasos 1 a 3</a></div>
+    <div class="cu-antes">No hay un botón <b>«Renovar»</b>. En la ficha, <b>«Actualizar desde un PDF»</b> relee la póliza y llena lo que cambió; luego <b>«Guardar póliza»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Actualizar desde un PDF.</b> En la ficha, <b>«Actualizar desde un PDF»</b> relee la póliza. La IA cambió fechas, prima y valor asegurado, pero dejó el valor de la póliza viejo ($2.400.000.000).</p>
+        <figure class="cap" data-cap="h6-01" data-marks="1,2,6"><ul class="leg"><li data-n="1">Actualizar desde un PDF.</li><li data-n="2">Lo que llenó la IA.</li><li data-n="6">Valor de póliza sin cambiar.</li></ul></figure></li>
+      <li><p><b>Corregir y guardar.</b> Marcela pone el valor nuevo ($2.600.000.000) y pulsa <b>«Guardar póliza»</b>. La ventana se cierra sin mensaje.</p>
+        <figure class="cap" data-cap="h6-02" data-marks="1,2"><ul class="leg"><li data-n="1">Valor de póliza.</li><li data-n="2">Guardar póliza.</li></ul></figure></li>
+      <li><p><b>Vigencia nueva.</b> La póliza muestra la nueva vigencia y sus días. Ojo: el PDF de la renovación no quedó en el expediente; solo se ve con <b>«Ver PDF origen»</b>.</p>
+        <figure class="cap" data-cap="h6-03" data-marks="1"><ul class="leg"><li data-n="1">La póliza renovada.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Revisa los valores antes de guardar.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> La IA no cambió el valor de la póliza (quedó $2.400.000.000; el PDF dice $2.600.000.000). Y el PDF de la renovación no queda en el expediente: solo se ve con <b>«Ver PDF origen»</b>.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>C. Encontrar y ordenar</h2>
+
+  <article class="cu" id="cu-10" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-10</span><div><h3>Buscar y filtrar pólizas</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves solo las pólizas que te interesan.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/1">H7, pasos 1 a 2</a></div>
+    <div class="cu-antes">El buscador mira número, aseguradora y corredor. <b>«Filtros»</b> combina reglas con Y / O.</div>
+    <ol class="steps">
+      <li><p><b>Buscar.</b> El buscador encuentra por número, aseguradora o corredor. <b>«aon»</b> trae la póliza que maneja Aon Colombia. Ojo: hay que escribir con tildes (<b>«bolivar»</b> no encuentra <b>«Bolívar»</b>).</p>
+        <figure class="cap" data-cap="h7-00" data-marks="1,2"><ul class="leg"><li data-n="1">Buscar.</li><li data-n="2">El resultado.</li></ul></figure></li>
+      <li><p><b>Filtrar por estado.</b> En <b>«Filtros»</b>: Vencimiento es Crítico, O Vencimiento es Vencida. Quedan 2 pólizas.</p>
+        <figure class="cap" data-cap="h7-01" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Filtros.</li><li data-n="2">Campo.</li><li data-n="3">Crítico.</li><li data-n="4">O.</li><li data-n="5">Vencida.</li><li data-n="6">2 pólizas.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los filtros no se guardan: al volver a la página empiezan vacíos.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> El buscador no ignora las tildes: <b>«bolivar»</b> no encuentra <b>«Seguros Bolívar»</b>.</div>
+  </article>
+
+  <article class="cu" id="cu-11" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-11</span><div><h3>Ordenar la tabla</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la tabla queda en el orden que necesitas.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/3">H7, paso 3</a></div>
+    <div class="cu-antes"><b>«Ordenar»</b> acepta varios criterios.</div>
+    <ol class="steps">
+      <li><p><b>Ordenar por vencimiento.</b> En <b>«Ordenar»</b>, Vencimiento de A a Z. No ordena por fecha sino por el nombre del estado: primero <b>«Al día»</b>, luego <b>«Crítico»</b>, <b>«Por vencer»</b> y <b>«Vencida»</b>.</p>
+        <figure class="cap" data-cap="h7-02" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Ordenar.</li><li data-n="2">Vencimiento.</li><li data-n="3">A a Z.</li><li data-n="4">La primera fila.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> Ordenar por <b>«Vencimiento»</b> ordena por el nombre del estado (Al día, Crítico, Por vencer, Vencida), no por la fecha. Para ver qué vence primero, ordena por <b>«Finalización»</b>.</div>
+  </article>
+
+  <article class="cu" id="cu-12" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-12</span><div><h3>Agrupar y sumar</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves las pólizas por estado con sus totales.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/4">H7, paso 4</a></div>
+    <div class="cu-antes"><b>«Agrupar»</b> por cualquier campo. Las columnas de dinero suman en cada grupo.</div>
+    <ol class="steps">
+      <li><p><b>Agrupar por vencimiento.</b> En <b>«Agrupar»</b>, por Vencimiento. Los grupos sí salen de lo más urgente a lo más tranquilo, cada uno con su cantidad y la suma del valor.</p>
+        <figure class="cap" data-cap="h7-03" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Agrupar.</li><li data-n="2">Vencida.</li><li data-n="3">Crítico.</li><li data-n="4">Al día.</li><li data-n="5">Suma del valor.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Al agrupar desaparece el pie con el conteo.</li><li>La agrupación sí se recuerda al volver.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>D. Ajustar la tabla</h2>
+
+  <article class="cu" id="cu-13" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-13</span><div><h3>Crear campos propios</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> guardas datos que la copropiedad necesita y el sistema no trae.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/1">H8, pasos 1 a 2</a></div>
+    <div class="cu-antes"><b>«Campos»</b> → <b>«Nuevo campo de póliza»</b>: nombre y tipo.</div>
+    <ol class="steps">
+      <li><p><b>Un campo propio.</b> En <b>«Campos»</b> se ordenan y ocultan las columnas y se crean campos propios. Escribe <b>«Ramo»</b>, deja el tipo Texto y pulsa <b>«Crear campo»</b>.</p>
+        <figure class="cap" data-cap="h8-01" data-marks="1,4,5"><ul class="leg"><li data-n="1">Campos.</li><li data-n="4">Nombre del campo.</li><li data-n="5">Crear campo.</li></ul></figure></li>
+      <li><p><b>Llenarlo en la ficha.</b> El campo aparece al final de la ficha, en <b>«Campos personalizados»</b>, y como columna en la tabla.</p>
+        <figure class="cap" data-cap="h8-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">Campos personalizados.</li><li data-n="2">Ramo.</li><li data-n="3">Guardar póliza.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>En <b>«Campos»</b> también se reordenan y se ocultan las columnas.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-14" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-14</span><div><h3>Descargar a Excel o CSV</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> tienes la tabla en un archivo, tal como la ves.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/3">H8, paso 3</a></div>
+    <div class="cu-antes">El botón de descarga junto a <b>«Tarjetas»</b>. Respeta columnas, filtros, orden y grupos.</div>
+    <ol class="steps">
+      <li><p><b>Descargar.</b> El botón de descarga baja la tabla tal como se ve, en Excel o CSV.</p>
+        <figure class="cap" data-cap="h8-03" data-marks="1,2"><ul class="leg"><li data-n="1">Descargar.</li><li data-n="2">Excel.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>En la prueba salieron 17 columnas y 10 pólizas: las mismas de la pantalla.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Inicio, Finalización y Vencimiento salen como texto, no como fechas: no se pueden ordenar ni filtrar bien en Excel.</div>
+  </article>
+
+  <article class="cu" id="cu-15" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-15</span><div><h3>Las opciones de cada columna</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cambias una columna sin salir de la tabla.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/4">H8, pasos 4 a 5</a></div>
+    <div class="cu-antes">La flecha del encabezado abre el menú.</div>
+    <ol class="steps">
+      <li><p><b>El menú de la columna.</b> La flecha de cada columna abre sus opciones: editar, ordenar, agrupar, ocultar. <b>«Eliminar campo»</b> en una columna del sistema no hace nada ni avisa.</p>
+        <figure class="cap" data-cap="h8-04" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">La flecha.</li><li data-n="2">Editar campo.</li><li data-n="3">Agrupar por este campo.</li><li data-n="4">Ocultar el campo.</li><li data-n="5">Eliminar campo.</li></ul></figure></li>
+      <li><p><b>Columna oculta.</b> La columna desaparece y el mensaje explica cómo volverla a mostrar: en <b>«Campos»</b>.</p>
+        <figure class="cap" data-cap="h8-05" data-marks="1,2"><ul class="leg"><li data-n="1">El mensaje.</li><li data-n="2">Campos.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Una columna oculta se vuelve a mostrar en <b>«Campos»</b>.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> <b>«Eliminar campo»</b> en una columna del sistema no hace nada ni explica que no se puede (en Servicios públicos sí avisa).</div>
+  </article>
+
+  <article class="cu" id="cu-16" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-16</span><div><h3>Compartir el enlace de una póliza</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> otra persona del equipo llega directo a la ficha.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/1">H9, pasos 1 a 2</a></div>
+    <div class="cu-antes">Clic derecho en la fila → <b>«Copiar enlace del registro»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Clic derecho en la fila.</b> El clic derecho ofrece <b>«Abrir ficha»</b> y <b>«Copiar enlace del registro»</b>. El enlace se copia, pero no sale ningún mensaje.</p>
+        <figure class="cap" data-cap="h9-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">La fila.</li><li data-n="2">Abrir ficha.</li><li data-n="3">Copiar enlace.</li></ul></figure></li>
+      <li><p><b>El enlace abre la ficha.</b> Quien abra el enlace (con su sesión) llega directo a la ficha de esa póliza.</p>
+        <figure class="cap" data-cap="h9-02" data-marks="1"><ul class="leg"><li data-n="1">La póliza del enlace.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Quien abra el enlace necesita su propia sesión.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Al copiar no sale ningún mensaje (en Servicios públicos sí: <b>«Enlace del registro copiado.»</b>).</div>
+  </article>
+
+  <article class="cu" id="cu-17" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-17</span><div><h3>Ver las pólizas en tarjetas</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves las pólizas como fichas pequeñas.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/4">H9, paso 4</a></div>
+    <div class="cu-antes">Botón <b>«Tarjetas»</b> arriba a la derecha.</div>
+    <ol class="steps">
+      <li><p><b>Vista de tarjetas.</b> <b>«Tarjetas»</b> muestra cada póliza como una tarjeta con su estado, número, vencimiento y valor.</p>
+        <figure class="cap" data-cap="h9-04" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Tarjetas.</li><li data-n="2">Una póliza.</li><li data-n="3">El estado.</li><li data-n="4">Número y vencimiento.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> La tarjeta dice <b>«N AR-2025-4471»</b> (falta el <b>«°»</b>) y el valor sale con un guion suelto: <b>«- $185.000.000»</b>.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>E. Eliminar y avisos</h2>
+
+  <article class="cu" id="cu-18" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-18</span><div><h3>Eliminar pólizas</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la póliza desaparece con sus reclamaciones.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h10/1">H10, pasos 1 a 3</a></div>
+    <div class="cu-antes">Desde la ficha (<b>«Eliminar»</b>) o marcando varias casillas. Pide confirmar y no se puede deshacer.</div>
+    <ol class="steps">
+      <li><p><b>Eliminar una.</b> En la ficha, <b>«Eliminar»</b> pide confirmar. Se borran también sus reclamaciones; los documentos se conservan en Documentos. Sale <b>«Póliza eliminada.»</b>.</p>
+        <figure class="cap" data-cap="h10-01" data-marks="1,2"><ul class="leg"><li data-n="1">La confirmación.</li><li data-n="2">Sí, eliminar.</li></ul></figure></li>
+      <li><p><b>Eliminar varias.</b> Marca las casillas de las filas. Arriba aparece la barra con <b>«Eliminar (2)»</b>.</p>
+        <figure class="cap" data-cap="h10-03" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Primera.</li><li data-n="2">Segunda.</li><li data-n="3">2 seleccionados.</li><li data-n="4">Eliminar (2).</li></ul></figure></li>
+      <li><p><b>Confirmar.</b> Pide confirmar y al final sale <b>«2 pólizas eliminadas.»</b>.</p>
+        <figure class="cap" data-cap="h10-04" data-marks="1,2"><ul class="leg"><li data-n="1">La confirmación.</li><li data-n="2">Sí, eliminar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los documentos se conservan en Documentos.</li><li>Si la póliza tenía siniestros, los siniestros siguen, pero sin póliza (según el código).</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-19" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-19</span><div><h3>Avisos cuando una póliza va a vencer</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> nadie se entera tarde de que una póliza venció.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h11/1">H11, pasos 1 a 2</a></div>
+    <div class="cu-antes">PROPIA revisa dos veces al día. <b>«Por vencer»</b> cuando queda el 20% de la vigencia, <b>«Crítico»</b> con el 10%, y <b>«Vencida»</b>. Avisa en el Inicio, en la campana del Administrador y crea una tarea.</div>
+    <ol class="steps">
+      <li><p><b>En el Inicio.</b> La tarjeta <b>«Contratos y pólizas por vencer»</b> lista lo vencido y lo que vence en los próximos 60 días. La póliza de Seguros Bolívar aparece con 32 días.</p>
+        <figure class="cap" data-cap="h11-01" data-marks="1,3,4"><ul class="leg"><li data-n="1">La tarjeta.</li><li data-n="3">La póliza.</li><li data-n="4">Ver pólizas.</li></ul></figure></li>
+      <li><p><b>La alerta.</b> La alerta dice cuántos días faltaban cuando se creó (36) y no se actualiza: hoy faltan 32.</p>
+        <figure class="cap" data-cap="h11-02" data-marks="1"><ul class="leg"><li data-n="1">La alerta.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El Inicio muestra también lo que vence en los próximos 60 días.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> La alerta guarda los días de cuando se creó (<b>«36 días»</b>) y no se actualiza (hoy faltan 32). La tarea de vencimiento no se probó.</div>
+  </article>
+</section>
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del 13 de diciembre de 2026, versión v0.0.281, en una copia de la base con datos de prueba. Los PDF de las pólizas se leyeron con la IA de verdad.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#cu-01">01</a></td><td>Crear una póliza desde su PDF</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-02">02</a></td><td>Subir varias pólizas a la vez</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-03">03</a></td><td>Crear una póliza en la fila de la tabla</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-04">04</a></td><td>Datos que PROPIA no acepta</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-05">05</a></td><td>Ver y cambiar una póliza</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-06">06</a></td><td>Notas del equipo sobre la póliza</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-07">07</a></td><td>El expediente de la póliza</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-08">08</a></td><td>Reclamar a la aseguradora</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-09">09</a></td><td>Renovar con el PDF nuevo</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-10">10</a></td><td>Buscar y filtrar pólizas</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-11">11</a></td><td>Ordenar la tabla</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-12">12</a></td><td>Agrupar y sumar</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-13">13</a></td><td>Crear campos propios</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-14">14</a></td><td>Descargar a Excel o CSV</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-15">15</a></td><td>Las opciones de cada columna</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-16">16</a></td><td>Compartir el enlace de una póliza</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-17">17</a></td><td>Ver las pólizas en tarjetas</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-18">18</a></td><td>Eliminar pólizas</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-19">19</a></td><td>Avisos cuando una póliza va a vencer</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Todavía no están arreglados.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<tr><td><span class="pill warn">Media</span></td><td>La IA pone la prima como <b>«Valor de póliza»</b> (3 de 3 PDF).</td><td><a href="#cu-01">01</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Renovar desde el PDF no cambia el valor de la póliza y el PDF nuevo no queda en el expediente.</td><td><a href="#cu-09">09</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Ordenar por <b>«Vencimiento»</b> ordena por el nombre del estado, no por la fecha.</td><td><a href="#cu-11">11</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Aseguradora y corredor leídos por la IA no se vinculan con el Directorio.</td><td><a href="#cu-01">01</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Crear o guardar en la ventana no muestra mensaje.</td><td><a href="#cu-05">05</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>El buscador no ignora las tildes.</td><td><a href="#cu-10">10</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>En Excel las fechas salen como texto.</td><td><a href="#cu-14">14</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td><b>«Eliminar campo»</b> en una columna del sistema no hace nada ni avisa.</td><td><a href="#cu-15">15</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td><b>«Copiar enlace del registro»</b> no confirma.</td><td><a href="#cu-16">16</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Tarjeta: <b>«N AR-…»</b> sin <b>«°»</b> y guion suelto antes del valor.</td><td><a href="#cu-17">17</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>La alerta del Inicio conserva los días de cuando se creó.</td><td><a href="#cu-19">19</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Al cerrar una reclamación, el monto sugerido sale como <b>«7800000.00»</b>.</td><td><a href="#cu-08">08</a></td></tr>
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><li>Permisos: un usuario con «Crear» pero sin «Editar» crearía la póliza pero perdería el PDF y los campos propios sin aviso (visto en el código).</li><li>Más de 20 PDF a la vez rompe la ventana (visto en el código).</li><li>La tarea de vencimiento en Tareas y el aviso en la campana.</li><li>Una póliza que vence hoy sale «Crítico» sin días, no «Vencida» (visto en el código).</li><li>La pantalla en celular y en tableta.</li></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Seguros &middot; 13 de diciembre de 2026</div>
+</main>
+</div>
+<script src="capturas.js?v=202612130025"></script>
+<script src="js/manual.js?v=202612130025"></script>
+</body>
+</html>

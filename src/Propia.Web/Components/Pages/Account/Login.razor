@@ -25,7 +25,7 @@
         <div class="mb-3">
             <label for="email" class="form-label">Correo electrónico</label>
             <InputText id="email" @bind-Value="_model.Email" class="form-control"
-                       placeholder="tu@correo.com" autocomplete="username" />
+                       placeholder="tu@correo.com" autocomplete="username" aria-label="Correo electrónico" />
             <ValidationMessage For="@(() => _model.Email)" class="text-danger small mt-1" />
         </div>
 
@@ -34,9 +34,9 @@
             <div class="password-wrapper">
                 <InputText type="@(_showPwd ? "text" : "password")" id="password"
                            @bind-Value="_model.Password" class="form-control"
-                           placeholder="********" autocomplete="current-password" />
+                           placeholder="********" autocomplete="current-password" aria-label="Contraseña" />
                 <button type="button" class="password-toggle" @onclick="TogglePwd"
-                        aria-label="Mostrar u ocultar contrasena">
+                        aria-label="@(_showPwd ? "Ocultar contrase\u00f1a" : "Mostrar contrase\u00f1a")" aria-pressed="@(_showPwd ? "true" : "false")">
                     @if (_showPwd)
                     {
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
@@ -52,16 +52,17 @@
 
         <div class="d-flex align-items-center justify-content-between mb-3">
             <label class="form-check small mb-0">
-                <input type="checkbox" class="form-check-input" @bind="_remember" />
+                <input type="checkbox" id="recordarme" name="recordarme" class="form-check-input" aria-label="Recordarme" @bind="_remember" />
                 <span class="form-check-label ms-1">Recordarme</span>
             </label>
             <a href="/recuperar-contrasena" class="small">¿Olvidaste tu contraseña?</a>
         </div>
 
-        @if (!string.IsNullOrEmpty(_errorMessage)) { <div class="alert alert-danger py-2 mb-3">@_errorMessage</div> }
-        @if (!string.IsNullOrEmpty(_successMessage)) { <div class="alert alert-success py-2 mb-3">@_successMessage</div> }
+        @if (!string.IsNullOrEmpty(_errorMessage)) { <div class="alert alert-danger py-2 mb-3" role="alert">@_errorMessage</div> }
+        @if (!string.IsNullOrEmpty(_successMessage)) { <div class="alert alert-success py-2 mb-3" role="status">@_successMessage</div> }
 
-        <button type="submit" class="btn btn-auth-primary w-100 text-white mb-3" disabled="@_isSubmitting">
+        <button type="submit" class="btn btn-auth-primary w-100 text-white mb-3" disabled="@_isSubmitting"
+                aria-label="@(_isSubmitting ? "Iniciando sesi\u00f3n" : "Iniciar sesi\u00f3n")" aria-busy="@(_isSubmitting ? "true" : "false")">
             @if (_isSubmitting) { <span class="spinner-border spinner-border-sm me-2"></span><span>Iniciando...</span> }
             else { <span>Iniciar sesión</span> }
         </button>
@@ -83,11 +84,12 @@ else
     <EditForm Model="@_mfaModel" OnValidSubmit="HandleMfaAsync" FormName="loginMfa">
         <DataAnnotationsValidator />
         <div class="mb-3">
-            <InputText id="code" @bind-Value="_mfaModel.Code" class="form-control form-control-lg text-center"
+            <label for="code" class="form-label">Código de verificación</label>
+            <InputText id="code" @bind-Value="_mfaModel.Code" class="form-control form-control-lg text-center" inputmode="numeric"
                        maxlength="6" autocomplete="one-time-code" />
             <ValidationMessage For="@(() => _mfaModel.Code)" class="text-danger small mt-1" />
         </div>
-        @if (!string.IsNullOrEmpty(_errorMessage)) { <div class="alert alert-danger py-2 mb-3">@_errorMessage</div> }
+        @if (!string.IsNullOrEmpty(_errorMessage)) { <div class="alert alert-danger py-2 mb-3" role="alert">@_errorMessage</div> }
         <button type="submit" class="btn btn-auth-primary w-100 text-white mb-2" disabled="@_isSubmitting">
             @(_isSubmitting ? "Verificando..." : "Confirmar")
         </button>
@@ -226,6 +228,7 @@ else
                 {
                     await Js.InvokeVoidAsync("propiaAuth.save", login.AccessToken!, null, null);
                     await Js.InvokeVoidAsync("sessionStorage.setItem", "propia_onboarding_session_id", pend.OnboardingSessionId.ToString());
+                    await Js.InvokeVoidAsync("sessionStorage.removeItem", "propia_onb_acepto");
                     await Js.InvokeVoidAsync("sessionStorage.setItem", "propia_user_email", login.Email ?? "");
                     try { await Js.InvokeVoidAsync("propiaUI.refreshAuthCta"); } catch { }
                     _successMessage = "Retomando tu configuracion...";

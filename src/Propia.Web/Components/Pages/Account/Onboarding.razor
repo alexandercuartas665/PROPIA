@@ -25,7 +25,7 @@
 
     @if (_paso == 3)
     {
-        <h2 class="h3 mb-2 fw-semibold text-center">Cuentanos tu perfil</h2>
+        <h2 class="h3 mb-2 fw-semibold text-center">Cuéntanos tu perfil</h2>
         <p class="text-muted text-center mb-4">Así configuramos PROPIA para tu caso</p>
         <div class="perfil-grid">
             @foreach (var (val, titulo, desc) in PerfilOpciones)
@@ -38,42 +38,45 @@
             }
         </div>
         @ErrorAlert
-        <button class="btn btn-lg w-100 mt-3" style="background: var(--propia-primary); color: white;"
+        <button class="btn btn-lg w-100 mt-3" style="background: var(--propia-primary); color: var(--propia-text-inverse);"
                 @onclick="Paso2Clasificar" disabled="@(_busy || _clasificacion.Perfil is null)">
             @(_busy ? "Guardando..." : "Continuar")
         </button>
     }
     else if (_paso == 4)
     {
-        <h2 class="h3 mb-2 fw-semibold text-center">Datos de tu organizacion</h2>
+        @* Ola C (L-04, 2026-12-12): la persona natural da su nombre y cedula, no "empresa y NIT". *@
+        var natural = _clasificacion.Perfil == TipoPerfilCliente.AdministradorIndependiente;
+        var autoadmin = _clasificacion.Perfil == TipoPerfilCliente.Autoadministrada;
+        <h2 class="h3 mb-2 fw-semibold text-center">@(natural ? "Tus datos como administrador" : autoadmin ? "Datos de tu organización" : "Datos de tu empresa")</h2>
         <p class="text-muted text-center mb-4">
-            @(_clasificacion.Perfil == TipoPerfilCliente.Autoadministrada
-                ? "Tu copropiedad se autoadministra - este paso es opcional"
-                : "Informacion de la empresa o administradora")
+            @(autoadmin
+                ? "Tu copropiedad se autoadministra: este paso es opcional"
+                : natural ? "Así te verán los residentes y el consejo" : "Información de la empresa administradora")
         </p>
         <EditForm Model="@_org" OnValidSubmit="Paso3Organizacion" FormName="paso3">
             <div class="mb-3">
-                <label class="form-label">Nombre de la organizacion @(_clasificacion.Perfil == TipoPerfilCliente.Autoadministrada ? "(opcional)" : "")</label>
-                <InputText @bind-Value="_org.Nombre" class="form-control form-control-lg" placeholder="Empresa Administradora SAS" />
+                <label class="form-label" for="onb-org-nombre">@(natural ? "Tu nombre completo" : "Nombre de la organización") @(autoadmin ? "(opcional)" : "")</label>
+                <InputText id="onb-org-nombre" @bind-Value="_org.Nombre" class="form-control form-control-lg" placeholder="@(natural ? "Tu nombre y apellidos" : "Empresa Administradora SAS")" />
             </div>
             <div class="row g-2">
                 <div class="col-md-6">
-                    <label class="form-label">NIT</label>
-                    <InputText @bind-Value="_org.Nit" class="form-control" placeholder="900123456" />
+                    <label class="form-label" for="onb-org-nit">@(natural ? "Cédula" : "NIT")</label>
+                    <InputText id="onb-org-nit" @bind-Value="_org.Nit" class="form-control" placeholder="@(natural ? "1234567890" : "900123456")" />
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label">Teléfono</label>
-                    <InputText @bind-Value="_org.Telefono" class="form-control" placeholder="+57 300 1234567" />
+                    <label class="form-label" for="onb-org-tel">Teléfono</label>
+                    <InputText id="onb-org-tel" @bind-Value="_org.Telefono" class="form-control" placeholder="+57 300 1234567" />
                 </div>
                 <div class="col-12">
-                    <label class="form-label">Email de contacto</label>
-                    <InputText @bind-Value="_org.Email" class="form-control" placeholder="contacto@empresa.com" />
+                    <label class="form-label" for="onb-org-email">Correo de contacto</label>
+                    <InputText id="onb-org-email" @bind-Value="_org.Email" class="form-control" placeholder="@(natural ? "tu@correo.com" : "contacto@empresa.com")" />
                 </div>
             </div>
             @ErrorAlert
             <div class="d-flex gap-2 mt-3">
                 <button type="button" class="btn btn-outline-secondary flex-grow-1" @onclick="() => _paso = 3">Atrás</button>
-                <button type="submit" class="btn flex-grow-1" style="background: var(--propia-primary); color: white;" disabled="@_busy">
+                <button type="submit" class="btn flex-grow-1" style="background: var(--propia-primary); color: var(--propia-text-inverse);" disabled="@_busy">
                     @(_busy ? "Guardando..." : "Continuar")
                 </button>
             </div>
@@ -129,7 +132,7 @@
             @ErrorAlert
             <div class="d-flex gap-2 mt-3">
                 <button type="button" class="btn btn-outline-secondary flex-grow-1" @onclick="() => _paso = 4">Atrás</button>
-                <button type="submit" class="btn flex-grow-1" style="background: var(--propia-primary); color: white;" disabled="@_busy">
+                <button type="submit" class="btn flex-grow-1" style="background: var(--propia-primary); color: var(--propia-text-inverse);" disabled="@_busy">
                     @(_busy ? "Guardando..." : "Continuar")
                 </button>
             </div>
@@ -137,7 +140,7 @@
     }
     else if (_paso == 6)
     {
-        <h2 class="h3 mb-2 fw-semibold text-center">Listo para activar!</h2>
+        <h2 class="h3 mb-2 fw-semibold text-center">¡Listo para activar!</h2>
         <p class="text-muted text-center mb-4">Revisa los datos y activa tu cuenta</p>
         <div class="card mb-3">
             <div class="card-body">
@@ -145,10 +148,10 @@
                     <div class="col-4 text-muted">Cuenta:</div>
                     <div class="col-8"><strong>@_userEmail</strong></div>
                     <div class="col-4 text-muted mt-2">Perfil:</div>
-                    <div class="col-8 mt-2">@(_clasificacion.Perfil?.ToString())</div>
+                    <div class="col-8 mt-2">@PerfilTitulo(_clasificacion.Perfil)</div>
                     @if (!string.IsNullOrEmpty(_org.Nombre))
                     {
-                        <div class="col-4 text-muted mt-2">Organizacion:</div>
+                        <div class="col-4 text-muted mt-2">@(_clasificacion.Perfil == TipoPerfilCliente.AdministradorIndependiente ? "Administrador:" : "Organización:")</div>
                         <div class="col-8 mt-2">@_org.Nombre</div>
                     }
                     <div class="col-4 text-muted mt-2">Copropiedad:</div>
@@ -156,10 +159,21 @@
                 </div>
             </div>
         </div>
+        @if (!_aceptoEnRegistro)
+        {
+            @* Ley 1581: quien entro con Google no paso por el formulario de registro. *@
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="onb-acepto" @bind="_aceptaAhora" />
+                <label class="form-check-label small" for="onb-acepto">
+                    Acepto los <a href="/terminos" target="_blank" rel="noopener">términos y condiciones</a> y la
+                    <a href="/privacidad" target="_blank" rel="noopener">política de tratamiento de datos personales</a> (Ley 1581 de 2012).
+                </label>
+            </div>
+        }
         @ErrorAlert
         <div class="d-flex gap-2">
             <button class="btn btn-outline-secondary flex-grow-1" @onclick="() => _paso = 5">Atrás</button>
-            <button class="btn flex-grow-1" style="background: var(--propia-primary); color: white;" @onclick="Paso5Activar" disabled="@_busy">
+            <button class="btn flex-grow-1" style="background: var(--propia-primary); color: var(--propia-text-inverse);" @onclick="Paso5Activar" disabled="@(_busy || (!_aceptoEnRegistro && !_aceptaAhora))">
                 @(_busy ? "Activando..." : "Activar mi cuenta")
             </button>
         </div>
@@ -167,11 +181,11 @@
     else if (_paso == 99)
     {
         <div class="text-center py-4">
-            <div class="success-check">OK</div>
+            <div class="success-check">✓</div>
             <h2 class="h3 mb-2 mt-3 fw-semibold">Cuenta creada</h2>
             <p class="text-muted mb-4">
                 Tu copropiedad <strong>@_cp.Nombre</strong> ha sido activada.<br />
-                Redirigiendote a Mi Copropiedad...
+                Te llevamos a Mi Copropiedad...
             </p>
         </div>
     }
@@ -196,7 +210,7 @@
 
     .perfil-card {
         background: var(--propia-bg-card);
-        border: 2px solid #e6e6ee;
+        border: 2px solid var(--propia-border-card);
         border-radius: 12px;
         padding: 1rem;
         text-align: left;
@@ -209,14 +223,14 @@
     .perfil-card:hover { border-color: var(--propia-primary-light); }
     .perfil-card-selected {
         border-color: var(--propia-primary);
-        background: linear-gradient(135deg, rgba(89,85,209,0.05), rgba(122,119,224,0.05));
+        background: var(--propia-brand-soft);
     }
 
     .success-check {
         width: 64px; height: 64px;
         border-radius: 50%;
-        background: linear-gradient(135deg, #10b981, #34d399);
-        color: white; font-weight: 700; font-size: 1.5rem;
+        background: var(--propia-ok);
+        color: var(--propia-text-inverse); font-weight: 700; font-size: 1.5rem;
         display: inline-flex; align-items: center; justify-content: center;
     }
 </style>
@@ -237,6 +251,9 @@
     private OrgModel _org = new();
     private CopropiedadModel _cp = new();
 
+    // Ley 1581: true si acepto en /registro (sessionStorage propia_onb_acepto); si no, se pide en "Activar".
+    private bool _aceptoEnRegistro, _aceptaAhora;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || _booted) return;
@@ -246,6 +263,7 @@
             var jwt = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_jwt");
             var sid = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_onboarding_session_id");
             var email = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_user_email");
+            _aceptoEnRegistro = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_onb_acepto") == "1";
             if (string.IsNullOrEmpty(jwt) || string.IsNullOrEmpty(sid) || !Guid.TryParse(sid, out var parsed))
             {
                 Nav.NavigateTo("/login", forceLoad: false);
@@ -278,6 +296,9 @@
 
     private void SelectPerfil(TipoPerfilCliente p) { _clasificacion.Perfil = p; _error = null; }
 
+    private static string PerfilTitulo(TipoPerfilCliente? p) =>
+        PerfilOpciones.FirstOrDefault(x => x.Val == p).Titulo ?? "";
+
     private async Task Paso2Clasificar()
     {
         _busy = true; _error = null;
@@ -297,10 +318,18 @@
         _busy = true; _error = null;
         try
         {
-            // Si autoadministrada y no llenó nombre, saltamos al paso 5 sin crear organización
+            // Si autoadministrada y no lleno nombre, saltamos al paso 5 sin crear organizacion
             if (_clasificacion.Perfil == TipoPerfilCliente.Autoadministrada && string.IsNullOrWhiteSpace(_org.Nombre))
             {
                 _paso = 5;
+                return;
+            }
+            // Ola C (L-02): validar en pantalla antes de llamar (antes salia el 400 tecnico en ingles).
+            if (string.IsNullOrWhiteSpace(_org.Nombre))
+            {
+                _error = _clasificacion.Perfil == TipoPerfilCliente.AdministradorIndependiente
+                    ? "Escribe tu nombre completo."
+                    : "Escribe el nombre de la organizaci\u00f3n.";
                 return;
             }
             var http = HttpFactory.CreateClient("PropiaApi");
@@ -333,7 +362,7 @@
         {
             var http = HttpFactory.CreateClient("PropiaApi");
             var resp = await http.PostAsJsonAsync("/api/onboarding/paso5/activar",
-                new ActivacionRequest(_sessionId!.Value, null));
+                new ActivacionRequest(_sessionId!.Value, null, _aceptoEnRegistro || _aceptaAhora));
             if (!resp.IsSuccessStatusCode) { _error = await ExtractError(resp); return; }
             var r = await resp.Content.ReadFromJsonAsync<ActivacionResponse>();
             if (r is not null)
@@ -353,7 +382,7 @@
             await Task.Delay(1500);
             Nav.NavigateTo("/mi-copropiedad", forceLoad: true);
         }
-        catch (Exception ex) { _error = ex.Message; }
+        catch (Exception) { _error = "No pudimos activar la cuenta. Intenta de nuevo en un momento."; }
         finally { _busy = false; }
     }
 
@@ -366,7 +395,15 @@
             if (doc.RootElement.TryGetProperty("error", out var e)) return e.GetString() ?? body;
         }
         catch { }
-        return $"Error {(int)resp.StatusCode}: {body}";
+        // Ola C (L-02): nunca mostrar el cuerpo tecnico (ProblemDetails en ingles).
+        return (int)resp.StatusCode switch
+        {
+            401 => "Tu sesi\u00f3n venci\u00f3. Inicia sesi\u00f3n de nuevo para continuar.",
+            404 => "Tu registro ya no est\u00e1 activo. Inicia sesi\u00f3n de nuevo para continuar.",
+            429 => "Hiciste muchos intentos seguidos. Espera un minuto e intenta de nuevo.",
+            >= 500 => "Algo fall\u00f3 de nuestro lado. Intenta de nuevo en un momento.",
+            _ => "Revisa los datos e intenta de nuevo."
+        };
     }
 
     private class ClasificacionModel { public TipoPerfilCliente? Perfil { get; set; } }
@@ -379,7 +416,7 @@
     }
     private class CopropiedadModel
     {
-        [Required] public string Nombre { get; set; } = "";
+        [Required(ErrorMessage = "Escribe el nombre de la copropiedad.")] public string Nombre { get; set; } = "";
         public string? Nit { get; set; }
         public string? Direccion { get; set; }
         public string? Ciudad { get; set; }

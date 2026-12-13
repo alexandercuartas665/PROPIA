@@ -586,6 +586,10 @@ public record ResumenMiCopropiedadDto(
     int CompletitudPct,
     IReadOnlyDictionary<string, bool> SeccionesCompletas);
 
+/// <summary>Guia de primeros pasos (Ola C, 2026-12-12): cuantas unidades, residentes vinculados a una unidad
+/// y personas del equipo (usuarios que no son residentes, sin contar a quien consulta) tiene la copropiedad.</summary>
+public record PrimerosPasosDto(int Unidades, int Residentes, int Equipo);
+
 // ----- Finanzas (seccion 8) -----
 
 /// <summary>Item del catalogo de monedas (ISO 4217).</summary>

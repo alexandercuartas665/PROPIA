@@ -222,16 +222,79 @@ public class IndicadoresService : IIndicadoresService
             proyectosActivos, tiempoPromedio, carga);
     }
 
-    public Task<IndicadoresMantenimientoDto> GetMantenimientoAsync(DateOnly desde, DateOnly hasta, CancellationToken ct)
+    public async Task<IndicadoresMantenimientoDto> GetMantenimientoAsync(DateOnly desde, DateOnly hasta, CancellationToken ct)
     {
-        // Modulo 2.11 vive en su propia rama; en esta rama no hay entidades
-        // de intervencion. Devolvemos un agregado a partir de EquipoActivo
-        // (categoria Operativo vs FueraDeServicio se materializara con merge 2.11).
-        var activosTotal = _db.EquiposActivos.AsNoTracking().Count();
-        return Task.FromResult(new IndicadoresMantenimientoDto(
-            Intervenciones: 0, Preventivos: 0, Correctivos: 0,
-            ActivosVencidos: 0, ActivosOk: activosTotal,
-            PorActivo: Array.Empty<MantenimientoPorActivoDto>()));
+        // Antes era un stub que devolvia ceros (de cuando 2.11 vivia en otra rama): el reporte de
+        // Mantenimiento salia en 0 aunque hubiera intervenciones (manual de Mantenimiento 2026-12-13).
+        var hoy = Propia.Infrastructure.Jobs.MantenimientoPreventivoJob.HoyEnColombia(DateTime.UtcNow);
+
+        var equipos = await _db.EquiposActivos.AsNoTracking().Select(e => new { e.Id, e.Nombre }).ToListAsync(ct);
+        var zonas = await _db.ZonasComunes.AsNoTracking().Select(z => new { z.Id, z.Nombre }).ToListAsync(ct);
+        var nombres = new Dictionary<(TipoActivoMantenimiento, Guid), string>();
+        foreach (var e in equipos) nombres[(TipoActivoMantenimiento.Equipo, e.Id)] = e.Nombre;
+        foreach (var z in zonas) nombres[(TipoActivoMantenimiento.ZonaComun, z.Id)] = z.Nombre;
+
+        var todas = await _db.MantenimientoIntervenciones.AsNoTracking()
+            .Where(i => i.Estado != EstadoIntervencion.Cancelada)
+            .Select(i => new { i.ActivoTipo, i.ActivoId, i.Tipo, i.Estado, i.FechaProgramada, i.FechaInicioReal, i.FechaCierre, i.CreatedAt })
+            .ToListAsync(ct);
+
+        // Una intervencion cae en el periodo por su fecha mas firme: cierre, inicio real, programada o creacion.
+        DateOnly Fecha(DateOnly? cierre, DateOnly? inicio, DateOnly? programada, DateTimeOffset creada) =>
+            cierre ?? inicio ?? programada ?? DateOnly.FromDateTime(creada.UtcDateTime);
+        var periodo = todas.Where(i =>
+        {
+            var f = Fecha(i.FechaCierre, i.FechaInicioReal, i.FechaProgramada, i.CreatedAt);
+            return f >= desde && f <= hasta;
+        }).ToList();
+
+        // MTTR: horas promedio entre el inicio (real, o programado) y el cierre de las intervenciones cerradas.
+        var porActivo = periodo
+            .GroupBy(i => (i.ActivoTipo, i.ActivoId))
+            .Select(g =>
+            {
+                var cerradas = g.Where(i => i.Estado == EstadoIntervencion.Completada && i.FechaCierre is not null)
+                    .Select(i => (i.FechaCierre!.Value.DayNumber
+                        - (i.FechaInicioReal ?? i.FechaProgramada ?? i.FechaCierre.Value).DayNumber) * 24m)
+                    .Where(h => h >= 0)
+                    .ToList();
+                return new MantenimientoPorActivoDto(
+                    nombres.TryGetValue(g.Key, out var n) ? n : "Activo",
+                    g.Count(),
+                    cerradas.Count > 0 ? Math.Round(cerradas.Average(), 1) : null);
+            })
+            .OrderByDescending(x => x.Intervenciones).ThenBy(x => x.Activo)
+            .ToList();
+
+        // Activo vencido (foto de hoy, no del periodo): tiene un mantenimiento cuya fecha ya paso y no se hizo.
+        // Cuenta la intervencion abierta atrasada, el plan preventivo atrasado y la tarea abierta atrasada de
+        // una programacion ligada al equipo o zona (el calendario de Mantenimiento).
+        var vencidos = new HashSet<(TipoActivoMantenimiento, Guid)>();
+        foreach (var i in todas.Where(i => i.Estado != EstadoIntervencion.Completada
+                     && i.FechaProgramada is DateOnly f && f < hoy))
+            vencidos.Add((i.ActivoTipo, i.ActivoId));
+        var planes = await _db.MantenimientoPlanes.AsNoTracking()
+            .Where(p => p.Activo && p.ProximaEjecucion < hoy)
+            .Select(p => new { p.ActivoTipo, p.ActivoId }).ToListAsync(ct);
+        foreach (var p in planes) vencidos.Add((p.ActivoTipo, p.ActivoId));
+        var tareasAtrasadas = await (
+            from t in _db.Tareas.AsNoTracking()
+            join p in _db.ProgramacionTareas.AsNoTracking() on t.ProgramacionTareaId equals p.Id
+            where !t.Eliminada && !t.Cerrada && t.FechaVencimiento < hoy && p.EntidadOrigenId != null
+                && (p.ModuloOrigenCodigo == "equipo" || p.ModuloOrigenCodigo == "zona")
+            select new { p.ModuloOrigenCodigo, p.EntidadOrigenId }).Distinct().ToListAsync(ct);
+        foreach (var t in tareasAtrasadas)
+            vencidos.Add((t.ModuloOrigenCodigo == "zona" ? TipoActivoMantenimiento.ZonaComun : TipoActivoMantenimiento.Equipo,
+                t.EntidadOrigenId!.Value));
+        var activosVencidos = vencidos.Count(nombres.ContainsKey);
+
+        return new IndicadoresMantenimientoDto(
+            Intervenciones: periodo.Count,
+            Preventivos: periodo.Count(i => i.Tipo == TipoIntervencionMantenimiento.Preventivo),
+            Correctivos: periodo.Count(i => i.Tipo == TipoIntervencionMantenimiento.Correctivo),
+            ActivosVencidos: activosVencidos,
+            ActivosOk: nombres.Count - activosVencidos,
+            PorActivo: porActivo);
     }
 
     public async Task<IndicadoresComunicacionesDto> GetComunicacionesAsync(DateOnly desde, DateOnly hasta, CancellationToken ct)

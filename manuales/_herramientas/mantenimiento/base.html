@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Mantenimiento | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Mantenimiento<small>Manual de usuario</small></span></div>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+<!--NAV-->
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Mantenimiento: equipos, zonas y el trabajo que los mantiene andando</h1>
+    <p>Aquí viven los equipos y activos de la copropiedad (motobombas, planta eléctrica, ascensores, video beam) y sus zonas comunes, con su hoja de vida, su costo y su estado. Los mantenimientos que se repiten se programan una vez y el sistema crea cada tarea; los arreglos puntuales se llevan como intervenciones con bitácora, y también llegan desde Portería y desde los canales.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres y datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: {{NH}} historias, {{NP}} pasos</a><a class="sec" href="#cu-12">Ir a programar un mantenimiento</a></div>
+    <div class="stats">
+      <div class="stat"><b>{{N}}</b><span>casos probados</span></div>
+      <div class="stat ok"><b>{{OK}}</b><span>pasan</span></div>
+      <div class="stat warn"><b>{{PARTE}}</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>{{FALLA}}</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>Dos lugares</h3><p><b>Mi Copropiedad &rarr; Equipos y Zonas Comunes</b> guarda el inventario: cada equipo y cada zona con su ficha. <b>Gestión Operativa &rarr; Mantenimientos</b> guarda el trabajo: lo programado y las intervenciones.</p></div>
+    <div class="card"><h3>Programación o intervención</h3>
+      <ul>
+        <li>Una <b>programación</b> se repite (mensual, trimestral…) y crea sola la tarea de cada visita en Tareas.</li>
+        <li>Una <b>intervención</b> es un trabajo concreto, preventivo o correctivo, con código MNT, bitácora y su propia tarea.</li>
+      </ul></div>
+    <div class="card"><h3>Estados</h3>
+      <div class="flowline"><span>Programada</span><i>&rarr;</i><span>En ejecución</span><i>&rarr;</i><span>En revisión</span><i>&rarr;</i><span>Completada</span></div>
+      <p>También se puede cancelar, con motivo. Al cerrar se puede cambiar el estado del equipo o la zona.</p></div>
+    <div class="card"><h3>De dónde llegan</h3><p>Se crean a mano, desde la <b>minuta de Portería</b> (un daño sobre un equipo o una zona) o desde el <b>canal</b> de un equipo («Acciones &rarr; Programar mantenimiento»).</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Gestión Operativa &rarr; Mantenimientos</b>.</p>
+  <figure class="cap" data-cap="s03-mantenimiento">
+    <ul class="leg">
+      <li data-n="1">Lo que se repite.</li>
+      <li data-n="2">Cada trabajo hecho o por hacer.</li>
+      <li data-n="3">Agrega una programación en la misma tabla.</li>
+      <li data-n="4">Filtros.</li>
+      <li data-n="5">Campos propios de la copropiedad.</li>
+      <li data-n="6">Vista de tarjetas.</li>
+      <li data-n="7">Vista de tabla.</li>
+      <li data-n="8">Calendario.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">{{NH}} historias con {{NP}} pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<!--HISTORIAS-->
+  </div>
+</section>
+
+<!--CUERPO-->
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del {{FECHA}}, versión {{VERSION}}, en una copia de la base con datos de prueba.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+<!--MATRIZ-->
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Todavía no están arreglados.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<!--HALLAZGOS-->
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><!--SINPROBAR--></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Mantenimiento &middot; {{FECHA}}</div>
+</main>
+</div>
+<script src="capturas.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

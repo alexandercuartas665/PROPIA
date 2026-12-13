@@ -2,7 +2,7 @@
 @using Propia.Domain.Enums
 @inject Propia.Web.Services.ModeloDocumentos ModeloDocs
 @*
-    Tarjeta "Expediente" de un registro (pestana Documentos de PQRSD y de Tareas): resume las subcarpetas del
+    Tarjeta "Expediente" de un registro (pestana Documentos de PQRSD y de Tareas; con Jwt suma "Compartir expediente"): resume las subcarpetas del
     expediente con sus contadores y abre el explorador real de Documentos (el padre monta el explorador encima).
     Estilos .gpq-exp* de pqrsd-modal.css (globales). MostrarPermisos = etiqueta del permiso del solicitante por carpeta.
     MODO PLANO (Super Admin): sin tarjetas de subcarpetas (no se navegan carpetas): badge "N archivos / Sin archivos"
@@ -88,6 +88,11 @@ else
         </div>
     </div>
 }
+@if (Expediente is { } exc && !string.IsNullOrEmpty(Jwt) && exc.OrigenTipo is not null && exc.Sistema != ExpedienteReglas.SistemaPqrsd)
+{
+    @* Ola 5: enlace publico del expediente (PQRSD tiene su propio enlace de seguimiento). *@
+    <CompartirExpediente Jwt="@Jwt" FolderId="exc.FolderId" />
+}
 
 @code {
     [Parameter] public ExpedienteDto? Expediente { get; set; }
@@ -99,6 +104,8 @@ else
     [Parameter] public bool MostrarPermisos { get; set; } = true;
     /// <summary>Abrir el explorador: null = raiz del expediente; Guid = subcarpeta pulsada.</summary>
     [Parameter] public EventCallback<Guid?> OnAbrir { get; set; }
+    /// <summary>Sesion del usuario. Con ella aparece "Compartir expediente con alguien de afuera" (Ola 5).</summary>
+    [Parameter] public string? Jwt { get; set; }
 
     private bool _plano;
 

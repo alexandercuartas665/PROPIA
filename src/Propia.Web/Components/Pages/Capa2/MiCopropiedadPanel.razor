@@ -122,7 +122,7 @@ else
                     </div>
                     <div class="mc-hero-addr">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
-                        @(string.IsNullOrEmpty(_resumen.Identidad.Direccion) ? "Sin direccion" : _resumen.Identidad.Direccion)
+                        @(string.IsNullOrEmpty(_resumen.Identidad.Direccion) ? "Sin direcci\u00f3n" : _resumen.Identidad.Direccion)
                         @(string.IsNullOrEmpty(_resumen.Identidad.Ciudad) ? "" : $" - {_resumen.Identidad.Ciudad}")
                     </div>
                     <div class="mc-hero-chips">
@@ -146,6 +146,8 @@ else
     @* Explorador "Vistas del sistema": SOLO en la vista suelta /mi-copropiedad, bajo el hero. *@
     @if (!Embedded)
     {
+        @* Ola C (L-05, 2026-12-12): guia de primeros pasos para la copropiedad recien creada. *@
+        <Propia.Web.Components.Shared.PrimerosPasos />
         <VistasSistemaPanel />
     }
 
@@ -272,7 +274,7 @@ else
         @* Vista compacta estilo prototipo L.808-816. El detalle vive en GestionarEquipoModal. *@
         @if (_equipo.Count == 0)
         {
-            <p class="text-muted small mb-3">Sin personal vinculado a la PH aun.</p>
+            <p class="text-muted small mb-3">Sin personal vinculado a la PH aún.</p>
         }
         else
         {
@@ -543,7 +545,7 @@ else
             </div>
             @if (_cuentas.Count == 0)
             {
-                <p class="text-muted small mb-0">Aun no hay cuentas registradas. Agrega la primera en la fila de arriba.</p>
+                <p class="text-muted small mb-0">Aún no hay cuentas registradas. Agrega la primera en la fila de arriba.</p>
             }
         }
     </SeccionCard>

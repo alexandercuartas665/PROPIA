@@ -18,7 +18,7 @@
         <h1 class="ai-title">Agentes <span>IA</span></h1>
         <p class="ai-sub">Configura cada agente: proveedor, comportamiento, recursos y ponlo en produccion</p>
     </div>
-    <button class="ai-btn-primary" @onclick="AbrirNuevo">+ Nuevo agente</button>
+    @if (!_sinPermiso) { <button class="ai-btn-primary" @onclick="AbrirNuevo">+ Nuevo agente</button> }
 </div>
 
 @if (!_authChecked)
@@ -30,6 +30,12 @@
 @if (string.IsNullOrEmpty(_jwt))
 {
     <AuthMessage />
+    return;
+}
+@* Ola B (2026-12-12): los agentes de IA son del Administrador; antes quedaba el error y el spinner girando sin fin. *@
+@if (_sinPermiso)
+{
+    <SinPermiso Mensaje="Los agentes de IA de la copropiedad solo los configura el Administrador." />
     return;
 }
 
@@ -64,13 +70,13 @@
             <div class="ai-kpi">
                 <div class="ai-kpi-label">Cupo mensual del plan</div>
                 <div class="ai-kpi-value">Ilimitado</div>
-                <div class="ai-kpi-foot">Tu plan no tiene limite de llamadas</div>
+                <div class="ai-kpi-foot">Tu plan no tiene límite de llamadas</div>
             </div>
         }
     </div>
     @if (_quota is { Exceeded: true })
     {
-        <div class="ai-warn"><i class="fi fi-rr-exclamation"></i> Alcanzaste el limite de llamadas de IA de tu plan este mes. Actualiza tu plan para seguir usando los agentes.</div>
+        <div class="ai-warn"><i class="fi fi-rr-exclamation"></i> Alcanzaste el límite de llamadas de IA de tu plan este mes. Actualiza tu plan para seguir usando los agentes.</div>
     }
 }
 
@@ -280,7 +286,7 @@ else
                     <div class="ag-accordion mt-3">
                         <button type="button" class="ag-accordion-head" @onclick="ToggleBindings">
                             <span class="ag-accordion-chev @(_bindingsOpen ? "open" : "")">&#9656;</span>
-                            <span class="ag-accordion-title">Lineas WhatsApp atendidas</span>
+                            <span class="ag-accordion-title">Líneas WhatsApp atendidas</span>
                             <span class="ag-accordion-count">@_bindings.Count(b => b.IsBoundHere)</span>
                         </button>
                         @if (_bindingsOpen)
@@ -290,7 +296,7 @@ else
                                 @if (!string.IsNullOrEmpty(_bindingsError)) { <div class="alert alert-danger py-1 px-2 small mb-2">@_bindingsError</div> }
                                 @if (_bindings.Count == 0)
                                 {
-                                    <div class="text-muted small">No hay lineas WhatsApp. Crea una en el módulo Lineas.</div>
+                                    <div class="text-muted small">No hay líneas WhatsApp. Crea una en el módulo Líneas.</div>
                                 }
                                 else
                                 {
@@ -414,7 +420,7 @@ else
                         @if (_logoSaludoOpen)
                         {
                             <div class="ag-accordion-body">
-                                <div class="ag-acc-help">El <strong>primer mensaje</strong> que el agente envia en cada conversacion sale como <strong>imagen (el logo de la copropiedad)</strong> con el texto/menu como pie de foto. Los demas turnos van como texto normal. Requiere que la copropiedad tenga logo cargado (Mi Copropiedad &rarr; Identidad); si no hay logo, cae a texto automaticamente.</div>
+                                <div class="ag-acc-help">El <strong>primer mensaje</strong> que el agente envía en cada conversación sale como <strong>imagen (el logo de la copropiedad)</strong> con el texto/menú como pie de foto. Los demás turnos van como texto normal. Requiere que la copropiedad tenga logo cargado (Mi Copropiedad &rarr; Identidad); si no hay logo, cae a texto automaticamente.</div>
                                 <label class="ag-switch-row">
                                     <span class="ag-switch"><input type="checkbox" checked="@_form.SaludarConLogo" @onchange="@(e => _form.SaludarConLogo = (bool)e.Value!)" disabled="@_busy" /><span class="ag-slider"></span></span>
                                     <span>@(_form.SaludarConLogo ? "Saludo con logo activado" : "Saludo con logo desactivado")</span>
@@ -441,7 +447,7 @@ else
                                 }
                                 else
                                 {
-                                    <div class="ag-acc-help">Si el contacto deja de responder, el agente le reenvia un mensaje de seguimiento tras las horas que definas (contadas desde el <strong>ultimo mensaje del contacto</strong>). Cada paso se envia una sola vez; si el contacto responde, la secuencia se reinicia. No reactiva numeros en lista negra ni conversaciones con atencion humana en curso. En lineas oficiales (Cloud/YCloud) solo se envia dentro de la ventana de 24h de WhatsApp.</div>
+                                    <div class="ag-acc-help">Si el contacto deja de responder, el agente le reenvía un mensaje de seguimiento tras las horas que definas (contadas desde el <strong>último mensaje del contacto</strong>). Cada paso se envía una sola vez; si el contacto responde, la secuencia se reinicia. No reactiva numeros en lista negra ni conversaciones con atencion humana en curso. En líneas oficiales (Cloud/YCloud) solo se envía dentro de la ventana de 24h de WhatsApp.</div>
                                     <label class="ag-switch-row">
                                         <span class="ag-switch"><input type="checkbox" checked="@_reactHabilitada" @onchange="@(e => _reactHabilitada = (bool)e.Value!)" disabled="@_reactivacionBusy" /><span class="ag-slider"></span></span>
                                         <span>@(_reactHabilitada ? "Reactivacion activada" : "Reactivacion desactivada")</span>
@@ -482,7 +488,7 @@ else
                                         @if (_reactSaved) { <span class="small" style="color:#1f8a4c;">Guardado</span> }
                                         @if (_reactError is not null) { <span class="small text-danger">@_reactError</span> }
                                     </div>
-                                    <div class="text-muted" style="font-size:11.5px;margin-top:8px;">El envio automatico lo hace un proceso en segundo plano (cada ~15 min).</div>
+                                    <div class="text-muted" style="font-size:11.5px;margin-top:8px;">El envío automático lo hace un proceso en segundo plano (cada ~15 min).</div>
                                 }
                             </div>
                         }
@@ -511,7 +517,7 @@ else
                                         <div class="text-muted" style="font-size:11.5px;margin-bottom:6px;">Si no marcas ninguno, el agente puede usar cualquier tablero (y el por defecto). Con uno marcado, siempre crea ahi. Con varios, debe elegir entre esos.</div>
                                         @if (_enrutTableros.Count == 0)
                                         {
-                                            <div class="text-muted small">No hay tableros en la copropiedad todavia.</div>
+                                            <div class="text-muted small">No hay tableros en la copropiedad todavía.</div>
                                         }
                                         else
                                         {
@@ -529,7 +535,7 @@ else
                                     </div>
 
                                     <div class="mt-3">
-                                        <label class="form-label small mb-1"><strong>Reparto automatico (round-robin)</strong></label>
+                                        <label class="form-label small mb-1"><strong>Reparto automático (round-robin)</strong></label>
                                         <div class="text-muted" style="font-size:11.5px;margin-bottom:6px;">El agente reparte las tareas que crea entre estas personas, en orden y rotando (1a, 2a, 1a, 2a...). Si el modelo nombra a alguien, ese gana. Si la lista esta vacia, la tarea queda sin asignar.</div>
                                         @if (_enrutAsignados.Count > 0)
                                         {
@@ -623,7 +629,7 @@ else
                                             @foreach (var ln in _connectedLines) { <option value="@ln.Id">@(string.IsNullOrWhiteSpace(ln.PhoneNumber) ? ln.InstanceName : ln.PhoneNumber)</option> }
                                         </select>
                                     }
-                                    <input class="form-control form-control-sm" @bind="_phoneNumber" placeholder="Número con código pais (573001234567)" autocomplete="off" />
+                                    <input class="form-control form-control-sm" @bind="_phoneNumber" placeholder="Número con código país (573001234567)" autocomplete="off" />
                                 </div>
                                 @if (_phoneInfo is not null) { <div class="text-muted" style="font-size:11px;margin-top:4px;">@_phoneInfo</div> }
                             }
@@ -696,7 +702,7 @@ else
                     </div>
                     @if (_chat.Count > 0)
                     {
-                        <button class="btn btn-sm btn-link mt-1 p-0" @onclick="LimpiarChat" disabled="@_busy">Limpiar conversacion</button>
+                        <button class="btn btn-sm btn-link mt-1 p-0" @onclick="LimpiarChat" disabled="@_busy">Limpiar conversación</button>
                     }
 
                     @* ----- Conexiones MCP: herramientas que el agente puede usar ----- *@
@@ -778,7 +784,7 @@ else
                         @if (_debugOpen)
                         {
                             <div class="ag-accordion-body">
-                                <div class="ag-acc-help">Cada vez que pruebas el agente arriba, aqui queda el prompt EXACTO que se envio al modelo (base + enrutador + recursos + contexto) y la respuesta cruda. Util para depurar el comportamiento. Mas reciente arriba.</div>
+                                <div class="ag-acc-help">Cada vez que pruebas el agente arriba, aquí queda el prompt EXACTO que se envió al modelo (base + enrutador + recursos + contexto) y la respuesta cruda. Útil para depurar el comportamiento. Más reciente arriba.</div>
                                 @if (_debugLog.Count == 0)
                                 {
                                     <div class="text-muted small">Aun no hay llamadas. Escribe un mensaje en "Probar agente" para registrar el primer prompt.</div>
@@ -823,7 +829,7 @@ else
         </div>
         <div class="ag-modal-body" style="flex-direction:column;">
             <p class="mb-2">Se restaurara el <strong>prompt base</strong> y los <strong>prompts enrutados</strong> tal como estaban el <strong>@_versionPendingRestore.SavedAt.ToCo().ToString("dd/MM/yyyy HH:mm")</strong>.</p>
-            <p class="text-muted small mb-3">Los prompts enrutados actuales se reemplazaran por los de esa version. El estado actual queda guardado en el historial, asi que podras volver a el.</p>
+            <p class="text-muted small mb-3">Los prompts enrutados actuales se reemplazarán por los de esa versión. El estado actual queda guardado en el historial, así que podrás volver a el.</p>
             <div class="d-flex gap-2 justify-content-end">
                 <button class="btn btn-sm btn-outline-secondary" @onclick="() => _versionPendingRestore = null" disabled="@_busy">Cancelar</button>
                 <button class="btn btn-sm" style="background: var(--propia-primary); color:var(--propia-bg-card);" @onclick="ConfirmRestoreVersionAsync" disabled="@_busy">Restaurar esta versión</button>
@@ -848,7 +854,7 @@ else
             <textarea class="form-control mb-2" rows="3" @bind="_cDescription" @bind:event="oninput" placeholder="Pista para el motor: que dato debe extraer del mensaje del residente"></textarea>
             <label class="ag-switch-row mb-1">
                 <span class="ag-switch"><input type="checkbox" checked="@_cIsUpdatable" @onchange="@(e => _cIsUpdatable = (bool)e.Value!)" /><span class="ag-slider"></span></span>
-                <span>Actualizable durante la conversacion</span>
+                <span>Actualizable durante la conversación</span>
             </label>
             <div class="text-muted" style="font-size:11.5px;">@(_cIsUpdatable ? "El agente puede sobrescribir el valor si el residente cambia de opinion." : "Una vez capturado, el valor queda fijo (sticky) y no se sobrescribe.")</div>
             @if (_cacheError is not null) { <div class="text-danger small mt-2">@_cacheError</div> }
@@ -870,10 +876,10 @@ else
             <button class="btn btn-sm btn-outline-secondary" @onclick="() => _percibidosOpen = false">Cerrar</button>
         </div>
         <div class="ag-modal-body" style="flex-direction:column;">
-            <div class="ag-acc-help">Lo que el motor ha logrado extraer en esta sesion de prueba (la clave es el id del agente). En un chat real sera la conversacion.</div>
+            <div class="ag-acc-help">Lo que el motor ha logrado extraer en esta sesión de prueba (la clave es el id del agente). En un chat real será la conversación.</div>
             @if (_cacheValues.Count == 0)
             {
-                <div class="text-muted small">Aun no hay datos definidos. Agrega primero un dato cache.</div>
+                <div class="text-muted small">Aún no hay datos definidos. Agrega primero un dato cache.</div>
             }
             else
             {
@@ -884,7 +890,7 @@ else
                             <div class="ag-item-main">
                                 <div class="ag-item-name">@v.Label</div>
                                 <div class="ag-item-sub">
-                                    @if (string.IsNullOrWhiteSpace(v.Value)) { <em class="text-muted">Sin capturar todavia</em> }
+                                    @if (string.IsNullOrWhiteSpace(v.Value)) { <em class="text-muted">Sin capturar todavía</em> }
                                     else { @v.Value }
                                     @if (!string.IsNullOrWhiteSpace(v.Source)) { <span class="text-muted" style="font-size:11px;margin-left:6px;">(@v.Source)</span> }
                                 </div>
@@ -1098,6 +1104,8 @@ else
         catch { /* prerender */ }
     }
 
+    private bool _sinPermiso;
+
     private async Task CargarAsync()
     {
         try
@@ -1112,6 +1120,7 @@ else
                 http = Auth();
                 resp = await http.GetAsync("/api/ia/agentes");
             }
+            if (resp.StatusCode == System.Net.HttpStatusCode.Forbidden) { _sinPermiso = true; _agents = new(); return; }
             await Propia.Web.Services.HttpRespuestas.AsegurarOkAsync(resp);
             _agents = await resp.Content.ReadFromJsonAsync<List<AiAgentDto>>() ?? new();
             _usage = await http.GetFromJsonAsync<AiUsageSummaryDto>("/api/ia/consumo");

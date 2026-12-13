@@ -174,7 +174,10 @@ public record CancelarIntervencionRequest(string MotivoCancelacion);
 /// <summary>
 /// Registrar la EJECUCION de un mantenimiento desde el calendario (2.11, Etapa A). Crea una
 /// intervencion ya Completada, ligada a una tarea (RN-03 / opcion B), con el detalle de lo realizado
-/// como bitacora. Costo real, fotos y factura llegan en etapas posteriores.
+/// como bitacora. Con ProgramacionId (clic en una ocurrencia del calendario) la intervencion se liga a
+/// la tarea abierta que ya creo esa programacion y la completa (Alex 2026-12-13); si no hay ninguna,
+/// crea la tarea y la deja completada. FechaOcurrencia = fecha de la visita en el calendario (la de
+/// ejecucion puede ser otra si el trabajo se hizo antes o despues).
 /// </summary>
 public record RegistrarEjecucionRequest(
     TipoActivoMantenimiento ActivoTipo,
@@ -183,7 +186,9 @@ public record RegistrarEjecucionRequest(
     string Titulo,
     string? Detalle,
     DateOnly FechaEjecucion,
-    Guid? PlanId = null);
+    Guid? PlanId = null,
+    Guid? ProgramacionId = null,
+    DateOnly? FechaOcurrencia = null);
 
 // ===========================================================================
 // Bitacora

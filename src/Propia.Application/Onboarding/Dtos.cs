@@ -14,14 +14,22 @@ public enum TipoPerfilCliente
 }
 
 // ----- Paso 1: Registro -----
-public record RegistroRequest(string NombreCompleto, string Email, string Password);
+/// <summary>AceptaTerminos: la persona marco "Acepto los terminos y la politica de privacidad" (Ley 1581). Obligatorio.</summary>
+public record RegistroRequest(string NombreCompleto, string Email, string Password, bool AceptaTerminos = false);
 /// <summary>
 /// Respuesta de Paso 1: el usuario YA quedo creado en BD pero con EmailConfirmed=false.
 /// El sistema envia un OTP de 6 digitos al correo y el frontend muestra un input para
 /// ingresarlo. El JWT solo se emite en Paso1ConfirmarEmail tras verificar el OTP.
 /// </summary>
+/// <remarks>CorreoEnviado (Ola C, 2026-12-12): false si el correo con el codigo no salio; la pantalla lo dice
+/// y ofrece "Reenviar codigo" en vez de afirmar "Enviamos un codigo".</remarks>
 public record RegistroResponse(
-    Guid OnboardingSessionId, Guid UserId, string Email);
+    Guid OnboardingSessionId, Guid UserId, string Email, bool CorreoEnviado = true);
+
+/// <summary>Pide un codigo nuevo para la sesion (Ola C). Espera minima entre envios: 60 s.</summary>
+public record ReenviarCodigoRequest(Guid OnboardingSessionId);
+/// <summary>EsperaSegundos: cuanto falta para poder pedir otro codigo.</summary>
+public record ReenviarCodigoResponse(bool CorreoEnviado, int EsperaSegundos);
 
 /// <summary>Pide verificar el OTP enviado al correo del usuario.</summary>
 public record ConfirmarEmailRequest(Guid OnboardingSessionId, string Codigo);
@@ -49,7 +57,8 @@ public record DatosCopropiedadRequest(
     TipoCopropiedad? Tipo, Estrato? Estrato);
 
 // ----- Paso 5: Activacion final -----
-public record ActivacionRequest(Guid OnboardingSessionId, Guid? PlanId);
+/// <summary>AceptaTerminos: obligatorio si la persona aun no acepto (cuenta creada con Google, sin pasar por el formulario).</summary>
+public record ActivacionRequest(Guid OnboardingSessionId, Guid? PlanId, bool AceptaTerminos = false);
 
 public record ActivacionResponse(
     string AccessToken, DateTimeOffset ExpiresAt,

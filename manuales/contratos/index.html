@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Contratos | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css?v=202612130041">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Contratos<small>Manual de usuario</small></span></div>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+  <h4>A. Registrar contratos</h4>
+  <a href="#cu-01"><span class="n">01</span>Crear con un PDF</a>
+  <a href="#cu-02"><span class="n">02</span>Varios PDF</a>
+  <a href="#cu-03"><span class="n">03</span>Alta en la tabla</a>
+  <a href="#cu-04"><span class="n">04</span>Lo que PROPIA no deja</a>
+  <h4>B. La vida del contrato</h4>
+  <a href="#cu-05"><span class="n">05</span>Prorrogar</a>
+  <a href="#cu-06"><span class="n">06</span>La ficha</a>
+  <a href="#cu-07"><span class="n">07</span>Cancelar</a>
+  <a href="#cu-08"><span class="n">08</span>Documentos</a>
+  <a href="#cu-09"><span class="n">09</span>Programar tarea</a>
+  <h4>C. Revisar los contratos</h4>
+  <a href="#cu-10"><span class="n">10</span>Buscar y filtrar</a>
+  <a href="#cu-11"><span class="n">11</span>Agrupar</a>
+  <a href="#cu-12"><span class="n">12</span>Ordenar</a>
+  <a href="#cu-13"><span class="n">13</span>Tarjetas</a>
+  <h4>D. Ajustar la tabla</h4>
+  <a href="#cu-14"><span class="n">14</span>Campos propios</a>
+  <a href="#cu-15"><span class="n">15</span>Excel</a>
+  <a href="#cu-16"><span class="n">16</span>Eliminar</a>
+  <h4>E. Fuera del módulo</h4>
+  <a href="#cu-17"><span class="n">17</span>Inicio</a>
+  <a href="#cu-18"><span class="n">18</span>Reporte</a>
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Contratos: los proveedores de la copropiedad y sus vencimientos</h1>
+    <p>Aquí se registran los contratos con los proveedores del conjunto (vigilancia, aseo, ascensores, jardinería, mantenimientos, obras). La IA llena el contrato desde su PDF, PROPIA vigila la fecha de fin y avisa antes de que venza. Cada contrato guarda su expediente, su historial y la actividad del equipo.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres, empresas y datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: 13 historias, 45 pasos</a><a class="sec" href="#cu-01">Ir a crear un contrato</a></div>
+    <div class="stats">
+      <div class="stat"><b>18</b><span>casos probados</span></div>
+      <div class="stat ok"><b>7</b><span>pasan</span></div>
+      <div class="stat warn"><b>10</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>1</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>Vigencia y estado no son lo mismo</h3><p><b>Vigencia</b> la calcula PROPIA con la fecha de fin y los días de aviso: <b>Vigente</b>, <b>Por vencer</b> o <b>Vencido</b> (a mano se puede poner <b>En renovación</b> o <b>Cancelado</b>). <b>Estado</b> es el flujo interno de la copropiedad: En trámite, Pendiente aprobación asamblea, Activo, Terminado.</p></div>
+    <div class="card"><h3>La IA lee el PDF</h3><p>Al subir el contrato en PDF, la IA llena contratista, NIT, contacto, número, valor, cuotas, fechas y renovación. <b>Siempre revisa antes de guardar:</b> no elige tipo de servicio, categoría ni forma de pago.</p></div>
+    <div class="card"><h3>Tres pestañas en la ficha</h3>
+      <ul>
+        <li><b>Contrato</b>: los datos, los campos propios y la actividad del equipo.</li>
+        <li><b>Documentos</b>: el expediente del contrato.</li>
+        <li><b>Historial</b>: cada cambio, con fecha y hora.</li>
+      </ul></div>
+    <div class="card"><h3>La vida de un contrato</h3>
+      <div class="flowline"><span>PDF</span><i>&rarr;</i><span>Revisar</span><i>&rarr;</i><span>Activo</span><i>&rarr;</i><span>Aviso</span><i>&rarr;</i><span>Prorrogar o cancelar</span></div>
+      <p>El aviso llega al Inicio y al reporte de contratos por vencer; la renovación se puede programar como tarea.</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Gestión Operativa &rarr; Contratos</b>.</p>
+  <figure class="cap" data-cap="s01-tabla">
+    <ul class="leg">
+      <li data-n="1">Crea un contrato (con su PDF o a mano).</li>
+      <li data-n="2">Filtros (al lado, el buscador por contratista, NIT o número).</li>
+      <li data-n="3">Agrupar (también hay ordenar y descargar).</li>
+      <li data-n="4">Columnas y campos propios.</li>
+      <li data-n="5">Cambia entre tarjetas por estado y tabla.</li>
+      <li data-n="6">Cada fila es un contrato; la flecha abre su ficha.</li>
+      <li data-n="8">Agrega un contrato en la tabla.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">13 historias con 45 pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<a class="card hist" href="simulador.html#h1/1"><span class="pill warn">PASA EN PARTE</span><h3>El contrato de vigilancia de 2027 llega en PDF</h3><p>La asamblea aprobó una nueva empresa de vigilancia desde enero. Marcela sube el contrato firmado en PDF y la IA llena casi todo.</p></a><a class="card hist" href="simulador.html#h2/1"><span class="pill warn">PASA EN PARTE</span><h3>Dos PDF, uno repetido</h3><p>Marcela sube juntos el contrato de la planta eléctrica y, sin darse cuenta, otra vez el de vigilancia.</p></a><a class="card hist" href="simulador.html#h3/1"><span class="pill ok">PASA</span><h3>Un contrato rápido en la tabla</h3><p>El lavado de tanques de enero se contrata con la empresa de aseo. Marcela lo crea en la fila de alta, eligiendo la empresa del Directorio.</p></a><a class="card hist" href="simulador.html#h4/1"><span class="pill ok">PASA</span><h3>Prorrogar un contrato vencido</h3><p>El contrato de fumigación venció el 30 de noviembre pero el servicio siguió. Marcela lo prorroga un año desde la tabla y lo pasa a «Activo».</p></a><a class="card hist" href="simulador.html#h5/1"><span class="pill ok">PASA</span><h3>La vigilancia vieja no se renueva</h3><p>Como desde enero vigila otra empresa, Marcela deja una nota en el contrato actual y lo marca «Cancelado» para que no siga avisando.</p></a><a class="card hist" href="simulador.html#h6/1"><span class="pill ok">PASA</span><h3>El expediente del contrato</h3><p>Marcela busca el PDF firmado del contrato de vigilancia de 2027.</p></a><a class="card hist" href="simulador.html#h7/1"><span class="pill warn">PASA EN PARTE</span><h3>Programar la renovación de los ascensores</h3><p>El mantenimiento de ascensores vence el 31 de enero. Marcela programa una tarea para empezar la renovación a tiempo.</p></a><a class="card hist" href="simulador.html#h8/1"><span class="pill warn">PASA EN PARTE</span><h3>Revisar los contratos del año</h3><p>Para el informe al consejo, Marcela busca, filtra, agrupa por estado y ordena por fecha de fin.</p></a><a class="card hist" href="simulador.html#h9/1"><span class="pill ok">PASA</span><h3>La asamblea aprobó los portones</h3><p>En la vista de tarjetas, Marcela arrastra el contrato de los portones de «Pendiente aprobación asamblea» a «Activo».</p></a><a class="card hist" href="simulador.html#h10/1"><span class="pill bad">FALLA</span><h3>Calificar a los proveedores</h3><p>Marcela quiere calificar a cada proveedor como Buena, Regular o Mala, con colores. Crea el campo, pero no lo puede llenar.</p></a><a class="card hist" href="simulador.html#h11/1"><span class="pill warn">PASA EN PARTE</span><h3>Descargar a Excel</h3><p>Marcela descarga la tabla para el contador.</p></a><a class="card hist" href="simulador.html#h12/1"><span class="pill warn">PASA EN PARTE</span><h3>Eliminar contratos</h3><p>Marcela borra el lavado de tanques (se canceló) con el clic derecho, y luego dos contratos de prueba de una vez.</p></a><a class="card hist" href="simulador.html#h13/1"><span class="pill warn">PASA EN PARTE</span><h3>Vencimientos en el Inicio y en Reportes</h3><p>Lo que vence aparece en el Inicio y en el reporte «Contratos próximos a vencer».</p></a>
+  </div>
+</section>
+
+<section class="block">
+  <h2>A. Registrar contratos</h2>
+
+  <article class="cu" id="cu-01" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-01</span><div><h3>Crear un contrato desde su PDF</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el contrato queda registrado con su contratista, sus fechas, su valor y el PDF en su expediente.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/1">H1, pasos 1 a 6</a></div>
+    <div class="cu-antes"><b>«Nuevo contrato»</b> abre la ventana. Suelta el PDF y, con <b>«Leer con IA automáticamente»</b>, la IA llena el formulario. Lo obligatorio es el contratista.</div>
+    <ol class="steps">
+      <li><p><b>La pantalla.</b> Marcela abre Gestión Operativa → Contratos. Cada fila es un contrato; <b>«Vigencia»</b> dice si está vigente, por vencer o vencido.</p>
+        <figure class="cap" data-cap="s01-tabla" data-marks="1,2,6,8"><ul class="leg"><li data-n="1">Nuevo contrato.</li><li data-n="2">Filtros y buscador.</li><li data-n="6">Un contrato.</li><li data-n="8">Agregar en la tabla.</li></ul></figure></li>
+      <li><p><b>La ventana del contrato.</b> Arriba se sueltan los PDF; con <b>«Leer con IA automáticamente»</b> la IA los lee al subirlos. Las plantillas rápidas llenan tipo y categoría de los contratos más comunes.</p>
+        <figure class="cap" data-cap="h1-01" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Suelta aquí el PDF.</li><li data-n="2">Leer con IA.</li><li data-n="3">Plantilla rápida.</li><li data-n="4">El contratista.</li></ul></figure></li>
+      <li><p><b>La IA lo lee.</b> El PDF queda en la lista mientras la IA lo lee.</p>
+        <figure class="cap" data-cap="h1-02" data-marks="1"><ul class="leg"><li data-n="1">El PDF.</li></ul></figure></li>
+      <li><p><b>17 campos llenos.</b> La IA trajo el contratista, su NIT, teléfono, correo, representante, número, valor total, 12 cuotas de $9.000.000, fechas y la cláusula de renovación. Todo coincidió con el PDF.</p>
+        <figure class="cap" data-cap="h1-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">Lo que llenó la IA.</li><li data-n="2">Contratista.</li><li data-n="3">NIT.</li></ul></figure></li>
+      <li><p><b>Completar y crear.</b> La IA no eligió tipo de servicio, categoría ni forma de pago: Marcela los pone, marca <b>«Se paga mensualmente»</b>, deja el aviso 30 días antes y pulsa <b>«Crear contrato»</b>.</p>
+        <figure class="cap" data-cap="h1-04" data-marks="7"><ul class="leg"><li data-n="7">Crear contrato.</li></ul></figure></li>
+      <li><p><b>Contrato creado.</b> Sale <b>«Contrato creado.»</b> y la fila queda resaltada. El PDF queda en el expediente del contrato.</p>
+        <figure class="cap" data-cap="h1-06" data-marks="1,2"><ul class="leg"><li data-n="1">El mensaje.</li><li data-n="2">El contrato nuevo.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Revisa lo que llenó la IA antes de crear: puede equivocarse.</li><li>Las plantillas rápidas (Vigilancia, Aseo, Ascensores…) llenan tipo y categoría.</li><li>Puedes escribir los datos a mano sin subir PDF.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> La IA leyó bien 17 campos, pero no eligió tipo de servicio, categoría ni forma de pago. El contratista quedó como texto: no se vinculó con el Directorio. En el contrato de la planta eléctrica (pago cada dos meses) puso $3.000.000 como pago mensual.</div>
+  </article>
+
+  <article class="cu" id="cu-02" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-02</span><div><h3>Subir varios contratos a la vez</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cada PDF queda como un contrato, revisado uno por uno.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/1">H2, pasos 1 a 6</a></div>
+    <div class="cu-antes">Suelta dos o más PDF en la misma ventana. A la izquierda queda la lista con su estado; <b>«Guardar y siguiente»</b> pasa al próximo.</div>
+    <ol class="steps">
+      <li><p><b>Uno por uno.</b> Con dos PDF queda a la izquierda la lista con su estado. Marcela revisa el de la planta, le pone tipo de servicio Energía y lo guarda.</p>
+        <figure class="cap" data-cap="h2-01" data-marks="1,3,5"><ul class="leg"><li data-n="1">Guardados.</li><li data-n="3">Lo que llenó la IA.</li><li data-n="5">Guardar y siguiente.</li></ul></figure></li>
+      <li><p><b>El segundo.</b> El primero quedó <b>«Listo»</b>. Con el segundo, el botón dice <b>«Guardar y finalizar»</b>.</p>
+        <figure class="cap" data-cap="h2-02" data-marks="2,4"><ul class="leg"><li data-n="2">2 de 2.</li><li data-n="4">Guardar y finalizar.</li></ul></figure></li>
+      <li><p><b>La ventana no se cierra.</b> Tras descartar, la ventana sigue abierta con los datos del contrato que ya se guardó y el botón <b>«Crear contrato»</b>. Lo correcto es cerrarla.</p>
+        <figure class="cap" data-cap="h2-04" data-marks="1,3,4"><ul class="leg"><li data-n="1">Datos del ya guardado.</li><li data-n="3">Crear contrato.</li><li data-n="4">Cerrar.</li></ul></figure></li>
+      <li><p><b>Falta en la tabla.</b> La planta eléctrica sí quedó guardada, pero la tabla no la muestra hasta recargar la página.</p>
+        <figure class="cap" data-cap="h2-05" data-marks="1,2"><ul class="leg"><li data-n="1">Vigilancia 2027.</li><li data-n="2">Portones.</li></ul></figure></li>
+      <li><p><b>Después de recargar.</b> Con la página recargada aparece el contrato de la planta.</p>
+        <figure class="cap" data-cap="h2-06" data-marks="1"><ul class="leg"><li data-n="1">Planta eléctrica.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li><b>«Descartar»</b> saca un PDF de la lista sin crear el contrato.</li><li>Si cierras la ventana con PDF sin guardar, PROPIA pregunta antes.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Si el último PDF se descarta, la ventana queda abierta mostrando el contrato ya guardado con el botón <b>«Crear contrato»</b>, y la tabla no muestra el contrato nuevo hasta recargar la página.</div>
+  </article>
+
+  <article class="cu" id="cu-03" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-03</span><div><h3>Crear un contrato en la fila de la tabla</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> registras un contrato sin abrir ventanas.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/1">H3, pasos 1 a 3</a></div>
+    <div class="cu-antes"><b>«Agregar contrato»</b> abre una fila al final. El contratista se elige del Directorio y es obligatorio. Enter, Tab o clic fuera guardan; Esc descarta.</div>
+    <ol class="steps">
+      <li><p><b>Falta el contratista.</b> Escribió solo el número y pulsó Enter. En la tabla el contratista se elige del Directorio y es obligatorio.</p>
+        <figure class="cap" data-cap="h3-01" data-marks="1,2"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">Contratista.</li></ul></figure></li>
+      <li><p><b>La fila completa.</b> Tipo, contratista del Directorio, número, categoría, a qué equipo se asocia, inicio, fin y valor. Enter, Tab o clic fuera guardan; Esc cancela.</p>
+        <figure class="cap" data-cap="h3-02" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Tipo.</li><li data-n="2">Contratista.</li><li data-n="3">Número.</li><li data-n="4">Categoría.</li><li data-n="5">Asociado a.</li></ul></figure></li>
+      <li><p><b>Contrato creado.</b> La fila queda resaltada, asociada a la motobomba. El tipo de servicio quedó <b>«Otros»</b> porque no se eligió.</p>
+        <figure class="cap" data-cap="h3-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">El mensaje.</li><li data-n="2">La fila nueva.</li><li data-n="3">Asociado a.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li><b>«Asociado a»</b> liga el contrato a un equipo o zona común.</li><li>Si no eliges tipo de servicio, queda <b>«Otros»</b>.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-04" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-04</span><div><h3>Datos que PROPIA no acepta</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no quedan contratos repetidos ni sin contratista.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/3">H2, paso 3</a></div>
+    <div class="cu-antes">Se probó: número repetido (<b>«Ya existe un contrato con el numero…»</b>, sin tilde) y fila sin contratista.</div>
+    <ol class="steps">
+      <li><p><b>Número repetido.</b> El contrato VIG-2027-002 ya existe: PROPIA no lo guarda y el PDF queda en <b>«Error»</b>. <b>«Descartar»</b> lo saca de la lista.</p>
+        <figure class="cap" data-cap="h2-03" data-marks="1,3"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="3">Descartar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La fecha de fin no puede ser anterior a la de inicio.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>B. La vida del contrato</h2>
+
+  <article class="cu" id="cu-05" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-05</span><div><h3>Prorrogar un contrato desde la tabla</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el contrato vuelve a estar vigente con su nueva fecha de fin.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/1">H4, pasos 1 a 3</a></div>
+    <div class="cu-antes">Clic en la celda <b>«Finalización»</b>, nueva fecha y salir de la celda. <b>«Estado»</b> se cambia en la misma fila.</div>
+    <ol class="steps">
+      <li><p><b>Vencido.</b> La columna <b>«Vigencia»</b> lo marca <b>«Vencido»</b>.</p>
+        <figure class="cap" data-cap="h4-01" data-marks="1,2"><ul class="leg"><li data-n="1">El contrato.</li><li data-n="2">Finalización.</li></ul></figure></li>
+      <li><p><b>Nueva fecha de fin.</b> Clic en la celda de finalización: se vuelve un calendario. Pone 30 de noviembre de 2027 y sale de la celda.</p>
+        <figure class="cap" data-cap="h4-02" data-marks="1"><ul class="leg"><li data-n="1">Finalización.</li></ul></figure></li>
+      <li><p><b>Vigente otra vez.</b> El contrato vuelve a <b>«Vigente»</b> y Marcela cambia el estado del flujo a <b>«Activo»</b> en la misma fila.</p>
+        <figure class="cap" data-cap="h4-03" data-marks="1"><ul class="leg"><li data-n="1">La fecha nueva.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La vigencia (Vigente, Por vencer, Vencido) se calcula sola con la fecha de fin y los días de aviso.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-06" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-06</span><div><h3>Ver y cambiar un contrato</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> tienes todos los datos del contrato en un solo lugar.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/1">H5, pasos 1 a 4</a></div>
+    <div class="cu-antes">Se abre con la flecha de la fila o con clic derecho → <b>«Abrir ficha»</b>. Pestañas Contrato, Documentos e Historial; a la derecha, la actividad del equipo.</div>
+    <ol class="steps">
+      <li><p><b>La ficha.</b> La ficha tiene <b>«Contrato»</b>, <b>«Documentos»</b> e <b>«Historial»</b>. A la derecha, la actividad del equipo. Arriba, <b>«Canal»</b> abre una conversación del caso.</p>
+        <figure class="cap" data-cap="h5-01" data-marks="1,2,3,4,5,7,8"><ul class="leg"><li data-n="1">Contrato.</li><li data-n="2">Documentos.</li><li data-n="3">Historial.</li><li data-n="4">Canal.</li><li data-n="5">Actualizar desde un PDF.</li><li data-n="7">Escribe un mensaje.</li><li data-n="8">Guardar.</li></ul></figure></li>
+      <li><p><b>El historial.</b> <b>«Historial»</b> guarda cada cambio con fecha y hora. Ojo: muestra <b>«->»</b> y deja ver que PROPIA quitó los puntos del NIT sin avisar.</p>
+        <figure class="cap" data-cap="h5-04" data-marks="1,2"><ul class="leg"><li data-n="1">Historial.</li><li data-n="2">El cambio.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li><b>«Actualizar desde un PDF»</b> relee un otrosí o la renovación.</li><li><b>«Canal»</b> abre una conversación del caso.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> El historial muestra <b>«->»</b> y deja ver que PROPIA cambió el NIT (le quitó los puntos) sin avisar. Las fechas de la tabla salen como 2026-03-01, no como en el resto de PROPIA (<b>«1 mar 2026»</b>).</div>
+  </article>
+
+  <article class="cu" id="cu-07" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-07</span><div><h3>Dar por terminado un contrato</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el contrato deja de avisar y sale de los vencimientos.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/2">H5, pasos 2 a 3</a></div>
+    <div class="cu-antes">En la ficha, <b>«Vigencia»</b> → <b>«Cancelado»</b>, con el motivo en observaciones, y <b>«Guardar contrato»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Nota y vigencia.</b> Escribe en la actividad que la asamblea cambió de empresa. En <b>«Vigencia»</b> elige <b>«Cancelado»</b>, anota el motivo en observaciones y guarda.</p>
+        <figure class="cap" data-cap="h5-02" data-marks="1,4"><ul class="leg"><li data-n="1">La nota.</li><li data-n="4">Guardar contrato.</li></ul></figure></li>
+      <li><p><b>Cancelado.</b> Sale <b>«Contrato guardado.»</b> y la vigencia queda <b>«Cancelado»</b>: ya no avisa ni aparece en los vencimientos del Inicio.</p>
+        <figure class="cap" data-cap="h5-03" data-marks="1,2"><ul class="leg"><li data-n="1">El mensaje.</li><li data-n="2">El contrato.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Para el flujo interno usa <b>«Estado»</b> (En trámite, Pendiente aprobación asamblea, Activo, Terminado).</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-08" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-08</span><div><h3>El expediente del contrato</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> los archivos del contrato quedan en el módulo Documentos.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/1">H6, pasos 1 a 2</a></div>
+    <div class="cu-antes">Pestaña <b>«Documentos»</b> de la ficha. El PDF con el que se creó el contrato queda ahí solo.</div>
+    <ol class="steps">
+      <li><p><b>Documentos.</b> La pestaña <b>«Documentos»</b> muestra el expediente del contrato en el módulo Documentos.</p>
+        <figure class="cap" data-cap="h6-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">Documentos.</li><li data-n="2">El expediente.</li><li data-n="3">Abrir expediente.</li></ul></figure></li>
+      <li><p><b>El PDF del contrato.</b> El PDF con el que se creó el contrato está ahí. <b>«Cargar documento»</b> agrega otros: otrosíes, pólizas de cumplimiento, actas.</p>
+        <figure class="cap" data-cap="h6-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">El expediente.</li><li data-n="2">El PDF.</li><li data-n="3">Cargar documento.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li><b>«Cargar documento»</b> agrega otrosíes, pólizas de cumplimiento o actas.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-09" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-09</span><div><h3>Programar la renovación</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> Tareas recuerda empezar la renovación antes de que venza.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/1">H7, pasos 1 a 2</a></div>
+    <div class="cu-antes">En la ficha, <b>«Programar tarea»</b>. Sale lista con título, detalle y fecha (los días de aviso antes del fin). Puede ser única o recurrente.</div>
+    <ol class="steps">
+      <li><p><b>Programar tarea.</b> En la ficha, <b>«Programar tarea»</b> usa la fecha de fin y los días de aviso. Ojo: la ficha se cierra sin guardar lo que se estaba cambiando.</p>
+        <figure class="cap" data-cap="h7-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">Programar tarea.</li><li data-n="2">Fecha de fin.</li><li data-n="3">Días de aviso.</li></ul></figure></li>
+      <li><p><b>La tarea.</b> Sale lista: título, detalle, tablero, prioridad, frecuencia y fecha (31 días antes del fin). Se puede hacer recurrente. Al pulsar <b>«Programar»</b> sale <b>«Tarea programada para el vencimiento del contrato.»</b>.</p>
+        <figure class="cap" data-cap="h7-02" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Título.</li><li data-n="2">Detalle.</li><li data-n="3">Única o recurrente.</li><li data-n="4">Fecha.</li><li data-n="5">Programar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El contrato debe tener fecha de fin.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Al pulsar <b>«Programar tarea»</b> la ficha se cierra sin guardar lo que estabas cambiando. El detalle dice <b>«renovacion»</b> sin tilde. Los mensajes verdes no se cierran solos.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>C. Revisar los contratos</h2>
+
+  <article class="cu" id="cu-10" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-10</span><div><h3>Encontrar contratos</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves solo los contratos que te interesan.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/1">H8, pasos 1 a 2</a></div>
+    <div class="cu-antes">El buscador mira contratista, NIT, número y tipo. <b>«Filtros»</b> combina condiciones con Y / O.</div>
+    <ol class="steps">
+      <li><p><b>Buscar.</b> El buscador mira contratista, NIT, número y tipo. Ojo: hay que escribir con tildes (<b>«jardineria»</b> no encuentra <b>«Jardinería»</b>).</p>
+        <figure class="cap" data-cap="h8-01" data-marks="1,2"><ul class="leg"><li data-n="1">Buscar.</li><li data-n="2">El resultado.</li></ul></figure></li>
+      <li><p><b>Filtrar por vigencia.</b> Vigencia es Por vencer, O Vigencia es Cancelado: queda la vigilancia vieja.</p>
+        <figure class="cap" data-cap="h8-02" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Filtros.</li><li data-n="2">Campo.</li><li data-n="3">Por vencer.</li><li data-n="4">O.</li><li data-n="5">Cancelado.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los filtros quedan guardados en tu navegador.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> El buscador no ignora las tildes: <b>«jardineria»</b> no encuentra <b>«Jardinería»</b>.</div>
+  </article>
+
+  <article class="cu" id="cu-11" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-11</span><div><h3>Agrupar y ver totales</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> sabes cuánto suma cada grupo.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/3">H8, pasos 3 a 4</a></div>
+    <div class="cu-antes"><b>«Agrupar»</b> por estado, categoría, tipo… Cada grupo muestra cuántos contratos tiene y suma el valor y el pago mensual.</div>
+    <ol class="steps">
+      <li><p><b>Agrupar por estado.</b> Los grupos siguen el orden del flujo: En trámite, Pendiente aprobación asamblea, Activo, Terminado.</p>
+        <figure class="cap" data-cap="h8-03" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Agrupar.</li><li data-n="2">En trámite.</li><li data-n="3">Pendiente.</li><li data-n="4">Activo.</li></ul></figure></li>
+      <li><p><b>Los totales.</b> Cada grupo suma el valor y el pago mensual. Las sumas son correctas, pero la del valor sale sin formato de pesos (<b>«20400000»</b>).</p>
+        <figure class="cap" data-cap="h8-04" data-marks="1,2"><ul class="leg"><li data-n="1">El grupo.</li><li data-n="2">Suma del valor.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Con agrupación no hay páginas: se ven todos los grupos.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> La suma del valor sale sin formato de pesos (<b>«20400000»</b>), aunque la del pago mensual sí lo tiene.</div>
+  </article>
+
+  <article class="cu" id="cu-12" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-12</span><div><h3>Ordenar por fecha de fin</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ve primero lo que vence primero.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/5">H8, paso 5</a></div>
+    <div class="cu-antes"><b>«Ordenar»</b> → Finalización.</div>
+    <ol class="steps">
+      <li><p><b>Ordenar por fecha de fin.</b> En <b>«Ordenar»</b>, Finalización. El contrato sin fecha de fin (indefinido) sale de primero.</p>
+        <figure class="cap" data-cap="h8-05" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Ordenar.</li><li data-n="2">Finalización.</li><li data-n="3">Sin fecha de fin.</li><li data-n="4">El que vence primero.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> El contrato sin fecha de fin (indefinido) sale de primero. Y ordenar por <b>«Vigencia»</b> no sigue ningún orden útil.</div>
+  </article>
+
+  <article class="cu" id="cu-13" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-13</span><div><h3>El tablero por estado</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves el flujo de los contratos y lo mueves arrastrando.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/1">H9, pasos 1 a 2</a></div>
+    <div class="cu-antes"><b>«Tarjetas»</b> muestra una columna por estado. Arrastra una tarjeta a otra columna y el cambio se guarda solo.</div>
+    <ol class="steps">
+      <li><p><b>El tablero de estados.</b> <b>«Tarjetas»</b> muestra una columna por estado. Marcela arrastra la tarjeta de los portones.</p>
+        <figure class="cap" data-cap="h9-01" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Tarjetas.</li><li data-n="2">Pendiente aprobación.</li><li data-n="3">La tarjeta.</li><li data-n="4">Activo.</li></ul></figure></li>
+      <li><p><b>Ya está activo.</b> La tarjeta queda en <b>«Activo»</b> y el cambio se guarda solo.</p>
+        <figure class="cap" data-cap="h9-02" data-marks="1,2"><ul class="leg"><li data-n="1">Activo.</li><li data-n="2">Los portones.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los estados se configuran en la columna <b>«Estado»</b> de la tabla.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>D. Ajustar la tabla</h2>
+
+  <article class="cu" id="cu-14" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-14</span><div><h3>Agregar un campo propio</h3>
+      <div class="cu-meta"><span class="pill bad">FALLA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la copropiedad guarda en cada contrato un dato que PROPIA no trae.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h10/1">H10, pasos 1 a 3</a></div>
+    <div class="cu-antes"><b>«Campos»</b> → <b>«Nuevo campo de contrato»</b>: nombre, tipo (texto, número, fecha, lista, fórmula…) y <b>«Crear campo»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Un campo de lista.</b> En <b>«Campos»</b>, crea <b>«Evaluación del proveedor»</b> de tipo Lista con tres opciones y un color para cada una.</p>
+        <figure class="cap" data-cap="h10-01" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Campos.</li><li data-n="2">Nombre.</li><li data-n="3">Tipo Lista.</li><li data-n="4">Una opción.</li><li data-n="5">Su color.</li><li data-n="6">Crear campo.</li></ul></figure></li>
+      <li><p><b>La lista sale dañada.</b> En la tabla, la lista ofrece una sola opción con texto técnico en vez de Buena, Regular y Mala. No se puede elegir nada útil.</p>
+        <figure class="cap" data-cap="h10-02" data-marks="1,2"><ul class="leg"><li data-n="1">La columna nueva.</li><li data-n="2">La lista dañada.</li></ul></figure></li>
+      <li><p><b>Igual en la ficha.</b> En la ficha del contrato pasa lo mismo.</p>
+        <figure class="cap" data-cap="h10-03" data-marks="2"><ul class="leg"><li data-n="2">El campo en la ficha.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>En la misma lista se ocultan y ordenan las columnas.</li></ul></div>
+    <div class="falla"><b>Error encontrado.</b> Un campo de tipo Lista queda dañado: en la tabla y en la ficha ofrece una sola opción con texto técnico en vez de las opciones creadas, así que no se puede llenar.</div>
+  </article>
+
+  <article class="cu" id="cu-15" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-15</span><div><h3>Descargar la tabla</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> tienes los contratos en Excel o CSV tal como los ves.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h11/1">H11, paso 1</a></div>
+    <div class="cu-antes">El botón de descarga de la barra → Excel o CSV.</div>
+    <ol class="steps">
+      <li><p><b>Descargar.</b> El botón de descarga baja la tabla tal como se ve, en Excel o CSV. Salieron las 19 columnas y los 13 contratos, pero las fechas quedan como texto.</p>
+        <figure class="cap" data-cap="h11-01" data-marks="1,2"><ul class="leg"><li data-n="1">Descargar.</li><li data-n="2">Excel.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Baja solo las columnas visibles y los contratos filtrados.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Las fechas quedan como texto en Excel.</div>
+  </article>
+
+  <article class="cu" id="cu-16" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-16</span><div><h3>Eliminar contratos</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el contrato desaparece de PROPIA.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h12/1">H12, pasos 1 a 5</a></div>
+    <div class="cu-antes">Clic derecho → <b>«Eliminar»</b>, o marca varias casillas y <b>«Eliminar (N)»</b>. Pide confirmar; no se puede deshacer.</div>
+    <ol class="steps">
+      <li><p><b>Clic derecho.</b> El clic derecho ofrece <b>«Abrir ficha»</b>, <b>«Copiar enlace del registro»</b> y <b>«Eliminar»</b>.</p>
+        <figure class="cap" data-cap="h12-01" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">La fila.</li><li data-n="2">Abrir ficha.</li><li data-n="3">Copiar enlace.</li><li data-n="4">Eliminar.</li></ul></figure></li>
+      <li><p><b>Confirmar.</b> Pide confirmar con el contratista y el número.</p>
+        <figure class="cap" data-cap="h12-03" data-marks="1,2"><ul class="leg"><li data-n="1">La confirmación.</li><li data-n="2">Sí, continuar.</li></ul></figure></li>
+      <li><p><b>La fila sigue ahí.</b> El contrato sí se borró, pero la fila sigue en la tabla y no sale mensaje hasta recargar. Se repitió con otro contrato y pasó igual.</p>
+        <figure class="cap" data-cap="h12-04" data-marks="1"><ul class="leg"><li data-n="1">La fila que ya no existe.</li></ul></figure></li>
+      <li><p><b>Eliminar varios.</b> Marca las casillas y pulsa <b>«Eliminar (2)»</b>.</p>
+        <figure class="cap" data-cap="h12-05" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Primero.</li><li data-n="2">Segundo.</li><li data-n="3">2 seleccionados.</li><li data-n="4">Eliminar (2).</li></ul></figure></li>
+      <li><p><b>Confirmar varios.</b> Al confirmar sale <b>«2 contratos eliminados.»</b> y las filas desaparecen.</p>
+        <figure class="cap" data-cap="h12-06" data-marks="1,2"><ul class="leg"><li data-n="1">La confirmación.</li><li data-n="2">Sí, continuar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Con clic derecho también se copia el enlace del contrato para mandarlo a alguien del equipo.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Eliminar uno con clic derecho sí lo borra, pero la fila sigue en la tabla y no sale mensaje hasta recargar (se repitió dos veces). Eliminar varios sí funciona bien.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>E. Fuera del módulo</h2>
+
+  <article class="cu" id="cu-17" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-17</span><div><h3>Los vencimientos en el Inicio</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> lo que vence se ve apenas entras.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h13/1">H13, paso 1</a></div>
+    <div class="cu-antes">La tarjeta <b>«Contratos y pólizas por vencer»</b> del Inicio lista lo vencido y lo que vence en 60 días.</div>
+    <ol class="steps">
+      <li><p><b>En el Inicio.</b> La tarjeta <b>«Contratos y pólizas por vencer»</b> muestra lo vencido y lo que vence en 60 días. La vigilancia cancelada ya no sale.</p>
+        <figure class="cap" data-cap="h13-01" data-marks="1,2"><ul class="leg"><li data-n="1">La tarjeta.</li><li data-n="2">Ascensores, 49 días.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los cancelados no salen.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-18" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-18</span><div><h3>El reporte de contratos por vencer</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> tienes el semáforo y el costo de los contratos para el consejo.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h13/2">H13, pasos 2 a 3</a></div>
+    <div class="cu-antes">Reportes → <b>«Contratos próximos a vencer»</b> → <b>«Generar»</b>. Elige la copropiedad arriba y pulsa <b>«Actualizar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El reporte.</b> En Reportes, <b>«Contratos próximos a vencer»</b> → <b>«Generar»</b>.</p>
+        <figure class="cap" data-cap="h13-02" data-marks="1,2"><ul class="leg"><li data-n="1">El reporte.</li><li data-n="2">Generar.</li></ul></figure></li>
+      <li><p><b>Lo que dice.</b> Con la copropiedad elegida: ningún contrato en aviso (correcto). Pero cuenta la vigilancia cancelada como activa: suma $18.500.000 al mes en Seguridad.</p>
+        <figure class="cap" data-cap="h13-03" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">La copropiedad.</li><li data-n="2">Por vencer.</li><li data-n="3">Contratos activos.</li><li data-n="4">Seguridad.</li><li data-n="5">Exportar Excel.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li><b>«Exportar Excel»</b> baja el reporte.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Cuenta el contrato cancelado como activo: sumó $18.500.000 al costo mensual de Seguridad. Las copropiedades salen con nombres técnicos (<b>«Copropiedad a6de2f»</b>).</div>
+  </article>
+</section>
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del 13 de diciembre de 2026, versión v0.0.281, en una copia de la base con datos de prueba. Los PDF de los contratos se leyeron con la IA de verdad.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#cu-01">01</a></td><td>Crear un contrato desde su PDF</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-02">02</a></td><td>Subir varios contratos a la vez</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-03">03</a></td><td>Crear un contrato en la fila de la tabla</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-04">04</a></td><td>Datos que PROPIA no acepta</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-05">05</a></td><td>Prorrogar un contrato desde la tabla</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-06">06</a></td><td>Ver y cambiar un contrato</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-07">07</a></td><td>Dar por terminado un contrato</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-08">08</a></td><td>El expediente del contrato</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-09">09</a></td><td>Programar la renovación</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-10">10</a></td><td>Encontrar contratos</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-11">11</a></td><td>Agrupar y ver totales</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-12">12</a></td><td>Ordenar por fecha de fin</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-13">13</a></td><td>El tablero por estado</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-14">14</a></td><td>Agregar un campo propio</td><td><span class="pill bad">FALLA</span></td></tr>
+      <tr><td><a href="#cu-15">15</a></td><td>Descargar la tabla</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-16">16</a></td><td>Eliminar contratos</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-17">17</a></td><td>Los vencimientos en el Inicio</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-18">18</a></td><td>El reporte de contratos por vencer</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Todavía no están arreglados.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<tr><td><span class="pill bad">Alta</span></td><td>Un campo propio de tipo Lista queda inservible: ofrece una sola opción con texto técnico.</td><td><a href="#cu-14">14</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Eliminar con clic derecho borra el contrato pero la fila sigue en la tabla, sin mensaje, hasta recargar.</td><td><a href="#cu-16">16</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Con varios PDF, si el último se descarta la ventana queda con el contrato ya guardado y la tabla no lo muestra hasta recargar.</td><td><a href="#cu-02">02</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>El reporte cuenta los contratos cancelados como activos en el costo mensual.</td><td><a href="#cu-18">18</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>El contratista leído por la IA no se vincula con el Directorio.</td><td><a href="#cu-01">01</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>La lista de contratistas de la fila muestra empresas de otras copropiedades (<b>«Traer»</b>): revisar si es deseado.</td><td><a href="#cu-03">03</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>La IA no llena tipo de servicio, categoría ni forma de pago; con pagos bimestrales pone el valor como mensual.</td><td><a href="#cu-01">01</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td><b>«Programar tarea»</b> cierra la ficha sin guardar los cambios.</td><td><a href="#cu-09">09</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Ordenar por fecha de fin pone de primero el contrato indefinido.</td><td><a href="#cu-12">12</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>La suma del valor al agrupar sale sin formato de pesos.</td><td><a href="#cu-11">11</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>El buscador no ignora las tildes.</td><td><a href="#cu-10">10</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>En Excel las fechas salen como texto; en la tabla salen como 2026-03-01.</td><td><a href="#cu-15">15</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Textos sin tilde (<b>«numero»</b>, <b>«renovacion»</b>) y <b>«->»</b> en el historial; el NIT se reformatea sin avisar.</td><td><a href="#cu-06">06</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Los mensajes verdes no se cierran solos.</td><td><a href="#cu-09">09</a></td></tr>
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><li>«Actualizar desde un PDF» en la ficha (otrosí o renovación).</li><li>Los avisos de vencimiento en la campana y la tarea automática del job.</li><li>Un campo propio de tipo Fórmula.</li><li>Días de aviso en 0 o apagar el aviso (el código dice «entre 1 y 365» aunque 0 es válido).</li><li>Permisos: Contratos usa los permisos de Mi Copropiedad (visto en el código).</li><li>La pantalla en celular y en tableta.</li></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Contratos &middot; 13 de diciembre de 2026</div>
+</main>
+</div>
+<script src="capturas.js?v=202612130041"></script>
+<script src="js/manual.js?v=202612130041"></script>
+</body>
+</html>

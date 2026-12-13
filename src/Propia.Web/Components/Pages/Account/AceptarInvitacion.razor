@@ -17,23 +17,23 @@
             }
             else if (_invitacion is null)
             {
-                <h4 class="mb-3">Invitacion no encontrada</h4>
+                <h4 class="mb-3">Invitación no encontrada</h4>
                 <p class="text-muted">El link no es válido o ya fue utilizado.</p>
                 <a class="btn btn-outline-dark mt-2" href="/">Volver al inicio</a>
             }
             else if (_invitacion.ExpiroToken)
             {
-                <h4 class="mb-3">Esta invitacion expiro</h4>
+                <h4 class="mb-3">Esta invitación venció</h4>
                 <p class="text-muted small">
-                    La invitacion para <strong>@_invitacion.PersonaNombre</strong> en <strong>@_invitacion.CopropiedadNombre</strong>
-                    expiro. Pide al administrador que regenere el link.
+                    La invitación para <strong>@_invitacion.PersonaNombre</strong> en <strong>@_invitacion.CopropiedadNombre</strong>
+                    venció. Pide al administrador que te envíe una nueva.
                 </p>
                 <a class="btn btn-outline-dark mt-2" href="/">Volver al inicio</a>
             }
             else if (!_invitacion.EstaPendiente)
             {
-                <h4 class="mb-3">Invitacion no disponible</h4>
-                <p class="text-muted small">Esta invitacion ya fue procesada (cancelada o aceptada). Si crees que es un error, contacta al administrador.</p>
+                <h4 class="mb-3">Invitación no disponible</h4>
+                <p class="text-muted small">Esta invitación ya fue usada o cancelada. Si crees que es un error, contacta al administrador.</p>
                 <a class="btn btn-outline-dark mt-2" href="/">Volver al inicio</a>
             }
             else if (_aceptada)
@@ -41,7 +41,7 @@
                 <div class="text-center">
                     <div class="display-4 mb-2">OK</div>
                     <h4 class="mb-2">Bienvenido a @_invitacion.CopropiedadNombre</h4>
-                    <p class="text-muted small mb-4">Tu cuenta esta activa. Entrando...</p>
+                    <p class="text-muted small mb-4">Tu cuenta está activa. Entrando...</p>
                     <div class="spinner-border" style="color: var(--propia-primary);"></div>
                 </div>
             }
@@ -52,26 +52,26 @@
                     <strong>@_invitacion.PersonaNombre</strong>, fuiste invitado a
                     <strong>@_invitacion.CopropiedadNombre</strong> con el rol <strong>@_invitacion.RolNombre</strong>.
                 </p>
-                <p class="text-muted small mb-3">Tu cuenta se creara con el email <code>@_invitacion.PersonaEmail</code>. Define una contrasena para acceder.</p>
+                <p class="text-muted small mb-3">Tu cuenta se creará con el correo <code>@_invitacion.PersonaEmail</code>. Define una contraseña para entrar.</p>
 
                 <div class="mb-3">
-                    <label class="form-label small">Contrasena (mínimo 10 caracteres)</label>
-                    <input type="password" class="form-control" @bind="_password" placeholder="Define tu contrasena" />
+                    <label class="form-label small" for="inv-clave">Contraseña (mínimo 10 caracteres, una mayúscula y un número)</label>
+                    <input id="inv-clave" type="password" class="form-control" @bind="_password" placeholder="Define tu contraseña" autocomplete="new-password" />
                 </div>
                 <div class="mb-3">
-                    <label class="form-label small">Confirmar contrasena</label>
-                    <input type="password" class="form-control" @bind="_confirmPassword" placeholder="Repite tu contrasena" />
+                    <label class="form-label small" for="inv-clave2">Confirmar contraseña</label>
+                    <input id="inv-clave2" type="password" class="form-control" @bind="_confirmPassword" placeholder="Repite tu contraseña" autocomplete="new-password" />
                 </div>
                 @if (!string.IsNullOrEmpty(_error))
                 {
-                    <div class="alert alert-danger py-2 small">@_error</div>
+                    <div class="alert alert-danger py-2 small" role="alert">@_error</div>
                 }
                 <button class="btn w-100" style="background: var(--propia-primary); color: white;"
                         @onclick="Aceptar" disabled="@_busy">
                     @(_busy ? "Activando..." : "Aceptar y entrar")
                 </button>
                 <small class="text-muted d-block mt-3">
-                    Al continuar aceptas el tratamiento de datos personales conforme la Ley 1581 de 2012.
+                    Al continuar aceptas los <a href="/terminos" target="_blank" rel="noopener">términos</a> y la <a href="/privacidad" target="_blank" rel="noopener">política de tratamiento de datos personales</a> (Ley 1581 de 2012).
                 </small>
             }
         </div>
@@ -108,8 +108,8 @@
         _busy = true; _error = null;
         try
         {
-            if (_password != _confirmPassword) { _error = "Las contrasenas no coinciden."; return; }
-            if (_password.Length < 10) { _error = "La contrasena debe tener al menos 10 caracteres."; return; }
+            if (_password != _confirmPassword) { _error = "Las contrase\u00f1as no coinciden."; return; }
+            if (_password.Length < 10) { _error = "La contrase\u00f1a debe tener al menos 10 caracteres."; return; }
 
             var http = HttpFactory.CreateClient("PropiaApi");
             var resp = await http.PostAsJsonAsync("/api/invitaciones/aceptar",
@@ -120,7 +120,7 @@
                 return;
             }
             var ok = await resp.Content.ReadFromJsonAsync<AceptarInvitacionResponse>();
-            if (ok is null || !ok.Aceptada) { _error = ok?.Mensaje ?? "No se pudo aceptar la invitacion."; return; }
+            if (ok is null || !ok.Aceptada) { _error = ok?.Mensaje ?? "No se pudo aceptar la invitaci\u00f3n."; return; }
 
             // Persistir JWT y entrar a Mi Copropiedad
             await Js.InvokeVoidAsync("propiaAuth.save", ok.AccessToken, ok.TenantId.ToString(), ok.CopropiedadNombre);

@@ -67,7 +67,7 @@ else
             @* El interruptor de reservable va aqui, pegado a la imagen, igual que en la
                ficha de equipos: es lo primero que se cambia al abrir la zona. *@
             <div class="fz-resv">
-                <button class="fz-toggle @(_reservable ? "on" : "")" type="button" @onclick="() => _reservable = !_reservable">
+                <button class="fz-toggle @(_reservable ? "on" : "")" type="button" @onclick="ToggleReservableAsync" disabled="@_busy">
                     <span class="fz-toggle-track"><span class="fz-toggle-knob"></span></span>
                     @(_reservable ? "Reservable" : "No reservable")
                 </button>
@@ -95,6 +95,9 @@ else
             @* Archivo (PDF/imagen) de las condiciones, aparte de Documentos: lo muestra Reservas. *@
             <CondicionesArchivoAdjunto Jwt="@Jwt" BasePath="zonas" EntidadId="@ZonaId"
                                        Url="@_condArchUrl" Nombre="@_condArchNombre" OnCambio="OnCondArchivo" />
+            <div class="fz-save-row">
+                <button class="fz-btn-brand" type="button" @onclick="GuardarConfig" disabled="@_busy">Guardar condiciones</button>
+            </div>
         </div>
 
         @* Facturas, documentos y campos dinamicos viven ahora en la pestana "Editar datos":
@@ -112,6 +115,9 @@ else
                 <div class="fz-block-t" style="margin-top:10px">HORARIOS DE SERVICIO</div>
                 <DisponibilidadHorariosEditor @ref="_horariosEditor" Iniciales="_ficha.Horarios" />
             }
+            <div class="fz-save-row">
+                <button class="fz-btn-brand" type="button" @onclick="GuardarConfig" disabled="@_busy">Guardar disponibilidad</button>
+            </div>
         </div>
     </div>
 
@@ -126,6 +132,7 @@ else
                             PlaceholderTitulo="Titulo (ej. Cancha renovada)" />
     </div>
 </div>
+@if (!string.IsNullOrEmpty(_msg)) { <div class="fz-foot"><span class="fz-foot-msg">@_msg</span></div> }
 }
 else if (_tab == "ficha" && _editMode)
 {
@@ -253,7 +260,7 @@ else if (_tab == "historial")
 @* Expediente PROPIO de la zona en el modulo de Documentos (modo Plano Ola 1): los documentos que ya tenia
    quedan reflejados ahi; "Abrir expediente" monta el explorador encima del modal. *@
 <div class="fz-ebody">
-    <Propia.Web.Components.Shared.Folders.ExpedienteResumen Expediente="ExpDelRegistro" Error="@_expError"
+    <Propia.Web.Components.Shared.Folders.ExpedienteResumen Expediente="ExpDelRegistro" Jwt="@Jwt" Error="@_expError"
         Titulo="@ExpTitulo(ExpDelRegistro)" MostrarPermisos="false" OnAbrir="AbrirExpediente">
         <Descripcion>Los documentos de esta zona viven en el módulo de Documentos: reglamento de uso, planos, fotos y soportes.</Descripcion>
     </Propia.Web.Components.Shared.Folders.ExpedienteResumen>
@@ -281,7 +288,7 @@ else if (_tab == "historial")
             </div>
             <div class="mha-cdel-title">Eliminar zona</div>
             <div class="mha-cdel-sub">
-                Vas a eliminar <b>@_ficha.Zona.Nombre</b>. Esta accion es <b>permanente</b> y no se puede deshacer.
+                Vas a eliminar <b>@_ficha.Zona.Nombre</b>. Esta acción es <b>permanente</b> y no se puede deshacer.
                 Si la zona tiene reservas o programaciones asociadas, el sistema no la eliminara.
             </div>
             <div class="mha-cdel-confirm">
@@ -367,6 +374,7 @@ else if (_tab == "historial")
 
     /* La imagen es la tarjeta de identidad compartida (FichaIdentidad, clases .fid-*). */
     .fz-resv { margin-top: 12px; display: flex; justify-content: center; }
+    .fz-save-row { display: flex; justify-content: flex-end; margin-top: 10px; }
     .fz-head-ic--img { background-size: cover; background-position: center; background-repeat: no-repeat; box-shadow: 0 0 0 1px var(--propia-border-card); }
 
     .fz-block { }
@@ -787,6 +795,14 @@ else if (_tab == "historial")
         if (resp.IsSuccessStatusCode) { _dirty = true; await Recargar(); }
     }
 
+
+    // Modo vista: el interruptor guarda al instante (antes solo cambiaba en pantalla y se perdia al cerrar),
+    // igual que en la ficha de equipos. Guarda tambien aforo y condiciones tal como estan en pantalla.
+    private async Task ToggleReservableAsync()
+    {
+        _reservable = !_reservable;
+        await GuardarConfig();
+    }
 
     private async Task GuardarConfig()
     {

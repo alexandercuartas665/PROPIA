@@ -12,7 +12,7 @@
         var completado = MapPasoVisible(Paso) > pasoVisible;
         var activo = MapPasoVisible(Paso) == pasoVisible;
         <div class="wizard-step @(completado ? "completed" : "") @(activo ? "active" : "")">
-            <div class="wizard-step-dot">@(completado ? "OK" : pasoVisible.ToString())</div>
+            <div class="wizard-step-dot">@(completado ? "\u2713" : pasoVisible.ToString())</div>
             <small class="wizard-step-label">@PasoLabels[pasoVisible - 1]</small>
         </div>
         if (i < 5)
@@ -34,43 +34,43 @@
     .wizard-step { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; min-width: 0; }
     .wizard-step-dot {
         width: 32px; height: 32px; border-radius: 50%;
-        background: #e6e6ee; color: #6e6e85;
+        background: var(--propia-border-card); color: var(--propia-text-secondary);
         display: flex; align-items: center; justify-content: center;
         font-size: 0.85rem; font-weight: 600;
         transition: all 0.2s;
     }
     .wizard-step.active .wizard-step-dot {
-        background: var(--propia-primary, var(--propia-brand));
-        color: white;
-        box-shadow: 0 0 0 4px rgba(89, 85, 209, 0.15);
+        background: var(--propia-brand);
+        color: var(--propia-text-inverse);
+        box-shadow: 0 0 0 4px var(--propia-brand-soft);
     }
     .wizard-step.completed .wizard-step-dot {
-        background: #10b981; color: white;
+        background: var(--propia-ok); color: var(--propia-text-inverse);
     }
     .wizard-step-label {
         font-size: 0.7rem;
-        color: #6e6e85;
+        color: var(--propia-text-secondary);
         white-space: nowrap;
         text-align: center;
     }
     .wizard-step.active .wizard-step-label,
-    .wizard-step.completed .wizard-step-label { color: var(--propia-bg-app); font-weight: 600; }
+    .wizard-step.completed .wizard-step-label { color: var(--propia-text-h1); font-weight: 600; }
 
     .wizard-step-line {
         flex: 1;
         height: 2px;
-        background: #e6e6ee;
+        background: var(--propia-border-card);
         margin: 0 0.4rem;
         margin-top: -1.1rem; /* alineado con los dots */
     }
-    .wizard-step-line.completed { background: #10b981; }
+    .wizard-step-line.completed { background: var(--propia-ok); }
 </style>
 
 @code {
     [Parameter] public int Paso { get; set; }
 
     private static readonly string[] PasoLabels =
-        { "Registro", "Perfil", "Organizacion", "Copropiedad", "Activacion" };
+        { "Registro", "Perfil", "Organizaci\u00f3n", "Copropiedad", "Activaci\u00f3n" };
 
     // El paso interno usa 1=registro, 2=email, 3=perfil, 4=org, 5=cp, 6=activacion, 99=exito
     // El paso visible es 1..5

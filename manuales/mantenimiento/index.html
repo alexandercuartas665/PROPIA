@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Mantenimiento | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css?v=202612131454">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Mantenimiento<small>Manual de usuario</small></span></div>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+  <h4>A. Equipos y activos</h4>
+  <a href="#cu-01"><span class="n">01</span>Ver los equipos</a>
+  <a href="#cu-02"><span class="n">02</span>Crear equipo</a>
+  <a href="#cu-03"><span class="n">03</span>Ficha del activo</a>
+  <a href="#cu-04"><span class="n">04</span>Factura y mejoras</a>
+  <a href="#cu-05"><span class="n">05</span>Novedades</a>
+  <a href="#cu-06"><span class="n">06</span>Préstamos</a>
+  <h4>B. Zonas comunes</h4>
+  <a href="#cu-07"><span class="n">07</span>Ver las zonas</a>
+  <a href="#cu-08"><span class="n">08</span>En mantenimiento</a>
+  <a href="#cu-09"><span class="n">09</span>Reserva bloqueada</a>
+  <a href="#cu-10"><span class="n">10</span>Ficha de zona</a>
+  <a href="#cu-11"><span class="n">11</span>Quitar de reservas</a>
+  <h4>C. Programación</h4>
+  <a href="#cu-12"><span class="n">12</span>Programar</a>
+  <a href="#cu-13"><span class="n">13</span>Responsables</a>
+  <a href="#cu-14"><span class="n">14</span>Tarjetas y calendario</a>
+  <a href="#cu-15"><span class="n">15</span>La tarea creada</a>
+  <h4>D. Intervenciones</h4>
+  <a href="#cu-16"><span class="n">16</span>Registrar ejecución</a>
+  <a href="#cu-17"><span class="n">17</span>Crear intervención</a>
+  <a href="#cu-18"><span class="n">18</span>Seguir y cerrar</a>
+  <a href="#cu-19"><span class="n">19</span>Cancelar</a>
+  <h4>E. Desde otros módulos</h4>
+  <a href="#cu-20"><span class="n">20</span>Desde Portería</a>
+  <a href="#cu-21"><span class="n">21</span>Historial</a>
+  <a href="#cu-22"><span class="n">22</span>Desde un canal</a>
+  <h4>F. Reportes</h4>
+  <a href="#cu-23"><span class="n">23</span>Reporte</a>
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Mantenimiento: equipos, zonas y el trabajo que los mantiene andando</h1>
+    <p>Aquí viven los equipos y activos de la copropiedad (motobombas, planta eléctrica, ascensores, video beam) y sus zonas comunes, con su hoja de vida, su costo y su estado. Los mantenimientos que se repiten se programan una vez y el sistema crea cada tarea; los arreglos puntuales se llevan como intervenciones con bitácora, y también llegan desde Portería y desde los canales.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres y datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: 16 historias, 61 pasos</a><a class="sec" href="#cu-12">Ir a programar un mantenimiento</a></div>
+    <div class="stats">
+      <div class="stat"><b>23</b><span>casos probados</span></div>
+      <div class="stat ok"><b>11</b><span>pasan</span></div>
+      <div class="stat warn"><b>12</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>0</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>Dos lugares</h3><p><b>Mi Copropiedad &rarr; Equipos y Zonas Comunes</b> guarda el inventario: cada equipo y cada zona con su ficha. <b>Gestión Operativa &rarr; Mantenimientos</b> guarda el trabajo: lo programado y las intervenciones.</p></div>
+    <div class="card"><h3>Programación o intervención</h3>
+      <ul>
+        <li>Una <b>programación</b> se repite (mensual, trimestral…) y crea sola la tarea de cada visita en Tareas.</li>
+        <li>Una <b>intervención</b> es un trabajo concreto, preventivo o correctivo, con código MNT, bitácora y su propia tarea.</li>
+      </ul></div>
+    <div class="card"><h3>Estados</h3>
+      <div class="flowline"><span>Programada</span><i>&rarr;</i><span>En ejecución</span><i>&rarr;</i><span>En revisión</span><i>&rarr;</i><span>Completada</span></div>
+      <p>También se puede cancelar, con motivo. Al cerrar se puede cambiar el estado del equipo o la zona.</p></div>
+    <div class="card"><h3>De dónde llegan</h3><p>Se crean a mano, desde la <b>minuta de Portería</b> (un daño sobre un equipo o una zona) o desde el <b>canal</b> de un equipo («Acciones &rarr; Programar mantenimiento»).</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Gestión Operativa &rarr; Mantenimientos</b>.</p>
+  <figure class="cap" data-cap="s03-mantenimiento">
+    <ul class="leg">
+      <li data-n="1">Lo que se repite.</li>
+      <li data-n="2">Cada trabajo hecho o por hacer.</li>
+      <li data-n="3">Agrega una programación en la misma tabla.</li>
+      <li data-n="4">Filtros.</li>
+      <li data-n="5">Campos propios de la copropiedad.</li>
+      <li data-n="6">Vista de tarjetas.</li>
+      <li data-n="7">Vista de tabla.</li>
+      <li data-n="8">Calendario.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">16 historias con 61 pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<a class="card hist" href="simulador.html#h1/1"><span class="pill ok">PASA</span><h3>Una motobomba nueva</h3><p>El conjunto compró una segunda motobomba de agua potable. Marcela la crea desde la tabla de equipos.</p></a><a class="card hist" href="simulador.html#h2/1"><span class="pill warn">PASA EN PARTE</span><h3>La hoja de vida de la motobomba</h3><p>Marcela completa la ficha: marca, modelo, serie, garantía, valor de compra y vida útil. El sistema calcula la depreciación.</p></a><a class="card hist" href="simulador.html#h3/1"><span class="pill warn">PASA EN PARTE</span><h3>La factura y la mejora</h3><p>Marcela registra la factura de compra con su PDF, una mejora de $1.850.000 y vincula la motobomba nueva con la vieja.</p></a><a class="card hist" href="simulador.html#h4/1"><span class="pill warn">PASA EN PARTE</span><h3>Avisar que ya funciona</h3><p>Marcela publica en las novedades del equipo que la motobomba 2 quedó instalada. Alguien comenta.</p></a><a class="card hist" href="simulador.html#h5/1"><span class="pill warn">PASA EN PARTE</span><h3>El video beam para la novena</h3><p>Camilo Cardona pide el video beam del salón social para la novena del 19 de diciembre. Marcela registra el préstamo, la entrega con foto y la devolución.</p></a><a class="card hist" href="simulador.html#h6/1"><span class="pill warn">PASA EN PARTE</span><h3>El gimnasio cerrado por arreglo</h3><p>Una caminadora del gimnasio se dañó. Marcela pone la zona en mantenimiento y el sistema ya no deja reservarla.</p></a><a class="card hist" href="simulador.html#h7/1"><span class="pill warn">PASA EN PARTE</span><h3>La ficha del salón social</h3><p>Marcela actualiza la descripción y las condiciones del salón. Después lo quita de reservas desde la vista de la ficha, y el cambio queda guardado al instante.</p></a><a class="card hist" href="simulador.html#h8/1"><span class="pill ok">PASA</span><h3>El mantenimiento mensual del ascensor</h3><p>Schindler hace la revisión del ascensor de la torre 1 cada mes. Marcela la programa con su contrato y le pone responsables.</p></a><a class="card hist" href="simulador.html#h9/1"><span class="pill warn">PASA EN PARTE</span><h3>Dónde se ve lo programado</h3><p>La programación del ascensor se ve en tarjetas y en el calendario. El sistema crea la tarea del 15 de diciembre en Tareas.</p></a><a class="card hist" href="simulador.html#h10/1"><span class="pill ok">PASA</span><h3>Schindler vino el 15</h3><p>El técnico de Schindler hizo la revisión. Marcela la registra desde la visita del calendario; el sistema deja la intervención completada y cierra la tarea de esa visita.</p></a><a class="card hist" href="simulador.html#h11/1"><span class="pill warn">PASA EN PARTE</span><h3>La caminadora del gimnasio</h3><p>Marcela abre una correctiva para cambiar la banda de la caminadora, sigue el trabajo en la bitácora y al cerrar devuelve el gimnasio a «Activa».</p></a><a class="card hist" href="simulador.html#h12/1"><span class="pill warn">PASA EN PARTE</span><h3>La talanquera ya no hace falta</h3><p>El proveedor ajustó la talanquera en garantía. Marcela cancela la intervención con su motivo.</p></a><a class="card hist" href="simulador.html#h13/1"><span class="pill warn">PASA EN PARTE</span><h3>El portero reporta un daño</h3><p>En la noche la motobomba 1 gotea. El portero lo anota en la minuta y pide seguimiento. La primera vez no pasa nada: la opción estaba apagada en la configuración.</p></a><a class="card hist" href="simulador.html#h14/1"><span class="pill warn">PASA EN PARTE</span><h3>Todo lo de la motobomba</h3><p>Marcela abre la ficha de la motobomba 1 para ver sus tareas, mantenimientos y su historia.</p></a><a class="card hist" href="simulador.html#h15/1"><span class="pill ok">PASA</span><h3>Hablarlo en un canal</h3><p>Desde la ficha de la motobomba, Marcela abre un canal del caso y desde ahí programa una revisión trimestral del sello.</p></a><a class="card hist" href="simulador.html#h16/1"><span class="pill warn">PASA EN PARTE</span><h3>El informe para el consejo</h3><p>Marcela genera el reporte de intervenciones de noviembre y diciembre para el consejo. Las cifras cuadran, pero el resultado sale como texto técnico.</p></a>
+  </div>
+</section>
+
+<section class="block">
+  <h2>A. Equipos y activos</h2>
+
+  <article class="cu" id="cu-01" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-01</span><div><h3>Ver y buscar los equipos</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> tienes a la mano todos los equipos y activos de la copropiedad con su estado.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/1">H1, pasos 1 a 2</a></div>
+    <div class="cu-antes">Mi Copropiedad → Equipos y Zonas Comunes, pestaña de equipos. Vista de tabla o de tarjetas, con filtros y buscador.</div>
+    <ol class="steps">
+      <li><p><b>Los equipos.</b> Mi Copropiedad → Equipos y Zonas Comunes. Cada fila es un equipo o activo de la copropiedad: motobombas, planta eléctrica, ascensores, video beam.</p>
+        <figure class="cap" data-cap="s01-equipos" data-marks="1,2,3,4,7,8,9"><ul class="leg"><li data-n="1">Agregar registro.</li><li data-n="2">Filtros.</li><li data-n="3">Buscar.</li><li data-n="4">Tarjetas o tabla.</li><li data-n="7">Un equipo.</li><li data-n="8">Su estado.</li><li data-n="9">Zonas comunes.</li></ul></figure></li>
+      <li><p><b>Carga masiva.</b> Si son muchos equipos, se baja la plantilla de Excel, se llena y se vuelve a cargar.</p>
+        <figure class="cap" data-cap="s01-equipos" data-marks="5,6"><ul class="leg"><li data-n="5">Descargar plantilla.</li><li data-n="6">Cargar plantilla.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Para cargar muchos equipos a la vez: <b>«Descargar plantilla»</b>, llenarla en Excel y <b>«Cargar plantilla»</b>.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-02" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-02</span><div><h3>Crear un equipo desde la tabla</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el equipo queda creado sin salir de la tabla.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/3">H1, pasos 3 a 4</a></div>
+    <div class="cu-antes"><b>«Agregar registro»</b> abre una fila: nombre y categoría. Tab o clic afuera guarda; Esc cancela.</div>
+    <ol class="steps">
+      <li><p><b>La fila nueva.</b> Se escribe el nombre y se escoge la categoría en la lista. Con Tab o clic afuera se guarda la fila.</p>
+        <figure class="cap" data-cap="h1-01" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Nombre.</li><li data-n="2">Categorías.</li><li data-n="3">Bombeo.</li><li data-n="4">Crear y abrir la ficha.</li><li data-n="5">Cómo guardar.</li></ul></figure></li>
+      <li><p><b>Creada.</b> La fila nueva queda resaltada en violeta hasta que se recarga la lista.</p>
+        <figure class="cap" data-cap="h1-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">El equipo nuevo.</li><li data-n="2">Ubicación.</li><li data-n="3">Abrir la ficha.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El expansor de la fila crea el equipo y abre su ficha de una vez.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-03" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-03</span><div><h3>Llenar la hoja de vida del equipo</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el equipo tiene marca, serie, garantía, valor y vida útil, y el sistema calcula su depreciación.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/1">H2, pasos 1 a 3</a></div>
+    <div class="cu-antes">Abre la ficha → <b>«Ficha del activo»</b> → edita → <b>«Guardar cambios»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Editar la ficha.</b> En la ficha del activo se llenan los datos del equipo.</p>
+        <figure class="cap" data-cap="h2-01" data-marks="1,2,3,4,8,9"><ul class="leg"><li data-n="1">Marca.</li><li data-n="2">Modelo.</li><li data-n="3">Serie.</li><li data-n="4">Ubicación.</li><li data-n="8">Ficha del activo.</li><li data-n="9">Cancelar edición.</li></ul></figure></li>
+      <li><p><b>Vida útil y costos.</b> Con la fecha de instalación, el valor y la vida útil el sistema calcula cuánto se deprecia cada año.</p>
+        <figure class="cap" data-cap="h2-02" data-marks="1,2,3,4,5,6,7"><ul class="leg"><li data-n="1">Vida útil.</li><li data-n="2">Instalación.</li><li data-n="3">Garantía.</li><li data-n="4">Valor.</li><li data-n="5">Proveedor.</li><li data-n="6">N° de factura.</li><li data-n="7">Guardar.</li></ul></figure></li>
+      <li><p><b>Guardada.</b> La ficha muestra el valor en libros y la depreciación. Ojo: varios textos salen sin tildes ni eñe (<b>«anios de vida util»</b>).</p>
+        <figure class="cap" data-cap="h2-03" data-marks="2,3,5,6,7"><ul class="leg"><li data-n="2">Valor en libros.</li><li data-n="3">Vida útil.</li><li data-n="5">Sin programar.</li><li data-n="6">No reservable.</li><li data-n="7">Datos guardados.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La depreciación es en línea recta: valor entre años de vida útil.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Varios textos de la ficha salen sin tildes ni eñe: <b>«anios de vida util»</b>, <b>«Costo de adquisicion»</b>, <b>«Fecha de adquisicion»</b>; y las categorías <b>«Climatizacion»</b>, <b>«Recreacion»</b>, <b>«Circulacion»</b>.</div>
+  </article>
+
+  <article class="cu" id="cu-04" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-04</span><div><h3>Factura, mejoras y activos vinculados</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el costo del activo incluye su factura y sus mejoras, y queda enlazado con los equipos relacionados.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/1">H3, pasos 1 a 5</a></div>
+    <div class="cu-antes">En la ficha: factura (proveedor del Directorio, número, fecha, valor y PDF), <b>«Añadir mejora»</b> y <b>«Activos vinculados»</b>.</div>
+    <ol class="steps">
+      <li><p><b>La factura.</b> El proveedor se busca en el Directorio. Se anota número, fecha y valor, y se adjunta el PDF.</p>
+        <figure class="cap" data-cap="h3-01" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Proveedor.</li><li data-n="2">N° de factura.</li><li data-n="3">Fecha.</li><li data-n="4">Valor.</li><li data-n="5">Adjuntar PDF.</li><li data-n="6">Añadir.</li></ul></figure></li>
+      <li><p><b>Registrada.</b> La factura queda en la ficha y su PDF se guarda también en Documentos.</p>
+        <figure class="cap" data-cap="h3-02" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">La factura.</li><li data-n="2">El PDF.</li><li data-n="3">En Documentos.</li><li data-n="4">El mensaje.</li></ul></figure></li>
+      <li><p><b>Una mejora.</b> Una mejora (un repuesto mayor, una adecuación) suma al costo del activo.</p>
+        <figure class="cap" data-cap="h3-02" data-marks="5,6,7"><ul class="leg"><li data-n="5">Qué se hizo.</li><li data-n="6">Valor.</li><li data-n="7">Añadir mejora.</li></ul></figure></li>
+      <li><p><b>Activos vinculados.</b> Se vincula con la otra motobomba: trabajan juntas. Ojo: al vincular no sale mensaje.</p>
+        <figure class="cap" data-cap="h3-03" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">La mejora.</li><li data-n="2">Buscar activo.</li><li data-n="3">Motobomba 1.</li><li data-n="4">Contratos.</li><li data-n="5">Buscar contrato.</li></ul></figure></li>
+      <li><p><b>Valor y depreciación.</b> El valor en libros suma la mejora: $9.050.000.</p>
+        <figure class="cap" data-cap="h3-04" data-marks="1,2,3,4,6"><ul class="leg"><li data-n="1">Valor en libros.</li><li data-n="2">Costo.</li><li data-n="3">Mejoras.</li><li data-n="4">Depreciación anual.</li><li data-n="6">Depreciado.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El PDF de la factura se guarda también en Documentos.</li><li>Si el proveedor no existe, se crea en el Directorio (con NIT y dígito de verificación).</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Al vincular un activo no sale mensaje. Textos sin tilde: <b>«Ningun activo coincide»</b>, <b>«DV invalido»</b>.</div>
+  </article>
+
+  <article class="cu" id="cu-05" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-05</span><div><h3>Publicar novedades del equipo</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> quien abra el equipo ve lo último que le pasó.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/1">H4, pasos 1 a 2</a></div>
+    <div class="cu-antes">En la ficha, <b>«Novedades»</b>: título, texto e imagen → <b>«Publicar»</b>. Se puede comentar y dar <b>«me gusta»</b>.</div>
+    <ol class="steps">
+      <li><p><b>La novedad.</b> Cada equipo tiene un muro de novedades con texto e imagen.</p>
+        <figure class="cap" data-cap="h4-01" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Título.</li><li data-n="2">Texto.</li><li data-n="3">Imagen.</li><li data-n="4">Publicar.</li></ul></figure></li>
+      <li><p><b>Publicada.</b> Se puede comentar y dar <b>«me gusta»</b>. Ojo: dice <b>«1 comentarios»</b>.</p>
+        <figure class="cap" data-cap="h4-02" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">La novedad.</li><li data-n="2">Comentarios.</li><li data-n="3">Un comentario.</li><li data-n="4">Comentar.</li><li data-n="5">Me gusta.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> Con un solo comentario dice <b>«1 comentarios»</b>.</div>
+  </article>
+
+  <article class="cu" id="cu-06" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-06</span><div><h3>Prestar un equipo</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> sabes quién tiene el equipo, desde y hasta cuándo, y en qué estado salió y volvió.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/1">H5, pasos 1 a 6</a></div>
+    <div class="cu-antes">Marca el equipo como <b>«Reservable»</b>, guarda sus condiciones y horarios → <b>«Nuevo préstamo»</b> → <b>«Registrar entrega»</b> (con foto) → <b>«Registrar devolución»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Hacerlo prestable.</b> Al marcar el equipo como reservable aparecen sus condiciones de uso, horarios y préstamos.</p>
+        <figure class="cap" data-cap="h5-01" data-marks="1,2,3,4,5,7"><ul class="leg"><li data-n="1">Reservable.</li><li data-n="2">Nuevo préstamo.</li><li data-n="3">Condiciones.</li><li data-n="4">Generar con IA.</li><li data-n="5">Guardar condiciones.</li><li data-n="7">Horario de lunes a viernes.</li></ul></figure></li>
+      <li><p><b>El préstamo.</b> Quién lo pide, qué día, de qué hora a qué hora y para qué.</p>
+        <figure class="cap" data-cap="h5-02" data-marks="1,2,3,4,5,6,7"><ul class="leg"><li data-n="1">Persona.</li><li data-n="2">Fecha.</li><li data-n="3">Desde.</li><li data-n="4">Hasta.</li><li data-n="5">Para qué.</li><li data-n="6">Ver condiciones.</li><li data-n="7">Registrar préstamo.</li></ul></figure></li>
+      <li><p><b>Reservado.</b> Queda PRE-2026-0001 <b>«Reservado»</b>. Ojo: la tarjeta solo dice la hora de inicio, no hasta qué hora; y no sale mensaje (queda a la vista el de los horarios).</p>
+        <figure class="cap" data-cap="h5-03" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">El préstamo.</li><li data-n="2">Su código.</li><li data-n="3">Reservado.</li><li data-n="4">Registrar entrega.</li><li data-n="5">Primero la entrega.</li></ul></figure></li>
+      <li><p><b>La entrega.</b> Se toma una foto de cómo sale el equipo. Ojo: deja registrar la entrega días antes de la fecha reservada.</p>
+        <figure class="cap" data-cap="h5-04" data-marks="1,2,3"><ul class="leg"><li data-n="1">La foto.</li><li data-n="2">Guardar.</li><li data-n="3">Cancelar.</li></ul></figure></li>
+      <li><p><b>Entregado.</b> El préstamo pasa a <b>«Entregado»</b> con la hora y la foto.</p>
+        <figure class="cap" data-cap="h5-05" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Entregado.</li><li data-n="2">Hora.</li><li data-n="3">Foto de entrega.</li><li data-n="4">Registrar devolución.</li></ul></figure></li>
+      <li><p><b>Devuelto.</b> Con la devolución se cierra el préstamo. Ojo: la etiqueta dice <b>«DEVOLUCION»</b>, sin tilde.</p>
+        <figure class="cap" data-cap="h5-06" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Devuelto.</li><li data-n="2">El préstamo.</li><li data-n="3">Foto de devolución.</li><li data-n="4">Otro préstamo.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li><b>«Generar con IA»</b> redacta unas condiciones de uso para revisar.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> La tarjeta del préstamo solo muestra la hora de inicio, no hasta qué hora. Deja registrar la entrega días antes de la fecha reservada, sin aviso. No sale mensaje al registrar el préstamo. La etiqueta dice <b>«DEVOLUCION»</b>, sin tilde.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>B. Zonas comunes</h2>
+
+  <article class="cu" id="cu-07" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-07</span><div><h3>Ver las zonas comunes</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves cada zona con su aforo, si se puede reservar y su estado.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/1">H6, paso 1</a></div>
+    <div class="cu-antes">Mi Copropiedad → Equipos y Zonas Comunes, pestaña <b>«Zonas Comunes»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Las zonas comunes.</b> La otra pestaña: salón social, gimnasio, portería, parqueadero. Con su aforo (más a la derecha), si se pueden reservar y su estado.</p>
+        <figure class="cap" data-cap="s02-zonas" data-marks="1,2,3,5,6,7"><ul class="leg"><li data-n="1">Zonas comunes.</li><li data-n="2">Salón social.</li><li data-n="3">Reservable.</li><li data-n="5">Gimnasio.</li><li data-n="6">Su estado.</li><li data-n="7">Agregar registro.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-08" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-08</span><div><h3>Poner una zona en mantenimiento</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la zona queda cerrada y Reservas no la deja reservar.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/2">H6, pasos 2 a 3</a></div>
+    <div class="cu-antes">En la tabla, clic en el estado de la zona → <b>«En mantenimiento»</b>. Se guarda al instante.</div>
+    <ol class="steps">
+      <li><p><b>Cambiar el estado.</b> El estado se cambia en la misma tabla.</p>
+        <figure class="cap" data-cap="h6-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">Gimnasio.</li><li data-n="2">Estados.</li><li data-n="3">En mantenimiento.</li></ul></figure></li>
+      <li><p><b>En mantenimiento.</b> Queda guardado al instante.</p>
+        <figure class="cap" data-cap="h6-02" data-marks="2,3"><ul class="leg"><li data-n="2">En mantenimiento.</li><li data-n="3">Abrir la ficha.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-09" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-09</span><div><h3>Intentar reservar una zona en mantenimiento</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> nadie reserva una zona cerrada.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/4">H6, paso 4</a></div>
+    <div class="cu-antes">En Reservas → <b>«Nueva reserva»</b> con la zona cerrada.</div>
+    <ol class="steps">
+      <li><p><b>Alguien intenta reservarlo.</b> En Reservas, el gimnasio sigue en la lista. Solo al pulsar <b>«Crear reserva»</b> sale el error, y con el código interno <b>«RN-08»</b> y sin tildes.</p>
+        <figure class="cap" data-cap="h6-03" data-marks="1,2,4,5,6"><ul class="leg"><li data-n="1">Gimnasio.</li><li data-n="2">Fecha.</li><li data-n="4">Responsable.</li><li data-n="5">El error.</li><li data-n="6">Crear reserva.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> Reservas sigue ofreciendo la zona; el error solo sale al pulsar <b>«Crear reserva»</b>, con el código interno <b>«RN-08»</b> y sin tildes.</div>
+  </article>
+
+  <article class="cu" id="cu-10" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-10</span><div><h3>Editar la ficha de una zona</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la zona tiene su descripción, tarifa y condiciones de uso.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/1">H7, paso 1</a></div>
+    <div class="cu-antes">Abre la zona → edita → <b>«Guardar cambios»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Editar la zona.</b> Categoría, estado, tarifa, descripción y condiciones de uso. Ojo: el estado se ve como <b>«EnMantenimiento»</b>, el nombre interno; y al guardar no sale mensaje.</p>
+        <figure class="cap" data-cap="h7-01" data-marks="1,2,3,4,5,6,7,8"><ul class="leg"><li data-n="1">Ficha.</li><li data-n="2">Categoría.</li><li data-n="3">Estado.</li><li data-n="4">Tarifa.</li><li data-n="5">Descripción.</li><li data-n="6">Condiciones.</li><li data-n="7">Guardar.</li><li data-n="8">Imagen.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> El estado se ve como <b>«EnMantenimiento»</b> (nombre interno). Al guardar no sale mensaje.</div>
+  </article>
+
+  <article class="cu" id="cu-11" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-11</span><div><h3>Cambiar «Reservable» desde la vista de la ficha</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la zona deja de aparecer en Reservas.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/2">H7, pasos 2 a 3</a></div>
+    <div class="cu-antes">En la vista de la ficha (sin editar): el interruptor <b>«Reservable»</b> guarda al instante; las condiciones se guardan con <b>«Guardar condiciones»</b> y el aforo y los horarios con <b>«Guardar disponibilidad»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Fuera de reservas.</b> En la vista de la ficha (sin editar) están el interruptor <b>«Reservable»</b>, las condiciones con su botón <b>«Guardar condiciones»</b> y, más abajo, el aforo y los horarios con <b>«Guardar disponibilidad»</b>.</p>
+        <figure class="cap" data-cap="h7-02" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Salón social.</li><li data-n="2">Reservable.</li><li data-n="3">Condiciones.</li><li data-n="4">Guardar condiciones.</li><li data-n="5">Aforo.</li></ul></figure></li>
+      <li><p><b>Guardado al instante.</b> El interruptor guarda solo: el salón queda <b>«No reservable»</b>, la tabla de datos dice <b>«No»</b> y abajo sale <b>«Cambios guardados.»</b>. Para volver a ofrecerlo, se enciende otra vez.</p>
+        <figure class="cap" data-cap="h7-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">No reservable.</li><li data-n="2">Cambios guardados.</li><li data-n="3">Reservable: No.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Después de guardar sale <b>«Cambios guardados.»</b> al pie de la ficha.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>C. Programación</h2>
+
+  <article class="cu" id="cu-12" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-12</span><div><h3>Programar un mantenimiento que se repite</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el sistema crea sola la tarea de cada visita.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/1">H8, pasos 1 a 3</a></div>
+    <div class="cu-antes">Gestión Operativa → Mantenimientos → Programación → <b>«Agregar programación»</b>: activo, título, contrato, costo, tablero, periodicidad y primera fecha. Enter guarda.</div>
+    <ol class="steps">
+      <li><p><b>Mantenimiento.</b> Gestión Operativa → Mantenimientos. Dos pestañas: la programación (lo que se repite) y las intervenciones (cada trabajo hecho o por hacer).</p>
+        <figure class="cap" data-cap="s03-mantenimiento" data-marks="1,2,3,4,5,6,7,8"><ul class="leg"><li data-n="1">Programación.</li><li data-n="2">Intervenciones.</li><li data-n="3">Agregar programación.</li><li data-n="4">Filtros.</li><li data-n="5">Campos.</li><li data-n="6">Tarjetas.</li><li data-n="7">Tabla.</li><li data-n="8">Calendario.</li></ul></figure></li>
+      <li><p><b>La fila de programación.</b> Activo, título, contrato, costo y tablero donde caerán las tareas. Más a la derecha, la periodicidad (Mensual) y la primera fecha (15 de diciembre). Enter guarda.</p>
+        <figure class="cap" data-cap="h8-01" data-marks="1,2,3,4,5,6,7,11"><ul class="leg"><li data-n="1">Equipo o zona.</li><li data-n="2">Ascensor torre 1.</li><li data-n="3">Título.</li><li data-n="4">Tercero.</li><li data-n="5">Contrato.</li><li data-n="6">Costo.</li><li data-n="7">Tablero.</li><li data-n="11">Cómo guardar.</li></ul></figure></li>
+      <li><p><b>Creada.</b> La programación queda en la tabla. Con el expansor se abre el formulario completo.</p>
+        <figure class="cap" data-cap="h8-02" data-marks="1,5"><ul class="leg"><li data-n="1">La programación.</li><li data-n="5">Abrir completa.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La programación se puede ligar a un contrato (aquí, Ascensores Schindler).</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-13" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-13</span><div><h3>Ponerle responsables y anticipación</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> las tareas llegan a quien debe hacerlas, con la anticipación escogida.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/4">H8, pasos 4 a 6</a></div>
+    <div class="cu-antes">Expansor de la programación → formulario completo → responsables, <b>«Cuándo se crean las tareas»</b> y correo → <b>«Guardar cambios»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El formulario completo.</b> Aquí se agrega el detalle de lo que debe hacerse en cada visita.</p>
+        <figure class="cap" data-cap="h8-03" data-marks="1,2,3,4,5,6,7,8"><ul class="leg"><li data-n="1">Título.</li><li data-n="2">Detalle.</li><li data-n="3">Tablero.</li><li data-n="4">Prioridad.</li><li data-n="5">Tercero.</li><li data-n="6">Contrato.</li><li data-n="7">Mensual.</li><li data-n="8">Primera fecha.</li></ul></figure></li>
+      <li><p><b>Responsables y anticipación.</b> Quién recibe las tareas, con cuánta anticipación se crean y si se avisa por correo.</p>
+        <figure class="cap" data-cap="h8-04" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Buscar usuario.</li><li data-n="2">Marcela Duque.</li><li data-n="3">Un mes antes.</li><li data-n="4">Avisar por correo.</li><li data-n="5">Qué va a pasar.</li><li data-n="6">Guardar cambios.</li></ul></figure></li>
+      <li><p><b>Guardada.</b> El formulario se cierra y arriba sale <b>«Programacion actualizada.»</b> (sin tilde). Al volver a abrirla, ahí están los responsables marcados y la anticipación escogida.</p>
+        <figure class="cap" data-cap="h8-05" data-marks="1,2"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">La programación.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si se cambian los responsables, las visitas futuras que nadie ha tocado se vuelven a crear con los nuevos.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-14" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-14</span><div><h3>Ver lo programado en tarjetas y calendario</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves qué viene y cuándo.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/1">H9, pasos 1 a 2</a></div>
+    <div class="cu-antes">Botones <b>«Tarjetas»</b>, <b>«Tabla»</b> y <b>«Calendario»</b> de la barra.</div>
+    <ol class="steps">
+      <li><p><b>Tarjetas.</b> Cada programación en una tarjeta, con su próxima fecha.</p>
+        <figure class="cap" data-cap="h9-01" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">La programación.</li><li data-n="2">Próxima fecha.</li><li data-n="3">Activa.</li><li data-n="4">Calendario.</li></ul></figure></li>
+      <li><p><b>Calendario.</b> Cada programación se pinta en sus fechas. La visita del 15, cuya tarea ya se creó, sigue en el calendario hasta registrarla (si la fecha ya pasó, sale en rojo). Clic en una visita para registrar que se hizo.</p>
+        <figure class="cap" data-cap="h9-02" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">La ayuda.</li><li data-n="2">La visita del 15.</li><li data-n="3">Hoy.</li><li data-n="4">Mes.</li><li data-n="5">Semana.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Las visitas cuya tarea ya se creó siguen en el calendario hasta registrarlas; si la fecha ya pasó, salen en rojo.</li><li>Clic en una visita abre <b>«Registrar ejecución»</b>.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-15" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-15</span><div><h3>La tarea que crea la programación</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la visita aparece en Tareas, con su fecha y su detalle.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/3">H9, paso 3</a></div>
+    <div class="cu-antes">Un proceso automático la crea en el tablero escogido, el día que toca o con la anticipación configurada.</div>
+    <ol class="steps">
+      <li><p><b>La tarea que llega.</b> Un proceso automático crea la tarea en el tablero escogido. Ojo: dice origen <b>«Manual»</b>, no enlaza al ascensor ni a la programación, y su lista de estados repite los de todos los tableros (25 opciones).</p>
+        <figure class="cap" data-cap="h9-03" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Código y origen.</li><li data-n="2">Título.</li><li data-n="3">Vence el 15.</li><li data-n="4">Estado.</li><li data-n="5">El detalle.</li><li data-n="6">Historial.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> La tarea dice origen <b>«Manual»</b>, no enlaza al equipo ni a la programación, y su lista de estados muestra 25 opciones repetidas (los estados de todos los tableros, con <b>«En revision»</b> sin tilde).</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>D. Intervenciones</h2>
+
+  <article class="cu" id="cu-16" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-16</span><div><h3>Registrar que el mantenimiento se hizo</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> queda constancia del trabajo y se cierra la tarea de esa visita.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h10/1">H10, pasos 1 a 4</a></div>
+    <div class="cu-antes">En el calendario, clic en la visita → fecha y detalle → <b>«Registrar ejecución»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Desde el calendario.</b> La visita del 15 está en el calendario. Clic en ella para registrar lo que se hizo.</p>
+        <figure class="cap" data-cap="h9-02" data-marks="2"><ul class="leg"><li data-n="2">La visita del 15.</li></ul></figure></li>
+      <li><p><b>Registrar ejecución.</b> Fecha y detalle del trabajo. Al registrar, queda como intervención completada y se cierra la tarea de esa visita; las fotos o la factura se suben en los documentos de la tarea.</p>
+        <figure class="cap" data-cap="h10-01" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Registrar ejecución.</li><li data-n="2">El mantenimiento.</li><li data-n="3">Fecha.</li><li data-n="4">Qué se hizo.</li><li data-n="5">Qué pasa al registrar.</li><li data-n="6">Registrar.</li></ul></figure></li>
+      <li><p><b>Completada y ligada.</b> Arriba sale <b>«Ejecución registrada; la tarea de la visita quedó completada.»</b>. La intervención queda <b>«Completada»</b> y ligada a la tarea de la visita (columna Tarea, a la derecha). La visita sale del calendario.</p>
+        <figure class="cap" data-cap="h10-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">La intervención.</li><li data-n="2">Completada.</li><li data-n="3">Su tarea.</li></ul></figure></li>
+      <li><p><b>La tarea, cerrada.</b> La tarea de la visita quedó <b>«Completada»</b>, con el motivo de cierre <b>«Resuelta satisfactoriamente»</b> en su historial. No se creó ninguna tarea nueva.</p>
+        <figure class="cap" data-cap="h10-03" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">La tarea.</li><li data-n="2">Completada.</li><li data-n="3">Responsable.</li><li data-n="4">El cierre.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si la visita todavía no tenía tarea, se crea y queda cerrada de una vez.</li><li>Las fotos o la factura se suben en los documentos de la tarea.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-17" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-17</span><div><h3>Crear una intervención correctiva</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el daño queda registrado con su tarea para hacerle seguimiento.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h11/1">H11, pasos 1 a 2</a></div>
+    <div class="cu-antes">Pestaña <b>«Intervenciones»</b> → <b>«Agregar intervención»</b>: activo o zona, tipo, título, prioridad y fecha. Enter guarda.</div>
+    <ol class="steps">
+      <li><p><b>La intervención.</b> Activo o zona, preventivo o correctivo, título, prioridad y fecha. Enter guarda.</p>
+        <figure class="cap" data-cap="h11-01" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Gimnasio.</li><li data-n="2">Correctivo.</li><li data-n="3">Título.</li><li data-n="4">Alta.</li><li data-n="5">Fecha.</li><li data-n="6">Cómo guardar.</li></ul></figure></li>
+      <li><p><b>Creada con su tarea.</b> Nace <b>«Programada»</b> y crea su tarea en Tareas, T-2026-0022 (columna Tarea, a la derecha).</p>
+        <figure class="cap" data-cap="h11-02" data-marks="1,2,3,5"><ul class="leg"><li data-n="1">La intervención.</li><li data-n="2">Su código.</li><li data-n="3">Programada.</li><li data-n="5">Abrir la ficha.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La intervención crea su tarea en Tareas.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-18" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-18</span><div><h3>Seguir la intervención y cerrarla</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la bitácora cuenta la historia del arreglo y el activo vuelve a su estado.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h11/3">H11, pasos 3 a 6</a></div>
+    <div class="cu-antes">En la ficha: <b>«Iniciar ejecución»</b> → anotaciones en la bitácora → <b>«Pasar a revisión»</b> → <b>«Cerrar intervención»</b> con nota y, si aplica, el nuevo estado del activo.</div>
+    <ol class="steps">
+      <li><p><b>La ficha.</b> Estado, prioridad, proveedor y la bitácora. Ojo: <b>«Cerrar intervencion»</b> y la bitácora salen sin tilde; el autor muestra <b>«PersonalInterno»</b>.</p>
+        <figure class="cap" data-cap="h11-03" data-marks="1,2,3,4,5,6,7,8"><ul class="leg"><li data-n="1">La intervención.</li><li data-n="2">Programada.</li><li data-n="3">Su tarea.</li><li data-n="4">Iniciar ejecución.</li><li data-n="5">Cerrar.</li><li data-n="6">Cancelar.</li><li data-n="7">Bitácora.</li><li data-n="8">Quién escribe.</li></ul></figure></li>
+      <li><p><b>La bitácora.</b> Se anota cómo va el trabajo. Ojo: el cambio de estado se escribe con nombres internos (<b>«EnEjecucion»</b>).</p>
+        <figure class="cap" data-cap="h11-04" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">En ejecución.</li><li data-n="2">Cambio de estado.</li><li data-n="3">La anotación.</li><li data-n="4">Quién la hace.</li><li data-n="5">Agregar.</li><li data-n="6">Pasar a revisión.</li></ul></figure></li>
+      <li><p><b>Cerrar.</b> Fecha, nota de cierre y, si se quiere, el nuevo estado del activo.</p>
+        <figure class="cap" data-cap="h11-05" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">En revisión.</li><li data-n="2">Fecha.</li><li data-n="3">Nota de cierre.</li><li data-n="4">Cambiar estado.</li><li data-n="5">Activa.</li><li data-n="6">Confirmar cierre.</li></ul></figure></li>
+      <li><p><b>Completada.</b> El gimnasio vuelve a <b>«Activa»</b>. Ojo: la tarea T-2026-0022 sigue pendiente aunque la intervención está cerrada.</p>
+        <figure class="cap" data-cap="h11-06" data-marks="1,2,4"><ul class="leg"><li data-n="1">Completada.</li><li data-n="2">La nota.</li><li data-n="4">La tarea, aún pendiente.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Al cerrar se puede devolver el activo a <b>«Activa»</b>.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Al cerrar la intervención su tarea sigue pendiente. En pantalla salen nombres internos: <b>«PersonalInterno»</b>, <b>«Programada -> EnEjecucion»</b>; y <b>«Cerrar intervencion»</b> sin tilde. Ningún cambio de estado muestra mensaje.</div>
+  </article>
+
+  <article class="cu" id="cu-19" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-19</span><div><h3>Cancelar una intervención</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la intervención sale de los pendientes con su motivo.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h12/1">H12, pasos 1 a 2</a></div>
+    <div class="cu-antes">En la ficha → <b>«Cancelar»</b> → motivo → <b>«Confirmar cancelación»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Cancelar.</b> Pide el motivo, que queda en la bitácora.</p>
+        <figure class="cap" data-cap="h12-01" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Cancelar intervención.</li><li data-n="2">Motivo.</li><li data-n="3">Confirmar.</li><li data-n="4">Volver.</li></ul></figure></li>
+      <li><p><b>Cancelada.</b> Queda <b>«Cancelada»</b> con el motivo. Ojo: el aviso de la página no cambia; sigue diciendo <b>«Intervencion creada con tarea vinculada.»</b>.</p>
+        <figure class="cap" data-cap="h12-02" data-marks="1,2"><ul class="leg"><li data-n="1">Cancelada.</li><li data-n="2">El motivo.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> El aviso de la página no cambia (sigue el de la creación). La bitácora dice <b>«Intervencion cancelada»</b>, sin tilde.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>E. Desde otros módulos</h2>
+
+  <article class="cu" id="cu-20" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-20</span><div><h3>Un daño reportado en Portería</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el daño que ve el portero llega a Mantenimiento como correctiva.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h13/1">H13, pasos 1 a 5</a></div>
+    <div class="cu-antes">Portería → Minuta → <b>«Registrar novedad»</b>: tipo Daño o Mantenimiento, el equipo o la zona, y <b>«Generar tarea de seguimiento»</b>.</div>
+    <ol class="steps">
+      <li><p><b>La novedad.</b> Portería → Minuta → <b>«Registrar novedad»</b>: tipo Daño, el equipo y qué pasó, con <b>«Generar tarea de seguimiento»</b>.</p>
+        <figure class="cap" data-cap="h13-01" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Daño.</li><li data-n="2">Equipo / activo.</li><li data-n="3">Motobomba 1.</li><li data-n="4">Qué pasó.</li><li data-n="5">Generar tarea.</li><li data-n="6">Registrar.</li></ul></figure></li>
+      <li><p><b>Solo en la minuta.</b> La novedad queda en la minuta, pero no se creó nada en Mantenimiento: la configuración de Portería tenía apagada la tarea automática. La casilla se ignoró sin aviso.</p>
+        <figure class="cap" data-cap="h13-02" data-marks="1,2"><ul class="leg"><li data-n="1">La novedad.</li><li data-n="2">Daño.</li></ul></figure></li>
+      <li><p><b>La configuración.</b> Portería → Configuración: activar <b>«Generar tarea automática desde novedad»</b> y guardar.</p>
+        <figure class="cap" data-cap="h13-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">Configuración.</li><li data-n="2">Generar tarea.</li><li data-n="3">Guardar.</li></ul></figure></li>
+      <li><p><b>Otra vez.</b> Con la opción encendida, la novedad muestra su <b>«Tarea»</b>.</p>
+        <figure class="cap" data-cap="h13-04" data-marks="1,2"><ul class="leg"><li data-n="1">La novedad.</li><li data-n="2">Tarea.</li></ul></figure></li>
+      <li><p><b>La correctiva.</b> En Mantenimiento nace MNT-2026-0005, correctiva, prioridad Alta, con su tarea. Ojo: <b>«Origen: Porteria»</b>, sin tilde, y sin fecha programada.</p>
+        <figure class="cap" data-cap="h13-05" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Origen.</li><li data-n="2">Alta.</li><li data-n="3">Su tarea.</li><li data-n="4">Lo que reportó el portero.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Requiere tener encendida <b>«Generar tarea automática desde novedad»</b> en Portería → Configuración.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Con esa opción apagada, la casilla <b>«Generar tarea de seguimiento»</b> se ve y se puede marcar, pero se ignora sin aviso. La ficha dice <b>«Origen: Porteria»</b>, sin tilde.</div>
+  </article>
+
+  <article class="cu" id="cu-21" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-21</span><div><h3>Ver todo lo de un equipo</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> en un solo lugar ves tareas, mantenimientos y siniestros del equipo.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h14/1">H14, pasos 1 a 2</a></div>
+    <div class="cu-antes">Ficha del equipo → <b>«Tareas y mant.»</b> e <b>«Historial»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Tareas y mantenimientos.</b> La correctiva del portero y su tarea.</p>
+        <figure class="cap" data-cap="h14-01" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Tareas y mant.</li><li data-n="2">Tareas.</li><li data-n="3">La tarea.</li><li data-n="4">Mantenimientos.</li><li data-n="5">Programada.</li><li data-n="6">Conversar en Canales.</li></ul></figure></li>
+      <li><p><b>Historial.</b> Mantenimientos y siniestros del equipo. Ojo: dice <b>«0 tareas»</b> aunque la pestaña anterior muestra una.</p>
+        <figure class="cap" data-cap="h14-02" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Historial.</li><li data-n="2">0 tareas.</li><li data-n="3">1 mantenimiento.</li><li data-n="4">La correctiva.</li><li data-n="5">Un siniestro.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> El historial dice <b>«0 tareas»</b> aunque el equipo tiene una tarea vinculada.</div>
+  </article>
+
+  <article class="cu" id="cu-22" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-22</span><div><h3>Programar mantenimiento desde un canal</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> lo que se conversa sobre el equipo termina en una programación.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h15/1">H15, pasos 1 a 4</a></div>
+    <div class="cu-antes">Ficha del equipo → botón de Canales → <b>«Crear canal»</b> → <b>«Acciones»</b> → <b>«Programar mantenimiento»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El canal del equipo.</b> El botón de Canales en la ficha abre el canal del equipo o lo crea, ya anclado a él.</p>
+        <figure class="cap" data-cap="h15-01" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Caso.</li><li data-n="2">Nombre.</li><li data-n="3">Anclado al equipo.</li><li data-n="4">Integrantes.</li><li data-n="5">Crear canal.</li></ul></figure></li>
+      <li><p><b>Acciones.</b> Desde el canal se crean tareas, se programa mantenimiento o se guarda en el expediente.</p>
+        <figure class="cap" data-cap="h15-02" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">El canal.</li><li data-n="2">Acciones.</li><li data-n="3">Programar mantenimiento.</li><li data-n="4">Crear tarea.</li></ul></figure></li>
+      <li><p><b>Programar.</b> Título, periodicidad, próxima fecha y detalle.</p>
+        <figure class="cap" data-cap="h15-03" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">El equipo.</li><li data-n="2">Título.</li><li data-n="3">Trimestral.</li><li data-n="4">Próxima fecha.</li><li data-n="5">Detalle.</li><li data-n="6">Programar.</li></ul></figure></li>
+      <li><p><b>Queda en el canal.</b> El canal deja constancia, y la programación aparece en Mantenimiento.</p>
+        <figure class="cap" data-cap="h15-04" data-marks="1,2,3"><ul class="leg"><li data-n="1">Programado.</li><li data-n="2">Anclado.</li><li data-n="3">Escribir.</li></ul></figure></li>
+    </ol>
+  </article>
+</section>
+
+<section class="block">
+  <h2>F. Reportes</h2>
+
+  <article class="cu" id="cu-23" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-23</span><div><h3>Reporte de intervenciones para el consejo</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el consejo ve cuántos preventivos y correctivos se hicieron.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h16/1">H16, pasos 1 a 2</a></div>
+    <div class="cu-antes">Reportes e Indicadores → Mantenimiento → <b>«Intervenciones del periodo»</b> → fechas → <b>«Generar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El reporte.</b> Reportes e Indicadores → Mantenimiento → <b>«Intervenciones del periodo»</b> → <b>«Generar»</b>.</p>
+        <figure class="cap" data-cap="h16-01" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">El reporte.</li><li data-n="2">Desde.</li><li data-n="3">Hasta.</li><li data-n="4">Generar.</li></ul></figure></li>
+      <li><p><b>El resultado.</b> Cuenta 5 intervenciones: 3 preventivas y 2 correctivas (las canceladas no cuentan), y cuántas tuvo cada activo. Ojo: el resultado todavía sale como texto técnico (JSON).</p>
+        <figure class="cap" data-cap="h16-02" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Listo.</li><li data-n="2">5 intervenciones.</li><li data-n="3">La nota.</li><li data-n="4">Compartir.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Cuenta las intervenciones del periodo sin las canceladas, por tipo y por activo, y los activos con mantenimiento vencido.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> El resultado sale como texto técnico (JSON); la exportación a PDF o Excel no está habilitada.</div>
+  </article>
+</section>
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del 13 de diciembre de 2026, versión v0.0.281, en una copia de la base con datos de prueba.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#cu-01">01</a></td><td>Ver y buscar los equipos</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-02">02</a></td><td>Crear un equipo desde la tabla</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-03">03</a></td><td>Llenar la hoja de vida del equipo</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-04">04</a></td><td>Factura, mejoras y activos vinculados</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-05">05</a></td><td>Publicar novedades del equipo</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-06">06</a></td><td>Prestar un equipo</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-07">07</a></td><td>Ver las zonas comunes</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-08">08</a></td><td>Poner una zona en mantenimiento</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-09">09</a></td><td>Intentar reservar una zona en mantenimiento</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-10">10</a></td><td>Editar la ficha de una zona</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-11">11</a></td><td>Cambiar «Reservable» desde la vista de la ficha</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-12">12</a></td><td>Programar un mantenimiento que se repite</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-13">13</a></td><td>Ponerle responsables y anticipación</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-14">14</a></td><td>Ver lo programado en tarjetas y calendario</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-15">15</a></td><td>La tarea que crea la programación</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-16">16</a></td><td>Registrar que el mantenimiento se hizo</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-17">17</a></td><td>Crear una intervención correctiva</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-18">18</a></td><td>Seguir la intervención y cerrarla</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-19">19</a></td><td>Cancelar una intervención</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-20">20</a></td><td>Un daño reportado en Portería</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-21">21</a></td><td>Ver todo lo de un equipo</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-22">22</a></td><td>Programar mantenimiento desde un canal</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-23">23</a></td><td>Reporte de intervenciones para el consejo</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Todavía no están arreglados.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<tr><td><span class="pill warn">Media</span></td><td>Cerrar una intervención no cierra su tarea.</td><td><a href="#cu-18">18</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Los reportes muestran el resultado como texto técnico (JSON), sin PDF ni Excel.</td><td><a href="#cu-23">23</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Portería: <b>«Generar tarea de seguimiento»</b> se ignora sin aviso cuando la configuración la tiene apagada.</td><td><a href="#cu-20">20</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>La tarea que crea la programación dice origen <b>«Manual»</b>, no enlaza al equipo y su lista de estados repite los de todos los tableros (25 opciones).</td><td><a href="#cu-15">15</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Reservas ofrece zonas en mantenimiento; el error sale al final, con <b>«RN-08»</b> y sin tildes.</td><td><a href="#cu-09">09</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Préstamos: la tarjeta no dice hasta qué hora; se puede registrar la entrega días antes de la fecha reservada.</td><td><a href="#cu-06">06</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>El historial del equipo dice <b>«0 tareas»</b> con una tarea vinculada.</td><td><a href="#cu-21">21</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Un campo calculado de Intervenciones aparecía como caja editable en la fila de alta (se vio con un campo de prueba heredado; se borró para las capturas).</td><td><a href="#cu-17">17</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Nombres internos en pantalla: <b>«EnMantenimiento»</b>, <b>«PersonalInterno»</b>, <b>«Programada -> EnEjecucion»</b>, <b>«Origen: Porteria»</b>.</td><td><a href="#cu-18">18</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Textos sin tilde: <b>«anios de vida util»</b>, <b>«Climatizacion»</b>, <b>«Ningun activo coincide»</b>, <b>«DV invalido»</b>, <b>«DEVOLUCION»</b>, <b>«Cerrar intervencion»</b>, <b>«En revision»</b>; y <b>«1 comentarios»</b>.</td><td><a href="#cu-03">03</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Los avisos de Mantenimiento salen sin tilde (<b>«Programacion creada.»</b>, <b>«Programacion actualizada.»</b>, <b>«Intervencion creada con tarea vinculada.»</b>) y no se actualizan: al cancelar sigue el de la creación.</td><td><a href="#cu-19">19</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Faltan mensajes de confirmación al vincular un activo, registrar un préstamo, guardar la ficha de zona al editarla y cambiar el estado de una intervención.</td><td><a href="#cu-10">10</a></td></tr>
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><li>Descargar la tabla en Excel o CSV y revisar sus columnas (solo se vio el menú).</li><li>Cargar equipos con la plantilla de Excel.</li><li>El correo a los responsables al crearse la tarea (el correo está apagado en la base de prueba).</li><li>Avisar a los residentes de un mantenimiento (la opción existe en el sistema pero ninguna pantalla la usa).</li><li>Planes de mantenimiento (existen en la base de datos, pero no tienen pantalla).</li><li>Permisos por rol: la programación exige el rol Administrador en vez del permiso del módulo.</li><li>Cancelar un préstamo.</li><li>La pantalla en celular y en tableta.</li></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Mantenimiento &middot; 13 de diciembre de 2026</div>
+</main>
+</div>
+<script src="capturas.js?v=202612131454"></script>
+<script src="js/manual.js?v=202612131454"></script>
+</body>
+</html>

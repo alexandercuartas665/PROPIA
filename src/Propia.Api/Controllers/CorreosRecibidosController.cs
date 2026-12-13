@@ -1,14 +1,16 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Propia.Api.Authorization;
 using Propia.Application.Integraciones;
+using Propia.Application.UsuariosAccesos;
 using Propia.Domain.Enums;
 
 namespace Propia.Api.Controllers;
 
 /// <summary>
-/// Lector de buzon: bandeja "Correos recibidos" y buzones IMAP de la copropiedad (uno o varios). GET abiertos al tenant
-/// (la contrasena nunca sale); escrituras gateadas por permiso de Comunicaciones. Los temas del coordinador son la
+/// Lector de buzon: bandeja "Correos recibidos" y buzones IMAP de la copropiedad (uno o varios). La bandeja y cada correo
+/// solo para el Administrador; la lista de buzones abierta al tenant sin los ultimos correos (la contrasena nunca sale); escrituras gateadas por permiso de Comunicaciones. Los temas del coordinador son la
 /// lista por copropiedad "correo.tema" (api/campos/opciones).
 /// </summary>
 [ApiController]
@@ -18,19 +20,38 @@ public class CorreosRecibidosController : ControllerBase
 {
     private readonly ICorreoEntranteService _svc;
     private readonly ICorreoPqrsdService _pqrsd;
-    public CorreosRecibidosController(ICorreoEntranteService svc, ICorreoPqrsdService pqrsd) { _svc = svc; _pqrsd = pqrsd; }
+    private readonly IRolesService _roles;
+    public CorreosRecibidosController(ICorreoEntranteService svc, ICorreoPqrsdService pqrsd, IRolesService roles) { _svc = svc; _pqrsd = pqrsd; _roles = roles; }
 
+    // Ola A (2026-12-12, decision de Alex): los correos que recibe la copropiedad (quejas, datos personales) solo los lee
+    // el Administrador. Antes cualquier rol del tenant (consejero, vigilante) leia la bandeja y cada correo.
+    [RequiereRol("Administrador")]
     [HttpGet]
     public async Task<IActionResult> Listar(CancellationToken ct) => Ok(await _svc.ListarAsync(ct));
 
+    [RequiereRol("Administrador")]
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Obtener(Guid id, CancellationToken ct)
         => await _svc.ObtenerAsync(id, ct) is { } d ? Ok(d) : NotFound();
 
     // ---------------------------------------------------------------- buzones
 
+    // PQRSD tambien lista los buzones (desde cual responde): sigue abierto, pero sin los ultimos correos de cada buzon
+    // (asunto y tema) para quien no es Administrador.
     [HttpGet("buzones")]
-    public async Task<IActionResult> Buzones(CancellationToken ct) => Ok(await _svc.ListarBuzonesAsync(ct));
+    public async Task<IActionResult> Buzones(CancellationToken ct)
+    {
+        var buzones = await _svc.ListarBuzonesAsync(ct);
+        if (await EsAdministradorAsync(ct)) return Ok(buzones);
+        return Ok(buzones.Select(b => b with { Recientes = Array.Empty<CorreoRecienteDto>() }).ToList());
+    }
+
+    private async Task<bool> EsAdministradorAsync(CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue("persona_id"), out var personaId)) return false;
+        var rol = await _roles.GetRolActorAsync(personaId, ct, RequiereRolFilter.RolActivo(User));
+        return string.Equals(rol, "Administrador", StringComparison.OrdinalIgnoreCase);
+    }
 
     [RequierePermiso(ModuloCodigo.Comunicaciones, AccionPermiso.Editar)]
     [HttpPost("buzones")]

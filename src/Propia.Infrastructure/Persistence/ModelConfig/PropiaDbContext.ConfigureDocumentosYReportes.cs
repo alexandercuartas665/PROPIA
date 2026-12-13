@@ -91,6 +91,16 @@ public partial class PropiaDbContext
             b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
         });
 
+        modelBuilder.Entity<ExpedienteEnlace>(b =>
+        {
+            b.ToTable("expediente_enlaces");
+            b.Property(x => x.Token).IsRequired().HasMaxLength(64);
+            b.HasIndex(x => x.Token).IsUnique();
+            b.HasIndex(x => new { x.TenantId, x.FolderId });
+            b.HasOne(x => x.Folder).WithMany().HasForeignKey(x => x.FolderId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
+        });
+
         modelBuilder.Entity<FolderDocumento>(b =>
         {
             b.ToTable("folder_documentos");

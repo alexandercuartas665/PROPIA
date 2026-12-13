@@ -476,6 +476,17 @@ public partial class MiCopropiedadService
         return res;
     }
 
+    // Ola C (2026-12-12): conteos de la guia de primeros pasos. Solo lecturas con el filtro de tenant.
+    public async Task<PrimerosPasosDto> GetPrimerosPasosAsync(Guid? personaId, CancellationToken ct)
+    {
+        var unidades = await _db.UnidadesPrivadas.AsNoTracking().CountAsync(ct);
+        var residentes = await _db.UnidadPersonas.AsNoTracking().CountAsync(ct);
+        var equipo = await _db.UsuariosTenant.AsNoTracking()
+            .Where(u => u.PersonaId != personaId && !u.Rol.Contains("Residente"))
+            .CountAsync(ct);
+        return new PrimerosPasosDto(unidades, residentes, equipo);
+    }
+
     public async Task<IReadOnlyList<ResidenteResumenDto>> ListResidentesAsync(CancellationToken ct)
     {
         var rows = await _db.UnidadPersonas.AsNoTracking().ToListAsync(ct);

@@ -31,10 +31,10 @@ public static class PermisoDenegado
     {
         "permiso_insuficiente" when accion is { } a && !string.IsNullOrEmpty(modulo) =>
             $"No tienes permiso para {AccionPermisoTexto.Verbo(a)} en {ModuloCodigo.Nombre(modulo)}. "
-            + "P\u00eddele a un Administrador que lo habilite en Usuarios y Accesos > Roles y permisos.",
+            + "P\u00eddele a un Administrador que lo habilite en Configuraci\u00f3n \u203a Roles y Permisos.",
         "permiso_insuficiente" =>
             "No tienes permiso para esta acci\u00f3n. P\u00eddele a un Administrador que lo habilite en "
-            + "Usuarios y Accesos > Roles y permisos.",
+            + "Configuraci\u00f3n \u203a Roles y Permisos.",
         "permiso_folder" when accion is { } a =>
             $"No tienes permiso para {AccionPermisoTexto.Verbo(a)} en esta carpeta. "
             + "P\u00eddele a quien la administra que te d\u00e9 acceso (clic derecho > Permisos\u2026).",

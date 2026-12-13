@@ -6,6 +6,7 @@
 @inject IHttpClientFactory HttpFactory
 @inject IJSRuntime Js
 @inject IModalService Modals
+@inject Propia.Web.Services.MisPermisos PermisosPo
 @implements IDisposable
 
 <PageTitle>Portería y accesos - PROPIA</PageTitle>
@@ -32,24 +33,28 @@
             {
                 <div class="po-turno">
                     <span class="po-turno-dot"></span>
-                    Turno abierto &middot; @_turno.GuardaNombre &middot; @_turno.PuntoAcceso
-                    <button class="po-turno-x" @onclick="() => CerrarTurno(_turno!.Id)">Cerrar turno</button>
+                    @* Ola B (R-06): se aclara si el turno abierto es de quien mira o de otra persona. *@
+                    @(_turno.GuardaPersonaId == _miPersonaId ? "Tu turno" : "Turno de " + _turno.GuardaNombre) &middot; @_turno.PuntoAcceso
+                    @if (_pAprobar) { <button class="po-turno-x" @onclick="() => CerrarTurno(_turno!.Id)">Cerrar turno</button> }
                 </div>
             }
         </div>
         <div class="po-head-acts">
             <a class="po-btn-manual" href="/ayuda/porteria.html" target="_blank" rel="noopener" title="Manual de usuario del módulo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Manual</a>
+            @if (_pCrear)
+            {
             <button class="po-btn-alert" title="Alerta de seguridad: avisa de inmediato a administradores y vigilancia" @onclick="AbrirAlertaSeguridad"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>Alerta de seguridad</button>
             <button class="po-btn-primary" @onclick="AbrirRegistrar">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"></path></svg>
                 Registrar ingreso
             </button>
+            }
         </div>
     </div>
 
     @* Pestanas grandes con icono + texto (guarda de edad, telefono de la recepcion): 3x2 en movil, pastillas en escritorio. *@
     <div class="po-chips po-chips--big">
-        @foreach (var (clave, etiqueta) in Pestanas)
+        @foreach (var (clave, etiqueta) in Pestanas.Where(x => x.Clave != "config" || _pEditar))
         {
             var k = clave;
             <button class="po-chip po-chip--big @(_view == k ? "active" : "")" @onclick="() => CambiarVista(k)"><span class="po-chip-ic">@ChipIc[k]</span><span class="po-chip-lbl">@etiqueta</span></button>
@@ -61,7 +66,7 @@
         <div class="po-flash @(_msgOk ? "ok" : "err")">@_msg</div>
     }
 
-    @if (_turno is null && (_view == "operacion" || _view == "paquetes"))
+    @if (_turno is null && _pCrear && (_view == "operacion" || _view == "paquetes"))
     {
         <div class="po-banner">
             <div class="po-banner-txt">
@@ -95,7 +100,7 @@
             </div>
             <div class="po-stat">
                 <div class="po-stat-l">Paquetes pendientes</div>
-                <div class="po-stat-n" style="color:@((_panel?.Hoy.PaquetesPendientes ?? 0) > 0 ? "#C0383C" : "#1B2A3A")">@(_panel?.Hoy.PaquetesPendientes ?? 0)</div>
+                <div class="po-stat-n" style="color:@((_panel?.Hoy.PaquetesPendientes ?? 0) > 0 ? "var(--propia-danger)" : "var(--propia-text-h1)")">@(_panel?.Hoy.PaquetesPendientes ?? 0)</div>
             </div>
             <div class="po-stat">
                 <div class="po-stat-l">Ingresos hoy</div>
@@ -136,7 +141,7 @@
                                             <div class="po-pcard-name">@reg.Nombre</div>
                                             <div class="po-pcard-meta">@(reg.DestinoNombre ?? LblTipoVis(reg.TipoVisitanteClave, reg.TipoVisitante)) &middot; entro @reg.Timestamp.ToCo().ToString("HH:mm")</div>
                                         </div>
-                                        <button class="po-salir" title="Marcar salida" @onclick="() => RegistrarEgreso(reg)">Salida</button>
+                                        @if (_pCrear) { <button class="po-salir" title="Marcar salida" @onclick="() => RegistrarEgreso(reg)">Salida</button> }
                                     </div>
                                     @if (!string.IsNullOrEmpty(reg.Observacion))
                                     {
@@ -180,10 +185,13 @@
     {
         <div class="po-sub-head" style="margin-bottom:12px">
             <div class="po-section-l" style="margin:0">REGISTRO DEL DÍA</div>
+            @if (_pCrear)
+            {
             <button class="po-btn-primary sm" @onclick="AbrirNovedad">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"></path></svg>
                 Registrar novedad
             </button>
+            }
         </div>
 
         @if (_novedades is { Count: > 0 })
@@ -215,7 +223,7 @@
             }
             @if (ingresos.Count == 0)
             {
-                <div class="po-empty" style="padding:28px 0">Aun no hay movimientos registrados hoy.</div>
+                <div class="po-empty" style="padding:28px 0">Aún no hay movimientos registrados hoy.</div>
             }
             else
             {
@@ -235,7 +243,7 @@
                         @if (dentro)
                         {
                             <span class="po-estado dentro">Dentro</span>
-                            <button class="po-row-salir" @onclick="() => RegistrarEgreso(reg)">Salida</button>
+                            @if (_pCrear) { <button class="po-row-salir" @onclick="() => RegistrarEgreso(reg)">Salida</button> }
                         }
                         else
                         {
@@ -252,7 +260,7 @@
     {
         <div class="po-sub-head">
             <div class="po-section-l" style="margin:0">AUTORIZACIONES PREVIAS</div>
-            <button class="po-btn-primary sm" @onclick="() => _showCrearAuth = true">+ Nueva autorización</button>
+            @if (_pCrear) { <button class="po-btn-primary sm" @onclick="() => _showCrearAuth = true">+ Nueva autorización</button> }
         </div>
         @if (_autorizaciones is null)
         {
@@ -275,7 +283,7 @@
                             <tr>
                                 @foreach (var k in ColsVis(_ctAut)) { <td>@CellAut(a, k)</td> }
                                 <td>
-                                    @if (a.Estado == EstadoAutorizacion.Activo)
+                                    @if (a.Estado == EstadoAutorizacion.Activo && _pEliminar)
                                     {
                                         <button class="po-mini-danger" @onclick="() => RevocarAutorizacion(aid)">Revocar</button>
                                     }
@@ -295,8 +303,10 @@
         <div class="po-sub-head">
             <div class="po-section-l" style="margin:0">VEHÍCULOS</div>
             <div class="po-sub-acts">
+                @if (_pCrear) {
                 <button class="po-btn-soft" @onclick="AbrirCrearVehiculo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"></path></svg>Autorizar vehículo</button>
                 <button class="po-btn-primary" disabled="@(_turno is null)" @onclick="AbrirMovVehiculo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"></path></svg>Registrar movimiento</button>
+                }
             </div>
         </div>
         @if (_turno is null)
@@ -337,7 +347,7 @@
             }
             else if (_vehiculos.Count == 0)
             {
-                <div class="po-empty" style="padding:34px 0">Sin vehículos autorizados aun.</div>
+                <div class="po-empty" style="padding:34px 0">Sin vehículos autorizados aún.</div>
             }
             else
             {
@@ -350,7 +360,7 @@
                             var vid = v.Id;
                             <tr>
                                 @foreach (var k in ColsVis(_ctVeh)) { <td>@CellVeh(v, k)</td> }
-                                <td><button class="po-mini-danger" @onclick="() => DesactivarVehiculo(vid)">Desactivar</button></td>
+                                <td>@if (_pEliminar) { <button class="po-mini-danger" @onclick="() => DesactivarVehiculo(vid)">Desactivar</button> }</td>
                             </tr>
                         }
                     </tbody>
@@ -365,7 +375,9 @@
         @* Normalizado (replica 9.4): "Registrar paquete" abre modal; la vista muestra los pendientes. *@
         <div class="po-sub-head">
             <div class="po-section-l" style="margin:0">PAQUETES Y CORRESPONDENCIA</div>
+            @if (_pCrear) {
             <button class="po-btn-primary" disabled="@(_turno is null)" @onclick="AbrirRegPaquete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"></path></svg>Registrar paquete</button>
+            }
         </div>
         <div class="po-card">
             <div class="po-card-h">Paquetes pendientes</div>
@@ -392,9 +404,11 @@
                             <tr>
                                 @foreach (var k in ColsVis(_ctPaq)) { <td>@CellPaq(p, k)</td> }
                                 <td class="po-paq-acts">
+                                    @if (_pEditar) {
                                     <button class="po-mini" title="@(p.Recordatorios > 0 ? $"Reenviar la notificación al residente ({p.Recordatorios} recordatorio{(p.Recordatorios == 1 ? "" : "s")} enviado{(p.Recordatorios == 1 ? "" : "s")})" : "Reenviar la notificación al residente")" disabled="@_busy" @onclick="() => RenotificarPaquete(pid)">Notificar@(p.Recordatorios > 0 ? $" ({p.Recordatorios})" : "")</button>
                                     <button class="po-mini-ok" @onclick='() => PedirPaqAccion(pid, "entregar")'>Entregar</button>
                                     <button class="po-mini-danger" @onclick='() => PedirPaqAccion(pid, "devolver")'>Devolver</button>
+                                    }
                                 </td>
                             </tr>
                         }
@@ -1241,6 +1255,37 @@
 
     // Abrir turno
     private Guid _abrirGuardaId = Guid.Empty;
+    // Ola B (2026-12-12): permisos del rol en Porteria. Sin un permiso, el boton no se ofrece (antes salia el 403 al
+    // guardar). Si no se pueden leer, se muestra todo y el API sigue mandando. Cerrar turno pide Aprobar.
+    private bool _pCrear = true, _pEditar = true, _pEliminar = true, _pAprobar = true;
+    private Guid? _miPersonaId;
+
+    private async Task CargarPermisosPoAsync()
+    {
+        _miPersonaId = ClaimGuid(_jwt, "persona_id");
+        var p = await PermisosPo.ObtenerAsync();
+        if (p is null) return;
+        _pCrear = p.Puede(ModuloCodigo.Porteria, AccionPermiso.Crear);
+        _pEditar = p.Puede(ModuloCodigo.Porteria, AccionPermiso.Editar);
+        _pEliminar = p.Puede(ModuloCodigo.Porteria, AccionPermiso.Eliminar);
+        _pAprobar = p.Puede(ModuloCodigo.Porteria, AccionPermiso.Aprobar);
+        if (!_pEditar && _view == "config") _view = "operacion";
+    }
+
+    private static Guid? ClaimGuid(string? jwt, string claim)
+    {
+        try
+        {
+            var parts = (jwt ?? "").Split('.');
+            if (parts.Length < 2) return null;
+            var payload = parts[1].Replace('-', '+').Replace('_', '/');
+            switch (payload.Length % 4) { case 2: payload += "=="; break; case 3: payload += "="; break; }
+            using var doc = System.Text.Json.JsonDocument.Parse(Convert.FromBase64String(payload));
+            if (doc.RootElement.TryGetProperty(claim, out var e) && Guid.TryParse(e.GetString(), out var g)) return g;
+        }
+        catch { }
+        return null;
+    }
     private string _abrirPunto = "Acceso principal";
 
     // Registrar ingreso (modal)
@@ -1354,6 +1399,7 @@
             if (!string.IsNullOrWhiteSpace(stored))
             {
                 _jwt = stored;
+                await CargarPermisosPoAsync();
                 await CargarTodoAsync();
                 StateHasChanged();
             }
@@ -1376,6 +1422,8 @@
             _unidades = await http.GetFromJsonAsync<List<UnidadDto>>("/api/mi-copropiedad/unidades") ?? new();
             await CargarColsPorteriaAsync();   // orden/ancho de columnas de las 4 tablas, por copropiedad
             _personas = await http.GetFromJsonAsync<List<PersonaMini>>("/api/directorio/personas") ?? new();
+            // R-06: el guarda que abre el turno es, por defecto, quien esta en la pantalla.
+            if (_abrirGuardaId == Guid.Empty && _miPersonaId is Guid yo && _personas.Any(x => x.Id == yo)) _abrirGuardaId = yo;
             _campos = await http.GetFromJsonAsync<List<PorteriaCampoDto>>("/api/porteria/campos") ?? new();
             _novedades = await http.GetFromJsonAsync<List<NovedadDto>>("/api/porteria/novedades?hoy=true") ?? new();
             try { _zonas = await http.GetFromJsonAsync<List<ZonaMini>>("/api/mi-copropiedad/zonas") ?? new(); } catch { _zonas = new(); }

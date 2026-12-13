@@ -4,11 +4,10 @@
 
 <div class="wizard-container">
     <header class="wizard-header">
-        <div class="wizard-brand">
-            <div class="wizard-logo">P</div>
-            <strong>PROPIA</strong>
-        </div>
-        <a href="/" class="wizard-exit text-muted small">Salir</a>
+        @* Ola C (L-06, 2026-12-12): mismo logo del login (antes "P PROPIA" con otra letra). *@
+        <a href="/" class="wizard-brand" aria-label="PropIA">
+            <img src="img/brand/logo-normal.png" alt="PropIA" class="wizard-logo-img" data-brand-logo />
+        </a>
     </header>
 
     <main class="wizard-body">
@@ -20,10 +19,9 @@
     :root {
         --propia-primary: var(--propia-brand);
         --propia-primary-light: var(--propia-brand-hover);
-        --propia-bg: #f5f6fa;
     }
 
-    body { font-family: 'Instrument Sans', sans-serif; background: var(--propia-bg); margin: 0; }
+    body { font-family: var(--propia-font-base); background: var(--propia-bg-app); margin: 0; }
 
     .wizard-container {
         min-height: 100vh;
@@ -33,20 +31,15 @@
 
     .wizard-header {
         background: var(--propia-bg-card);
-        border-bottom: 1px solid #e6e6ee;
+        border-bottom: 1px solid var(--propia-border-card);
         padding: 1rem 2rem;
         display: flex;
         align-items: center;
         justify-content: space-between;
     }
 
-    .wizard-brand { display: flex; align-items: center; gap: 0.6rem; font-size: 1.1rem; }
-    .wizard-logo {
-        width: 36px; height: 36px; border-radius: 8px;
-        background: linear-gradient(135deg, var(--propia-primary), var(--propia-primary-light));
-        color: white; font-weight: 700; font-size: 1.1rem;
-        display: flex; align-items: center; justify-content: center;
-    }
+    .wizard-brand { display: flex; align-items: center; text-decoration: none; }
+    .wizard-logo-img { height: 44px; width: auto; object-fit: contain; }
 
     .wizard-body {
         flex: 1;

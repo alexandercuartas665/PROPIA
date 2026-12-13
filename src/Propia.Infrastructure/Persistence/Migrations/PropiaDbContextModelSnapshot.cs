@@ -7315,6 +7315,75 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.ToTable("evolution_master_configs");
                 });
 
+            modelBuilder.Entity("Propia.Domain.Entities.ExpedienteEnlace", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Accesos")
+                        .HasColumnType("integer")
+                        .HasColumnName("accesos");
+
+                    b.Property<DateTimeOffset?>("AnuladoAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("anulado_at");
+
+                    b.Property<int>("ArchivosRecibidos")
+                        .HasColumnType("integer")
+                        .HasColumnName("archivos_recibidos");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("FolderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("folder_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token");
+
+                    b.Property<DateTimeOffset?>("UltimoAccesoAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ultimo_acceso_at");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateTimeOffset?>("VenceAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("vence_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FolderId");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "FolderId");
+
+                    b.ToTable("expediente_enlaces", (string)null);
+                });
+
             modelBuilder.Entity("Propia.Domain.Entities.Factura", b =>
                 {
                     b.Property<Guid>("Id")
@@ -24359,6 +24428,17 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Equipo");
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.ExpedienteEnlace", b =>
+                {
+                    b.HasOne("Propia.Domain.Entities.Folder", "Folder")
+                        .WithMany()
+                        .HasForeignKey("FolderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Folder");
                 });
 
             modelBuilder.Entity("Propia.Domain.Entities.Factura", b =>

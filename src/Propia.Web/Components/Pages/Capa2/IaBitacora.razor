@@ -16,7 +16,7 @@
     <div class="bi-head">
         <div>
             <h1 class="bi-title">Bitácora del agente</h1>
-            <p class="bi-sub">Revisa como atendio el agente cada conversacion: mensaje recibido, prompts enviados a la IA, herramientas usadas y respuesta enviada.</p>
+            <p class="bi-sub">Revisa como atendió el agente cada conversación: mensaje recibido, prompts enviados a la IA, herramientas usadas y respuesta enviada.</p>
         </div>
         <div class="bi-head-actions">
             <button class="bi-btn-ghost" type="button" @onclick="RefrescarAsync" disabled="@_busy">Actualizar</button>
@@ -56,7 +56,7 @@
                 <div class="bi-list">
                     @if (_convs.Count == 0)
                     {
-                        <div class="bi-list-empty">Aun no hay atenciones registradas. Cuando el agente responda un entrante, aparecerá aquí.</div>
+                        <div class="bi-list-empty">Aún no hay atenciones registradas. Cuando el agente responda un entrante, aparecerá aquí.</div>
                     }
                     else
                     {
@@ -84,7 +84,7 @@
                 @if (_selId is null)
                 {
                     <div class="bi-detail-empty">
-                        <strong>Selecciona una conversacion</strong>
+                        <strong>Selecciona una conversación</strong>
                         <span>Haz click en la izquierda para ver la traza de atención del agente.</span>
                     </div>
                 }
@@ -95,7 +95,7 @@
                             <div class="bi-detail-name">@(_selNombre)</div>
                             <div class="bi-detail-sub">@_selTelefono</div>
                         </div>
-                        <button class="bi-btn-ghost-danger" type="button" @onclick="ReiniciarConversacionAsync" disabled="@_busy">Reiniciar conversacion completa</button>
+                        <button class="bi-btn-ghost-danger" type="button" @onclick="ReiniciarConversacionAsync" disabled="@_busy">Reiniciar conversación completa</button>
                     </header>
 
                     <div class="bi-tabs">
@@ -140,7 +140,7 @@
                         {
                             @if (_cache.Count == 0)
                             {
-                                <div class="bi-tab-empty">El agente no tiene datos cache definidos, o aun no capturo nada en esta conversacion.</div>
+                                <div class="bi-tab-empty">El agente no tiene datos cache definidos, o aún no capturó nada en esta conversación.</div>
                             }
                             else
                             {
@@ -187,10 +187,10 @@
         else if (_vista == "entregados")
         {
             <div class="bi-dlist">
-                <div class="bi-dlist-intro">Mensajes <strong>salientes de WhatsApp que si salieron</strong> al contacto, mas recientes primero. El estado se refresca con el webhook del proveedor: <strong>enviado</strong> &rarr; <strong>entregado</strong> &rarr; <strong>leido</strong>.</div>
+                <div class="bi-dlist-intro">Mensajes <strong>salientes de WhatsApp que si salieron</strong> al contacto, más recientes primero. El estado se refresca con el webhook del proveedor: <strong>enviado</strong> &rarr; <strong>entregado</strong> &rarr; <strong>leido</strong>.</div>
                 @if (_entEntregadosList.Count == 0)
                 {
-                    <div class="bi-dlist-empty">Aun no hay entregas registradas. Cuando el agente o un operador envie un mensaje, aparecerá aquí con su estado.</div>
+                    <div class="bi-dlist-empty">Aún no hay entregas registradas. Cuando el agente o un operador envíe un mensaje, aparecerá aquí con su estado.</div>
                 }
                 else
                 {
@@ -219,7 +219,7 @@
         else
         {
             <div class="bi-dlist">
-                <div class="bi-dlist-intro">Mensajes <strong>salientes que el proveedor marcó como no entregados</strong>, con el motivo (cuando lo entrega). Mas recientes primero.</div>
+                <div class="bi-dlist-intro">Mensajes <strong>salientes que el proveedor marcó como no entregados</strong>, con el motivo (cuando lo entrega). Más recientes primero.</div>
                 @if (_entFallos.Count == 0)
                 {
                     <div class="bi-dlist-empty">No hay fallos de envío registrados. Cuando un mensaje no llegue, aparecerá aquí con su motivo.</div>

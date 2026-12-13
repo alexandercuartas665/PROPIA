@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Siniestros | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css?v=202612122337">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Siniestros<small>Manual de usuario</small></span></div>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+  <h4>A. Registrar un siniestro</h4>
+  <a href="#cu-01"><span class="n">01</span>Nuevo siniestro</a>
+  <a href="#cu-02"><span class="n">02</span>Alta rápida</a>
+  <a href="#cu-03"><span class="n">03</span>Avisos de error</a>
+  <h4>B. Tramitar con la aseguradora</h4>
+  <a href="#cu-04"><span class="n">04</span>Abrir la ficha</a>
+  <a href="#cu-05"><span class="n">05</span>Cambiar el estado</a>
+  <a href="#cu-06"><span class="n">06</span>Datos del trámite</a>
+  <a href="#cu-07"><span class="n">07</span>Actividad</a>
+  <a href="#cu-08"><span class="n">08</span>Tarea de reparación</a>
+  <a href="#cu-09"><span class="n">09</span>Pago y cierre</a>
+  <h4>C. Buscar y organizar</h4>
+  <a href="#cu-10"><span class="n">10</span>Tabla y tarjetas</a>
+  <a href="#cu-11"><span class="n">11</span>Filtrar y buscar</a>
+  <a href="#cu-12"><span class="n">12</span>Ordenar y agrupar</a>
+  <a href="#cu-13"><span class="n">13</span>Columnas</a>
+  <a href="#cu-14"><span class="n">14</span>Descargar</a>
+  <a href="#cu-15"><span class="n">15</span>Clic derecho y enlace</a>
+  <h4>D. Ajustar el módulo</h4>
+  <a href="#cu-16"><span class="n">16</span>Estados</a>
+  <a href="#cu-17"><span class="n">17</span>Campos propios</a>
+  <a href="#cu-18"><span class="n">18</span>Tipos de siniestro</a>
+  <h4>E. Documentos y relaciones</h4>
+  <a href="#cu-19"><span class="n">19</span>Documentos</a>
+  <a href="#cu-20"><span class="n">20</span>Desde el elemento</a>
+  <h4>F. Borrar</h4>
+  <a href="#cu-21"><span class="n">21</span>Eliminar uno</a>
+  <a href="#cu-22"><span class="n">22</span>Eliminar varios</a>
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Siniestros: los daños de la copropiedad y su trámite con la aseguradora</h1>
+    <p>Aquí se registra lo que se daña o se pierde (un tubo roto, un robo, un rayo), qué elemento afectó, con qué póliza se reclama y cómo va el trámite hasta que la aseguradora paga y el caso se cierra.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres y los datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: 7 historias, 66 pasos</a><a class="sec" href="#cu-01">Ir a registrar un siniestro</a></div>
+    <div class="stats">
+      <div class="stat"><b>22</b><span>casos probados</span></div>
+      <div class="stat ok"><b>12</b><span>pasan</span></div>
+      <div class="stat warn"><b>10</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>0</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>El número</h3><p>Cada siniestro recibe un número, como <b>SIN-2026-0008</b>: el año y un consecutivo que vuelve a empezar cada año.</p></div>
+    <div class="card"><h3>El elemento afectado</h3><p>Lo que se dañó: un <b>equipo</b> (ascensor, motobomba), una <b>zona común</b>, una <b>unidad</b> u <b>otra cosa</b> que se describe. Desde la ficha de ese elemento se ven sus siniestros.</p></div>
+    <div class="card"><h3>El camino de un siniestro</h3>
+      <div class="flowline"><span>Reportado</span><i>&rarr;</i><span>En trámite</span><i>&rarr;</i><span>Aprobado u Objetado</span><i>&rarr;</i><span>Pagado</span><i>&rarr;</i><span>Cerrado</span></div>
+      <p>Puedes agregar estados propios, como <b>En peritaje</b>.</p></div>
+    <div class="card"><h3>Los valores</h3>
+      <ul>
+        <li><b>Estimado</b>: lo que crees que cuesta el daño.</li>
+        <li><b>Reclamado</b>: lo que se le pide a la aseguradora.</li>
+        <li><b>Deducible</b>: la parte que asume la copropiedad.</li>
+        <li><b>Reconocido</b>: lo que paga la aseguradora.</li>
+      </ul></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Gestión Operativa &rarr; Siniestros</b>.</p>
+  <figure class="cap" data-cap="s01-tabla">
+    <ul class="leg">
+      <li data-n="1">Registra un siniestro con el formulario completo.</li>
+      <li data-n="2">Filtros y buscador.</li>
+      <li data-n="3">Ordenar, agrupar y escoger columnas.</li>
+      <li data-n="4">Descarga lo que ves a Excel o CSV.</li>
+      <li data-n="5">Cambia entre tarjetas y tabla.</li>
+      <li data-n="6">Cada fila es un siniestro. Pasa el ratón para ver el icono que abre la ficha.</li>
+      <li data-n="7">Anota un siniestro rápido, en la misma tabla.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">7 historias con 66 pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<a class="card hist" href="simulador.html#h1/1"><span class="pill warn">PASA EN PARTE</span><h3>Se rompe un tubo y se inunda el parqueadero</h3><p>A las 6 de la mañana se rompe el tubo de la red contra incendios del sótano. Marcela registra el siniestro, lo reporta a Seguros Bolívar, crea la tarea de reparación, anota el pago y lo cierra.</p></a><a class="card hist" href="simulador.html#h2/1"><span class="pill warn">PASA EN PARTE</span><h3>La lista al derecho y al revés</h3><p>Marcela prepara el informe del consejo: cambia de vista, filtra los siniestros abiertos, busca, ordena por valor, agrupa por estado con totales, muestra una columna y descarga todo a Excel.</p></a><a class="card hist" href="simulador.html#h3/1"><span class="pill warn">PASA EN PARTE</span><h3>Anotar rápido y los avisos de error</h3><p>Tras un aguacero se caen tejas del salón social. Marcela lo anota rápido desde la tabla; PROPIA le avisa que eligió una póliza vencida. Luego prueba otros avisos del formulario.</p></a><a class="card hist" href="simulador.html#h4/1"><span class="pill ok">PASA</span><h3>Ajustar estados, campos y tipos</h3><p>La aseguradora mandó un perito. Marcela agrega el estado «En peritaje», crea un campo para el nombre del ajustador y añade un tipo de siniestro nuevo.</p></a><a class="card hist" href="simulador.html#h5/1"><span class="pill warn">PASA EN PARTE</span><h3>Las fotos y soportes del siniestro</h3><p>Marcela sube la foto de la inundación al expediente del siniestro, que vive en el módulo de Documentos.</p></a><a class="card hist" href="simulador.html#h6/1"><span class="pill ok">PASA</span><h3>Desde la ficha del equipo dañado</h3><p>El técnico revisa la motobomba en Equipos y Activos y ve que tiene un siniestro abierto. Con un clic llega a él.</p></a><a class="card hist" href="simulador.html#h7/1"><span class="pill warn">PASA EN PARTE</span><h3>Borrar siniestros</h3><p>Marcela borra un siniestro registrado por error y luego dos más de una vez.</p></a>
+  </div>
+</section>
+
+<section class="block">
+  <h2>A. Registrar un siniestro</h2>
+
+  <article class="cu" id="cu-01" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-01</span><div><h3>Registrar un siniestro con el formulario</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el daño queda registrado con su número, su póliza y su responsable.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/1">H1, pasos 1 a 5</a></div>
+    <div class="cu-antes">Úsalo cuando tienes los datos a la mano. Solo son obligatorios <b>«Qué pasó»</b> y la fecha de ocurrencia.</div>
+    <ol class="steps">
+      <li><p><b>Empieza un siniestro nuevo.</b> Marcela, la administradora, abre Gestión Operativa → Siniestros. Ve los siniestros del año y pulsa <b>«Nuevo siniestro»</b>.</p>
+        <figure class="cap" data-cap="h1-01" data-marks="1,2"><ul class="leg"><li data-n="1">Nuevo siniestro.</li><li data-n="2">Los siniestros registrados.</li></ul></figure></li>
+      <li><p><b>Qué pasó y cuándo.</b> Escribe en pocas palabras qué pasó, elige el tipo de siniestro y la fecha en que ocurrió. La fecha no puede ser futura.</p>
+        <figure class="cap" data-cap="h1-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">Qué pasó.</li><li data-n="2">Tipo de siniestro.</li><li data-n="3">Fecha de ocurrencia.</li></ul></figure></li>
+      <li><p><b>Qué se dañó.</b> En <b>«Elemento afectado»</b> elige si fue un equipo, una zona común, una unidad u otra cosa. Aquí: Zona común → Parqueadero sótano. Luego describe los daños.</p>
+        <figure class="cap" data-cap="h1-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">Elemento afectado.</li><li data-n="2">Cuál zona.</li><li data-n="3">Descripción de los daños.</li></ul></figure></li>
+      <li><p><b>Con qué póliza y quién lo lleva.</b> En <b>«Trámite con la aseguradora»</b> elige la póliza que cubre el daño, la fecha en que se reportó y busca en el Directorio a la persona que hará el trámite.</p>
+        <figure class="cap" data-cap="h1-04" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">La póliza.</li><li data-n="2">Fecha de reporte.</li><li data-n="3">Buscar al responsable.</li><li data-n="4">Jorge Pérez.</li></ul></figure></li>
+      <li><p><b>Cuánto cuesta y crear.</b> Anota el valor estimado del daño y pulsa <b>«Crear siniestro»</b>. El número lo pone PROPIA.</p>
+        <figure class="cap" data-cap="h1-05" data-marks="1,2,3"><ul class="leg"><li data-n="1">El responsable elegido.</li><li data-n="2">Monto estimado.</li><li data-n="3">Crear siniestro.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El número (SIN-2026-0008) lo pone PROPIA, en orden y por año.</li><li>Todo siniestro nace en <b>«Reportado»</b>.</li><li>La lista de pólizas muestra cuándo vence cada una.</li><li>El responsable se busca en el Directorio: debe estar vinculado a la copropiedad.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-02" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-02</span><div><h3>Anotar rápido desde la tabla</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el siniestro queda anotado en segundos y lo completas después.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/1">H3, pasos 1 a 5</a></div>
+    <div class="cu-antes">La fila trae las columnas que tienes visibles. Enter guarda; Esc cancela.</div>
+    <ol class="steps">
+      <li><p><b>La fila de alta.</b> Debajo de la tabla, pulsa <b>«Agregar siniestro»</b>. Se abre una fila para escribir ahí mismo.</p>
+        <figure class="cap" data-cap="h3-01" data-marks="1"><ul class="leg"><li data-n="1">Agregar siniestro.</li></ul></figure></li>
+      <li><p><b>Llena la fila.</b> Qué pasó, el tipo, el elemento, la fecha y la póliza. Aquí Marcela elige por error la póliza de vida, vencida en agosto. Pulsa Enter.</p>
+        <figure class="cap" data-cap="h3-02" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Qué pasó.</li><li data-n="2">Tipo.</li><li data-n="3">Elemento.</li><li data-n="4">La fecha: hoy.</li><li data-n="5">La póliza (vencida).</li></ul></figure></li>
+      <li><p><b>Ahora sí.</b> Con la póliza correcta y Enter, el siniestro queda creado y resaltado.</p>
+        <figure class="cap" data-cap="h3-04" data-marks="1,2"><ul class="leg"><li data-n="1">El siniestro nuevo.</li><li data-n="2">El aviso de creado.</li></ul></figure></li>
+      <li><p><b>Pasar al formulario completo.</b> Si necesitas más campos, el icono de flechas de la fila abre el formulario completo con lo que ya escribiste.</p>
+        <figure class="cap" data-cap="h3-05" data-marks="1,2"><ul class="leg"><li data-n="1">Abrir el formulario completo.</li><li data-n="2">Lo escrito se conserva.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si te faltan campos, el icono de flechas de la fila abre el formulario completo con lo escrito.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Si haces clic fuera de la fila sin haber escrito <b>«Qué pasó»</b>, la fila se cierra y lo que escribiste se pierde, sin aviso.</div>
+  </article>
+
+  <article class="cu" id="cu-03" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-03</span><div><h3>Los avisos que protegen los datos</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no se guardan siniestros con datos que no cuadran.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/3">H3, pasos 3 a 8</a></div>
+    <div class="cu-antes">PROPIA revisa al guardar y dice exactamente qué corregir.</div>
+    <ol class="steps">
+      <li><p><b>La póliza no cubre esa fecha.</b> PROPIA no lo deja pasar: dice la fecha del siniestro y la vigencia de la póliza. La fila sigue abierta con lo escrito.</p>
+        <figure class="cap" data-cap="h3-03" data-marks="1,2"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">Cambia la póliza.</li></ul></figure></li>
+      <li><p><b>Una fecha futura.</b> Si la fecha de ocurrencia es posterior a hoy...</p>
+        <figure class="cap" data-cap="h3-06" data-marks="1,2"><ul class="leg"><li data-n="1">Lo escrito en la fila.</li><li data-n="2">Fecha futura.</li></ul></figure></li>
+      <li><p><b>... PROPIA lo detiene.</b> El aviso sale arriba, en rojo, y dice cuál es la fecha que no sirve.</p>
+        <figure class="cap" data-cap="h3-07" data-marks="1,2"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">La fecha.</li></ul></figure></li>
+      <li><p><b>«Otro» pide descripción.</b> Si el elemento afectado es <b>«Otro»</b>, hay que escribir qué es. Aquí: la puerta vehicular del sótano.</p>
+        <figure class="cap" data-cap="h3-08" data-marks="1,2,3"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">Otro.</li><li data-n="3">Qué se dañó.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La fecha de ocurrencia no puede ser futura.</li><li>La póliza debe estar vigente en la fecha del siniestro.</li><li>La fecha de reporte no puede ser anterior a la de ocurrencia.</li><li>Los montos no pueden ser negativos.</li><li>Si el elemento es <b>«Otro»</b>, hay que describirlo.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>B. Tramitar con la aseguradora</h2>
+
+  <article class="cu" id="cu-04" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-04</span><div><h3>Abrir la ficha del siniestro</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves y editas todo el siniestro en una sola pantalla.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/6">H1, pasos 6 a 7</a></div>
+    <div class="cu-antes">La ficha tiene dos pestañas: <b>«Siniestro»</b> y <b>«Documentos»</b>. A la derecha está la actividad.</div>
+    <ol class="steps">
+      <li><p><b>El siniestro queda registrado.</b> Aparece de primero, resaltado en violeta, con el número SIN-2026-0008 y el estado <b>«Reportado»</b>. Para abrirlo, pasa el ratón por la fila y pulsa el icono de flechas.</p>
+        <figure class="cap" data-cap="h1-06" data-marks="1,2,3"><ul class="leg"><li data-n="1">Abrir la ficha.</li><li data-n="2">El siniestro nuevo.</li><li data-n="3">Nace en «Reportado».</li></ul></figure></li>
+      <li><p><b>La ficha del siniestro.</b> Arriba está el estado y el botón para crear la tarea de reparación. A la derecha, la actividad: todo lo que pasa con el siniestro. La pestaña <b>«Documentos»</b> guarda los soportes.</p>
+        <figure class="cap" data-cap="h1-07" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">El estado.</li><li data-n="2">Crear tarea de reparación.</li><li data-n="3">La actividad.</li><li data-n="4">Documentos.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>También se abre con el clic derecho → <b>«Abrir ficha»</b>.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> El número del siniestro se ve subrayado, como un enlace, pero al pulsarlo no pasa nada. Solo abre el icono de flechas que aparece al pasar el ratón.</div>
+  </article>
+
+  <article class="cu" id="cu-05" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-05</span><div><h3>Cambiar el estado</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el estado dice en qué va el trámite y queda anotado en la actividad.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/8">H1, pasos 8 a 15</a></div>
+    <div class="cu-antes">El cambio se guarda en el momento, sin pulsar <b>«Guardar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Lo reporta a la aseguradora.</b> Marcela llama a Bolívar y cambia el estado a <b>«En trámite con aseguradora»</b>. El cambio se guarda solo y queda anotado en la actividad.</p>
+        <figure class="cap" data-cap="h1-08" data-marks="1,2,3"><ul class="leg"><li data-n="1">El nuevo estado.</li><li data-n="2">El estado arriba.</li><li data-n="3">Queda anotado.</li></ul></figure></li>
+      <li><p><b>La aseguradora aprueba.</b> Bolívar aprueba la reclamación. Marcela cambia el estado a <b>«Aprobado»</b>.</p>
+        <figure class="cap" data-cap="h1-15" data-marks="1,2"><ul class="leg"><li data-n="1">Aprobado.</li><li data-n="2">El estado arriba.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Se puede pasar de cualquier estado a cualquier otro.</li><li>Para <b>«Pagado»</b> o <b>«Cerrado»</b> hay que tener el monto reconocido.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-06" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-06</span><div><h3>Anotar la reclamación y los montos</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> quedan a la mano el número de reclamación y los valores.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/9">H1, paso 9</a></div>
+    <div class="cu-antes">Estimado: lo que crees que cuesta. Reclamado: lo que pides. Deducible: lo que asume la copropiedad. Reconocido: lo que paga la aseguradora.</div>
+    <ol class="steps">
+      <li><p><b>Los datos de la reclamación.</b> Bolívar le dio el número de la reclamación. Lo anota, junto con lo que se reclama y el deducible de la póliza. Luego, <b>«Guardar siniestro»</b>.</p>
+        <figure class="cap" data-cap="h1-09" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">N° de reclamación.</li><li data-n="2">Monto reclamado.</li><li data-n="3">Deducible.</li><li data-n="4">Guardar siniestro.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Edita y pulsa <b>«Guardar siniestro»</b>; solo se cambia lo que tocaste.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> En la ficha los montos salen sin puntos de miles (8500000,00); en la tabla sí salen bien ($8.500.000).</div>
+  </article>
+
+  <article class="cu" id="cu-07" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-07</span><div><h3>La actividad y las notas</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> todo el trámite queda contado en orden, con fecha y hora.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/10">H1, pasos 10 a 11</a></div>
+    <div class="cu-antes">PROPIA anota solo cuando se crea el siniestro, cuando cambia de estado y cuando se crea la tarea. Tú agregas notas.</div>
+    <ol class="steps">
+      <li><p><b>Deja una nota rápida.</b> Las respuestas rápidas escriben las notas más comunes con un clic. También puedes escribir la tuya y pulsar Enter.</p>
+        <figure class="cap" data-cap="h1-10" data-marks="1,2"><ul class="leg"><li data-n="1">Reportado a la aseguradora.</li><li data-n="2">Tu propio mensaje.</li></ul></figure></li>
+      <li><p><b>La conversación del siniestro.</b> Las notas quedan con fecha y hora, en orden. Así cualquiera sabe en qué va el trámite.</p>
+        <figure class="cap" data-cap="h1-11" data-marks="1,2"><ul class="leg"><li data-n="1">La respuesta rápida.</li><li data-n="2">La nota escrita a mano.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Las respuestas rápidas: Reportado a la aseguradora, Esperando perito, Documentos enviados, Pago recibido.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Las notas muestran el correo de quien las escribió (admin@...) en lugar de su nombre. Los cambios de estado se ven con una flecha escrita así: <b>«->»</b>.</div>
+  </article>
+
+  <article class="cu" id="cu-08" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-08</span><div><h3>Crear la tarea de reparación</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la reparación queda en Tareas, a nombre del responsable, enlazada al siniestro.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/12">H1, pasos 12 a 14</a></div>
+    <div class="cu-antes">La tarea va al tablero General, con prioridad normal, y queda relacionada con el elemento dañado.</div>
+    <ol class="steps">
+      <li><p><b>Hay que reparar el tubo.</b> Mientras la aseguradora decide, el daño hay que arreglarlo. Pulsa <b>«Crear tarea de reparación»</b>.</p>
+        <figure class="cap" data-cap="h1-12" data-marks="1"><ul class="leg"><li data-n="1">Crear tarea de reparación.</li></ul></figure></li>
+      <li><p><b>La tarea queda enlazada.</b> PROPIA crea la tarea en el tablero General, a nombre del responsable. El enlace muestra su número y su etapa.</p>
+        <figure class="cap" data-cap="h1-13" data-marks="1,2"><ul class="leg"><li data-n="1">Ir a la tarea.</li><li data-n="2">Queda anotado.</li></ul></figure></li>
+      <li><p><b>La tarea en el módulo de Tareas.</b> Se llama <b>«Reparación:»</b> más el título del siniestro, trae la descripción y dice que viene de Siniestros.</p>
+        <figure class="cap" data-cap="h1-14" data-marks="1,2"><ul class="leg"><li data-n="1">El título.</li><li data-n="2">Viene de Siniestros.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Un siniestro tiene una sola tarea de reparación. Si la borras en Tareas, puedes crear otra.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-09" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-09</span><div><h3>Registrar el pago y cerrar</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el siniestro termina con lo que pagó la aseguradora y la fecha.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/16">H1, pasos 16 a 19</a></div>
+    <div class="cu-antes">Al elegir <b>«Pagado»</b> sin monto reconocido, PROPIA lo pide junto con la fecha del pago.</div>
+    <ol class="steps">
+      <li><p><b>Llega el pago.</b> Al elegir <b>«Pagado»</b> PROPIA pide lo que reconoció la aseguradora y la fecha del pago. Pagaron $7.380.000 (lo reclamado menos el deducible).</p>
+        <figure class="cap" data-cap="h1-16" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Pagado.</li><li data-n="2">Monto reconocido.</li><li data-n="3">Fecha de pago.</li><li data-n="4">Cambiar estado.</li></ul></figure></li>
+      <li><p><b>Queda pagado.</b> El monto reconocido y la fecha de pago quedan en la ficha, y el cambio en la actividad.</p>
+        <figure class="cap" data-cap="h1-17" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Pagado.</li><li data-n="2">Monto reconocido.</li><li data-n="3">Fecha de pago.</li><li data-n="4">Queda anotado.</li></ul></figure></li>
+      <li><p><b>Cierra el siniestro.</b> Con el tubo arreglado y el pago recibido, elige <b>«Cerrado»</b>.</p>
+        <figure class="cap" data-cap="h1-18" data-marks="1,2,3"><ul class="leg"><li data-n="1">Cerrado.</li><li data-n="2">El estado arriba.</li><li data-n="3">Queda anotado.</li></ul></figure></li>
+      <li><p><b>Así queda en la lista.</b> La fila muestra el estado <b>«Cerrado»</b> y lo que reconoció la aseguradora.</p>
+        <figure class="cap" data-cap="h1-19" data-marks="1,2"><ul class="leg"><li data-n="1">Cerrado.</li><li data-n="2">Lo que pagó la aseguradora.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Al cerrar, PROPIA guarda la fecha de cierre.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Si un siniestro ya pagado sale de <b>«Pagado»</b> y vuelve a <b>«Pagado»</b>, la fecha de pago se cambia por la de hoy sin avisar. Se probó: pasó de 02/07/2026 a 12/12/2026.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>C. Buscar y organizar</h2>
+
+  <article class="cu" id="cu-10" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-10</span><div><h3>Ver en tabla o en tarjetas</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> eliges cómo ver los siniestros; PROPIA recuerda tu elección.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/1">H2, pasos 1 a 2</a></div>
+    <ol class="steps">
+      <li><p><b>Dos formas de ver.</b> La lista se ve en tabla o en tarjetas. Pulsa <b>«Tarjetas»</b>.</p>
+        <figure class="cap" data-cap="h2-01" data-marks="1,2"><ul class="leg"><li data-n="1">Tarjetas.</li><li data-n="2">Tabla.</li></ul></figure></li>
+      <li><p><b>Las tarjetas.</b> Cada tarjeta resume un siniestro: título, estado, número, tipo, fecha, qué se dañó y cuánto se reclama. Vuelve a <b>«Tabla»</b>.</p>
+        <figure class="cap" data-cap="h2-02" data-marks="1,2"><ul class="leg"><li data-n="1">Un siniestro.</li><li data-n="2">Volver a la tabla.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-11" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-11</span><div><h3>Filtrar y buscar</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves solo los siniestros que necesitas.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/3">H2, pasos 3 a 6</a></div>
+    <div class="cu-antes">El buscador es para una palabra o un número. Los filtros combinan condiciones con <b>«Y»</b> u <b>«O»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Abre los filtros.</b> Pulsa <b>«Filtros»</b> y luego <b>«Agregar filtro»</b>.</p>
+        <figure class="cap" data-cap="h2-03" data-marks="1,2"><ul class="leg"><li data-n="1">Filtros.</li><li data-n="2">Agregar filtro.</li></ul></figure></li>
+      <li><p><b>Solo los abiertos.</b> Un filtro tiene tres partes: el dato, cómo se compara y el valor. Aquí: Estado es <b>«En trámite con aseguradora»</b>, O Estado es <b>«Reportado»</b>.</p>
+        <figure class="cap" data-cap="h2-04" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">El dato.</li><li data-n="2">Cómo se compara.</li><li data-n="3">El valor.</li><li data-n="4">Y / O.</li></ul></figure></li>
+      <li><p><b>Quedan 3.</b> El botón muestra cuántos filtros hay y el pie de la tabla dice cuántos se ven de cuántos.</p>
+        <figure class="cap" data-cap="h2-05" data-marks="1,2,3"><ul class="leg"><li data-n="1">Filtros puestos.</li><li data-n="2">Los que cumplen.</li><li data-n="3">8 registros, mostrando 3.</li></ul></figure></li>
+      <li><p><b>Busca una palabra.</b> Escribe <b>«motobomba»</b>. El buscador mira el número, el título, el elemento, la póliza y el número de reclamación.</p>
+        <figure class="cap" data-cap="h2-06" data-marks="1,2"><ul class="leg"><li data-n="1">El buscador.</li><li data-n="2">El encontrado.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Se puede filtrar por número, título, estado, tipo, elemento, fecha, póliza, reclamado, reconocido y los campos propios.</li><li>Responsable, reporte, pago, deducible y estimado todavía no se pueden filtrar.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-12" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-12</span><div><h3>Ordenar, agrupar y ver totales</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> los siniestros salen en el orden que quieres o en bloques con su suma.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/7">H2, pasos 7 a 11</a></div>
+    <div class="cu-antes">Agrupar por estado o por tipo dice cuánto dinero hay en cada uno.</div>
+    <ol class="steps">
+      <li><p><b>Ordena.</b> Pulsa <b>«Ordenar»</b> y <b>«Agregar orden»</b>.</p>
+        <figure class="cap" data-cap="h2-07" data-marks="1,2"><ul class="leg"><li data-n="1">Ordenar.</li><li data-n="2">Agregar orden.</li></ul></figure></li>
+      <li><p><b>De mayor a menor valor.</b> Elige <b>«Reclamado»</b> y cambia la dirección para ver primero los más costosos.</p>
+        <figure class="cap" data-cap="h2-08" data-marks="1,2"><ul class="leg"><li data-n="1">El dato.</li><li data-n="2">La dirección.</li></ul></figure></li>
+      <li><p><b>Agrupa.</b> Pulsa <b>«Agrupar»</b> y <b>«Agregar agrupación»</b>.</p>
+        <figure class="cap" data-cap="h2-09" data-marks="1,2"><ul class="leg"><li data-n="1">Agrupar.</li><li data-n="2">Agregar agrupación.</li></ul></figure></li>
+      <li><p><b>Por estado.</b> Elige <b>«Estado»</b>. Los siniestros quedan en bloques, uno por estado, con la cantidad.</p>
+        <figure class="cap" data-cap="h2-10" data-marks="1"><ul class="leg"><li data-n="1">Agrupar por estado.</li></ul></figure></li>
+      <li><p><b>Totales por grupo.</b> En cada bloque, las columnas de dinero muestran la suma. Los de <b>«En trámite»</b> suman $8.500.000.</p>
+        <figure class="cap" data-cap="h2-11" data-marks="1,2,3"><ul class="leg"><li data-n="1">El total del grupo.</li><li data-n="2">Un siniestro.</li><li data-n="3">Otro siniestro.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Puedes agrupar en varios niveles.</li><li>En la flecha de cada columna eliges si el grupo muestra suma, promedio, mínimo, máximo o conteo.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> El orden de una columna de dinero se ofrece como <b>«A -> Z / Z -> A»</b> y, de mayor a menor, pone primero los que no tienen valor. El total del grupo sale como <b>«$ 8.500.000»</b> (con espacio) y las filas como <b>«$6.000.000»</b>.</div>
+  </article>
+
+  <article class="cu" id="cu-13" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-13</span><div><h3>Mostrar, ocultar y mover columnas</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la tabla muestra solo lo que te sirve.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/12">H2, pasos 12 a 13</a></div>
+    <div class="cu-antes">Ocultar una columna no borra los datos. <b>«Restablecer»</b> vuelve al orden inicial.</div>
+    <ol class="steps">
+      <li><p><b>Muestra una columna escondida.</b> Pulsa <b>«Columnas»</b>. Con el ojo muestras u ocultas cada columna; con las flechas la cambias de puesto. Aquí se muestra <b>«Responsable»</b>.</p>
+        <figure class="cap" data-cap="h2-12" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Columnas.</li><li data-n="2">El ojo de Responsable.</li><li data-n="3">Las flechas para mover.</li><li data-n="4">Restablecer.</li></ul></figure></li>
+      <li><p><b>Ya sale el responsable.</b> La columna aparece al final de la tabla. Desliza la tabla a la derecha para verla.</p>
+        <figure class="cap" data-cap="h2-13" data-marks="1"><ul class="leg"><li data-n="1">La columna Responsable.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Hay columnas que empiezan ocultas: Reporte, N° reclamación, Responsable, Estimado, Deducible, Pago, Descripción y Documentos.</li><li>También puedes arrastrar el encabezado para mover la columna y su borde para cambiar el ancho.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-14" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-14</span><div><h3>Descargar a Excel o CSV</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> te llevas la lista tal como la ves.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/14">H2, paso 14</a></div>
+    <div class="cu-antes">El archivo trae el nombre de la copropiedad, la fecha y cuántos siniestros hay.</div>
+    <ol class="steps">
+      <li><p><b>Descarga a Excel.</b> Pulsa el botón de descargar y elige Excel o CSV. Sale lo que estás viendo: con tus filtros, tu orden y tus columnas.</p>
+        <figure class="cap" data-cap="h2-14" data-marks="1,2,3"><ul class="leg"><li data-n="1">Descargar.</li><li data-n="2">Excel.</li><li data-n="3">CSV.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Se probó: con 10 columnas visibles salieron 10 columnas y 8 filas, una por siniestro. Los montos salen como números.</li><li>La fecha de ocurrencia sale como texto (<b>«10 dic 2026»</b>), no como fecha de Excel.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-15" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-15</span><div><h3>El clic derecho y el enlace de un siniestro</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> mandas el enlace de un siniestro y quien lo abre llega directo a su ficha.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/15">H2, paso 15</a></div>
+    <div class="cu-antes">Quien abre el enlace necesita entrar a PROPIA con su usuario.</div>
+    <ol class="steps">
+      <li><p><b>El clic derecho.</b> Con el clic derecho sobre una fila puedes abrir la ficha o copiar su enlace para mandarlo por WhatsApp o correo.</p>
+        <figure class="cap" data-cap="h2-15" data-marks="1,2,3"><ul class="leg"><li data-n="1">La fila.</li><li data-n="2">Abrir ficha.</li><li data-n="3">Copiar enlace.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> <b>«Copiar enlace del registro»</b> copia el enlace pero no muestra ningún aviso de que se copió.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>D. Ajustar el módulo</h2>
+
+  <article class="cu" id="cu-16" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-16</span><div><h3>Agregar y ordenar estados</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> los estados se parecen a tu forma de trabajar.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/1">H4, pasos 1 a 7</a></div>
+    <div class="cu-antes">Se manejan desde la flecha de la columna <b>«Estado»</b> → <b>«Editar campo»</b> → <b>«Gestionar colores y orden»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Las opciones de una columna.</b> Cada encabezado tiene una flecha. En <b>«Estado»</b> pulsa la flecha y luego <b>«Editar campo»</b>.</p>
+        <figure class="cap" data-cap="h4-01" data-marks="1,2"><ul class="leg"><li data-n="1">La flecha de Estado.</li><li data-n="2">Editar campo.</li></ul></figure></li>
+      <li><p><b>Los estados son una lista.</b> Puedes cambiar el nombre de la columna. Los estados se manejan con <b>«Gestionar colores y orden»</b>.</p>
+        <figure class="cap" data-cap="h4-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">Nombre de la columna.</li><li data-n="2">Los estados.</li><li data-n="3">Gestionar colores y orden.</li></ul></figure></li>
+      <li><p><b>Agrega un estado.</b> Escribe <b>«En peritaje»</b> y pulsa <b>«Agregar»</b>. Los seis estados base no se pueden borrar, pero sí renombrar o inactivar.</p>
+        <figure class="cap" data-cap="h4-03" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">El estado nuevo.</li><li data-n="2">Agregar.</li><li data-n="3">Inactivar.</li><li data-n="4">Borrar (bloqueado en los base).</li></ul></figure></li>
+      <li><p><b>En su puesto.</b> Con las flechas lo sube después de <b>«En trámite»</b>. Puedes elegir su color.</p>
+        <figure class="cap" data-cap="h4-04" data-marks="1,2"><ul class="leg"><li data-n="1">El estado nuevo, en su puesto.</li><li data-n="2">Su color.</li></ul></figure></li>
+      <li><p><b>Usa el estado nuevo.</b> En la ficha del siniestro de la rampa, Marcela elige <b>«En peritaje»</b>.</p>
+        <figure class="cap" data-cap="h4-07" data-marks="1,2"><ul class="leg"><li data-n="1">En peritaje.</li><li data-n="2">El estado arriba.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los seis estados base (Reportado, En trámite, Aprobado, Objetado, Pagado, Cerrado) se pueden renombrar o inactivar, no borrar.</li><li><b>«Reportado»</b> no se puede inactivar: es donde nace todo siniestro.</li><li>Si borras un estado propio, sus siniestros vuelven a <b>«Reportado»</b>.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-17" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-17</span><div><h3>Crear un dato propio</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> tienes un dato nuevo en todos los siniestros.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/5">H4, pasos 5 a 9</a></div>
+    <div class="cu-antes">Hay campos de texto, número, moneda, porcentaje, fecha, lista, sí/no y fórmula.</div>
+    <ol class="steps">
+      <li><p><b>Un dato propio.</b> Al final de los encabezados está el <b>«+»</b>: crea una columna nueva para todos los siniestros.</p>
+        <figure class="cap" data-cap="h4-05" data-marks="1"><ul class="leg"><li data-n="1">Crear campo nuevo.</li></ul></figure></li>
+      <li><p><b>Nombre y tipo.</b> Se llamará <b>«Ajustador asignado»</b> y será texto de una línea. Hay números, fechas, listas, sí/no y fórmulas.</p>
+        <figure class="cap" data-cap="h4-06" data-marks="1,2,3"><ul class="leg"><li data-n="1">Nombre del campo.</li><li data-n="2">Texto de una línea.</li><li data-n="3">Crear.</li></ul></figure></li>
+      <li><p><b>Llena el dato nuevo.</b> En <b>«Campos personalizados»</b> escribe el nombre del ajustador y guarda.</p>
+        <figure class="cap" data-cap="h4-08" data-marks="1,2,3"><ul class="leg"><li data-n="1">Campos personalizados.</li><li data-n="2">Ajustador asignado.</li><li data-n="3">Guardar siniestro.</li></ul></figure></li>
+      <li><p><b>Ya sale en la tabla.</b> La columna nueva aparece en la tabla con lo escrito.</p>
+        <figure class="cap" data-cap="h4-09" data-marks="1,2"><ul class="leg"><li data-n="1">La columna nueva.</li><li data-n="2">El dato.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El dato aparece en la ficha, en <b>«Campos personalizados»</b>, y como columna de la tabla.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-18" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-18</span><div><h3>Agregar un tipo de siniestro</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la lista de tipos tiene los que usa tu copropiedad.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/10">H4, paso 10</a></div>
+    <div class="cu-antes">Los tipos vienen sembrados: daño por agua, incendio, daño eléctrico, robo, vandalismo, fenómeno natural, rotura de maquinaria, responsabilidad civil y otro.</div>
+    <ol class="steps">
+      <li><p><b>Un tipo de siniestro más.</b> En la columna <b>«Tipo»</b> → <b>«Editar campo»</b> escribe el tipo nuevo y pulsa <b>«Añadir»</b>. Luego <b>«Guardar cambios»</b>. Los tipos que ya existen no se pueden quitar.</p>
+        <figure class="cap" data-cap="h4-10" data-marks="1,2,3"><ul class="leg"><li data-n="1">El tipo nuevo.</li><li data-n="2">Añadir.</li><li data-n="3">Guardar cambios.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los tipos que ya existen no se pueden quitar, porque pueden estar en uso.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>E. Documentos y relaciones</h2>
+
+  <article class="cu" id="cu-19" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-19</span><div><h3>Las fotos y soportes: el expediente</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cada siniestro tiene su carpeta en Documentos, con permisos por archivo.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/1">H5, pasos 1 a 6</a></div>
+    <div class="cu-antes">Los archivos no se suben en la ficha: viven en el expediente del módulo Documentos. La ficha lo abre.</div>
+    <ol class="steps">
+      <li><p><b>La pestaña Documentos.</b> En la ficha, la pestaña <b>«Documentos»</b> muestra el expediente del siniestro. Pulsa <b>«Abrir expediente»</b>.</p>
+        <figure class="cap" data-cap="h5-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">Documentos.</li><li data-n="2">Abrir expediente.</li><li data-n="3">Compartir con alguien de afuera.</li></ul></figure></li>
+      <li><p><b>El expediente.</b> Está vacío. Pulsa <b>«Cargar documento»</b>.</p>
+        <figure class="cap" data-cap="h5-02" data-marks="1,2"><ul class="leg"><li data-n="1">Cargar documento.</li><li data-n="2">Quién puede ver cada archivo.</li></ul></figure></li>
+      <li><p><b>Elige el archivo.</b> Arrastra la foto o búscala en el equipo, ponle un nombre claro y pulsa <b>«Cargar documento»</b>.</p>
+        <figure class="cap" data-cap="h5-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">El archivo elegido.</li><li data-n="2">Nombre.</li><li data-n="3">Cargar documento.</li></ul></figure></li>
+      <li><p><b>La foto queda guardada.</b> Queda con su tipo, quién la subió, el tamaño y la versión. Por ahora es de uso interno.</p>
+        <figure class="cap" data-cap="h5-04" data-marks="1,2"><ul class="leg"><li data-n="1">La foto.</li><li data-n="2">Interna.</li></ul></figure></li>
+      <li><p><b>La ficha cuenta los archivos.</b> Al cerrar el expediente, la pestaña dice <b>«1 archivo»</b>.</p>
+        <figure class="cap" data-cap="h5-05" data-marks="1"><ul class="leg"><li data-n="1">1 archivo.</li></ul></figure></li>
+      <li><p><b>Pero la columna no.</b> La columna <b>«Documentos»</b> de la tabla sigue en <b>«-»</b>: no cuenta los archivos del expediente.</p>
+        <figure class="cap" data-cap="h5-06" data-marks="1,2"><ul class="leg"><li data-n="1">La columna Documentos.</li><li data-n="2">Sigue vacía.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El expediente se puede compartir con alguien de afuera (por ejemplo, el ajustador) con un enlace. Ver el manual de Expedientes.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> La columna <b>«Documentos»</b> de la tabla no cuenta los archivos del expediente: sigue en <b>«-»</b> aunque haya fotos.</div>
+  </article>
+
+  <article class="cu" id="cu-20" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-20</span><div><h3>Ver los siniestros desde el equipo, la zona o la unidad</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> desde la ficha de lo que se dañó llegas a sus siniestros.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/1">H6, pasos 1 a 3</a></div>
+    <div class="cu-antes">En Equipos, Zonas comunes y Unidades, la pestaña <b>«Historial»</b> lista los siniestros de ese elemento.</div>
+    <ol class="steps">
+      <li><p><b>La ficha del equipo.</b> En Equipos y Activos abre la motobomba y entra a <b>«Historial»</b>.</p>
+        <figure class="cap" data-cap="h6-01" data-marks="1"><ul class="leg"><li data-n="1">Historial.</li></ul></figure></li>
+      <li><p><b>Sus siniestros.</b> El historial cuenta las tareas, PQRSD, mantenimientos y siniestros del equipo. Pulsa el siniestro.</p>
+        <figure class="cap" data-cap="h6-02" data-marks="1,2"><ul class="leg"><li data-n="1">1 siniestro.</li><li data-n="2">El siniestro.</li></ul></figure></li>
+      <li><p><b>Abre el siniestro.</b> PROPIA lleva a Siniestros y abre su ficha. Lo mismo pasa desde una zona común o una unidad.</p>
+        <figure class="cap" data-cap="h6-03" data-marks="1,2"><ul class="leg"><li data-n="1">El siniestro.</li><li data-n="2">El equipo afectado.</li></ul></figure></li>
+    </ol>
+  </article>
+</section>
+
+<section class="block">
+  <h2>F. Borrar</h2>
+
+  <article class="cu" id="cu-21" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-21</span><div><h3>Eliminar un siniestro</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el siniestro desaparece de la lista.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/1">H7, pasos 1 a 2</a></div>
+    <div class="cu-antes">No se puede deshacer.</div>
+    <ol class="steps">
+      <li><p><b>Borrar desde la ficha.</b> Abre el siniestro y pulsa <b>«Eliminar»</b>.</p>
+        <figure class="cap" data-cap="h7-01" data-marks="1"><ul class="leg"><li data-n="1">Eliminar.</li></ul></figure></li>
+      <li><p><b>Confirma.</b> PROPIA pide confirmar: no se puede deshacer.</p>
+        <figure class="cap" data-cap="h7-02" data-marks="1,2"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">Sí, eliminar.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> El aviso dice que se borra <b>«junto con sus documentos»</b>, pero la carpeta del expediente y sus archivos se quedan en Documentos. Además, si borras el último siniestro, su número se le vuelve a dar al siguiente que crees (se probó con SIN-2026-0010).</div>
+  </article>
+
+  <article class="cu" id="cu-22" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-22</span><div><h3>Eliminar varios a la vez</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> borras varios siniestros en un solo paso.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/3">H7, pasos 3 a 5</a></div>
+    <div class="cu-antes">Marca las casillas; la barra de arriba dice cuántos hay marcados.</div>
+    <ol class="steps">
+      <li><p><b>Varios a la vez.</b> Marca las casillas de los siniestros. Arriba aparece la barra con <b>«Eliminar»</b>.</p>
+        <figure class="cap" data-cap="h7-03" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Uno.</li><li data-n="2">Otro.</li><li data-n="3">Cuántos hay marcados.</li><li data-n="4">Eliminar (2).</li></ul></figure></li>
+      <li><p><b>Confirma.</b> El aviso dice cuántos se van a borrar.</p>
+        <figure class="cap" data-cap="h7-04" data-marks="1,2"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">Sí, eliminar.</li></ul></figure></li>
+      <li><p><b>Listo.</b> PROPIA avisa <b>«2 siniestros eliminados.»</b> y la lista vuelve a 8.</p>
+        <figure class="cap" data-cap="h7-05" data-marks="2"><ul class="leg"><li data-n="2">El total.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> Mismo detalle que al borrar uno: los expedientes quedan en Documentos.</div>
+  </article>
+</section>
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del 12 de diciembre de 2026, versión v0.0.281, en una copia de la base con datos de prueba.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#cu-01">01</a></td><td>Registrar un siniestro con el formulario</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-02">02</a></td><td>Anotar rápido desde la tabla</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-03">03</a></td><td>Los avisos que protegen los datos</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-04">04</a></td><td>Abrir la ficha del siniestro</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-05">05</a></td><td>Cambiar el estado</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-06">06</a></td><td>Anotar la reclamación y los montos</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-07">07</a></td><td>La actividad y las notas</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-08">08</a></td><td>Crear la tarea de reparación</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-09">09</a></td><td>Registrar el pago y cerrar</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-10">10</a></td><td>Ver en tabla o en tarjetas</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-11">11</a></td><td>Filtrar y buscar</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-12">12</a></td><td>Ordenar, agrupar y ver totales</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-13">13</a></td><td>Mostrar, ocultar y mover columnas</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-14">14</a></td><td>Descargar a Excel o CSV</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-15">15</a></td><td>El clic derecho y el enlace de un siniestro</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-16">16</a></td><td>Agregar y ordenar estados</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-17">17</a></td><td>Crear un dato propio</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-18">18</a></td><td>Agregar un tipo de siniestro</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-19">19</a></td><td>Las fotos y soportes: el expediente</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-20">20</a></td><td>Ver los siniestros desde el equipo, la zona o la unidad</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-21">21</a></td><td>Eliminar un siniestro</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-22">22</a></td><td>Eliminar varios a la vez</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Todavía no están arreglados.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<tr><td><span class="pill warn">Media</span></td><td>Al volver a <b>«Pagado»</b> un siniestro que ya tenía monto reconocido, la fecha de pago se reemplaza por la de hoy sin avisar.</td><td><a href="#cu-09">09</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Borrar un siniestro deja su expediente (carpeta y archivos) en Documentos, aunque el aviso dice que se borran sus documentos.</td><td><a href="#cu-21">21</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Al borrar el último siniestro, su número se vuelve a usar en el siguiente.</td><td><a href="#cu-21">21</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>La columna <b>«Documentos»</b> no cuenta los archivos del expediente (siempre <b>«-»</b>).</td><td><a href="#cu-19">19</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>En la fila de alta, hacer clic fuera sin <b>«Qué pasó»</b> borra lo escrito sin aviso.</td><td><a href="#cu-02">02</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Los montos de la ficha salen sin puntos de miles (8500000,00).</td><td><a href="#cu-06">06</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Las notas muestran el correo del autor y no su nombre; los cambios de estado usan <b>«->»</b>.</td><td><a href="#cu-07">07</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>El número del siniestro parece un enlace pero no abre la ficha.</td><td><a href="#cu-04">04</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Orden de montos como <b>«A -> Z»</b>; de mayor a menor pone primero los vacíos; total de grupo con formato distinto.</td><td><a href="#cu-12">12</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td><b>«Copiar enlace del registro»</b> no avisa que copió.</td><td><a href="#cu-15">15</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>En Excel la fecha de ocurrencia sale como texto.</td><td><a href="#cu-14">14</a></td></tr>
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><li>Permisos por rol: qué ve y qué puede hacer un usuario sin permiso de editar o borrar en Siniestros. Revisando el código: la pantalla muestra todos los botones y es el servidor el que dice «No tienes permiso».</li><li>La pantalla en celular y en tableta.</li><li>Compartir el expediente con alguien de afuera (está en el manual de Expedientes).</li><li>Avisos o recordatorios automáticos: el módulo no tiene ninguno.</li></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Siniestros &middot; 12 de diciembre de 2026</div>
+</main>
+</div>
+<script src="capturas.js?v=202612122337"></script>
+<script src="js/manual.js?v=202612122337"></script>
+</body>
+</html>

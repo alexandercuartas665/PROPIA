@@ -1,5 +1,8 @@
 using System.Net;
+using System.Reflection;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.RateLimiting;
+using Propia.Api.Controllers;
 using Propia.Api.Security;
 
 namespace Propia.Integration.Tests;
@@ -34,5 +37,18 @@ public class LimiteIntentosTests
         // Llamada interna sin direccion del navegador: no se limita (no hay a quien contarle).
         Assert.Null(LimiteIntentos.Particion(Ctx("127.0.0.1")));
         Assert.Null(LimiteIntentos.Particion(Ctx("127.0.0.1", ip: "no-es-ip")));
+    }
+
+    [Fact]
+    public void OlaE_connect_me_no_gasta_el_cupo_de_login_pero_el_login_si()
+    {
+        // /connect/me se llama en cada pagina (menu de usuario + selector de copropiedad): con el cupo "auth"
+        // navegar rapido daba 429 y el menu mostraba "Ingresar" con la sesion viva.
+        var clase = typeof(AuthController).GetCustomAttribute<EnableRateLimitingAttribute>();
+        Assert.Equal(LimiteIntentos.Politica, clase?.PolicyName);
+        Assert.NotNull(typeof(AuthController).GetMethod(nameof(AuthController.Me))!.GetCustomAttribute<DisableRateLimitingAttribute>());
+        foreach (var m in new[] { nameof(AuthController.UnifiedLogin), nameof(AuthController.UnifiedLoginMfa), nameof(AuthController.Token),
+                                  nameof(AuthController.Refresh), nameof(AuthController.RecuperarClave), nameof(AuthController.RestablecerClave) })
+            Assert.Null(typeof(AuthController).GetMethod(m)!.GetCustomAttribute<DisableRateLimitingAttribute>());
     }
 }

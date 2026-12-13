@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Expedientes | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css?v=202612130113">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Expedientes<small>Manual de usuario</small></span></div>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+  <h4>A. Subir y versionar</h4>
+  <a href="#cu-01"><span class="n">01</span>Subir al archivo</a>
+  <a href="#cu-02"><span class="n">02</span>Versiones</a>
+  <h4>B. Folders</h4>
+  <a href="#cu-03"><span class="n">03</span>Nuevo folder</a>
+  <a href="#cu-04"><span class="n">04</span>Cargar con datos</a>
+  <a href="#cu-05"><span class="n">05</span>Chat con documentos</a>
+  <a href="#cu-06"><span class="n">06</span>Permisos</a>
+  <h4>C. Configuración</h4>
+  <a href="#cu-07"><span class="n">07</span>Configurar</a>
+  <a href="#cu-08"><span class="n">08</span>Por módulo</a>
+  <h4>D. Compartir con alguien de afuera</h4>
+  <a href="#cu-09"><span class="n">09</span>Crear enlace</a>
+  <a href="#cu-10"><span class="n">10</span>Recibir archivos</a>
+  <a href="#cu-11"><span class="n">11</span>Anular</a>
+  <h4>E. Archivo central</h4>
+  <a href="#cu-12"><span class="n">12</span>Archivo central</a>
+  <a href="#cu-13"><span class="n">13</span>Archivar</a>
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Expedientes: los documentos de la copropiedad, en orden</h1>
+    <p>Aquí vive cada archivo del conjunto: actas, contratos, pólizas, facturas, fotos. Se guardan en folders con número de radicado, con sus versiones y sus datos, y cada registro de los módulos (una tarea, una PQRSD, un contrato) tiene su propio expediente. Un expediente se puede compartir con alguien de afuera con un enlace, sin crearle usuario.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres y datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: 12 historias, 32 pasos</a><a class="sec" href="#cu-03">Ir a crear un folder</a></div>
+    <div class="stats">
+      <div class="stat"><b>13</b><span>casos probados</span></div>
+      <div class="stat ok"><b>7</b><span>pasan</span></div>
+      <div class="stat warn"><b>6</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>0</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>Folders o solo archivo</h3><p>A&amp;D deja cada copropiedad en uno de dos modos. Con <b>folders</b>: árbol de folders, expedientes por módulo y archivo central. En modo <b>solo archivo</b>: una sola lista y «Subir documento».</p></div>
+    <div class="card"><h3>Expediente</h3><p>Un folder con <b>radicado</b> (RAD-2026-0015). Cada registro de Tareas, PQRSD, Contratos, Seguros, Siniestros, Zonas, Equipos y Unidades tiene el suyo, con subcarpetas como Evidencias o Soportes.</p></div>
+    <div class="card"><h3>Casillas y datos</h3>
+      <ul>
+        <li>Una <b>casilla</b> anuncia un documento que el folder debe tener.</li>
+        <li>Los <b>datos</b> (metadatos) se piden al cargar; con * son obligatorios.</li>
+        <li><b>Archivar</b> no borra: saca el documento de los activos.</li>
+      </ul></div>
+    <div class="card"><h3>Compartir</h3>
+      <div class="flowline"><span>Crear enlace</span><i>&rarr;</i><span>La persona ve o envía</span><i>&rarr;</i><span>Anular</span></div>
+      <p>El enlace vence en 30 días y solo muestra las carpetas que se dejaron ver.</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Documentos &rarr; Expedientes</b>.</p>
+  <figure class="cap" data-cap="s01-folders">
+    <ul class="leg">
+      <li data-n="1">Configura folders, casillas, datos y expedientes por módulo.</li>
+      <li data-n="2">Crea un folder con radicado.</li>
+      <li data-n="3">Los folders de la copropiedad.</li>
+      <li data-n="4">Todos los documentos en una sola lista.</li>
+      <li data-n="5">Galería o tabla.</li>
+      <li data-n="6">Un folder: subfolders, radicado y cuántos documentos tiene.</li>
+      <li data-n="7">El folder de un módulo: aquí nacen sus expedientes.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">12 historias con 32 pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<a class="card hist" href="simulador.html#h1/1"><span class="pill ok">PASA</span><h3>El informe de los ascensores</h3><p>El técnico de los ascensores entregó su informe de diciembre. Marcela lo sube al archivo de la copropiedad.</p></a><a class="card hist" href="simulador.html#h2/1"><span class="pill ok">PASA</span><h3>La versión firmada</h3><p>Al día siguiente llega el mismo informe firmado. Marcela no lo sube aparte: lo reemplaza y el sistema guarda las dos versiones.</p></a><a class="card hist" href="simulador.html#h3/1"><span class="pill ok">PASA</span><h3>Un folder para la remodelación</h3><p>La asamblea aprobó remodelar el salón social. Marcela le abre un folder propio, con radicado, dentro de las actas de asamblea.</p></a><a class="card hist" href="simulador.html#h4/1"><span class="pill warn">PASA EN PARTE</span><h3>La cotización de los pisos</h3><p>Marcela sube la cotización de los pisos al folder de la remodelación, llena sus datos y le pide a la IA un resumen.</p></a><a class="card hist" href="simulador.html#h5/1"><span class="pill warn">PASA EN PARTE</span><h3>Quién ve la remodelación</h3><p>El consejo puede ver la remodelación; el personal operativo no.</p></a><a class="card hist" href="simulador.html#h6/1"><span class="pill warn">PASA EN PARTE</span><h3>El acta que no puede faltar</h3><p>Marcela deja anunciado que el folder debe tener el acta de aprobación de la obra, con el valor aprobado.</p></a><a class="card hist" href="simulador.html#h7/1"><span class="pill ok">PASA</span><h3>Las carpetas de cada tarea</h3><p>Marcela revisa con qué subcarpetas nace el expediente de cada tarea.</p></a><a class="card hist" href="simulador.html#h8/1"><span class="pill ok">PASA</span><h3>Compartir con el cerrajero</h3><p>El cerrajero del gimnasio debe mandar la factura. Marcela le comparte el expediente de la tarea con un enlace, sin crearle usuario.</p></a><a class="card hist" href="simulador.html#h9/1"><span class="pill warn">PASA EN PARTE</span><h3>El cerrajero manda la factura</h3><p>El cerrajero abre el enlace en su celular, sin usuario, y envía la factura.</p></a><a class="card hist" href="simulador.html#h10/1"><span class="pill warn">PASA EN PARTE</span><h3>Anular el enlace</h3><p>Ya llegó la factura. Marcela anula el enlace para que nadie más entre.</p></a><a class="card hist" href="simulador.html#h11/1"><span class="pill ok">PASA</span><h3>El archivo central</h3><p>Antes del informe al consejo, Marcela revisa todo lo que se ha subido, venga de donde venga.</p></a><a class="card hist" href="simulador.html#h12/1"><span class="pill warn">PASA EN PARTE</span><h3>Archivar y restaurar</h3><p>El informe ya no se usa, pero no se puede botar. Marcela lo archiva y luego lo devuelve.</p></a>
+  </div>
+</section>
+
+<section class="block">
+  <h2>A. Subir y versionar</h2>
+
+  <article class="cu" id="cu-01" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-01</span><div><h3>Subir un documento suelto</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el documento queda en el archivo con número de radicado.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/1">H1, pasos 1 a 3</a></div>
+    <div class="cu-antes">En modo <b>«solo archivo»</b>: <b>«Subir documento»</b>. Va a <b>«Documentos generales»</b>. Hasta 20 MB: PDF, imagen, Office o texto.</div>
+    <ol class="steps">
+      <li><p><b>El archivo.</b> En las copropiedades que A&D dejó en modo <b>«solo archivo»</b>, Documentos es una sola lista con todos los archivos, vengan del módulo que vengan.</p>
+        <figure class="cap" data-cap="s01-archivo" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Subir documento.</li><li data-n="2">Filtros.</li><li data-n="3">Agrupar.</li><li data-n="4">Columnas.</li><li data-n="5">Un documento.</li><li data-n="6">Dónde está guardado.</li></ul></figure></li>
+      <li><p><b>Subirlo.</b> Se escoge el archivo (hasta 20 MB). El nombre se toma del archivo si se deja vacío; las notas quedan en la versión.</p>
+        <figure class="cap" data-cap="h1-01" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">El archivo.</li><li data-n="2">Nombre.</li><li data-n="3">Notas.</li><li data-n="4">Cargar documento.</li></ul></figure></li>
+      <li><p><b>Subido.</b> Queda en <b>«Documentos generales»</b> con su número de radicado, y sale el mensaje de confirmación.</p>
+        <figure class="cap" data-cap="h1-02" data-marks="1,3,4"><ul class="leg"><li data-n="1">El documento.</li><li data-n="3">Documentos generales.</li><li data-n="4">El mensaje.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si dejas el nombre vacío, se toma del archivo.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-02" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-02</span><div><h3>Reemplazar un documento por una versión nueva</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la versión nueva queda como actual sin perder la anterior.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/1">H2, pasos 1 a 3</a></div>
+    <div class="cu-antes">Abre el documento → <b>«Reemplazar»</b> → archivo y nota → <b>«Subir versión»</b>. <b>«Versiones»</b> muestra todas.</div>
+    <ol class="steps">
+      <li><p><b>El visor.</b> Al abrir un documento se ve en grande, con sus versiones y sus datos al lado.</p>
+        <figure class="cap" data-cap="h2-01" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">El documento.</li><li data-n="2">Versiones.</li><li data-n="3">Reemplazar.</li><li data-n="4">Descargar.</li></ul></figure></li>
+      <li><p><b>La versión nueva.</b> Se escoge el archivo firmado y se anota qué cambió.</p>
+        <figure class="cap" data-cap="h2-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">El archivo.</li><li data-n="2">Qué cambió.</li><li data-n="3">Subir versión.</li></ul></figure></li>
+      <li><p><b>Las dos versiones.</b> La nueva queda como actual; la anterior se puede ver o descargar cuando se quiera.</p>
+        <figure class="cap" data-cap="h2-03" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Versión 2, la actual.</li><li data-n="2">Versión 1.</li><li data-n="3">Ver la versión 1.</li><li data-n="4">Subir otra.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Cada versión se puede ver o descargar.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>B. Folders</h2>
+
+  <article class="cu" id="cu-03" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-03</span><div><h3>Crear un folder</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> un tema o proyecto tiene su propio folder con radicado.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/1">H3, pasos 1 a 4</a></div>
+    <div class="cu-antes"><b>«Nuevo folder»</b>: nombre, folder y subfolder. Para entrar, abre el folder que lo contiene y búscalo en el árbol.</div>
+    <ol class="steps">
+      <li><p><b>Los folders.</b> En el modo de folders, Documentos muestra los folders de la copropiedad: los de siempre (actas, contratos, financieros…) y uno por módulo, donde nace un expediente por cada registro.</p>
+        <figure class="cap" data-cap="s01-folders" data-marks="1,2,3,4,6,7"><ul class="leg"><li data-n="1">Configurar.</li><li data-n="2">Nuevo folder.</li><li data-n="3">Folders.</li><li data-n="4">Archivo central.</li><li data-n="6">Un folder.</li><li data-n="7">El de Contratos.</li></ul></figure></li>
+      <li><p><b>El folder nuevo.</b> Nombre, en qué folder y en qué subfolder queda. El radicado lo pone el sistema.</p>
+        <figure class="cap" data-cap="h3-01" data-marks="1,3,4,5"><ul class="leg"><li data-n="1">Nombre.</li><li data-n="3">Folder.</li><li data-n="4">Subfolder.</li><li data-n="5">Crear folder.</li></ul></figure></li>
+      <li><p><b>Creado.</b> Sale el mensaje con su radicado. Para entrar, se abre el folder que lo contiene.</p>
+        <figure class="cap" data-cap="h3-02" data-marks="1,2"><ul class="leg"><li data-n="1">El mensaje.</li><li data-n="2">Actas y gobierno.</li></ul></figure></li>
+      <li><p><b>El explorador.</b> A la izquierda, el árbol de folders; en el centro, los documentos; a la derecha, el chat con los documentos.</p>
+        <figure class="cap" data-cap="h3-03" data-marks="1,2"><ul class="leg"><li data-n="1">Desplegar.</li><li data-n="2">El folder nuevo.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los módulos (Tareas, PQRSD, Contratos…) crean solos un expediente por registro.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-04" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-04</span><div><h3>Cargar un documento a un folder</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el documento queda con sus datos para buscarlo después.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/1">H4, paso 1</a></div>
+    <div class="cu-antes">En el explorador, <b>«Cargar documento»</b>: archivo, nombre y los datos que pida el folder.</div>
+    <ol class="steps">
+      <li><p><b>Cargar con datos.</b> Cada folder pide sus datos (metadatos): fecha, tercero, vigencia, folios. La IA los usa para buscar dentro del documento.</p>
+        <figure class="cap" data-cap="h4-01" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">El archivo.</li><li data-n="2">Nombre.</li><li data-n="3">Fecha.</li><li data-n="4">Tercero.</li><li data-n="5">Vence.</li><li data-n="6">Cargar documento.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los datos obligatorios (con *) no dejan cargar si están vacíos.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-05" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-05</span><div><h3>Preguntarle a la IA por un folder</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> resumes un folder o encuentras lo que falta sin abrir archivo por archivo.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/2">H4, pasos 2 a 3</a></div>
+    <div class="cu-antes">A la derecha del explorador: <b>«Resume el folder»</b>, <b>«Qué documentos faltan»</b>, <b>«Extrae las fechas clave»</b> o tu pregunta.</div>
+    <ol class="steps">
+      <li><p><b>Cargado.</b> Queda <b>«Cargado»</b> con 4 de 4 datos.</p>
+        <figure class="cap" data-cap="h4-02" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">El documento.</li><li data-n="2">Cargado.</li><li data-n="3">4 de 4.</li><li data-n="4">Resume el folder.</li></ul></figure></li>
+      <li><p><b>El resumen de la IA.</b> La IA resume con los datos que tiene. Ojo: los títulos y tablas de la respuesta salen como texto crudo (<b>«##»</b>, <b>«|---|»</b>).</p>
+        <figure class="cap" data-cap="h4-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">La pregunta.</li><li data-n="2">La respuesta.</li><li data-n="3">Otra pregunta.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Puedes ocultar el chat con <b>«Ocultar chat»</b>.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> La respuesta muestra títulos y tablas como texto crudo (<b>«##»</b>, <b>«|---|»</b>). En la prueba la IA no pudo leer el contenido del PDF porque el lector de documentos no estaba configurado en la base de prueba.</div>
+  </article>
+
+  <article class="cu" id="cu-06" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-06</span><div><h3>Decidir quién ve un folder</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cada rol o persona ve y hace solo lo que debe en ese folder.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/1">H5, pasos 1 a 2</a></div>
+    <div class="cu-antes">Clic derecho en el folder del árbol → <b>«Permisos…»</b> → rol o persona y nivel → <b>«Guardar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Permisos del folder.</b> Clic derecho en el folder del árbol → <b>«Permisos…»</b>.</p>
+        <figure class="cap" data-cap="h5-01" data-marks="1,2"><ul class="leg"><li data-n="1">Abrir el folder.</li><li data-n="2">Permisos.</li></ul></figure></li>
+      <li><p><b>Las reglas.</b> Por rol o por persona: Ver, Ver y subir, Editar, Administrar o Sin acceso. Pasan a las subcarpetas. Ojo: al guardar no sale mensaje.</p>
+        <figure class="cap" data-cap="h5-02" data-marks="1,4,5,6"><ul class="leg"><li data-n="1">Equipo interno.</li><li data-n="4">Agregar otro.</li><li data-n="5">Solicitante.</li><li data-n="6">Guardar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La regla de una persona gana sobre la de su rol.</li><li>El Administrador siempre puede todo.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Al guardar no sale mensaje de confirmación.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>C. Configuración</h2>
+
+  <article class="cu" id="cu-07" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-07</span><div><h3>Documentos esperados y sus datos</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cada folder anuncia qué documentos debe tener y qué datos pedir.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/1">H6, pasos 1 a 3</a></div>
+    <div class="cu-antes"><b>«Configurar folders»</b> → Estructura: escoge el folder, <b>«Nuevo documento»</b> crea la casilla y <b>«Agregar campo»</b> sus datos; la estrella los hace obligatorios.</div>
+    <ol class="steps">
+      <li><p><b>Configurar folders.</b> En <b>«Configurar folders»</b> → Estructura: el folder, sus documentos esperados (casillas) y los datos de cada uno. Los cambios se guardan solos.</p>
+        <figure class="cap" data-cap="h6-01" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">El folder.</li><li data-n="2">La casilla nueva.</li><li data-n="3">Nuevo documento.</li><li data-n="4">Agregar campo.</li></ul></figure></li>
+      <li><p><b>Un dato nuevo.</b> Nombre y tipo del dato: texto, número, moneda, fecha, lista, persona…</p>
+        <figure class="cap" data-cap="h6-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">Nombre.</li><li data-n="2">Moneda.</li><li data-n="3">Crear campo.</li></ul></figure></li>
+      <li><p><b>Obligatorio.</b> La estrella lo vuelve obligatorio: no se podrá cargar el acta sin el valor. Ojo: la casilla del documento en sí no se puede marcar como obligatoria aquí.</p>
+        <figure class="cap" data-cap="h6-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">El dato.</li><li data-n="2">Obligatorio.</li><li data-n="3">Listo.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los cambios se guardan al instante.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> No hay cómo marcar la casilla de un documento como obligatoria (el sistema lo soporta, la pantalla no lo ofrece).</div>
+  </article>
+
+  <article class="cu" id="cu-08" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-08</span><div><h3>Expedientes de cada módulo</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> los registros nuevos nacen con las carpetas correctas.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/1">H7, paso 1</a></div>
+    <div class="cu-antes"><b>«Configurar folders»</b> → <b>«Expedientes por módulo»</b>: folder raíz y subcarpetas, con lo que ve la persona de afuera en cada una.</div>
+    <ol class="steps">
+      <li><p><b>Expedientes por módulo.</b> Para cada módulo: en qué folder nacen sus expedientes y con qué subcarpetas, y si la persona de afuera las ve y sube, solo las lee o no las ve (interna). Solo aplica a los registros nuevos.</p>
+        <figure class="cap" data-cap="h7-01" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Tareas.</li><li data-n="2">Folder raíz.</li><li data-n="3">Subcarpeta.</li><li data-n="4">Qué ve la persona de afuera.</li><li data-n="5">Agregar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los cambios solo aplican a los registros nuevos.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>D. Compartir con alguien de afuera</h2>
+
+  <article class="cu" id="cu-09" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-09</span><div><h3>Compartir un expediente con un enlace</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> un contratista o un vecino ve y envía archivos sin tener usuario.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/1">H8, pasos 1 a 3</a></div>
+    <div class="cu-antes">En la ficha del registro (por ejemplo una tarea), pestaña <b>«Documentos»</b> → <b>«Compartir expediente con alguien de afuera»</b> → <b>«Crear enlace»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El expediente de la tarea.</b> En la tarea, pestaña <b>«Documentos»</b>: su expediente con sus carpetas.</p>
+        <figure class="cap" data-cap="h8-01" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Documentos.</li><li data-n="2">El expediente.</li><li data-n="3">Abrir expediente.</li><li data-n="4">Evidencias.</li><li data-n="5">Compartir.</li></ul></figure></li>
+      <li><p><b>Crear el enlace.</b> Se ve qué carpetas verá la persona y qué puede hacer en cada una.</p>
+        <figure class="cap" data-cap="h8-02" data-marks="1,3"><ul class="leg"><li data-n="1">Evidencias.</li><li data-n="3">Crear enlace.</li></ul></figure></li>
+      <li><p><b>El enlace.</b> Se copia y se manda por correo o WhatsApp. Vence en 30 días (se puede cambiar la fecha).</p>
+        <figure class="cap" data-cap="h8-03" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">El enlace.</li><li data-n="2">Copiar.</li><li data-n="3">Vence el.</li><li data-n="4">Aún no lo abren.</li><li data-n="5">Anular.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El enlace vence en 30 días; puedes cambiar la fecha.</li><li>Solo ve las carpetas marcadas como <b>«Ve y sube»</b> o <b>«Solo lee»</b>.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-10" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-10</span><div><h3>Recibir archivos por el enlace</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el archivo llega directo al expediente.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/1">H9, pasos 1 a 3</a></div>
+    <div class="cu-antes">La persona abre el enlace y pulsa <b>«Enviar un archivo»</b> (hasta 25 MB).</div>
+    <ol class="steps">
+      <li><p><b>Lo que ve.</b> Solo las carpetas compartidas, con lo que puede hacer en cada una.</p>
+        <figure class="cap" data-cap="h9-01" data-marks="1,2,5"><ul class="leg"><li data-n="1">Documentos compartidos.</li><li data-n="2">La tarea.</li><li data-n="5">Puede ver y enviar.</li></ul></figure></li>
+      <li><p><b>Enviado.</b> El archivo queda en la carpeta y recibe la confirmación.</p>
+        <figure class="cap" data-cap="h9-02" data-marks="1,2"><ul class="leg"><li data-n="1">La factura.</li><li data-n="2">Recibido.</li></ul></figure></li>
+      <li><p><b>Marcela la ve.</b> En la tarea, Evidencias pasa a 1 de 1 y el enlace cuenta las visitas y los archivos recibidos. Ojo: a nadie le llega un aviso de que llegó un archivo.</p>
+        <figure class="cap" data-cap="h9-03" data-marks="1,3,4"><ul class="leg"><li data-n="1">Evidencias 1/1.</li><li data-n="3">Abierto 1 vez.</li><li data-n="4">Anular.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>En el archivo central se ve <b>«Enviado desde el enlace»</b>.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Nadie recibe un aviso cuando llega un archivo por el enlace.</div>
+  </article>
+
+  <article class="cu" id="cu-11" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-11</span><div><h3>Anular un enlace</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el enlace deja de funcionar.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h10/1">H10, pasos 1 a 2</a></div>
+    <div class="cu-antes">En el mismo panel, <b>«Anular»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Anulado.</b> El enlace deja de abrir y se puede crear otro cuando haga falta.</p>
+        <figure class="cap" data-cap="h10-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">Anulado.</li><li data-n="2">Los anteriores.</li><li data-n="3">Crear otro.</li></ul></figure></li>
+      <li><p><b>Para el de afuera.</b> Quien lo abra ve este aviso. Ojo: en la prueba, la dirección directa del archivo siguió descargando después de anular.</p>
+        <figure class="cap" data-cap="h10-02" data-marks="1"><ul class="leg"><li data-n="1">El aviso.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> En la prueba, la dirección directa del archivo que se había compartido siguió descargando sin iniciar sesión después de anular el enlace.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>E. Archivo central</h2>
+
+  <article class="cu" id="cu-12" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-12</span><div><h3>Ver todos los documentos</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> encuentras cualquier documento de la copropiedad en una sola lista.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h11/1">H11, pasos 1 a 2</a></div>
+    <div class="cu-antes">Pestaña <b>«Archivo central»</b>: buscador, filtros, agrupar y descargar a Excel o CSV.</div>
+    <ol class="steps">
+      <li><p><b>Todo en una lista.</b> <b>«Archivo central»</b> junta los documentos de todos los folders y módulos. Se ve quién lo subió (o si vino del enlace).</p>
+        <figure class="cap" data-cap="h11-01" data-marks="1,2,3,4,6"><ul class="leg"><li data-n="1">Archivo central.</li><li data-n="2">Buscar.</li><li data-n="3">La factura.</li><li data-n="4">Dónde está.</li><li data-n="6">Descargar a Excel.</li></ul></figure></li>
+      <li><p><b>Agrupado por módulo.</b> <b>«Agrupar»</b> → Módulo: cuántos documentos hay de cada parte.</p>
+        <figure class="cap" data-cap="h11-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">Agrupar.</li><li data-n="2">Módulo.</li><li data-n="3">Siniestros.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Clic derecho → <b>«Abrir la carpeta»</b> te lleva a donde está guardado.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-13" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-13</span><div><h3>Archivar y restaurar un documento</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el documento sale de los activos sin borrarse.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h12/1">H12, pasos 1 a 3</a></div>
+    <div class="cu-antes">En el explorador, vista Miniaturas → botón archivar. <b>«Archivados»</b> → <b>«Restaurar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Ir a su carpeta.</b> Clic derecho en el archivo central → <b>«Abrir la carpeta»</b>.</p>
+        <figure class="cap" data-cap="h12-01" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">El documento.</li><li data-n="2">Abrir.</li><li data-n="3">Descargar.</li><li data-n="4">Abrir la carpeta.</li></ul></figure></li>
+      <li><p><b>Archivar.</b> En miniaturas, el botón de archivar. Archivar no borra: el documento sale de los activos. No pide confirmación ni muestra mensaje.</p>
+        <figure class="cap" data-cap="h12-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">Miniaturas.</li><li data-n="2">El documento.</li><li data-n="3">Archivar.</li></ul></figure></li>
+      <li><p><b>Archivados.</b> Aparecen las pestañas Activos y Archivados. <b>«Restaurar»</b> lo devuelve con todas sus versiones.</p>
+        <figure class="cap" data-cap="h12-03" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Activos 0.</li><li data-n="2">Archivados.</li><li data-n="3">Archivado.</li><li data-n="4">Restaurar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Archivar no borra el archivo ni sus versiones.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> No pide confirmación ni muestra mensaje.</div>
+  </article>
+</section>
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del 13 de diciembre de 2026, versión v0.0.281, en una copia de la base con datos de prueba.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#cu-01">01</a></td><td>Subir un documento suelto</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-02">02</a></td><td>Reemplazar un documento por una versión nueva</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-03">03</a></td><td>Crear un folder</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-04">04</a></td><td>Cargar un documento a un folder</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-05">05</a></td><td>Preguntarle a la IA por un folder</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-06">06</a></td><td>Decidir quién ve un folder</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-07">07</a></td><td>Documentos esperados y sus datos</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-08">08</a></td><td>Expedientes de cada módulo</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-09">09</a></td><td>Compartir un expediente con un enlace</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-10">10</a></td><td>Recibir archivos por el enlace</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-11">11</a></td><td>Anular un enlace</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-12">12</a></td><td>Ver todos los documentos</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-13">13</a></td><td>Archivar y restaurar un documento</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Todavía no están arreglados.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<tr><td><span class="pill bad">Alta</span></td><td>Al anular un enlace, la dirección directa del archivo compartido sigue descargando sin iniciar sesión (probado en la base de prueba con almacenamiento local; falta confirmar en producción).</td><td><a href="#cu-11">11</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Cuando alguien de afuera envía un archivo por el enlace, no se avisa a nadie.</td><td><a href="#cu-10">10</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>El chat con los documentos muestra títulos y tablas como texto crudo.</td><td><a href="#cu-05">05</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>No se puede marcar como obligatoria la casilla de un documento desde Configurar folders.</td><td><a href="#cu-07">07</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Guardar permisos, archivar y restaurar no muestran mensaje.</td><td><a href="#cu-06">06</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Hay dos folders llamados <b>«Contratos»</b> (el de siempre y el del módulo); en <b>«Nuevo folder»</b> se ven iguales.</td><td><a href="#cu-03">03</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>En Excel las fechas salen como texto (<b>«13 dic 2026»</b>).</td><td><a href="#cu-12">12</a></td></tr>
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><li>Que la IA lea el contenido de los PDF (el lector de documentos no estaba configurado en la base de prueba).</li><li>Encabezados y pies de página (membretes) de Plantillas de documentos.</li><li>Ver el explorador como «Solicitante».</li><li>Eliminar folders y casillas (el código sugiere que un folder con todo archivado no se puede borrar).</li><li>Descargar un folder completo en ZIP.</li><li>Límite de subidas por el enlace (10 cada 10 minutos, 30 en total).</li><li>La pantalla en celular y en tableta.</li></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Expedientes &middot; 13 de diciembre de 2026</div>
+</main>
+</div>
+<script src="capturas.js?v=202612130113"></script>
+<script src="js/manual.js?v=202612130113"></script>
+</body>
+</html>

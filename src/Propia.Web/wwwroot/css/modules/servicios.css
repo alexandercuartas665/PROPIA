@@ -435,7 +435,9 @@
     .act-cbtn { width: 34px; height: 34px; border-radius: 9px; border: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .act-send { background: var(--propia-brand); color: var(--propia-text-inverse); }
     .act-send:disabled { opacity: .5; cursor: default; }
-    @media (max-width: 860px) { .srv-ctr-2col { grid-template-columns: 1fr; } .srv-modal.srv-modal-contrato .srv-modal-body--2col { overflow-y: auto; } .srv-modal-body--2col .srv-ctr-main { overflow: visible; } .srv-ctr-actpane .act-panel { min-height: 50vh; } }
+    /* Ola D (TB-01, 2026-12-12): en una columna el grid toma el alto de su contenido (flex:none + min-height:auto);
+       antes la fila del formulario se encogia a 0 y el panel de Actividad quedaba ENCIMA de los campos. */
+    @media (max-width: 860px) { .srv-ctr-2col { grid-template-columns: 1fr; flex: none; } .srv-modal-body--2col .srv-ctr-main { min-height: auto; } .srv-modal.srv-modal-contrato .srv-modal-body--2col { overflow-y: auto; } .srv-modal-body--2col .srv-ctr-main { overflow: visible; } .srv-ctr-actpane .act-panel { min-height: 50vh; } }
     /* Pie fijo del modal de contrato (fuera del cuerpo con scroll). */
     .srv-modal-foot { flex-shrink: 0; display: flex; gap: 8px; justify-content: flex-end; padding: 14px 22px; border-top: 1px solid var(--propia-border-divider); }
     /* Encabezado de seccion del formulario (Contratista / Datos del contrato / Configuracion de alertas / Vinculos). */

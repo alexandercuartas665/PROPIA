@@ -9,6 +9,7 @@
 @inject IHttpClientFactory HttpFactory
 @inject NavigationManager Nav
 @inject IJSRuntime Js
+@inject Propia.Web.Services.MisPermisos PermisosVistas
 
 <section class="pv-section">
     <div class="pv-topbar">
@@ -17,8 +18,11 @@
             <div class="pv-sub">Explora y arma tableros a partir de los datos de tu copropiedad.</div>
         </div>
         <div class="pv-topbar-acts">
+            @if (_puedeEditar)
+            {
             <button class="pv-btn" @onclick="Restablecer" disabled="@_busy">Restablecer ejemplos</button>
             <button class="pv-btn pv-btn--primary" @onclick="NuevaVista" disabled="@_busy">+ Nueva vista</button>
+            }
         </div>
     </div>
 
@@ -199,6 +203,9 @@
                             <div class="pv-sum-tt">@Titulo(d)</div>
                             <div class="pv-sum-meta">@Meta(d)</div>
                         </div>
+                        @* Ola B (2026-12-12): sin Editar en Mi Copropiedad no se ofrecen los cambios (el API los rechaza). *@
+                        @if (_puedeEditar)
+                        {
                         <div class="pv-wwrap">
                             <button class="pv-icbtn" title="Ancho de la vista" aria-label="Ancho de la vista" @onclick="() => _widthMenuFor = (_widthMenuFor == v.Id ? (Guid?)null : v.Id)">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4" /></svg>
@@ -222,18 +229,22 @@
                         <button class="pv-icbtn" title="Bajar" aria-label="Bajar vista" disabled="@(EsUltima(v))" @onclick="() => Mover(v, 1)">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
                         </button>
+                        }
                         @if (v.Def.Kind == "pivot")
                         {
                             <button class="pv-icbtn" title="Pivotear filas/columnas" aria-label="Pivotear filas y columnas" @onclick="() => Pivotear(v)">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6M1 20v-6h6" /><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" /></svg>
                             </button>
                         }
+                        @if (_puedeEditar)
+                        {
                         <button class="pv-icbtn" title="Editar vista" aria-label="Editar vista" @onclick="() => EditarVista(v)">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" /></svg>
                         </button>
                         <button class="pv-icbtn pv-icbtn--x" title="Eliminar" aria-label="Eliminar vista" @onclick="() => EliminarVista(v)">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
                         </button>
+                        }
                     </div>
                     @RenderBody(d)
                 </div>
@@ -428,6 +439,9 @@
         return http;
     }
 
+    // Ola B (2026-12-12): crear, ordenar, editar y borrar vistas pide Editar en Mi Copropiedad (como el API).
+    private bool _puedeEditar = true;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || _jwt is not null) return;
@@ -436,6 +450,8 @@
             var stored = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_jwt");
             if (string.IsNullOrWhiteSpace(stored)) { _ready = true; StateHasChanged(); return; }
             _jwt = stored;
+            var perm = await PermisosVistas.ObtenerAsync();
+            if (perm is not null) _puedeEditar = perm.Puede(Propia.Domain.Enums.ModuloCodigo.MiCopropiedad, Propia.Domain.Enums.AccionPermiso.Editar);
             await CargarVistasAsync();
             await CargarDatosNecesariosAsync();
             _ready = true;

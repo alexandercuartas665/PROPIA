@@ -6,6 +6,7 @@
 @inject IHttpClientFactory HttpFactory
 @inject IJSRuntime Js
 @inject NavigationManager Nav
+@implements IDisposable
 
 @* Selector de copropiedad activa para el admin multi-PH (pendiente #9 de la convalidacion 2.3).
    Isla interactiva dentro del MainLayout (SSR): muestra la PH activa en el header y, al hacer
@@ -63,7 +64,7 @@
                         <div class="cs-search">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
                             <input class="cs-search-inp" @ref="_searchRef" @bind="_q" @bind:event="oninput"
-                                   placeholder="Buscar copropiedad, codigo o rol..." />
+                                   placeholder="Buscar copropiedad, código o rol..." />
                         </div>
                         <div class="cs-viewtoggle">
                             <button class="cs-vt @(_selVista == "galeria" ? "on" : "")" type="button" @onclick='() => _selVista = "galeria"'>
@@ -202,7 +203,7 @@
 
                     <div class="cs-form-body">
                         <div class="cs-form">
-                            <div class="cs-sectlbl">DATOS BASICOS</div>
+                            <div class="cs-sectlbl">DATOS BÁSICOS</div>
 
                             <label class="cs-lbl">Nombre de la copropiedad *</label>
                             <input class="cs-in" @ref="_nombreRef" @bind="_form.Nombre" @bind:event="oninput" placeholder="Ej. Conjunto Altos del Bosque" />
@@ -314,6 +315,12 @@
                     _jwt = jwt;
                     await CargarAsync();
                     StateHasChanged();
+                    // Ola D (TB-02): el menu de usuario abre este selector en tablet/celular.
+                    if (Compact)
+                    {
+                        _selfRef ??= DotNetObjectReference.Create(this);
+                        try { await Js.InvokeVoidAsync("propiaUI.registrarSelectorCopropiedad", _selfRef); } catch { }
+                    }
                 }
             }
             catch { /* sin sesion o API no disponible: no renderiza el selector */ }
@@ -356,6 +363,13 @@
             _focusSearch = true;
         }
     }
+
+    private DotNetObjectReference<CopropiedadSwitcher>? _selfRef;
+
+    [JSInvokable]
+    public Task AbrirDesdeMenu() => InvokeAsync(() => { Abrir(); StateHasChanged(); });
+
+    public void Dispose() => _selfRef?.Dispose();
 
     private void Cerrar()
     {
@@ -557,6 +571,8 @@
         pointer-events: none;   /* deja pasar clics a la fecha/herramientas del header */
     }
     .cs-header-center .cs-wrap { pointer-events: auto; }   /* el pill si es clicable */
+    /* Ola D (TB-02): bajo 992px no hay sitio para el pill; el selector se abre desde el menu de usuario. */
+    @@media (max-width: 991.98px) { .cs-header-center .cs-wrap--header { display: none; } }
     .cs-wrap--header { padding: 0; }
     .cs-trigger--compact {
         width: auto; max-width: 560px;   /* nombre largo de la copropiedad sin recortarlo */

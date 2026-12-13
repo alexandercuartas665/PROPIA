@@ -89,7 +89,7 @@ public class ExportarPermisoFlowTests : IAsyncLifetime
         Assert.Equal("permiso_insuficiente", cuerpo403["reason"]);
         Assert.Equal(ModuloCodigo.Reportes, cuerpo403["modulo"]);
         Assert.Equal("No tienes permiso para exportar en Reportes. P\u00eddele a un Administrador que lo habilite en "
-            + "Usuarios y Accesos > Roles y permisos.", cuerpo403["error"]);
+            + "Configuraci\u00f3n \u203a Roles y Permisos.", cuerpo403["error"]);
 
         // 3) Administrador: bypass, puede todo.
         var (admEmail, admPersona) = await CrearUsuarioAsync(userManager, db, "Admin", "Exportar");

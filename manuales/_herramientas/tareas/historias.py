@@ -1,0 +1,96 @@
+# Historias del simulador de Tareas. Paso: (captura, actor, titulo, texto, [(accion, marca, leyenda)], caso)
+# Capturas: _herramientas/capt-tareas/<captura>.json (corrida del 13 de diciembre de 2026, base de prueba).
+A, S = 'Administración', 'Sistema'
+HISTORIAS = [
+dict(id='h1', titulo='La cerradura del gimnasio', perfil=A, res='PASA EN PARTE',
+ resumen='Un vecino avisó que la puerta del gimnasio no cierra. Marcela crea la tarea completa: prioridad, zona común, responsable, fechas y una lista de pasos.',
+ ficha='T-2026-0014 · Gimnasio · vence el 19 de diciembre', pasos=[
+ ('s01-tabla', A, 'La pantalla', 'Marcela abre Gestión Operativa → Tareas. Se abre el tablero General: cada fila es una tarea con su etapa, responsable, prioridad y fecha.', [('look',2,'Activos y Cerrados.'),('look',3,'Filtros.'),('look',5,'Otras vistas.'),('look',7,'Una tarea.'),('click',1,'Nueva tarea.')], 'cu-01'),
+ ('h1-01', A, 'La ventana de la tarea', 'Lo único obligatorio es el título: mientras está vacío, «Guardar» no se puede pulsar.', [('fill',1,'Título.'),('fill',2,'Descripción.'),('look',3,'Etapa.'),('look',4,'Prioridad.'),('look',6,'Guardar, apagado.')], 'cu-01'),
+ ('h1-02', A, 'Llenarla', 'Prioridad Alta, «Relacionado con» Zona común → Gimnasio, responsable Marcela, inicio y fin, y tres pasos en el checklist. Ojo: Esc cierra la ventana y se pierde todo lo escrito sin preguntar.', [('pick',2,'Prioridad.'),('pick',3,'Zona común.'),('pick',4,'Responsable.'),('click',6,'Guardar.')], 'cu-01'),
+ ('h1-03', S, 'La tarea creada', 'Queda en la tabla con su número consecutivo. No sale ningún mensaje.', [('look',1,'La tarea.'),('look',2,'Su número.')], 'cu-01'),
+ ]),
+dict(id='h2', titulo='Seguir la tarea por dentro', perfil=A, res='PASA EN PARTE',
+ resumen='Marcela deja una nota, agrega una subtarea y marca el primer paso del checklist.',
+ ficha='T-2026-0014', pasos=[
+ ('h2-01', A, 'La actividad', 'A la derecha de la tarea está la actividad: notas del equipo, con @ para mencionar a alguien y el clip para adjuntar.', [('fill',1,'Escribe la nota.'),('click',2,'Enviar.'),('look',3,'Sub-tareas.')], 'cu-02'),
+ ('h2-02', S, 'La nota', 'La nota queda con autor y hora.', [('look',1,'La nota.')], 'cu-02'),
+ ('h2-03', A, 'Una subtarea', 'La pestaña «Sub-tareas» crea tareas hijas, con su propio número y responsable.', [('fill',1,'La subtarea.')], 'cu-03'),
+ ('h2-04', S, 'Subtarea creada', 'Enter la guarda.', [('look',1,'La subtarea.'),('look',2,'Su número.')], 'cu-03'),
+ ('h2-05', S, 'El historial', '«Historial» registra los cambios. Ojo: dice «Tarea creada con prioridad Normal» aunque se creó Alta.', [('click',1,'Historial.'),('look',2,'El error.')], 'cu-02'),
+ ('h2-06', A, 'Marcar un paso', 'En «Detalle», el checklist se marca con un clic (1 de 3) y se guarda la tarea.', [('click',1,'El paso hecho.'),('look',2,'1 de 3.'),('click',3,'Guardar.')], 'cu-02'),
+ ]),
+dict(id='h3', titulo='Una tarea rápida en la tabla', perfil=A, res='PASA EN PARTE',
+ resumen='Hay que podar los jardines de la entrada antes de Navidad. Marcela la crea en la fila de alta, sin abrir ventanas.',
+ ficha='T-2026-0016 · $450.000', pasos=[
+ ('h3-01', A, 'La fila de alta', '«Agregar tarea» abre una fila al final: título, etapa, responsable, etiquetas, prioridad, fecha, valor y relación. Enter en el título guarda; Esc cancela.', [('fill',1,'Título.'),('fill',2,'Vence.'),('fill',3,'Valor.'),('look',4,'Crear y abrir.')], 'cu-04'),
+ ('h3-02', S, 'Creada', 'La fila nueva queda resaltada. Ojo: Enter en el campo del valor no guarda; hay que estar en el título.', [('look',1,'La fila nueva.'),('look',2,'Su número.')], 'cu-04'),
+ ]),
+dict(id='h4', titulo='Cerrar la tarea del citófono', perfil=A, res='PASA',
+ resumen='Llegó el repuesto y el técnico arregló el citófono del 502. Marcela la pasa a «Completada» desde la tabla.',
+ ficha='T-2026-0006', pasos=[
+ ('h4-01', A, 'Cambiar la etapa', 'La etapa se cambia en la misma fila.', [('pick',1,'Etapa.'),('click',2,'Completada.')], 'cu-05'),
+ ('h4-02', A, 'El motivo de cierre', 'Las etapas de cierre piden el motivo. La tarea sale de «Activos» y queda en «Cerrados».', [('look',1,'Cerrar tarea.'),('pick',2,'Motivo.'),('click',3,'Cerrar tarea.')], 'cu-05'),
+ ]),
+dict(id='h5', titulo='Reabrir una tarea cancelada', perfil=A, res='PASA EN PARTE',
+ resumen='El inventario de herramientas se canceló, pero el consejo lo pidió de nuevo. Marcela lo reabre.',
+ ficha='T-2026-0008', pasos=[
+ ('h5-01', A, 'Cerrados', 'La pestaña «Cerrados» lista lo terminado con su motivo y fecha. «Reabrir» la devuelve a la primera etapa.', [('click',1,'Cerrados.'),('look',2,'El citófono.'),('look',3,'Su motivo.'),('click',4,'Reabrir.')], 'cu-06'),
+ ('h5-02', S, 'De vuelta', 'Vuelve a «Pendiente» en Activos. No sale mensaje.', [('look',1,'La tarea.'),('look',2,'Pendiente.')], 'cu-06'),
+ ]),
+dict(id='h6', titulo='El tablero en tarjetas', perfil=A, res='PASA',
+ resumen='Carlos ya empezó con las cámaras. Marcela mueve la tarjeta y agrega otra tarea desde la columna.',
+ ficha='T-2026-0001 y una tarjeta nueva', pasos=[
+ ('h6-01', A, 'Las columnas', '«Tarjetas» muestra una columna por etapa. Marcela arrastra la tarjeta de las cámaras.', [('click',1,'Tarjetas.'),('look',2,'Pendiente.'),('click',3,'La tarjeta.'),('look',4,'En progreso.')], 'cu-07'),
+ ('h6-02', S, 'Movida', 'Queda en «En progreso» y el cambio queda en el historial.', [('look',1,'En progreso.'),('look',2,'La tarjeta.')], 'cu-07'),
+ ('h6-03', A, 'Agregar en la columna', '«Agregar» al pie de una columna: título, Tab muestra más campos, Enter crea.', [('fill',1,'Título.'),('fill',2,'Descripción.'),('look',3,'La ayuda.'),('click',4,'Agregar.')], 'cu-07'),
+ ('h6-04', S, 'La tarjeta nueva', 'La tarjeta aparece en la columna y el cuadro queda listo para otra.', [('look',1,'La tarjeta.')], 'cu-07'),
+ ]),
+dict(id='h7', titulo='Copiar la fumigación', perfil=A, res='PASA',
+ resumen='La fumigación es cada tres meses. Marcela copia la tarea dos veces para no olvidarla.',
+ ficha='T-2026-0007 → dos copias', pasos=[
+ ('h7-01', A, 'Clic derecho', 'El clic derecho en una fila ofrece abrir, copiar o eliminar.', [('look',1,'La tarea.'),('look',2,'Abrir.'),('click',3,'Copiar.'),('look',4,'Eliminar.')], 'cu-08'),
+ ('h7-02', A, 'Las copias', 'Título, etapa, cuántas copias (hasta 20) y qué conservar.', [('fill',1,'Título.'),('pick',2,'Etapa.'),('fill',3,'Cuántas.'),('look',4,'Conservar.'),('click',5,'Crear 2 copias.')], 'cu-08'),
+ ('h7-03', S, 'Dos tareas nuevas', 'Cada copia es una tarea aparte, con (1) y (2) al final del título.', [('look',1,'Copia 2.'),('look',2,'Copia 1.')], 'cu-08'),
+ ]),
+dict(id='h8', titulo='Eliminar tareas', perfil=A, res='PASA EN PARTE',
+ resumen='Las copias sobraron. Marcela borra una con clic derecho y otras dos juntas.',
+ ficha='Copias de la fumigación y la bomba de la piscina', pasos=[
+ ('h8-01', A, 'Clic derecho → Eliminar', 'Ojo: «Eliminar» desde el clic derecho borra la tarea de una vez, sin pedir confirmación.', [('look',1,'La tarea.'),('click',2,'Eliminar.')], 'cu-09'),
+ ('h8-02', A, 'Varias a la vez', 'Marca las casillas y pulsa «Eliminar» en la barra.', [('click',1,'Una.'),('click',2,'Otra.'),('look',3,'2 seleccionadas.'),('click',4,'Eliminar.')], 'cu-09'),
+ ('h8-03', S, 'Confirmar', 'Aquí sí pide confirmar y avisa que las subtareas también se borran.', [('look',1,'La confirmación.'),('click',2,'Sí, continuar.')], 'cu-09'),
+ ]),
+dict(id='h9', titulo='Buscar y agrupar', perfil=A, res='PASA EN PARTE',
+ resumen='Antes de la reunión del lunes, Marcela revisa quién tiene qué.',
+ ficha='9 tareas activas', pasos=[
+ ('h9-01', A, 'Buscar', 'El buscador mira título y número. Ojo: hay que escribir con tildes («camaras» no encuentra nada).', [('fill',1,'Buscar.'),('look',2,'El resultado.')], 'cu-10'),
+ ('h9-02', S, 'Agrupar por responsable', '«Agrupar» → Responsable: cada grupo con su cantidad y la suma del valor.', [('click',1,'Agrupar.'),('look',2,'Carlos.'),('look',3,'Julián.'),('look',4,'Marcela.')], 'cu-10'),
+ ]),
+dict(id='h10', titulo='Calendario y cronograma', perfil=A, res='PASA',
+ resumen='Marcela mira el mes y el cronograma de las obras.',
+ ficha='Diciembre de 2026', pasos=[
+ ('h10-01', S, 'Calendario', '«Calendario» pone cada tarea en su fecha de vencimiento, por semana o por mes.', [('click',1,'Calendario.'),('look',2,'Mes.'),('look',3,'Hoy.'),('look',4,'Extintores.'),('look',5,'Cerradura.')], 'cu-11'),
+ ('h10-02', S, 'Gantt', '«Gantt» dibuja cada tarea de su inicio a su fin. Las que no tienen fechas no salen y se avisa cuántas.', [('click',1,'Gantt.'),('look',2,'El periodo.'),('look',3,'El aviso.')], 'cu-11'),
+ ]),
+dict(id='h11', titulo='Descargar a Excel', perfil=A, res='PASA',
+ resumen='Marcela baja las tareas para el informe al consejo.',
+ ficha='11 columnas, 9 tareas', pasos=[
+ ('h11-01', A, 'Descargar', 'Baja la tabla tal como se ve. Salieron las 11 columnas y las 9 tareas, con las fechas como fechas.', [('click',1,'Descargar.'),('click',2,'Excel.')], 'cu-12'),
+ ]),
+dict(id='h12', titulo='Un tablero para la remodelación', perfil=A, res='PASA EN PARTE',
+ resumen='La asamblea aprobó remodelar el salón social. Marcela le hace un tablero propio y le agrega la etapa «Esperando material».',
+ ficha='Tablero «Remodelación del salón social»', pasos=[
+ ('h12-01', A, 'Tableros de trabajo', 'Menú Tableros: además del General, tableros por proyecto.', [('click',1,'Nuevo tablero.'),('look',2,'Un tablero.'),('look',3,'Abrir tablero.')], 'cu-13'),
+ ('h12-02', A, 'El tablero nuevo', 'Nombre, descripción, color y quién puede trabajar en él. Ojo: la búsqueda de personas no encontró a nadie («Sin resultados en el directorio.»).', [('fill',1,'Nombre.'),('fill',2,'Descripción.'),('click',3,'Color.'),('fill',4,'Personas.'),('look',5,'Sin resultados.'),('click',6,'Guardar tablero.')], 'cu-13'),
+ ('h12-03', S, 'Creado', 'Aparece con su color.', [('look',1,'El tablero.')], 'cu-13'),
+ ('h12-04', S, 'Por dentro', 'Funciona igual que el General, con «Volver» a la lista de tableros.', [('look',1,'Volver.'),('look',2,'El tablero.'),('look',3,'Nueva tarea.')], 'cu-13'),
+ ('h12-05', A, 'Una etapa nueva', 'El menú de la columna Etapa → «Editar campo»: se añade «Esperando material». Ojo: dice que el campo es «Texto de una sola línea».', [('look',2,'La etapa nueva.'),('fill',3,'Nueva opción.'),('click',4,'Añadir.'),('click',5,'Guardar cambios.')], 'cu-14'),
+ ('h12-06', S, 'La columna nueva', 'Queda antes de las etapas de cierre.', [('look',2,'Esperando material.')], 'cu-14'),
+ ]),
+dict(id='h13', titulo='Las tareas en el Inicio', perfil=S, res='PASA',
+ resumen='El Inicio resume las tareas y lleva directo a la vencida.',
+ ficha='1 vencida, 4 en los próximos 7 días', pasos=[
+ ('h13-01', S, 'En el Inicio', 'La tarjeta «Tareas por etapa» cuenta las tareas y lista las vencidas y las de los próximos 7 días.', [('look',3,'Tareas por etapa.'),('click',4,'La vencida.'),('look',5,'Ir a Tareas.')], 'cu-15'),
+ ('h13-02', S, 'Directo a la tarea', 'El clic abre la tarea en Tareas.', [('look',1,'La tarea.'),('look',2,'Su etapa.')], 'cu-15'),
+ ]),
+]

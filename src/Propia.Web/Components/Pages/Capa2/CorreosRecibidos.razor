@@ -23,7 +23,7 @@
         <h1 class="dst-pagetitle">Correos recibidos</h1>
         <p class="dst-pagesub">El Coordinador de correo lee los buzones de la copropiedad y clasifica cada correo por tema. Por ahora solo propone: no ejecuta nada.</p>
     </div>
-    @if (_authChecked && !string.IsNullOrEmpty(_jwt))
+    @if (_authChecked && !string.IsNullOrEmpty(_jwt) && !_sinPermiso)
     {
         <div class="dst-head-actions">
             @* Unica entrada a la configuracion de buzones (resaltada mientras no haya ninguno). *@
@@ -51,6 +51,12 @@
 @if (string.IsNullOrEmpty(_jwt))
 {
     <AuthMessage />
+    return;
+}
+@* Ola A (2026-12-12, decision de Alex): los correos de la copropiedad solo los lee el Administrador. *@
+@if (_sinPermiso)
+{
+    <SinPermiso Mensaje="Los correos que recibe la copropiedad solo los puede leer el Administrador." />
     return;
 }
 
@@ -879,6 +885,9 @@ else
         return resp;
     }
 
+    // Ola A: el API responde 403 a quien no es Administrador (los correos son de la administracion).
+    private bool _sinPermiso;
+
     private async Task CargarAsync()
     {
         try
@@ -889,6 +898,7 @@ else
             _buzones = await r1.Content.ReadFromJsonAsync<List<BuzonCorreoDto>>() ?? new();
             var r2 = await EnviarAsync(h => h.GetAsync("/api/correos-recibidos"));
             if (r2 is null) return;
+            if (r2.StatusCode == System.Net.HttpStatusCode.Forbidden) { _sinPermiso = true; _items = new(); return; }
             await Propia.Web.Services.HttpRespuestas.AsegurarOkAsync(r2);
             _items = await r2.Content.ReadFromJsonAsync<List<CorreoRecibidoDto>>() ?? new();
             var r3 = await EnviarAsync(h => h.GetAsync($"/api/campos/opciones?lista={Uri.EscapeDataString(TemasCorreoBase.Lista)}&incluirOcultas=true"));
