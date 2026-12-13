@@ -6,6 +6,7 @@
 @inject IHttpClientFactory HttpFactory
 @inject IJSRuntime Js
 @inject NavigationManager Nav
+@implements IDisposable
 
 @* Selector de copropiedad activa para el admin multi-PH (pendiente #9 de la convalidacion 2.3).
    Isla interactiva dentro del MainLayout (SSR): muestra la PH activa en el header y, al hacer
@@ -314,6 +315,12 @@
                     _jwt = jwt;
                     await CargarAsync();
                     StateHasChanged();
+                    // Ola D (TB-02): el menu de usuario abre este selector en tablet/celular.
+                    if (Compact)
+                    {
+                        _selfRef ??= DotNetObjectReference.Create(this);
+                        try { await Js.InvokeVoidAsync("propiaUI.registrarSelectorCopropiedad", _selfRef); } catch { }
+                    }
                 }
             }
             catch { /* sin sesion o API no disponible: no renderiza el selector */ }
@@ -356,6 +363,13 @@
             _focusSearch = true;
         }
     }
+
+    private DotNetObjectReference<CopropiedadSwitcher>? _selfRef;
+
+    [JSInvokable]
+    public Task AbrirDesdeMenu() => InvokeAsync(() => { Abrir(); StateHasChanged(); });
+
+    public void Dispose() => _selfRef?.Dispose();
 
     private void Cerrar()
     {
@@ -557,6 +571,8 @@
         pointer-events: none;   /* deja pasar clics a la fecha/herramientas del header */
     }
     .cs-header-center .cs-wrap { pointer-events: auto; }   /* el pill si es clicable */
+    /* Ola D (TB-02): bajo 992px no hay sitio para el pill; el selector se abre desde el menu de usuario. */
+    @@media (max-width: 991.98px) { .cs-header-center .cs-wrap--header { display: none; } }
     .cs-wrap--header { padding: 0; }
     .cs-trigger--compact {
         width: auto; max-width: 560px;   /* nombre largo de la copropiedad sin recortarlo */

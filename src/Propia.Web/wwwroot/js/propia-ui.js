@@ -118,6 +118,14 @@
     };
     // Devuelve la PREFERENCIA (auto/light/dark) para la UI del toggle.
     window.propiaUI.getThemePref = function () { return getStoredPref(); };
+
+    // Ola D (TB-02, 2026-12-12): el selector de copropiedad (isla de la barra) se registra aqui y el menu de
+    // usuario lo abre en tablet/celular, donde el pill de la barra no se muestra.
+    var selectorCopropiedad = null;
+    window.propiaUI.registrarSelectorCopropiedad = function (ref) { selectorCopropiedad = ref; };
+    window.propiaUI.abrirSelectorCopropiedad = function () {
+        if (selectorCopropiedad) { selectorCopropiedad.invokeMethodAsync('AbrirDesdeMenu'); }
+    };
     // setTheme acepta 'auto' | 'light' | 'dark'. Persiste al servidor solo el tema explicito
     // (el endpoint valida light/dark); 'auto' es una eleccion local del dispositivo.
     window.propiaUI.setTheme = function (pref) {

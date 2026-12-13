@@ -175,7 +175,10 @@
     .po-modal-foot { display:flex; gap:10px; margin-top:6px; }
 
     @media (max-width:900px) {
-        .po-stats, .po-cols { grid-template-columns:1fr; }
+        .po-cols { grid-template-columns:1fr; }
+        /* Ola D (TB-03): los 3 indicadores siguen en una fila (compactos) para ver "quien esta adentro" sin bajar. */
+        .po-stat { padding:12px 14px; }
+        .po-stat-n { font-size:22px; }
         .po-grid2 { grid-template-columns:1fr; }
         .po-modal-body { grid-template-columns:1fr; }
         .po-modal { height:min(92vh,820px); }
@@ -251,6 +254,15 @@
     .po-sub-acts { width: 100%; }
     .po-sub-acts .po-btn-primary, .po-sub-acts .po-btn-soft { flex: 1; }
 }
+
+/* Ola D (TB-03, 2026-12-12): en tablet las pestanas van en UNA fila con desplazamiento horizontal (antes
+   "Configuracion" bajaba sola a otra linea). En celular (<=640) siguen en cuadricula. */
+@media (min-width: 641px) and (max-width: 1100px) {
+    .po-chips--big { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .po-chips--big::-webkit-scrollbar { display: none; }
+    .po-chip--big { flex: 0 0 auto; min-width: 96px; }
+}
+@media (max-width: 520px) { .po-stats { grid-template-columns: 1fr; } }
 
 /* ===== Auditoria UX G-02/G-03 (2026-11-25): validacion y errores DENTRO del modal "Registrar ingreso" ===== */
 .po-input.po-input--err, .po-input--err { border-color: var(--propia-danger); box-shadow: 0 0 0 3px var(--propia-danger-soft); }

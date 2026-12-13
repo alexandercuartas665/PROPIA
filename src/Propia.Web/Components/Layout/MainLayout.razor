@@ -56,7 +56,9 @@
        header (stacking context z:9), el sidebar (z:9, posterior en el DOM) tapaba el backdrop y
        el clic de cerrar se iba a lo que hubiera detras. El pill se ancla al header con
        position:fixed (ver .cs-header-center). Trae todas sus funciones (cambiar de PH, wizard). *@
-    <div class="cs-header-center d-none d-lg-flex">
+    @* Ola D (TB-02, 2026-12-12): montado siempre; en tablet/celular el pill se oculta por CSS y el selector
+       se abre desde el menu de usuario ("Cambiar copropiedad"). *@
+    <div class="cs-header-center">
         <CopropiedadSwitcher Compact="true" />
     </div>
 
@@ -206,6 +208,12 @@
            ~20 en Tareas, 8-11 en el resto); si no, el encabezado de la tabla se asoma sobre el menu. Se queda
            por debajo de los modales (z 1090). Vale para TODOS los modulos por estar en el layout compartido. */
         .app-menubar-tabs.open { z-index: 1050 !important; }
+    }
+
+    /* Ola D (TB-05, 2026-12-12): en tablet la plantilla deja solo 5px a los lados (contenido pegado al borde).
+       16px de margen lateral entre 576 y 1199px; el celular (menos de 576px) conserva su borde a borde. */
+    @@media (min-width: 576px) and (max-width: 1199.98px) {
+        .app-wrapper { padding-left: 16px !important; padding-right: 16px !important; }
     }
 
     @@media (min-width: 1200px) {
