@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Contratos | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Contratos<small>Manual de usuario</small></span></div>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+<!--NAV-->
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Contratos: los proveedores de la copropiedad y sus vencimientos</h1>
+    <p>Aquí se registran los contratos con los proveedores del conjunto (vigilancia, aseo, ascensores, jardinería, mantenimientos, obras). La IA llena el contrato desde su PDF, PROPIA vigila la fecha de fin y avisa antes de que venza. Cada contrato guarda su expediente, su historial y la actividad del equipo.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres, empresas y datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: {{NH}} historias, {{NP}} pasos</a><a class="sec" href="#cu-01">Ir a crear un contrato</a></div>
+    <div class="stats">
+      <div class="stat"><b>{{N}}</b><span>casos probados</span></div>
+      <div class="stat ok"><b>{{OK}}</b><span>pasan</span></div>
+      <div class="stat warn"><b>{{PARTE}}</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>{{FALLA}}</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>Vigencia y estado no son lo mismo</h3><p><b>Vigencia</b> la calcula PROPIA con la fecha de fin y los días de aviso: <b>Vigente</b>, <b>Por vencer</b> o <b>Vencido</b> (a mano se puede poner <b>En renovación</b> o <b>Cancelado</b>). <b>Estado</b> es el flujo interno de la copropiedad: En trámite, Pendiente aprobación asamblea, Activo, Terminado.</p></div>
+    <div class="card"><h3>La IA lee el PDF</h3><p>Al subir el contrato en PDF, la IA llena contratista, NIT, contacto, número, valor, cuotas, fechas y renovación. <b>Siempre revisa antes de guardar:</b> no elige tipo de servicio, categoría ni forma de pago.</p></div>
+    <div class="card"><h3>Tres pestañas en la ficha</h3>
+      <ul>
+        <li><b>Contrato</b>: los datos, los campos propios y la actividad del equipo.</li>
+        <li><b>Documentos</b>: el expediente del contrato.</li>
+        <li><b>Historial</b>: cada cambio, con fecha y hora.</li>
+      </ul></div>
+    <div class="card"><h3>La vida de un contrato</h3>
+      <div class="flowline"><span>PDF</span><i>&rarr;</i><span>Revisar</span><i>&rarr;</i><span>Activo</span><i>&rarr;</i><span>Aviso</span><i>&rarr;</i><span>Prorrogar o cancelar</span></div>
+      <p>El aviso llega al Inicio y al reporte de contratos por vencer; la renovación se puede programar como tarea.</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Gestión Operativa &rarr; Contratos</b>.</p>
+  <figure class="cap" data-cap="s01-tabla">
+    <ul class="leg">
+      <li data-n="1">Crea un contrato (con su PDF o a mano).</li>
+      <li data-n="2">Filtros (al lado, el buscador por contratista, NIT o número).</li>
+      <li data-n="3">Agrupar (también hay ordenar y descargar).</li>
+      <li data-n="4">Columnas y campos propios.</li>
+      <li data-n="5">Cambia entre tarjetas por estado y tabla.</li>
+      <li data-n="6">Cada fila es un contrato; la flecha abre su ficha.</li>
+      <li data-n="8">Agrega un contrato en la tabla.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">{{NH}} historias con {{NP}} pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<!--HISTORIAS-->
+  </div>
+</section>
+
+<!--CUERPO-->
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del {{FECHA}}, versión {{VERSION}}, en una copia de la base con datos de prueba. Los PDF de los contratos se leyeron con la IA de verdad.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+<!--MATRIZ-->
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Todavía no están arreglados.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<!--HALLAZGOS-->
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><!--SINPROBAR--></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Contratos &middot; {{FECHA}}</div>
+</main>
+</div>
+<script src="capturas.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

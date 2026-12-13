@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Servicios públicos | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css?v=202612130010">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Servicios públicos<small>Manual de usuario</small></span></div>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+  <h4>A. Configurar los servicios</h4>
+  <a href="#cu-01"><span class="n">01</span>Agregar un servicio</a>
+  <a href="#cu-02"><span class="n">02</span>Ficha y topes</a>
+  <a href="#cu-03"><span class="n">03</span>Editar en la tabla</a>
+  <a href="#cu-04"><span class="n">04</span>Crear con IA</a>
+  <h4>B. Cargar recibos</h4>
+  <a href="#cu-05"><span class="n">05</span>Pestaña de recibos</a>
+  <a href="#cu-06"><span class="n">06</span>Cargar un recibo</a>
+  <a href="#cu-07"><span class="n">07</span>Factura combinada</a>
+  <a href="#cu-08"><span class="n">08</span>Historial</a>
+  <a href="#cu-09"><span class="n">09</span>Alerta de tope</a>
+  <a href="#cu-10"><span class="n">10</span>Varios a la vez</a>
+  <a href="#cu-11"><span class="n">11</span>Otra copropiedad</a>
+  <a href="#cu-12"><span class="n">12</span>Recibo repetido</a>
+  <a href="#cu-13"><span class="n">13</span>Ejemplos</a>
+  <h4>C. Recibos a mano y reclamaciones</h4>
+  <a href="#cu-14"><span class="n">14</span>Registrar a mano</a>
+  <a href="#cu-15"><span class="n">15</span>Eliminar un recibo</a>
+  <a href="#cu-16"><span class="n">16</span>Reclamaciones</a>
+  <h4>D. La tabla</h4>
+  <a href="#cu-17"><span class="n">17</span>Buscar y filtrar</a>
+  <a href="#cu-18"><span class="n">18</span>Agrupar</a>
+  <a href="#cu-19"><span class="n">19</span>Ordenar</a>
+  <a href="#cu-20"><span class="n">20</span>Columnas</a>
+  <a href="#cu-21"><span class="n">21</span>Descargar</a>
+  <a href="#cu-22"><span class="n">22</span>Campos propios</a>
+  <a href="#cu-23"><span class="n">23</span>Clic derecho y enlace</a>
+  <a href="#cu-24"><span class="n">24</span>Menú de columna</a>
+  <h4>E. Quitar servicios</h4>
+  <a href="#cu-25"><span class="n">25</span>Eliminar servicios</a>
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Servicios públicos: los recibos de la copropiedad, leídos con IA</h1>
+    <p>Aquí se configuran los servicios del conjunto (energía, acueducto, gas, aseo, internet, teléfono) y se cargan sus recibos. La IA lee cada recibo, revisa que sea de la copropiedad, guarda el consumo y el valor del mes, y avisa si se sale de los topes.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres, empresas y datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: 8 historias, 60 pasos</a><a class="sec" href="#cu-06">Ir a cargar un recibo</a></div>
+    <div class="stats">
+      <div class="stat"><b>25</b><span>casos probados</span></div>
+      <div class="stat ok"><b>15</b><span>pasan</span></div>
+      <div class="stat warn"><b>10</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>0</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>La referencia del contrato</h3><p>Es el número que trae cada recibo (contrato, cuenta o referencia de pago). Con él la IA sabe de qué servicio es el recibo y si es de la copropiedad. <b>Sin referencia, la IA no reconoce los recibos.</b></p></div>
+    <div class="card"><h3>Los topes</h3><p>Un rango de valor (en pesos) y de consumo (kWh, m3, minutos) que se considera normal. Si un recibo queda por fuera, PROPIA lo marca <b>Sobre el tope</b> o <b>Bajo el mínimo</b> y avisa.</p></div>
+    <div class="card"><h3>Dos pestañas</h3>
+      <ul>
+        <li><b>Configuración</b>: la tabla de servicios, sus datos y sus topes.</li>
+        <li><b>Recibos y consumo (IA)</b>: cargar recibos, revisarlos y ver el historial de cada servicio.</li>
+      </ul></div>
+    <div class="card"><h3>El camino de un recibo</h3>
+      <div class="flowline"><span>Subir</span><i>&rarr;</i><span>La IA lo lee</span><i>&rarr;</i><span>Revisar</span><i>&rarr;</i><span>Confirmar</span><i>&rarr;</i><span>Historial</span></div>
+      <p>Si queda fuera de los topes, también va a la campana y al Inicio.</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Gestión Operativa &rarr; Servicios Públicos</b>. Solo la ve el Administrador.</p>
+  <figure class="cap" data-cap="s01-config">
+    <ul class="leg">
+      <li data-n="1">La pestaña de recibos y consumo.</li>
+      <li data-n="2">Indicadores: servicios, próximo pago, recibos fuera de tope y servicios sin topes.</li>
+      <li data-n="3">Crea servicios subiendo sus facturas.</li>
+      <li data-n="4">Buscador.</li>
+      <li data-n="5">Columnas (también hay filtros, ordenar, agrupar y descargar).</li>
+      <li data-n="6">Cada fila es un servicio; las celdas se editan ahí mismo.</li>
+      <li data-n="7">Agrega un servicio en la tabla.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">8 historias con 60 pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<a class="card hist" href="simulador.html#h1/1"><span class="pill warn">PASA EN PARTE</span><h3>Configurar el teléfono de la portería</h3><p>Marcela agrega el servicio de teléfono fijo de la portería: lo crea en la tabla, PROPIA la frena con un dato mal puesto, y luego le define los topes en la ficha.</p></a><a class="card hist" href="simulador.html#h2/1"><span class="pill warn">PASA EN PARTE</span><h3>Crear servicios subiendo una factura</h3><p>Llega la primera factura del gas. Marcela la sube y la IA crea el servicio y guarda el mes. Luego sube una factura de internet que ya estaba registrada.</p></a><a class="card hist" href="simulador.html#h3/1"><span class="pill ok">PASA</span><h3>El recibo del mes: luz y aseo en una factura</h3><p>La empresa de servicios manda una sola factura con la energía y el aseo. Marcela la sube; la IA la parte en dos, crea el servicio de aseo que faltaba y guarda los dos recibos.</p></a><a class="card hist" href="simulador.html#h4/1"><span class="pill ok">PASA</span><h3>La luz se dispara en diciembre</h3><p>El recibo de energía de diciembre llega por $5.200.000. Al registrarlo, PROPIA avisa en la pantalla, en la campana y en el Inicio. Marcela lo marca como atendido.</p></a><a class="card hist" href="simulador.html#h5/1"><span class="pill ok">PASA</span><h3>Recibos que no se deben registrar</h3><p>Marcela sube dos recibos a la vez: la foto de un recibo de otro conjunto y una factura de internet repetida. PROPIA reconoce los dos casos. Luego prueba un recibo de ejemplo.</p></a><a class="card hist" href="simulador.html#h6/1"><span class="pill warn">PASA EN PARTE</span><h3>Un recibo de papel y una reclamación</h3><p>El recibo del teléfono llega en papel. Marcela lo registra a mano, se equivoca y lo registra dos veces, borra el repetido y radica una reclamación por cobros que no cuadran.</p></a><a class="card hist" href="simulador.html#h7/1"><span class="pill warn">PASA EN PARTE</span><h3>La tabla de servicios al derecho y al revés</h3><p>Marcela busca, filtra, agrupa con totales, ordena por próximo pago, muestra columnas, descarga a Excel, crea un dato propio y usa los menús de la tabla.</p></a><a class="card hist" href="simulador.html#h8/1"><span class="pill warn">PASA EN PARTE</span><h3>Quitar servicios</h3><p>El conjunto cambia de operador de teléfono y el gas se factura ahora por otro contrato. Marcela elimina los dos servicios de una vez.</p></a>
+  </div>
+</section>
+
+<section class="block">
+  <h2>A. Configurar los servicios</h2>
+
+  <article class="cu" id="cu-01" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-01</span><div><h3>Agregar un servicio en la tabla</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el servicio queda listo para que la IA reconozca sus recibos.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/1">H1, pasos 1 a 5</a></div>
+    <div class="cu-antes">Obligatorios: nombre, tipo y referencia del contrato. Enter, Tab o clic fuera guardan; Esc cancela.</div>
+    <ol class="steps">
+      <li><p><b>La pantalla.</b> Marcela abre Gestión Operativa → Servicios Públicos. En <b>«Configuración»</b> están los servicios de la copropiedad, uno por fila.</p>
+        <figure class="cap" data-cap="s01-config" data-marks="2,6,7"><ul class="leg"><li data-n="2">Los indicadores.</li><li data-n="6">Un servicio.</li><li data-n="7">Agregar servicio.</li></ul></figure></li>
+      <li><p><b>La fila de alta.</b> Se abre una fila vacía al final de la tabla para escribir ahí mismo.</p>
+        <figure class="cap" data-cap="h1-01" data-marks="2"><ul class="leg"><li data-n="2">La fila nueva.</li></ul></figure></li>
+      <li><p><b>Nombre, tipo, prestador y referencia.</b> Escribe el nombre, elige el tipo, la empresa que presta el servicio y la referencia del contrato: el número que trae el recibo. Con ese número la IA reconoce los recibos.</p>
+        <figure class="cap" data-cap="h1-02" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Nombre.</li><li data-n="2">Tipo.</li><li data-n="3">Prestador.</li><li data-n="4">Referencia del contrato.</li></ul></figure></li>
+      <li><p><b>Un dato que no cuadra.</b> Marcela puso 40 como día de pago. PROPIA no guarda y avisa: el día va de 1 a 31.</p>
+        <figure class="cap" data-cap="h1-03" data-marks="1,2"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">Día de pago.</li></ul></figure></li>
+      <li><p><b>Servicio creado.</b> Con el día corregido, la fila queda guardada y resaltada. El próximo pago lo calcula PROPIA. Ojo: el valor mínimo (90.000) quedó mayor que el máximo (70.000) y la fila lo guardó igual.</p>
+        <figure class="cap" data-cap="h1-04" data-marks="1"><ul class="leg"><li data-n="1">El servicio nuevo.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La referencia del contrato es el número que trae el recibo. Sin ella la IA no reconoce los recibos.</li><li>Si no pones día de pago ni periodicidad, PROPIA usa el día 15 y Mensual.</li><li>No puede haber dos servicios del mismo tipo con la misma referencia.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> En la fila de alta se puede guardar un valor mínimo mayor que el máximo (90.000 y 70.000); en la prueba no salió ningún aviso. La ficha sí lo impide.</div>
+  </article>
+
+  <article class="cu" id="cu-02" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-02</span><div><h3>La ficha del servicio y sus topes</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el servicio tiene sus topes y PROPIA puede avisar cuando un recibo se sale.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/6">H1, pasos 6 a 9</a></div>
+    <div class="cu-antes">Los topes son un rango de valor (pesos) y de consumo (kWh, m3, minutos). Si un recibo queda por fuera, se marca <b>«Sobre el tope»</b> o <b>«Bajo el mínimo»</b> y se avisa.</div>
+    <ol class="steps">
+      <li><p><b>Abre la ficha.</b> Pasa el ratón por la fila y pulsa el icono de flechas.</p>
+        <figure class="cap" data-cap="h1-05" data-marks="1"><ul class="leg"><li data-n="1">Abrir la ficha.</li></ul></figure></li>
+      <li><p><b>La ficha del servicio.</b> Arriba los datos del servicio, luego el pago, los topes para alertas y el último recibo.</p>
+        <figure class="cap" data-cap="h1-06" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Nombre.</li><li data-n="2">Referencia.</li><li data-n="3">Día de pago.</li><li data-n="4">Topes.</li><li data-n="5">Último recibo.</li></ul></figure></li>
+      <li><p><b>La ficha sí revisa los topes.</b> Al pulsar <b>«Guardar»</b>, la ficha no deja pasar un mínimo mayor que el máximo.</p>
+        <figure class="cap" data-cap="h1-07" data-marks="1,2,3"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">Valor mínimo.</li><li data-n="3">Valor máximo.</li></ul></figure></li>
+      <li><p><b>Los topes correctos.</b> Marcela corrige: entre $60.000 y $90.000 al mes, y entre 600 y 1.200 minutos. Anota el método de pago y guarda.</p>
+        <figure class="cap" data-cap="h1-08" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Método de pago.</li><li data-n="2">Valor mínimo.</li><li data-n="3">Valor máximo.</li><li data-n="4">Consumo mínimo.</li><li data-n="5">Consumo máximo.</li><li data-n="6">Guardar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El próximo pago lo calcula PROPIA con el día de pago y la periodicidad.</li><li>Si el servicio no tiene topes y el consumo sube más de 25% frente al promedio, también se avisa.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Al pulsar <b>«Guardar»</b> la ficha se cierra sin ningún mensaje de confirmación. Y si la cierras sin guardar, los cambios se pierden sin aviso.</div>
+  </article>
+
+  <article class="cu" id="cu-03" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-03</span><div><h3>Cambiar datos directo en la tabla</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cambias un dato sin abrir la ficha.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/10">H1, paso 10</a></div>
+    <div class="cu-antes">Todas las celdas se editan, menos el próximo pago y el último recibo.</div>
+    <ol class="steps">
+      <li><p><b>Editar en la tabla.</b> Cualquier dato se cambia directo en la celda: escribe y sal de la celda. Aquí se completa el nombre del prestador de internet.</p>
+        <figure class="cap" data-cap="h1-09" data-marks="1"><ul class="leg"><li data-n="1">El prestador.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> En la celda se puede borrar la referencia del contrato y se guarda vacía, sin aviso (se probó). Al crear y en la ficha es obligatoria.</div>
+  </article>
+
+  <article class="cu" id="cu-04" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-04</span><div><h3>Crear servicios subiendo facturas</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> subes las facturas y la IA crea los servicios que falten y guarda ese mes.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/1">H2, pasos 1 a 3</a></div>
+    <div class="cu-antes">Está en la pestaña <b>«Configuración»</b>, tarjeta <b>«Crear servicios con IA»</b>. Sirve para arrancar: no hay paso de revisión.</div>
+    <ol class="steps">
+      <li><p><b>Crear servicios con IA.</b> En <b>«Configuración»</b>, la tarjeta <b>«Crear servicios con IA»</b> recibe una o varias facturas. Pulsa <b>«Subir facturas»</b> y elige el PDF.</p>
+        <figure class="cap" data-cap="h2-01" data-marks="1,2"><ul class="leg"><li data-n="1">La tarjeta.</li><li data-n="2">Subir facturas.</li></ul></figure></li>
+      <li><p><b>Servicio creado.</b> La IA lee la factura, crea el servicio de gas con su prestador, referencia y día de pago, y guarda el recibo de noviembre. El nombre lo arma con el tipo y la referencia; se puede cambiar en la celda.</p>
+        <figure class="cap" data-cap="h2-02" data-marks="1"><ul class="leg"><li data-n="1">El resultado.</li></ul></figure></li>
+      <li><p><b>Una factura que ya estaba.</b> La factura de internet de noviembre ya estaba registrada: aquí no se reemplaza. <b>«Limpiar»</b> borra la lista de resultados.</p>
+        <figure class="cap" data-cap="h2-04" data-marks="1,2"><ul class="leg"><li data-n="1">Ya existía.</li><li data-n="2">Limpiar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El nombre que pone es <b>«Tipo - referencia»</b> (por ejemplo <b>«Gas natural - 7788990011»</b>). Cámbialo en la celda.</li><li>El servicio nuevo queda sin topes.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Si el mes ya estaba registrado, aquí no se reemplaza; en la pestaña de recibos sí se reemplaza. Además, según el código, este camino no revisa si el recibo es de otra copropiedad: crea el servicio con cualquier referencia (no probado).</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>B. Cargar recibos</h2>
+
+  <article class="cu" id="cu-05" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-05</span><div><h3>La pestaña Recibos y consumo</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> en una pantalla ves el gasto del mes, los recibos por revisar y el historial de cada servicio.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/1">H3, paso 1</a></div>
+    <div class="cu-antes">Indicadores: gasto del mes, recibos leídos con IA, servicios fuera de tope y recibos por revisar.</div>
+    <ol class="steps">
+      <li><p><b>La pestaña de recibos.</b> En <b>«Recibos y consumo (IA)»</b> se cargan los recibos y se ve el historial de cada servicio.</p>
+        <figure class="cap" data-cap="h3-01" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">La pestaña.</li><li data-n="2">Los indicadores del mes.</li><li data-n="3">Arrastra los recibos aquí.</li><li data-n="4">Los servicios.</li><li data-n="5">Registrar a mano.</li><li data-n="6">Topes.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-06" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-06</span><div><h3>Cargar un recibo y registrarlo</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el mes queda en el historial con su documento y su desglose.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/2">H3, pasos 2 a 3</a></div>
+    <div class="cu-antes">Arrastra el recibo (PDF o foto) o toca la caja para elegirlo. La IA lo lee y lo valida contra tus servicios por la referencia del contrato.</div>
+    <ol class="steps">
+      <li><p><b>La IA lo lee.</b> El recibo entra a la cola y pasa por cuatro pasos: subir, leer, encontrar los datos y validar contra los servicios.</p>
+        <figure class="cap" data-cap="h3-02" data-marks="1"><ul class="leg"><li data-n="1">El recibo en proceso.</li></ul></figure></li>
+      <li><p><b>Es de la copropiedad.</b> La referencia coincide con la de <b>«Energía zonas comunes»</b>. La IA trae el periodo, las lecturas, el consumo, el valor y el desglose. Abajo están <b>«Descartar»</b> y <b>«Confirmar y registrar»</b>.</p>
+        <figure class="cap" data-cap="h3-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">Energía, 1 de 2.</li><li data-n="2">La referencia coincide.</li><li data-n="3">Lo que leyó.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Revisa los datos leídos antes de confirmar.</li><li>Se probó con PDF y con foto (PNG).</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-07" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-07</span><div><h3>Una factura que cobra varios servicios</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cada servicio queda con su propio recibo e historial.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/4">H3, pasos 4 a 5</a></div>
+    <div class="cu-antes">Si la factura trae, por ejemplo, energía y aseo con el mismo contrato, la IA la parte en dos tarjetas: <b>«1 de 2»</b>, <b>«2 de 2»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Falta el servicio de aseo.</b> La misma factura cobra el aseo, pero la copropiedad no tiene ese servicio. PROPIA ofrece crearlo con la misma referencia.</p>
+        <figure class="cap" data-cap="h3-04" data-marks="1,2,3"><ul class="leg"><li data-n="1">Aseo, 2 de 2.</li><li data-n="2">La explicación.</li><li data-n="3">Crear servicio de aseo.</li></ul></figure></li>
+      <li><p><b>Confirma el aseo.</b> El servicio quedó creado, todavía sin topes. Revisa los datos y confirma.</p>
+        <figure class="cap" data-cap="h3-05" data-marks="2,3"><ul class="leg"><li data-n="2">Sin topes.</li><li data-n="3">Ya es de la copropiedad.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si falta uno de los servicios, PROPIA ofrece crearlo con la misma referencia.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-08" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-08</span><div><h3>El historial: gráfica, desglose y documento</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves cómo va cada servicio mes a mes y abres el recibo original.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/6">H3, pasos 6 a 9</a></div>
+    <div class="cu-antes">La gráfica muestra los últimos recibos con la banda de topes. La lista trae cada mes con su origen (IA, Manual o Estimado).</div>
+    <ol class="steps">
+      <li><p><b>El historial.</b> Cada servicio muestra la gráfica de los últimos recibos con la banda de topes, y abajo la lista mes a mes.</p>
+        <figure class="cap" data-cap="h3-06" data-marks="1,2"><ul class="leg"><li data-n="1">El servicio.</li><li data-n="2">La gráfica.</li></ul></figure></li>
+      <li><p><b>Mes a mes.</b> Cada mes dice consumo, valor, si quedó en rango, si se leyó con IA o a mano y su documento.</p>
+        <figure class="cap" data-cap="h3-06b" data-marks="2,3,4,5"><ul class="leg"><li data-n="2">Noviembre.</li><li data-n="3">Ver el documento.</li><li data-n="4">Desglose.</li><li data-n="5">La flecha.</li></ul></figure></li>
+      <li><p><b>El desglose en la lista.</b> La flecha abre el desglose del mes ahí mismo: lecturas y cada cobro.</p>
+        <figure class="cap" data-cap="h3-07" data-marks="2"><ul class="leg"><li data-n="2">El desglose.</li></ul></figure></li>
+      <li><p><b>El desglose en ventana.</b> <b>«Desglose»</b> abre el mismo detalle en una ventana, con el origen, el documento y la opción de eliminar ese recibo.</p>
+        <figure class="cap" data-cap="h3-08" data-marks="1,3,4"><ul class="leg"><li data-n="1">Leído con IA.</li><li data-n="3">Eliminar este recibo.</li><li data-n="4">Ver documento.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li><b>«Ver»</b> abre el PDF o la foto guardada.</li><li>Los meses registrados a mano no tienen documento.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-09" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-09</span><div><h3>Un recibo sobre el tope: la alerta</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> te enteras enseguida de un cobro fuera de lo normal.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/1">H4, pasos 1 a 5</a></div>
+    <div class="cu-antes">La alerta sale en la pantalla, en la campana de los administradores y en el Inicio.</div>
+    <ol class="steps">
+      <li><p><b>Sobre el tope.</b> La IA compara el recibo con los topes y dice cuánto se pasó, en valor y en consumo. Abajo, <b>«Confirmar y registrar»</b>.</p>
+        <figure class="cap" data-cap="h4-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">Sobre el tope.</li><li data-n="2">El valor.</li><li data-n="3">El consumo.</li></ul></figure></li>
+      <li><p><b>La alerta.</b> Al confirmar, PROPIA registra el recibo y avisa que quedó sobre el tope.</p>
+        <figure class="cap" data-cap="h4-02" data-marks="1"><ul class="leg"><li data-n="1">El aviso.</li></ul></figure></li>
+      <li><p><b>En rojo.</b> El indicador de servicios fuera de tope sube a 1, el servicio tiene un punto rojo y el historial dice por qué.</p>
+        <figure class="cap" data-cap="h4-03" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Fuera de tope.</li><li data-n="2">El punto rojo.</li><li data-n="3">Sobre el tope.</li><li data-n="4">Los motivos.</li></ul></figure></li>
+      <li><p><b>La campana.</b> Los administradores reciben la notificación en la campana.</p>
+        <figure class="cap" data-cap="h4-04" data-marks="1,2"><ul class="leg"><li data-n="1">La campana.</li><li data-n="2">La notificación.</li></ul></figure></li>
+      <li><p><b>En el Inicio.</b> La alerta también sale en el Inicio, en <b>«Alertas críticas»</b>. Cuando se atiende, Marcela pulsa <b>«Marcar como atendida»</b> y desaparece.</p>
+        <figure class="cap" data-cap="h4-05" data-marks="1,2,3"><ul class="leg"><li data-n="1">Alertas críticas.</li><li data-n="2">La alerta.</li><li data-n="3">Marcar como atendida.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si se pasa del tope en 50% o más, la alerta es crítica.</li><li><b>«Marcar como atendida»</b> la quita del Inicio.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-10" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-10</span><div><h3>Subir varios recibos: la bandeja por revisar</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cargas los recibos del mes de una vez y los revisas uno por uno.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/1">H5, paso 1</a></div>
+    <div class="cu-antes">Hasta 20 archivos de máximo 20 MB cada uno.</div>
+    <ol class="steps">
+      <li><p><b>Varios a la vez.</b> Se pueden subir varios recibos (PDF o foto). Cada uno queda en <b>«Recibos por revisar»</b> y el indicador cuenta cuántos faltan.</p>
+        <figure class="cap" data-cap="h5-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">La foto.</li><li data-n="2">El PDF.</li><li data-n="3">Por revisar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Según el código, la bandeja vive en la pantalla: si sales de Servicios públicos, los recibos sin confirmar se pierden y hay que subirlos otra vez.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-11" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-11</span><div><h3>Un recibo de otra copropiedad</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no se registran recibos ajenos por error.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/2">H5, paso 2</a></div>
+    <div class="cu-antes">Si la referencia no es de ningún servicio, el recibo no se registra.</div>
+    <ol class="steps">
+      <li><p><b>No es de la copropiedad.</b> La referencia de la foto no es de ningún servicio del conjunto y el titular es otro. No se registra. Si sí es tuyo, <b>«Es nuestro»</b> lo agrega como servicio.</p>
+        <figure class="cap" data-cap="h5-02" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">No es de la copropiedad.</li><li data-n="2">Por qué.</li><li data-n="3">Es nuestro.</li><li data-n="4">Descartar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si es tuyo pero aún no lo configuraste, <b>«Es nuestro»</b> lo agrega como servicio.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-12" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-12</span><div><h3>Un recibo que ya estaba registrado</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> decides si reemplazar el mes o dejar el que había.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/3">H5, paso 3</a></div>
+    <div class="cu-antes">PROPIA avisa que ese mes ya tiene recibo. Si confirmas, lo reemplaza.</div>
+    <ol class="steps">
+      <li><p><b>Ya había un recibo.</b> Internet de noviembre ya estaba registrado. Aquí PROPIA avisa que, si confirmas, lo reemplaza. Marcela lo descarta.</p>
+        <figure class="cap" data-cap="h5-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">Descartar.</li><li data-n="3">O reemplazarlo.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-13" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-13</span><div><h3>Recibos de ejemplo para practicar</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> practicas sin tener un recibo a la mano.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/4">H5, pasos 4 a 5</a></div>
+    <div class="cu-antes">Hay tres ejemplos: energía sobre el tope, acueducto en rango y recibo de otra copropiedad. Se arman con los servicios de tu conjunto.</div>
+    <ol class="steps">
+      <li><p><b>Un recibo de ejemplo.</b> Para practicar sin recibo a la mano, PROPIA arma recibos de ejemplo con los servicios del conjunto.</p>
+        <figure class="cap" data-cap="h5-04" data-marks="1,2"><ul class="leg"><li data-n="1">Los ejemplos.</li><li data-n="2">Acueducto (en rango).</li></ul></figure></li>
+      <li><p><b>El ejemplo listo.</b> El recibo de ejemplo pasa por el mismo camino y se puede registrar.</p>
+        <figure class="cap" data-cap="h5-05" data-marks="1,2,3"><ul class="leg"><li data-n="1">El ejemplo.</li><li data-n="2">En rango.</li><li data-n="3">Confirmar y registrar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si los confirmas, quedan registrados como cualquier recibo: bórralos después si solo estabas probando.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>C. Recibos a mano y reclamaciones</h2>
+
+  <article class="cu" id="cu-14" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-14</span><div><h3>Registrar un recibo a mano</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> registras recibos de papel o meses sin documento.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/1">H6, pasos 1 a 3</a></div>
+    <div class="cu-antes">En la pestaña de recibos, elige el servicio y pulsa <b>«Registrar a mano»</b>. Puedes marcarlo como <b>«Estimado»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Sin recibos todavía.</b> En la pestaña de recibos elige el teléfono: aún no tiene historial. Pulsa <b>«Registrar a mano»</b>.</p>
+        <figure class="cap" data-cap="h6-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">Teléfono portería.</li><li data-n="2">Sin recibos.</li><li data-n="3">Registrar a mano.</li></ul></figure></li>
+      <li><p><b>El formulario.</b> Año, mes, consumo, valor, si es confirmado o estimado, y una nota. El botón de confirmar es el chulo de arriba.</p>
+        <figure class="cap" data-cap="h6-02" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Mes.</li><li data-n="2">Consumo.</li><li data-n="3">Valor.</li><li data-n="4">Estado.</li><li data-n="5">Nota.</li><li data-n="6">Confirmar registro.</li></ul></figure></li>
+      <li><p><b>Registrado.</b> El mes queda en el historial con origen <b>«Manual»</b>.</p>
+        <figure class="cap" data-cap="h6-03" data-marks="2,3"><ul class="leg"><li data-n="2">Noviembre.</li><li data-n="3">Manual.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> Deja registrar el mismo mes dos veces (se probó: quedaron dos noviembres). Tampoco revisa que el consumo o el valor sean mayores que cero.</div>
+  </article>
+
+  <article class="cu" id="cu-15" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-15</span><div><h3>Eliminar un recibo cargado por error</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> borras un mes sin tocar el servicio ni los otros meses.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/4">H6, pasos 4 a 5</a></div>
+    <div class="cu-antes">Con la caneca de la fila o con <b>«Eliminar este recibo»</b> en el desglose.</div>
+    <ol class="steps">
+      <li><p><b>El mes dos veces.</b> Marcela lo registró otra vez por error y PROPIA lo aceptó: quedan dos noviembres. Lo borra con la caneca.</p>
+        <figure class="cap" data-cap="h6-04" data-marks="1,2,3"><ul class="leg"><li data-n="1">Uno.</li><li data-n="2">El repetido.</li><li data-n="3">Eliminar este recibo.</li></ul></figure></li>
+      <li><p><b>Confirma.</b> Solo se borra ese mes; el servicio y los otros meses no cambian.</p>
+        <figure class="cap" data-cap="h6-05" data-marks="1,2"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">Sí, eliminar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si ese mes tenía una alerta, también se apaga.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-16" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-16</span><div><h3>Radicar una reclamación ante el prestador</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> queda la constancia de la reclamación y en qué va.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/6">H6, pasos 6 a 9</a></div>
+    <div class="cu-antes">Debajo del historial del servicio, <b>«Reclamaciones»</b>. Estados: Radicada, En trámite, Resuelta, Rechazada.</div>
+    <ol class="steps">
+      <li><p><b>Reclamaciones.</b> El recibo cobra llamadas a celular que la portería no hace. Debajo del historial está <b>«Reclamaciones»</b>.</p>
+        <figure class="cap" data-cap="h6-06" data-marks="1"><ul class="leg"><li data-n="1">Reclamaciones.</li></ul></figure></li>
+      <li><p><b>Nueva reclamación.</b> Motivo, número de radicado que dio el prestador y descripción. El chulo <b>«Radicar»</b> se activa cuando hay motivo.</p>
+        <figure class="cap" data-cap="h6-07" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Motivo.</li><li data-n="2">Radicado.</li><li data-n="3">Descripción.</li><li data-n="4">Radicar reclamación.</li></ul></figure></li>
+      <li><p><b>Queda en el servicio.</b> La reclamación aparece con su radicado, la fecha y la descripción.</p>
+        <figure class="cap" data-cap="h6-08" data-marks="1,2,3"><ul class="leg"><li data-n="1">La reclamación.</li><li data-n="2">Su estado.</li><li data-n="3">Radicado y fecha.</li></ul></figure></li>
+      <li><p><b>Cambia el estado.</b> Cuando el prestador responde, cambia el estado: En trámite, Resuelta o Rechazada.</p>
+        <figure class="cap" data-cap="h6-09" data-marks="1,2"><ul class="leg"><li data-n="1">En trámite.</li><li data-n="2">El aviso.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> El botón <b>«Reclamaciones»</b> solo aparece si el servicio ya tiene recibos. El estado <b>«Cerrada»</b> existe pero no se puede elegir. La fecha se guarda en hora de Londres (puede quedar un día adelante por la noche; según el código).</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>D. La tabla</h2>
+
+  <article class="cu" id="cu-17" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-17</span><div><h3>Buscar y filtrar</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves solo los servicios que necesitas.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/1">H7, pasos 1 a 3</a></div>
+    <div class="cu-antes">El buscador mira nombre, prestador y referencia. Los filtros combinan condiciones con <b>«Y»</b> u <b>«O»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Buscar.</b> El buscador mira el nombre, el prestador y la referencia. Con la referencia de la factura combinada salen la energía y el aseo.</p>
+        <figure class="cap" data-cap="h7-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">El buscador.</li><li data-n="2">Energía.</li><li data-n="3">Aseo.</li></ul></figure></li>
+      <li><p><b>Filtrar.</b> En <b>«Filtros»</b>: Valor máximo <b>«esta vacío»</b> Y Último recibo mayor que 500.000. Es decir, servicios sin tope que cobran mucho.</p>
+        <figure class="cap" data-cap="h7-02" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">El dato.</li><li data-n="2">Cómo se compara.</li><li data-n="3">Y / O.</li><li data-n="4">El otro dato.</li><li data-n="5">Mayor que.</li><li data-n="6">El valor.</li></ul></figure></li>
+      <li><p><b>El resultado.</b> Queda solo el gas: no tiene topes y su recibo fue de $520.000.</p>
+        <figure class="cap" data-cap="h7-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">Filtros puestos.</li><li data-n="2">El gas.</li><li data-n="3">El conteo.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> Con un filtro puesto, el pie dice <b>«1 registros · mostrando 1»</b>: cuenta como total los filtrados (en otros módulos dice el total real) y <b>«registros»</b> va en plural. Las opciones <b>«esta vacio»</b> y <b>«no esta vacio»</b> no llevan tilde.</div>
+  </article>
+
+  <article class="cu" id="cu-18" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-18</span><div><h3>Agrupar y ver totales</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> sabes cuánto suman los servicios de cada grupo.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/4">H7, pasos 4 a 5</a></div>
+    <div class="cu-antes">Con la flecha de cada columna eliges si el grupo muestra suma, promedio, mínimo, máximo o conteo.</div>
+    <ol class="steps">
+      <li><p><b>Agrupar.</b> En <b>«Agrupar»</b> → <b>«Agregar agrupación»</b>, elige Periodicidad.</p>
+        <figure class="cap" data-cap="h7-04" data-marks="1,2"><ul class="leg"><li data-n="1">Agrupar.</li><li data-n="2">Periodicidad.</li></ul></figure></li>
+      <li><p><b>Totales por grupo.</b> Cada grupo dice cuántos servicios tiene y suma los valores. Los mensuales suman $6.425.000 en el último recibo.</p>
+        <figure class="cap" data-cap="h7-05" data-marks="1,3"><ul class="leg"><li data-n="1">Mensual.</li><li data-n="3">Bimestral.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-19" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-19</span><div><h3>Ordenar</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves primero los pagos que se vencen antes.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/6">H7, paso 6</a></div>
+    <ol class="steps">
+      <li><p><b>Ordenar.</b> En <b>«Ordenar»</b> elige Próximo pago: primero los que se vencen antes.</p>
+        <figure class="cap" data-cap="h7-06" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Ordenar.</li><li data-n="2">Próximo pago.</li><li data-n="3">La dirección.</li><li data-n="4">El primero en vencer.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> La dirección del orden se ofrece como <b>«A -> Z»</b> aunque sea una fecha o un valor.</div>
+  </article>
+
+  <article class="cu" id="cu-20" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-20</span><div><h3>Mostrar, ocultar y mover columnas</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la tabla muestra lo que te sirve.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/7">H7, paso 7</a></div>
+    <div class="cu-antes">Consumo mínimo, Consumo máximo y Unidad empiezan ocultas.</div>
+    <ol class="steps">
+      <li><p><b>Columnas.</b> En <b>«Columnas»</b>, el ojo muestra u oculta; las flechas cambian el orden; <b>«Restablecer»</b> vuelve al inicio. Aquí se muestra <b>«Consumo mín.»</b>.</p>
+        <figure class="cap" data-cap="h7-07" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Columnas.</li><li data-n="2">El ojo.</li><li data-n="3">Mover.</li><li data-n="4">Restablecer.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>También puedes arrastrar un encabezado para moverlo y su borde para cambiar el ancho.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-21" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-21</span><div><h3>Descargar a Excel o CSV</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> te llevas la tabla tal como la ves.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/8">H7, paso 8</a></div>
+    <div class="cu-antes">Se probó: con 11 columnas visibles salieron 11 columnas y 6 filas.</div>
+    <ol class="steps">
+      <li><p><b>Descargar.</b> El botón de descarga saca la tabla, tal como la ves, a Excel o CSV.</p>
+        <figure class="cap" data-cap="h7-08" data-marks="1,2,3"><ul class="leg"><li data-n="1">Descargar.</li><li data-n="2">Excel.</li><li data-n="3">CSV.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> El último recibo sale como texto (<b>«$1.025.000 · nov 2026»</b>) y el próximo pago también (<b>«20 dic 2026»</b>): en Excel no se pueden sumar ni ordenar como número o fecha.</div>
+  </article>
+
+  <article class="cu" id="cu-22" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-22</span><div><h3>Crear un dato propio</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> tienes un dato nuevo en todos los servicios.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/9">H7, pasos 9 a 11</a></div>
+    <div class="cu-antes">Texto, número, moneda, porcentaje, fecha, lista, sí/no, correo, teléfono o enlace.</div>
+    <ol class="steps">
+      <li><p><b>Un dato propio.</b> El <b>«+»</b> al final de los encabezados crea un campo nuevo para todos los servicios.</p>
+        <figure class="cap" data-cap="h7-09" data-marks="1"><ul class="leg"><li data-n="1">Crear campo.</li></ul></figure></li>
+      <li><p><b>Nombre y tipo.</b> Marcela crea <b>«Cobro en la cuota de administración»</b>, de tipo Sí / No.</p>
+        <figure class="cap" data-cap="h7-10" data-marks="1,2,3"><ul class="leg"><li data-n="1">Nombre.</li><li data-n="2">Sí o No.</li><li data-n="3">Crear.</li></ul></figure></li>
+      <li><p><b>La columna nueva.</b> Sale al final de la tabla; se marca directo en la celda.</p>
+        <figure class="cap" data-cap="h7-11" data-marks="1,2,3"><ul class="leg"><li data-n="1">La columna.</li><li data-n="2">Acueducto: sí.</li><li data-n="3">Aseo: sí.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los campos propios se pueden duplicar o eliminar desde el menú de su columna.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-23" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-23</span><div><h3>El clic derecho y el enlace de un servicio</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> llegas rápido a lo que necesitas de un servicio.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/12">H7, pasos 12 a 14</a></div>
+    <div class="cu-antes">Opciones: abrir el servicio, copiar enlace, eliminar, ver recibos y consumo, cargar recibo con IA.</div>
+    <ol class="steps">
+      <li><p><b>El clic derecho.</b> Sobre una fila: abrir el servicio, copiar su enlace, ver sus recibos, cargar un recibo o eliminarlo.</p>
+        <figure class="cap" data-cap="h7-12" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">La fila.</li><li data-n="2">Abrir.</li><li data-n="3">Copiar enlace.</li><li data-n="4">Ver recibos y consumo.</li><li data-n="5">Cargar recibo con IA.</li><li data-n="6">Eliminar.</li></ul></figure></li>
+      <li><p><b>Directo a sus recibos.</b> <b>«Ver recibos y consumo»</b> lleva a la pestaña de recibos con ese servicio elegido.</p>
+        <figure class="cap" data-cap="h7-13" data-marks="1,2"><ul class="leg"><li data-n="1">Internet.</li><li data-n="2">Sus datos.</li></ul></figure></li>
+      <li><p><b>El enlace abre la ficha.</b> Quien abre el enlace copiado llega a la ficha del servicio.</p>
+        <figure class="cap" data-cap="h7-14" data-marks="1,2"><ul class="leg"><li data-n="1">La ficha.</li><li data-n="2">Su referencia.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Se probó el enlace copiado: abre la ficha del servicio.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-24" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-24</span><div><h3>Cambiar el nombre de una columna</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> las columnas se llaman como en tu copropiedad.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/15">H7, pasos 15 a 16</a></div>
+    <div class="cu-antes">Las columnas del sistema se pueden renombrar u ocultar, no eliminar (PROPIA lo explica si lo intentas).</div>
+    <ol class="steps">
+      <li><p><b>El menú de la columna.</b> La flecha de cada encabezado abre sus opciones. <b>«Editar campo»</b> cambia el nombre que se ve.</p>
+        <figure class="cap" data-cap="h7-15" data-marks="1,2,3"><ul class="leg"><li data-n="1">La flecha.</li><li data-n="2">Editar campo.</li><li data-n="3">Eliminar (solo campos propios).</li></ul></figure></li>
+      <li><p><b>Otro nombre.</b> Escribe cómo quieres que se llame la columna en tu copropiedad. Vacío vuelve al nombre original.</p>
+        <figure class="cap" data-cap="h7-16" data-marks="1,2"><ul class="leg"><li data-n="1">Nombre visible.</li><li data-n="2">Guardar cambios.</li></ul></figure></li>
+    </ol>
+  </article>
+</section>
+
+<section class="block">
+  <h2>E. Quitar servicios</h2>
+
+  <article class="cu" id="cu-25" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-25</span><div><h3>Eliminar uno o varios servicios</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el servicio desaparece con su historial y sus reclamaciones.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/1">H8, pasos 1 a 3</a></div>
+    <div class="cu-antes">Marca las casillas o usa el clic derecho → <b>«Eliminar registro»</b>. No se puede deshacer.</div>
+    <ol class="steps">
+      <li><p><b>Marca y elimina.</b> Marca las casillas; arriba aparece la barra con <b>«Eliminar»</b>.</p>
+        <figure class="cap" data-cap="h8-01" data-marks="3,4"><ul class="leg"><li data-n="3">Cuántos hay marcados.</li><li data-n="4">Eliminar.</li></ul></figure></li>
+      <li><p><b>Confirma.</b> El aviso explica que se borra el servicio con su historial, y que los recibos nuevos con esa referencia ya no se reconocerán.</p>
+        <figure class="cap" data-cap="h8-02" data-marks="1,2"><ul class="leg"><li data-n="1">El aviso.</li><li data-n="2">Sí, eliminar.</li></ul></figure></li>
+      <li><p><b>Listo.</b> Quedan 4 servicios configurados.</p>
+        <figure class="cap" data-cap="h8-03" data-marks="1"><ul class="leg"><li data-n="1">Servicios configurados.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> No sale ningún mensaje de que se eliminó. Y los documentos de sus recibos (PDF y fotos) se quedan guardados en el servidor sin dueño (se probó con el gas).</div>
+  </article>
+</section>
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del 13 de diciembre de 2026, versión v0.0.281, en una copia de la base con datos de prueba. Los recibos se leyeron con la IA de verdad.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#cu-01">01</a></td><td>Agregar un servicio en la tabla</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-02">02</a></td><td>La ficha del servicio y sus topes</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-03">03</a></td><td>Cambiar datos directo en la tabla</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-04">04</a></td><td>Crear servicios subiendo facturas</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-05">05</a></td><td>La pestaña Recibos y consumo</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-06">06</a></td><td>Cargar un recibo y registrarlo</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-07">07</a></td><td>Una factura que cobra varios servicios</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-08">08</a></td><td>El historial: gráfica, desglose y documento</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-09">09</a></td><td>Un recibo sobre el tope: la alerta</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-10">10</a></td><td>Subir varios recibos: la bandeja por revisar</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-11">11</a></td><td>Un recibo de otra copropiedad</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-12">12</a></td><td>Un recibo que ya estaba registrado</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-13">13</a></td><td>Recibos de ejemplo para practicar</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-14">14</a></td><td>Registrar un recibo a mano</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-15">15</a></td><td>Eliminar un recibo cargado por error</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-16">16</a></td><td>Radicar una reclamación ante el prestador</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-17">17</a></td><td>Buscar y filtrar</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-18">18</a></td><td>Agrupar y ver totales</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-19">19</a></td><td>Ordenar</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-20">20</a></td><td>Mostrar, ocultar y mover columnas</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-21">21</a></td><td>Descargar a Excel o CSV</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-22">22</a></td><td>Crear un dato propio</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-23">23</a></td><td>El clic derecho y el enlace de un servicio</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-24">24</a></td><td>Cambiar el nombre de una columna</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-25">25</a></td><td>Eliminar uno o varios servicios</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Todavía no están arreglados.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<tr><td><span class="pill warn">Media</span></td><td><b>«Registrar a mano»</b> deja registrar el mismo mes dos veces.</td><td><a href="#cu-14">14</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>En la celda se puede borrar la referencia del contrato (sin ella la IA no reconoce los recibos).</td><td><a href="#cu-03">03</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>En la fila de alta se guarda un mínimo mayor que el máximo.</td><td><a href="#cu-01">01</a></td></tr><tr><td><span class="pill warn">Media</span></td><td><b>«Subir facturas»</b> no reemplaza un mes ya registrado y la pestaña de recibos sí: dos reglas distintas.</td><td><a href="#cu-04">04</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Eliminar un servicio deja sus documentos guardados sin dueño.</td><td><a href="#cu-25">25</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>La ficha y la eliminación de servicios no confirman con un mensaje.</td><td><a href="#cu-02">02</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Reclamaciones: solo con historial, <b>«Cerrada»</b> no se puede elegir, fecha en hora de Londres.</td><td><a href="#cu-16">16</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Pie <b>«1 registros · mostrando 1»</b> con filtro; <b>«esta vacio»</b> sin tilde.</td><td><a href="#cu-17">17</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Orden <b>«A -> Z»</b> para fechas y valores.</td><td><a href="#cu-19">19</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>En Excel el último recibo y el próximo pago salen como texto.</td><td><a href="#cu-21">21</a></td></tr>
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><li>Permisos: todo el módulo es solo para el Administrador. Un usuario con otro rol no lo ve en el menú (según el código).</li><li>Correo y WhatsApp: el módulo no los usa; avisa solo en la campana y en el Inicio.</li><li>Que la bandeja de recibos por revisar se pierde al salir de la página (visto en el código, no probado).</li><li>La pantalla en celular y en tableta.</li></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Servicios públicos &middot; 13 de diciembre de 2026</div>
+</main>
+</div>
+<script src="capturas.js?v=202612130010"></script>
+<script src="js/manual.js?v=202612130010"></script>
+</body>
+</html>

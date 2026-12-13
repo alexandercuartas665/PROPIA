@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Servicios públicos | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Servicios públicos<small>Manual de usuario</small></span></div>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+<!--NAV-->
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Servicios públicos: los recibos de la copropiedad, leídos con IA</h1>
+    <p>Aquí se configuran los servicios del conjunto (energía, acueducto, gas, aseo, internet, teléfono) y se cargan sus recibos. La IA lee cada recibo, revisa que sea de la copropiedad, guarda el consumo y el valor del mes, y avisa si se sale de los topes.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres, empresas y datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: {{NH}} historias, {{NP}} pasos</a><a class="sec" href="#cu-06">Ir a cargar un recibo</a></div>
+    <div class="stats">
+      <div class="stat"><b>{{N}}</b><span>casos probados</span></div>
+      <div class="stat ok"><b>{{OK}}</b><span>pasan</span></div>
+      <div class="stat warn"><b>{{PARTE}}</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>{{FALLA}}</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>La referencia del contrato</h3><p>Es el número que trae cada recibo (contrato, cuenta o referencia de pago). Con él la IA sabe de qué servicio es el recibo y si es de la copropiedad. <b>Sin referencia, la IA no reconoce los recibos.</b></p></div>
+    <div class="card"><h3>Los topes</h3><p>Un rango de valor (en pesos) y de consumo (kWh, m3, minutos) que se considera normal. Si un recibo queda por fuera, PROPIA lo marca <b>Sobre el tope</b> o <b>Bajo el mínimo</b> y avisa.</p></div>
+    <div class="card"><h3>Dos pestañas</h3>
+      <ul>
+        <li><b>Configuración</b>: la tabla de servicios, sus datos y sus topes.</li>
+        <li><b>Recibos y consumo (IA)</b>: cargar recibos, revisarlos y ver el historial de cada servicio.</li>
+      </ul></div>
+    <div class="card"><h3>El camino de un recibo</h3>
+      <div class="flowline"><span>Subir</span><i>&rarr;</i><span>La IA lo lee</span><i>&rarr;</i><span>Revisar</span><i>&rarr;</i><span>Confirmar</span><i>&rarr;</i><span>Historial</span></div>
+      <p>Si queda fuera de los topes, también va a la campana y al Inicio.</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Gestión Operativa &rarr; Servicios Públicos</b>. Solo la ve el Administrador.</p>
+  <figure class="cap" data-cap="s01-config">
+    <ul class="leg">
+      <li data-n="1">La pestaña de recibos y consumo.</li>
+      <li data-n="2">Indicadores: servicios, próximo pago, recibos fuera de tope y servicios sin topes.</li>
+      <li data-n="3">Crea servicios subiendo sus facturas.</li>
+      <li data-n="4">Buscador.</li>
+      <li data-n="5">Columnas (también hay filtros, ordenar, agrupar y descargar).</li>
+      <li data-n="6">Cada fila es un servicio; las celdas se editan ahí mismo.</li>
+      <li data-n="7">Agrega un servicio en la tabla.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">{{NH}} historias con {{NP}} pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<!--HISTORIAS-->
+  </div>
+</section>
+
+<!--CUERPO-->
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del {{FECHA}}, versión {{VERSION}}, en una copia de la base con datos de prueba. Los recibos se leyeron con la IA de verdad.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+<!--MATRIZ-->
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Todavía no están arreglados.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<!--HALLAZGOS-->
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><!--SINPROBAR--></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Servicios públicos &middot; {{FECHA}}</div>
+</main>
+</div>
+<script src="capturas.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>
