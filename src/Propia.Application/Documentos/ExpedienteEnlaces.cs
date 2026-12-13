@@ -28,6 +28,7 @@ public record ActualizarExpedienteEnlaceRequest(DateTimeOffset? VenceAt = null, 
 
 // ----- Lo que ve quien abre el enlace -----
 
+/// <summary>Url = descarga por la app que valida el enlace en cada pedido (nunca la URL directa del storage).</summary>
 public record ExpedientePublicoArchivoDto(Guid Id, string Nombre, string Mime, long Tamano, DateTimeOffset Fecha, string Url);
 
 public record ExpedientePublicoCarpetaDto(Guid Id, string Ruta, bool PuedeSubir, IReadOnlyList<ExpedientePublicoArchivoDto> Archivos);
@@ -102,4 +103,12 @@ public interface IExpedienteEnlacesService
     /// <summary>Null si el enlace no sirve. InvalidOperation con mensaje claro si la carpeta no recibe archivos.</summary>
     Task<ExpedientePublicoDto?> SubirPublicoAsync(Guid tenantId, string token, Guid carpetaId, string nombreArchivo,
         string mime, long tamano, Stream contenido, CancellationToken ct);
+    /// <summary>
+    /// Contenido de un archivo del enlace: null si el enlace no sirve (vencido / anulado / otra copropiedad) o si el
+    /// documento no esta en una carpeta que el enlace deja ver. Asi anular corta tambien las descargas.
+    /// </summary>
+    Task<ExpedientePublicoDescargaDto?> DescargarPublicoAsync(Guid tenantId, string token, Guid documentoId, CancellationToken ct);
 }
+
+/// <summary>Archivo que se entrega por el enlace publico (sale por la app, no por la URL del storage).</summary>
+public record ExpedientePublicoDescargaDto(byte[] Contenido, string Mime, string Nombre);

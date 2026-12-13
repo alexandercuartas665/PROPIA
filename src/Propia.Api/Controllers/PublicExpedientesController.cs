@@ -34,6 +34,29 @@ public class PublicExpedientesController : ControllerBase
         return dto is null ? NotFound(new { error = NoDisponible }) : Ok(dto);
     }
 
+    /// <summary>
+    /// Archivo del enlace. Valida el enlace en CADA descarga (antes se entregaba la URL directa del storage y seguia
+    /// abriendo despues de anular). PDF e imagenes se abren en el navegador; lo demas se descarga.
+    /// Sin el cupo "auth" (15/min, pensado para adivinar claves): abrir varios archivos lo agotaba, y el token es de
+    /// 32 caracteres al azar (no se puede adivinar probando).
+    /// </summary>
+    [HttpGet("{tenantId:guid}/{token}/archivos/{documentoId:guid}")]
+    [DisableRateLimiting]
+    public async Task<IActionResult> Descargar(Guid tenantId, string token, Guid documentoId, CancellationToken ct)
+    {
+        var f = await _svc.DescargarPublicoAsync(tenantId, token, documentoId, ct);
+        if (f is null) return NotFound(new { error = NoDisponible });
+        Response.Headers.CacheControl = "no-store";
+        var mime = f.Mime.ToLowerInvariant();
+        return SeAbreEnNavegador.Contains(mime) ? File(f.Contenido, mime) : File(f.Contenido, "application/octet-stream", f.Nombre);
+    }
+
+    /// <summary>Tipos que se muestran en el navegador. Nada que pueda ejecutar script (ni html ni svg).</summary>
+    private static readonly HashSet<string> SeAbreEnNavegador = new(StringComparer.Ordinal)
+    {
+        "application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp",
+    };
+
     [HttpPost("{tenantId:guid}/{token}/carpetas/{carpetaId:guid}/documentos")]
     [RequestSizeLimit(27_000_000)]
     public async Task<IActionResult> Subir(Guid tenantId, string token, Guid carpetaId, IFormFile file, CancellationToken ct)

@@ -151,6 +151,25 @@ public sealed class ExpedienteEnlacesService : IExpedienteEnlacesService
         return await ArmarPublicoAsync(x.Tenant, x.Enlace, x.Expediente, ct);
     }
 
+    public async Task<ExpedientePublicoDescargaDto?> DescargarPublicoAsync(Guid tenantId, string token, Guid documentoId, CancellationToken ct)
+    {
+        var r = await EnlaceActivoAsync(tenantId, token, ct);
+        if (r is not { } x) return null;
+        var ids = (await CarpetasAsync(x.Expediente, ct)).Select(c => c.Id).ToList();
+        var d = await _db.FolderDocumentos.AsNoTracking()
+            .Where(f => f.Id == documentoId && ids.Contains(f.FolderId) && !f.Archivado && f.ArchivoUrl != null)
+            .Select(f => new { f.Nombre, f.ArchivoUrl, f.ArchivoNombre, f.ArchivoMime })
+            .FirstOrDefaultAsync(ct);
+        if (d is null) return null;
+        var bytes = await _storage.DownloadAsync(d.ArchivoUrl!, ct);
+        return bytes is null ? null
+            : new ExpedientePublicoDescargaDto(bytes, d.ArchivoMime ?? "application/octet-stream", d.ArchivoNombre ?? d.Nombre);
+    }
+
+    /// <summary>Descarga de un archivo por el enlace: pasa por la app para que anular / vencer el enlace la corte.</summary>
+    private static string UrlDescarga(Guid tenantId, string token, Guid documentoId)
+        => $"/api/publico/expedientes/{tenantId}/{Uri.EscapeDataString(token)}/archivos/{documentoId}";
+
     private async Task<ExpedientePublicoDto> ArmarPublicoAsync(Tenant tenant, ExpedienteEnlace e, Folder exp, CancellationToken ct)
     {
         var carpetas = await CarpetasAsync(exp, ct);
@@ -163,7 +182,7 @@ public sealed class ExpedienteEnlacesService : IExpedienteEnlacesService
         var porCarpeta = docs.ToLookup(d => d.FolderId);
         var lista = carpetas.Select(c => new ExpedientePublicoCarpetaDto(c.Id, c.Ruta, c.PuedeSubir,
             porCarpeta[c.Id].Select(d => new ExpedientePublicoArchivoDto(d.Id, d.ArchivoNombre ?? d.Nombre,
-                d.ArchivoMime ?? "application/octet-stream", d.ArchivoTamano, d.CreatedAt, _storage.GetPublicUrl(d.ArchivoUrl!))).ToList()))
+                d.ArchivoMime ?? "application/octet-stream", d.ArchivoTamano, d.CreatedAt, UrlDescarga(tenant.Id, e.Token, d.Id))).ToList()))
             .ToList();
         return new ExpedientePublicoDto(tenant.Nombre, tenant.LogoUrl, exp.Nombre, exp.Codigo,
             ExpedienteReglas.NombreSistema(exp.Sistema), e.VenceAt, lista);

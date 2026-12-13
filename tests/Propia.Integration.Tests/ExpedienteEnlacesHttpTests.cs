@@ -118,6 +118,29 @@ public class ExpedienteEnlacesHttpTests : IAsyncLifetime
             Assert.True(uso.Accesos >= 1);
             Assert.Equal(1, uso.ArchivosRecibidos);
 
+            // Descargas: salen por la app (no por la URL del storage) y validan el enlace en cada pedido.
+            var poder = tras.Carpetas.Single(c => c.Id == Sub(ExpedienteReglas.AsambleaPoderes)).Archivos.Single();
+            Assert.StartsWith($"/api/publico/expedientes/{tenant.Id}/", poder.Url);
+            Assert.DoesNotContain("/uploads/", poder.Url);
+            var bajado = await anonimo.GetAsync(poder.Url);
+            Assert.Equal(HttpStatusCode.OK, bajado.StatusCode);
+            Assert.Equal("application/pdf", bajado.Content.Headers.ContentType?.MediaType);
+            Assert.StartsWith("%PDF", Encoding.ASCII.GetString(await bajado.Content.ReadAsByteArrayAsync()));
+            Assert.Contains("no-store", bajado.Headers.CacheControl?.ToString() ?? "");
+            // Un texto no se abre en el navegador: se descarga.
+            var informe = pub.Carpetas.Single(c => c.Id == Sub(ExpedienteReglas.AsambleaConvocatoria)).Archivos.Single();
+            var txt = await anonimo.GetAsync(informe.Url);
+            Assert.Equal(HttpStatusCode.OK, txt.StatusCode);
+            Assert.Equal("application/octet-stream", txt.Content.Headers.ContentType?.MediaType);
+            Assert.Equal("attachment", txt.Content.Headers.ContentDisposition?.DispositionType);
+            // Un documento de una carpeta interna, uno inventado o con otra copropiedad: 404.
+            var interno = Guid.NewGuid();
+            await SqlTenantAsync(db, tenant.Id, $@"INSERT INTO folder_documentos (id, folder_id, nombre, orden, obligatorio, archivado, archivo_url, archivo_nombre, archivo_mime, archivo_tamano, numero_versiones, created_at, tenant_id)
+                SELECT '{interno}', '{Sub(ExpedienteReglas.AsambleaAsistencia)}', 'interno', 0, false, false, archivo_url, 'interno.pdf', archivo_mime, archivo_tamano, 1, now(), tenant_id FROM folder_documentos WHERE id = '{poder.Id}';");
+            Assert.Equal(HttpStatusCode.NotFound, (await anonimo.GetAsync($"{url}/archivos/{interno}")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await anonimo.GetAsync($"{url}/archivos/{Guid.NewGuid()}")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await anonimo.GetAsync($"/api/publico/expedientes/{otro.Id}/{enlace.Token}/archivos/{poder.Id}")).StatusCode);
+
             // Con otra copropiedad en la direccion, o un token inventado: 404.
             Assert.Equal(HttpStatusCode.NotFound, (await anonimo.GetAsync($"/api/publico/expedientes/{otro.Id}/{enlace.Token}")).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await anonimo.GetAsync($"/api/publico/expedientes/{tenant.Id}/inventado123")).StatusCode);
@@ -136,6 +159,8 @@ public class ExpedienteEnlacesHttpTests : IAsyncLifetime
             // Anulado: deja de abrir.
             Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/folders/enlaces/{enlace.Id}")).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await anonimo.GetAsync(url)).StatusCode);
+            // ...y sus archivos tambien dejan de bajar.
+            Assert.Equal(HttpStatusCode.NotFound, (await anonimo.GetAsync(poder.Url)).StatusCode);
 
             // Vencido: deja de abrir.
             var otroEnlace = (await (await admin.PostAsJsonAsync($"/api/folders/{exp.FolderId}/enlaces", new CrearExpedienteEnlaceRequest())).Content.ReadFromJsonAsync<ExpedienteEnlaceDto>())!;
