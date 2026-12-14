@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Unidades | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Unidades<small>Manual de usuario</small></span></div>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+<!--NAV-->
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Unidades privadas: el inventario de apartamentos, locales, parqueaderos y depósitos</h1>
+    <p>Aquí vive cada unidad de la copropiedad con su código, su tipo, su coeficiente y el resto de sus datos. De esta tabla salen las cuotas, los votos de asamblea, la cartera y la portería, así que conviene tenerla completa y con los coeficientes sumando 100&nbsp;%.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres y datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: {{NH}} historias, {{NP}} pasos</a><a class="sec" href="#cu-05">Ir a crear una unidad</a></div>
+    <div class="stats">
+      <div class="stat"><b>{{N}}</b><span>casos probados</span></div>
+      <div class="stat ok"><b>{{OK}}</b><span>pasan</span></div>
+      <div class="stat warn"><b>{{PARTE}}</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>{{FALLA}}</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>El código</h3><p>Cada unidad tiene un código único con guion: <b>TORRE-NÚMERO</b>. Por ejemplo <b>T1-101</b> es el apartamento 101 de la torre 1 y <b>P-025</b> el parqueadero 25. No puede haber dos unidades con el mismo código, ni siquiera cambiando mayúsculas.</p></div>
+    <div class="card"><h3>Agrupación</h3>
+      <ul>
+        <li><b>Individual</b>: la unidad va sola.</li>
+        <li><b>Principal</b>: tiene anexas (un parqueadero, un depósito) que se gestionan desde su ficha.</li>
+        <li><b>Anexa</b>: pertenece a una principal. No sale en la tabla; se ve dentro de la ficha de su principal.</li>
+      </ul></div>
+    <div class="card"><h3>Coeficiente</h3><p>Es el porcentaje de la copropiedad que le corresponde a la unidad. La suma de todas debe dar <b>100&nbsp;%</b>; el indicador de arriba se pone rojo si no cuadra. El sistema avisa pero no bloquea, para poder cargar por partes.</p></div>
+    <div class="card"><h3>Campos propios</h3><p>Además de los campos del sistema, cada copropiedad agrega los suyos (una lista, una fecha, un número) con el <b>+</b> al final de la tabla. Se ordenan, se ocultan o se borran desde <b>Columnas</b> y desde el menú de cada columna.</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Mi Copropiedad &rarr; Unidades Privadas</b>.</p>
+  <figure class="cap" data-cap="s01-unidades">
+    <ul class="leg">
+      <li data-n="1">Carga masiva por Excel.</li>
+      <li data-n="2">Cuántas unidades hay.</li>
+      <li data-n="3">Suma de coeficientes (rojo si no da 100&nbsp;%).</li>
+      <li data-n="4">Filtros.</li>
+      <li data-n="5">Buscar por código o propietario.</li>
+      <li data-n="6">Ordenar.</li>
+      <li data-n="7">Agrupar.</li>
+      <li data-n="8">Columnas: mostrar, ocultar y ordenar.</li>
+      <li data-n="9">Descargar en Excel o CSV.</li>
+      <li data-n="10">Vista de tarjetas.</li>
+      <li data-n="11">Vista de tabla.</li>
+      <li data-n="12">El código de la unidad.</li>
+      <li data-n="14">Agregar una unidad.</li>
+      <li data-n="15">Menú de la columna.</li>
+      <li data-n="16">Abrir la ficha.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">{{NH}} historias con {{NP}} pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<!--HISTORIAS-->
+  </div>
+</section>
+
+<!--CUERPO-->
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del {{FECHA}}, versión {{VERSION}}, en una copia de la base con datos de prueba.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+<!--MATRIZ-->
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Todavía no están arreglados.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<!--HALLAZGOS-->
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><!--SINPROBAR--></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Unidades &middot; {{FECHA}}</div>
+</main>
+</div>
+<script src="capturas.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Unidades | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css?v=202612132156">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Unidades<small>Manual de usuario</small></span></div>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+  <h4>A. Ver y buscar</h4>
+  <a href="#cu-01"><span class="n">01</span>Ver las unidades</a>
+  <a href="#cu-02"><span class="n">02</span>Filtrar y agrupar</a>
+  <a href="#cu-03"><span class="n">03</span>Tarjetas</a>
+  <a href="#cu-04"><span class="n">04</span>Descargar</a>
+  <h4>B. Crear y editar</h4>
+  <a href="#cu-05"><span class="n">05</span>Crear en la fila</a>
+  <a href="#cu-06"><span class="n">06</span>Formulario</a>
+  <a href="#cu-07"><span class="n">07</span>Editar celda</a>
+  <a href="#cu-08"><span class="n">08</span>Código repetido</a>
+  <a href="#cu-09"><span class="n">09</span>Coeficientes</a>
+  <h4>C. Unidades anexas</h4>
+  <a href="#cu-10"><span class="n">10</span>Agregar anexa</a>
+  <a href="#cu-11"><span class="n">11</span>Editar anexa</a>
+  <a href="#cu-12"><span class="n">12</span>Mover anexa</a>
+  <a href="#cu-13"><span class="n">13</span>Eliminar anexa</a>
+  <h4>D. Propietarios</h4>
+  <a href="#cu-14"><span class="n">14</span>Propietario</a>
+  <h4>E. Campos y columnas</h4>
+  <a href="#cu-15"><span class="n">15</span>Crear campo</a>
+  <a href="#cu-16"><span class="n">16</span>Columnas</a>
+  <a href="#cu-17"><span class="n">17</span>Opciones de lista</a>
+  <a href="#cu-18"><span class="n">18</span>Eliminar campo</a>
+  <h4>F. Carga por Excel</h4>
+  <a href="#cu-19"><span class="n">19</span>Plantilla</a>
+  <a href="#cu-20"><span class="n">20</span>Cargar</a>
+  <a href="#cu-21"><span class="n">21</span>Errores de carga</a>
+  <h4>G. Ficha de la unidad</h4>
+  <a href="#cu-22"><span class="n">22</span>Detalle</a>
+  <a href="#cu-23"><span class="n">23</span>Historial</a>
+  <a href="#cu-24"><span class="n">24</span>Documentos</a>
+  <a href="#cu-25"><span class="n">25</span>Eliminar unidad</a>
+  <h4>H. Varias a la vez y permisos</h4>
+  <a href="#cu-26"><span class="n">26</span>Eliminar varias</a>
+  <a href="#cu-27"><span class="n">27</span>Clic derecho</a>
+  <a href="#cu-28"><span class="n">28</span>Sin permiso</a>
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Unidades privadas: el inventario de apartamentos, locales, parqueaderos y depósitos</h1>
+    <p>Aquí vive cada unidad de la copropiedad con su código, su tipo, su coeficiente y el resto de sus datos. De esta tabla salen las cuotas, los votos de asamblea, la cartera y la portería, así que conviene tenerla completa y con los coeficientes sumando 100&nbsp;%.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres y datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: 10 historias, 56 pasos</a><a class="sec" href="#cu-05">Ir a crear una unidad</a></div>
+    <div class="stats">
+      <div class="stat"><b>28</b><span>casos probados</span></div>
+      <div class="stat ok"><b>15</b><span>pasan</span></div>
+      <div class="stat warn"><b>11</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>2</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>El código</h3><p>Cada unidad tiene un código único con guion: <b>TORRE-NÚMERO</b>. Por ejemplo <b>T1-101</b> es el apartamento 101 de la torre 1 y <b>P-025</b> el parqueadero 25. No puede haber dos unidades con el mismo código, ni siquiera cambiando mayúsculas.</p></div>
+    <div class="card"><h3>Agrupación</h3>
+      <ul>
+        <li><b>Individual</b>: la unidad va sola.</li>
+        <li><b>Principal</b>: tiene anexas (un parqueadero, un depósito) que se gestionan desde su ficha.</li>
+        <li><b>Anexa</b>: pertenece a una principal. No sale en la tabla; se ve dentro de la ficha de su principal.</li>
+      </ul></div>
+    <div class="card"><h3>Coeficiente</h3><p>Es el porcentaje de la copropiedad que le corresponde a la unidad. La suma de todas debe dar <b>100&nbsp;%</b>; el indicador de arriba se pone rojo si no cuadra. El sistema avisa pero no bloquea, para poder cargar por partes.</p></div>
+    <div class="card"><h3>Campos propios</h3><p>Además de los campos del sistema, cada copropiedad agrega los suyos (una lista, una fecha, un número) con el <b>+</b> al final de la tabla. Se ordenan, se ocultan o se borran desde <b>Columnas</b> y desde el menú de cada columna.</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Mi Copropiedad &rarr; Unidades Privadas</b>.</p>
+  <figure class="cap" data-cap="s01-unidades">
+    <ul class="leg">
+      <li data-n="1">Carga masiva por Excel.</li>
+      <li data-n="2">Cuántas unidades hay.</li>
+      <li data-n="3">Suma de coeficientes (rojo si no da 100&nbsp;%).</li>
+      <li data-n="4">Filtros.</li>
+      <li data-n="5">Buscar por código o propietario.</li>
+      <li data-n="6">Ordenar.</li>
+      <li data-n="7">Agrupar.</li>
+      <li data-n="8">Columnas: mostrar, ocultar y ordenar.</li>
+      <li data-n="9">Descargar en Excel o CSV.</li>
+      <li data-n="10">Vista de tarjetas.</li>
+      <li data-n="11">Vista de tabla.</li>
+      <li data-n="12">El código de la unidad.</li>
+      <li data-n="14">Agregar una unidad.</li>
+      <li data-n="15">Menú de la columna.</li>
+      <li data-n="16">Abrir la ficha.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">10 historias con 56 pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<a class="card hist" href="simulador.html#h1/1"><span class="pill warn">PASA EN PARTE</span><h3>Recorrer la tabla de unidades</h3><p>Marcela revisa cuántas unidades tiene el conjunto, filtra los apartamentos de la torre 1, los agrupa por tipo, pasa a tarjetas y descarga la tabla.</p></a><a class="card hist" href="simulador.html#h2/1"><span class="pill warn">PASA EN PARTE</span><h3>¿De quién es?</h3><p>Marcela busca las unidades de la familia Cardona. El buscador las encuentra, pero la tabla no dice quién es el propietario; en tarjetas sí.</p></a><a class="card hist" href="simulador.html#h3/1"><span class="pill warn">PASA EN PARTE</span><h3>Un apartamento nuevo en la torre 3</h3><p>La constructora entregó la torre 3. Marcela crea el T3-101 en la tabla, le pone el estado e intenta repetir un código que ya existe.</p></a><a class="card hist" href="simulador.html#h4/1"><span class="pill ok">PASA</span><h3>Con el formulario y la ficha</h3><p>Marcela crea el T3-102 con el formulario «Nueva unidad», y en su ficha le pone la matrícula y el estado.</p></a><a class="card hist" href="simulador.html#h5/1"><span class="pill bad">FALLA</span><h3>El parqueadero del apartamento</h3><p>Marcela le crea al T3-102 el parqueadero PQ-102, lo edita, lo pasa a otra unidad y al final lo elimina. Al editarlo, el parqueadero pierde datos.</p></a><a class="card hist" href="simulador.html#h6/1"><span class="pill ok">PASA</span><h3>Historial, documentos y eliminar</h3><p>Marcela revisa la bitácora y el expediente del T3-102, y después lo elimina porque era de prueba.</p></a><a class="card hist" href="simulador.html#h7/1"><span class="pill warn">PASA EN PARTE</span><h3>El medidor de agua</h3><p>Marcela crea el campo «Medidor de agua», lo llena, lo cambia de lugar, lo oculta y al final lo borra.</p></a><a class="card hist" href="simulador.html#h8/1"><span class="pill bad">FALLA</span><h3>Un estado nuevo</h3><p>Marcela quiere el estado «En remodelación». Lo añade y pulsa «Guardar cambios», y la opción se pierde.</p></a><a class="card hist" href="simulador.html#h9/1"><span class="pill warn">PASA EN PARTE</span><h3>Cargar la torre 3 desde Excel</h3><p>Marcela baja la plantilla, llena cuatro unidades y la carga. Dos entran, dos tienen error, y una entra con coeficiente 0 sin aviso.</p></a><a class="card hist" href="simulador.html#h10/1"><span class="pill warn">PASA EN PARTE</span><h3>Limpiar lo de prueba</h3><p>Marcela usa el clic derecho y borra la unidad de prueba con la selección múltiple.</p></a>
+  </div>
+</section>
+
+<section class="block">
+  <h2>A. Ver y buscar</h2>
+
+  <article class="cu" id="cu-01" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-01</span><div><h3>Ver las unidades, los indicadores y el buscador</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> sabes cuántas unidades hay, si los coeficientes cuadran y encuentras cualquier unidad por su código o por su propietario.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/1">H1, pasos 1 a 2</a></div>
+    <div class="cu-antes">Mi Copropiedad → Unidades Privadas. Arriba, los indicadores; abajo, la tabla con buscador.</div>
+    <ol class="steps">
+      <li><p><b>Las unidades.</b> Mi Copropiedad → Unidades Privadas. Arriba, cuántas unidades hay y la suma de los coeficientes; abajo, una fila por unidad.</p>
+        <figure class="cap" data-cap="s01-unidades" data-marks="2,3,12,13,16"><ul class="leg"><li data-n="2">Unidades.</li><li data-n="3">Suma de coeficientes.</li><li data-n="12">Una unidad.</li><li data-n="13">Su agrupación.</li><li data-n="16">Abrir la ficha.</li></ul></figure></li>
+      <li><p><b>La barra.</b> Con la barra se filtra, se busca, se ordena, se agrupa, se escogen las columnas y se descarga.</p>
+        <figure class="cap" data-cap="s01-unidades" data-marks="4,5,6,7,8,9,10,14"><ul class="leg"><li data-n="4">Filtros.</li><li data-n="5">Buscar.</li><li data-n="6">Ordenar.</li><li data-n="7">Agrupar.</li><li data-n="8">Columnas.</li><li data-n="9">Descargar.</li><li data-n="10">Tarjetas.</li><li data-n="14">Agregar registro.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El buscador también encuentra por el nombre del propietario, aunque la tabla no muestra esa columna: para verlo, pasa a Tarjetas.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> El indicador dice 605 unidades pero la tabla muestra 328: las 277 anexas (parqueaderos y depósitos de una principal) no salen en la tabla, solo dentro de la ficha de su principal. Nada en la pantalla lo explica.</div>
+  </article>
+
+  <article class="cu" id="cu-02" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-02</span><div><h3>Filtrar, ordenar y agrupar</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves solo lo que te interesa, por ejemplo los apartamentos de la torre 1, con su suma de coeficientes.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/3">H1, pasos 3 a 4</a></div>
+    <div class="cu-antes"><b>«Filtros»</b> → campo, operador y valor. <b>«Agrupar»</b> → el campo. <b>«Ordenar»</b> → el campo y la dirección.</div>
+    <ol class="steps">
+      <li><p><b>Un filtro.</b> <b>«Filtros»</b> → <b>«Agregar filtro»</b>: campo Unidad, operador <b>«contiene»</b>, valor T1-. Quedan los apartamentos de la torre 1.</p>
+        <figure class="cap" data-cap="h1-01" data-marks="1,2,3,4,5,6,7"><ul class="leg"><li data-n="1">Filtros.</li><li data-n="2">Campo.</li><li data-n="3">Operador.</li><li data-n="4">Valor.</li><li data-n="5">Otro filtro.</li><li data-n="6">Limpiar todo.</li><li data-n="7">El resultado.</li></ul></figure></li>
+      <li><p><b>Agrupar.</b> <b>«Agrupar»</b> → Tipo Registro. Cada grupo dice cuántas unidades tiene y cuánto suma su coeficiente.</p>
+        <figure class="cap" data-cap="h1-02" data-marks="1,2,4,6"><ul class="leg"><li data-n="1">Agrupar.</li><li data-n="2">El campo.</li><li data-n="4">El grupo.</li><li data-n="6">La suma.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Al agrupar, cada grupo muestra cuántas unidades tiene y la suma de su coeficiente.</li><li><b>«Limpiar todo»</b> quita los filtros.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-03" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-03</span><div><h3>La vista de tarjetas</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves cada unidad con su tipo, su propietario y su coeficiente.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/5">H1, pasos 5 a 6</a></div>
+    <div class="cu-antes">Botón <b>«Tarjetas»</b> de la barra. Abajo se pagina de 25 en 25.</div>
+    <ol class="steps">
+      <li><p><b>Tarjetas.</b> En tarjetas cada unidad muestra su tipo, su propietario y su coeficiente.</p>
+        <figure class="cap" data-cap="h1-03" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Tarjetas.</li><li data-n="2">Una tarjeta.</li><li data-n="3">Propietario.</li><li data-n="4">Coeficiente.</li><li data-n="5">Volver a la tabla.</li></ul></figure></li>
+      <li><p><b>Páginas.</b> Las tarjetas van de 25 en 25. El pie dice <b>«Mostrando 1-25 de 328 unidades»</b>, aunque arriba dice 605: las anexas no se listan.</p>
+        <figure class="cap" data-cap="h1-04" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Por página.</li><li data-n="2">Página.</li><li data-n="3">Siguiente.</li><li data-n="4">328 unidades.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-04" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-04</span><div><h3>Descargar la tabla en Excel o CSV</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> te llevas la tabla tal como la ves, con sus columnas.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/7">H1, paso 7</a></div>
+    <div class="cu-antes"><b>«Descargar la vista»</b> → Excel o CSV.</div>
+    <ol class="steps">
+      <li><p><b>Descargar.</b> <b>«Descargar la vista»</b> → Excel o CSV. El archivo trae las mismas columnas de la tabla, pero tampoco trae las anexas.</p>
+        <figure class="cap" data-cap="h1-05" data-marks="1,2,3"><ul class="leg"><li data-n="1">Descargar.</li><li data-n="2">Excel.</li><li data-n="3">CSV.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El archivo trae las mismas 26 columnas visibles de la tabla.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> El Excel trae 328 unidades; las 277 anexas no salen.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>B. Crear y editar</h2>
+
+  <article class="cu" id="cu-05" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-05</span><div><h3>Crear una unidad en la tabla</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la unidad queda creada sin salir de la tabla.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/1">H3, pasos 1 a 2</a></div>
+    <div class="cu-antes"><b>«Agregar registro»</b> abre una fila al final: código, coeficiente y tipo. Enter, Tab o clic afuera guarda; Esc cancela.</div>
+    <ol class="steps">
+      <li><p><b>La fila nueva.</b> <b>«Agregar registro»</b> abre una fila al final. Se escribe el código, el coeficiente y el tipo.</p>
+        <figure class="cap" data-cap="h2-01" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Código.</li><li data-n="2">Coeficiente.</li><li data-n="3">Tipo.</li><li data-n="4">Formulario completo.</li><li data-n="5">Cómo guardar.</li></ul></figure></li>
+      <li><p><b>Creada.</b> Con Enter se guarda. La unidad nueva queda en violeta.</p>
+        <figure class="cap" data-cap="h2-02" data-marks="1"><ul class="leg"><li data-n="1">T3-101.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La fila nueva queda en violeta hasta que se recarga la lista.</li><li>El mensaje <b>«Unidad … creada.»</b> y el aviso de la suma de coeficientes salen al pie de la tabla: a veces hay que bajar para verlos.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-06" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-06</span><div><h3>Crear con el formulario «Nueva unidad»</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> creas la unidad con piso, área y coeficiente, y se abre su ficha para completar el resto.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/1">H4, pasos 1 a 3</a></div>
+    <div class="cu-antes">Con la fila nueva vacía, clic en el expansor (las flechas a la izquierda) → <b>«Nueva unidad»</b> → <b>«Crear unidad»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Nueva unidad.</b> Con la fila nueva vacía, el expansor abre el formulario. Si se pulsa <b>«Crear unidad»</b> sin código, avisa.</p>
+        <figure class="cap" data-cap="h3-01" data-marks="1,2,6,8"><ul class="leg"><li data-n="1">Código.</li><li data-n="2">Tipo.</li><li data-n="6">Falta el código.</li><li data-n="8">Cancelar.</li></ul></figure></li>
+      <li><p><b>Los datos.</b> Código, piso, área y coeficiente.</p>
+        <figure class="cap" data-cap="h3-02" data-marks="1,3,4,5,6"><ul class="leg"><li data-n="1">T3-102.</li><li data-n="3">Piso.</li><li data-n="4">Área.</li><li data-n="5">Coeficiente.</li><li data-n="6">Crear unidad.</li></ul></figure></li>
+      <li><p><b>La ficha.</b> La unidad se crea y se abre su ficha para completar el resto.</p>
+        <figure class="cap" data-cap="h3-03" data-marks="1,2,3,4,5,6,7,9"><ul class="leg"><li data-n="1">Piso, tipo y área.</li><li data-n="2">Detalle.</li><li data-n="3">Anexas.</li><li data-n="4">Historial.</li><li data-n="5">Documentos.</li><li data-n="6">Guardar.</li><li data-n="7">Eliminar.</li><li data-n="9">Cerrar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si el código está vacío, el formulario avisa <b>«Escribe el código de la unidad.»</b>.</li><li>Al crear puede tardar un par de segundos en abrir la ficha.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-07" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-07</span><div><h3>Cambiar un dato en la celda</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cambias el estado, el área o cualquier dato sin abrir la ficha.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/4">H3, pasos 4 a 5</a></div>
+    <div class="cu-antes">Clic en la celda → escribe o escoge en la lista. Se guarda al salir de la celda.</div>
+    <ol class="steps">
+      <li><p><b>El estado.</b> Clic en la celda de estado: sale la lista con buscador.</p>
+        <figure class="cap" data-cap="h2-04" data-marks="3,4"><ul class="leg"><li data-n="3">Habitada.</li><li data-n="4">Otras opciones.</li></ul></figure></li>
+      <li><p><b>Guardado.</b> El estado queda guardado al escogerlo.</p>
+        <figure class="cap" data-cap="h2-05" data-marks="1"><ul class="leg"><li data-n="1">Habitada.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-08" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-08</span><div><h3>Intentar crear un código que ya existe</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no quedan dos unidades con el mismo código.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/6">H3, paso 6</a></div>
+    <div class="cu-antes">En la fila nueva se escribe un código existente (por ejemplo t1-1001) y Enter.</div>
+    <ol class="steps">
+      <li><p><b>Un código repetido.</b> En otra fila nueva se escribe t1-1001, que ya existe. El sistema no la crea, pero el mensaje sale en verde, como si todo estuviera bien.</p>
+        <figure class="cap" data-cap="h2-06" data-marks="1,2"><ul class="leg"><li data-n="1">t1-1001.</li><li data-n="2">Ya existe.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La fila queda abierta con lo escrito para corregir el código.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> El sistema la rechaza con <b>«Ya existe la unidad 't1-1001' en esta copropiedad.»</b>, pero el mensaje sale en verde, como si todo hubiera salido bien, y al pie de la tabla.</div>
+  </article>
+
+  <article class="cu" id="cu-09" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-09</span><div><h3>Que los coeficientes sumen 100 %</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> sabes si la copropiedad cuadra y cuánto sobra o falta.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/3">H3, paso 3</a></div>
+    <div class="cu-antes">El indicador <b>«Suma de coeficientes»</b> se pone rojo y dice cuánto sobra. Al guardar una unidad que hace pasar de 100 %, sale un aviso amarillo al pie.</div>
+    <ol class="steps">
+      <li><p><b>Los mensajes.</b> Al pie de la tabla salen <b>«Unidad T3-101 creada.»</b> y el aviso de la suma de coeficientes. En una laptop hay que bajar para verlos.</p>
+        <figure class="cap" data-cap="h2-03" data-marks="1,2,4"><ul class="leg"><li data-n="1">Creada.</li><li data-n="2">La suma pasa de 100 %.</li><li data-n="4">329 registros.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El aviso no impide guardar: así se puede cargar por partes.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> El aviso amarillo no se recalcula al eliminar: después de borrar una unidad seguía diciendo 104,296 % mientras el indicador ya decía 103,961 %.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>C. Unidades anexas</h2>
+
+  <article class="cu" id="cu-10" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-10</span><div><h3>Agregar un parqueadero a un apartamento</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el parqueadero queda vinculado al apartamento y sale en su ficha.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/1">H5, pasos 1 a 3</a></div>
+    <div class="cu-antes">Ficha de la unidad → pestaña <b>«Unidades anexas»</b> → <b>«Agregar unidad anexa»</b> → código, tipo, área, coeficiente → <b>«Crear y vincular»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Unidades anexas.</b> En la ficha, pestaña <b>«Unidades anexas»</b>.</p>
+        <figure class="cap" data-cap="h5-01" data-marks="1,2"><ul class="leg"><li data-n="1">Unidades anexas.</li><li data-n="2">Agregar unidad anexa.</li></ul></figure></li>
+      <li><p><b>El parqueadero.</b> Código, tipo, área y coeficiente.</p>
+        <figure class="cap" data-cap="h5-02" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">PQ-102.</li><li data-n="2">Parqueadero.</li><li data-n="3">Área.</li><li data-n="4">Coeficiente.</li><li data-n="5">Crear y vincular.</li></ul></figure></li>
+      <li><p><b>Vinculado.</b> El parqueadero queda en la ficha del apartamento. Los tres puntos dan las opciones.</p>
+        <figure class="cap" data-cap="h5-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">PQ-102.</li><li data-n="2">Sus datos.</li><li data-n="3">Opciones.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La bitácora de la principal registra el vínculo.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-11" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-11</span><div><h3>Editar una unidad anexa</h3>
+      <div class="cu-meta"><span class="pill bad">FALLA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> corriges los datos de la anexa sin salir de la ficha de su principal.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/4">H5, pasos 4 a 6</a></div>
+    <div class="cu-antes">En la anexa, los tres puntos → <b>«Editar»</b> → cambia el dato → <b>«Guardar cambios»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Las opciones.</b> Editar, mover a otra unidad o eliminar.</p>
+        <figure class="cap" data-cap="h5-04" data-marks="1,2,3"><ul class="leg"><li data-n="1">Editar.</li><li data-n="2">Mover.</li><li data-n="3">Eliminar.</li></ul></figure></li>
+      <li><p><b>Editar.</b> Se cambia el área a 13 y se guarda. El formulario no muestra el estado, las observaciones ni la cuota.</p>
+        <figure class="cap" data-cap="h5-05" data-marks="1,2"><ul class="leg"><li data-n="1">Editar anexa.</li><li data-n="2">Área.</li></ul></figure></li>
+      <li><p><b>Perdió datos.</b> El área quedó en 13, pero el parqueadero perdió su estado <b>«Arrendada»</b>, sus observaciones, su cuota de $45.000 y su módulo contributivo.</p>
+        <figure class="cap" data-cap="h5-06" data-marks="1"><ul class="leg"><li data-n="1">13 m².</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Error encontrado.</b> Al guardar se borran los datos que el formulario no muestra: el estado, las observaciones, la cuota mensual y los módulos contributivos de la anexa quedan vacíos. Probado: un parqueadero <b>«Arrendada»</b>, con cuota de $45.000 y observaciones, quedó sin ninguno de esos datos al cambiarle solo el área.</div>
+  </article>
+
+  <article class="cu" id="cu-12" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-12</span><div><h3>Pasar una anexa a otra unidad</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el parqueadero queda con su nuevo dueño sin borrarlo y crearlo otra vez.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/7">H5, pasos 7 a 8</a></div>
+    <div class="cu-antes">Los tres puntos de la anexa → <b>«Mover a otra unidad privada»</b> → la unidad destino.</div>
+    <ol class="steps">
+      <li><p><b>Mover.</b> <b>«Mover a otra unidad privada»</b> ofrece solo 14 unidades, sin buscador. Se escoge A-999.</p>
+        <figure class="cap" data-cap="h5-07" data-marks="1,2,3"><ul class="leg"><li data-n="1">A-999.</li><li data-n="2">A1-101.</li><li data-n="3">La última opción.</li></ul></figure></li>
+      <li><p><b>Movido.</b> El parqueadero sale de esta ficha. No aparece ningún mensaje.</p>
+        <figure class="cap" data-cap="h5-08" data-marks="1"><ul class="leg"><li data-n="1">Ya no está.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> La lista solo ofrece las primeras 14 unidades en orden alfabético y no tiene buscador: no se puede mover a un apartamento como T1-1001. Al mover no sale ningún mensaje, y la bitácora no lo registra.</div>
+  </article>
+
+  <article class="cu" id="cu-13" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-13</span><div><h3>Eliminar una unidad anexa</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la anexa desaparece de la copropiedad.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/9">H5, pasos 9 a 11</a></div>
+    <div class="cu-antes">Los tres puntos → <b>«Eliminar»</b> → <b>«Eliminar definitivamente»</b>.</div>
+    <ol class="steps">
+      <li><p><b>En su nueva unidad.</b> En la ficha de A-999 aparece el PQ-102.</p>
+        <figure class="cap" data-cap="h5-09" data-marks="1"><ul class="leg"><li data-n="1">PQ-102.</li></ul></figure></li>
+      <li><p><b>Eliminar.</b> Los tres puntos → <b>«Eliminar»</b>. La ventana advierte que borra la unidad, no solo el vínculo.</p>
+        <figure class="cap" data-cap="h5-10" data-marks="1,2,3"><ul class="leg"><li data-n="1">La advertencia.</li><li data-n="2">Eliminar definitivamente.</li><li data-n="3">Cancelar.</li></ul></figure></li>
+      <li><p><b>Eliminado.</b> Queda solo la otra anexa de A-999.</p>
+        <figure class="cap" data-cap="h5-11" data-marks="1"><ul class="leg"><li data-n="1">La que queda.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Borra la unidad, no solo el vínculo; la ventana lo advierte.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>D. Propietarios</h2>
+
+  <article class="cu" id="cu-14" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-14</span><div><h3>Ver quién es el propietario</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> sabes de quién es cada unidad.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/1">H2, pasos 1 a 2</a></div>
+    <div class="cu-antes">Busca por el apellido en el buscador y pasa a <b>«Tarjetas»</b>: cada tarjeta muestra el propietario.</div>
+    <ol class="steps">
+      <li><p><b>Buscar por apellido.</b> En el buscador se escribe <b>«Cardona»</b>. Salen 27 unidades, pero la tabla no tiene columna de propietario.</p>
+        <figure class="cap" data-cap="h6-01" data-marks="1,2"><ul class="leg"><li data-n="1">Cardona.</li><li data-n="2">Una unidad.</li></ul></figure></li>
+      <li><p><b>En tarjetas.</b> En tarjetas cada unidad muestra a su propietario. Los propietarios se asignan desde Residentes.</p>
+        <figure class="cap" data-cap="h6-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">Tarjetas.</li><li data-n="2">La unidad.</li><li data-n="3">Su propietaria.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los propietarios y residentes se asignan desde Residentes.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> En Unidades no hay dónde asignar ni ver el propietario en la tabla: la columna <b>«Propietario»</b> no está en la lista de campos (el código para asignarlo desde la celda existe, pero nunca se muestra). El buscador sí encuentra por propietario, así que salen filas sin que se vea por qué.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>E. Campos y columnas</h2>
+
+  <article class="cu" id="cu-15" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-15</span><div><h3>Crear un campo propio</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la copropiedad guarda un dato que el sistema no trae, por ejemplo el número del medidor de agua.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/1">H7, pasos 1 a 2</a></div>
+    <div class="cu-antes">El <b>«+»</b> al final del encabezado → nombre y tipo → <b>«Crear campo»</b>. Aparece la columna nueva y se llena en la celda.</div>
+    <ol class="steps">
+      <li><p><b>Crear campo.</b> El <b>«+»</b> al final del encabezado abre <b>«Crear campo nuevo»</b>: nombre y tipo.</p>
+        <figure class="cap" data-cap="h7-02" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Medidor de agua.</li><li data-n="2">Texto de una línea.</li><li data-n="3">Otros tipos.</li><li data-n="4">Crear campo.</li></ul></figure></li>
+      <li><p><b>La columna nueva.</b> Aparece la columna <b>«Medidor de agua»</b> y se llena en la celda (MA-55821).</p>
+        <figure class="cap" data-cap="h7-06" data-marks="1"><ul class="leg"><li data-n="1">La columna.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-16" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-16</span><div><h3>Ordenar, ocultar y mostrar columnas</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la tabla muestra solo lo que usas, en el orden que quieres.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/3">H7, pasos 3 a 5</a></div>
+    <div class="cu-antes"><b>«Columnas»</b> → flechas para subir o bajar, ojo para ocultar o mostrar; <b>«Ocultar todos»</b>, <b>«Mostrar todo»</b> y <b>«Restablecer»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Columnas.</b> El menú <b>«Columnas»</b> sube, baja, oculta y muestra columnas.</p>
+        <figure class="cap" data-cap="h7-01" data-marks="1,2,3,4,7,8,9"><ul class="leg"><li data-n="1">Columnas.</li><li data-n="2">Subir.</li><li data-n="3">Ocultar.</li><li data-n="4">Fija.</li><li data-n="7">Ocultar todos.</li><li data-n="8">Mostrar todo.</li><li data-n="9">Restablecer.</li></ul></figure></li>
+      <li><p><b>Subir y ocultar.</b> Se sube el medidor un lugar y se oculta con el ojo.</p>
+        <figure class="cap" data-cap="h7-04" data-marks="1,2,3"><ul class="leg"><li data-n="1">Subir.</li><li data-n="2">Ocultar.</li><li data-n="3">Papelera.</li></ul></figure></li>
+      <li><p><b>La papelera.</b> La papelera del campo no hace nada: no pide confirmación ni borra.</p>
+        <figure class="cap" data-cap="h7-05" data-marks="1,2"><ul class="leg"><li data-n="1">Oculto.</li><li data-n="2">Papelera.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los campos propios llevan la marca <b>«din»</b>.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> La papelera de los campos propios en este menú no hace nada: no pide confirmación ni borra. Para borrar un campo hay que usar el menú de la columna.</div>
+  </article>
+
+  <article class="cu" id="cu-17" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-17</span><div><h3>Agregar una opción a Estado o Tipo</h3>
+      <div class="cu-meta"><span class="pill bad">FALLA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la lista ofrece una opción nueva, por ejemplo «En remodelación».</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/1">H8, pasos 1 a 2</a></div>
+    <div class="cu-antes">Menú de la columna ESTADO → <b>«Editar campo»</b> → escribe la opción → <b>«Añadir»</b> → <b>«Guardar cambios»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Añadir la opción.</b> Menú de la columna ESTADO → <b>«Editar campo»</b>. Se escribe la opción y <b>«Añadir»</b>: aparece en la lista.</p>
+        <figure class="cap" data-cap="h8-01" data-marks="2,3,4,5,6,8"><ul class="leg"><li data-n="2">Es una lista.</li><li data-n="3">Las opciones.</li><li data-n="4">En remodelación.</li><li data-n="5">Nueva opción.</li><li data-n="6">Colores y orden.</li><li data-n="8">No se pueden quitar.</li></ul></figure></li>
+      <li><p><b>Guardar la borra.</b> Al pulsar <b>«Guardar cambios»</b> la opción desaparece: el formulario vuelve a enviar la lista que tenía al abrir. Para conservarla, cerrar con <b>«Cancelar»</b>.</p>
+        <figure class="cap" data-cap="h8-01" data-marks="4,7"><ul class="leg"><li data-n="4">Se pierde.</li><li data-n="7">Guardar cambios.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Las opciones que ya existen no se pueden quitar (pueden estar en uso); se pueden ocultar con <b>«Gestionar colores y orden»</b>.</li></ul></div>
+    <div class="falla"><b>Error encontrado.</b> <b>«Añadir»</b> guarda la opción, pero <b>«Guardar cambios»</b> la vuelve a borrar porque envía la lista que había al abrir. Probado dos veces: después de <b>«Añadir»</b> la base tenía 5 opciones y después de <b>«Guardar cambios»</b> volvió a 4. Funciona solo si se cierra con <b>«Cancelar»</b> o la X.</div>
+  </article>
+
+  <article class="cu" id="cu-18" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-18</span><div><h3>Eliminar un campo propio</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el campo y todos sus valores desaparecen.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/6">H7, pasos 6 a 8</a></div>
+    <div class="cu-antes">Menú de la columna → <b>«Eliminar campo»</b> → marca <b>«Entiendo…»</b> → <b>«Eliminar campo»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Menú de la columna.</b> Para borrarlo se usa el menú de la columna.</p>
+        <figure class="cap" data-cap="h7-06" data-marks="2,3"><ul class="leg"><li data-n="2">Editar campo.</li><li data-n="3">Eliminar campo.</li></ul></figure></li>
+      <li><p><b>Confirmar.</b> Pide marcar que se entiende que se borran todos los valores.</p>
+        <figure class="cap" data-cap="h7-07" data-marks="1,2,3"><ul class="leg"><li data-n="1">La advertencia.</li><li data-n="2">Entiendo.</li><li data-n="3">Eliminar campo.</li></ul></figure></li>
+      <li><p><b>Borrado.</b> Sale <b>«Campo "Medidor de agua" eliminado.»</b> y la columna desaparece.</p>
+        <figure class="cap" data-cap="h7-08" data-marks="1,2"><ul class="leg"><li data-n="1">El mensaje.</li><li data-n="2">La última columna.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Pide doble confirmación porque borra los valores de todas las unidades.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>F. Carga por Excel</h2>
+
+  <article class="cu" id="cu-19" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-19</span><div><h3>Descargar la plantilla</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> tienes el Excel con las columnas exactas de tu copropiedad.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/1">H9, paso 1</a></div>
+    <div class="cu-antes">Configuración → Copropiedad → <b>«Descargar plantilla (Excel)»</b>.</div>
+    <ol class="steps">
+      <li><p><b>La plantilla.</b> La plantilla se baja en Configuración → Copropiedad, no en Unidades.</p>
+        <figure class="cap" data-cap="h9-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">Carga masiva.</li><li data-n="2">Descargar plantilla.</li><li data-n="3">Cargar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La plantilla trae las hojas Unidades Privadas (21 campos del sistema más los propios de la copropiedad), Zonas Comunes y Equipos, con listas desplegables y una fila de ejemplo.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> El botón para descargarla no está en Unidades: está en Configuración → Copropiedad. La ventana de carga de Unidades dice <b>«Usa la plantilla descargada»</b> sin decir dónde.</div>
+  </article>
+
+  <article class="cu" id="cu-20" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-20</span><div><h3>Cargar unidades desde Excel</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> creas o actualizas muchas unidades de una vez.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/2">H9, pasos 2 a 4</a></div>
+    <div class="cu-antes"><b>«Cargar plantilla (Excel)»</b> → escoge el archivo → <b>«Continuar»</b> → marca <b>«Entiendo…»</b> → <b>«Reemplazar y cargar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Cargar.</b> En Unidades, <b>«Cargar plantilla (Excel)»</b>. La ventana advierte qué se reemplaza.</p>
+        <figure class="cap" data-cap="h9-02" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Cargar plantilla.</li><li data-n="2">Escoger el archivo.</li><li data-n="3">Usa la plantilla descargada.</li><li data-n="4">Qué se reemplaza.</li></ul></figure></li>
+      <li><p><b>El archivo.</b> Escogido el archivo, <b>«Continuar»</b>.</p>
+        <figure class="cap" data-cap="h9-03" data-marks="1,2"><ul class="leg"><li data-n="1">El archivo.</li><li data-n="2">Continuar.</li></ul></figure></li>
+      <li><p><b>Confirmar.</b> Pide marcar que se entiende el reemplazo.</p>
+        <figure class="cap" data-cap="h9-04" data-marks="1,2,3"><ul class="leg"><li data-n="1">La advertencia.</li><li data-n="2">Entiendo.</li><li data-n="3">Reemplazar y cargar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Las unidades que ya existen se actualizan; no se borra ninguna.</li><li>Las hojas de zonas y equipos solo reemplazan si traen filas; la fila de ejemplo se ignora.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-21" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-21</span><div><h3>Ver los errores de la carga</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> sabes qué filas no entraron y por qué.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/5">H9, pasos 5 a 6</a></div>
+    <div class="cu-antes">Al terminar, la ventana muestra cuántas se crearon por hoja y el detalle de errores con hoja y fila.</div>
+    <ol class="steps">
+      <li><p><b>El resultado.</b> Dos creadas y dos errores, con la hoja, la fila y el motivo.</p>
+        <figure class="cap" data-cap="h9-05" data-marks="1,2,3,4,6"><ul class="leg"><li data-n="1">Resumen.</li><li data-n="2">Unidades: 2 y 2.</li><li data-n="3">Tipo que no existe.</li><li data-n="4">Anexo sin principal.</li><li data-n="6">Cerrar.</li></ul></figure></li>
+      <li><p><b>Sin coeficiente.</b> El T3-202 venía sin coeficiente y quedó con 0 %, sin ninguna advertencia.</p>
+        <figure class="cap" data-cap="h9-06" data-marks="1,2"><ul class="leg"><li data-n="1">Coeficiente 0.</li><li data-n="2">T3-202.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los mensajes son claros: <b>«TIPO 'Castillo' no existe…»</b>, <b>«Anexo sin PRINCIPAL: no se cargó…»</b>.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Una unidad sin coeficiente entra con 0 % sin ninguna advertencia.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>G. Ficha de la unidad</h2>
+
+  <article class="cu" id="cu-22" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-22</span><div><h3>Editar y guardar la ficha</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> completas la matrícula, el estado y los campos propios desde la ficha.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/4">H4, pasos 4 a 5</a></div>
+    <div class="cu-antes">Abre la ficha (expansor de la fila) → edita → el botón de guardar (✓) arriba a la derecha.</div>
+    <ol class="steps">
+      <li><p><b>Completar.</b> Se escoge el estado y se escribe la matrícula. El botón ✓ guarda.</p>
+        <figure class="cap" data-cap="h10-01" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Habitada.</li><li data-n="2">Matrícula.</li><li data-n="3">Guardar.</li><li data-n="4">Cancelar edición.</li></ul></figure></li>
+      <li><p><b>Guardada.</b> La ficha vuelve a modo lectura con los datos guardados.</p>
+        <figure class="cap" data-cap="h10-02" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Estado.</li><li data-n="2">Matrícula.</li><li data-n="3">Editar otra vez.</li><li data-n="4">Área.</li><li data-n="5">Coeficiente.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La bitácora registra qué cambió: <b>«Estado: - -> Habitada; Matricula: - -> …»</b>.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-23" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-23</span><div><h3>El historial de la unidad</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves las tareas, PQRSD, mantenimientos y siniestros de la unidad y su bitácora de cambios.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/1">H6, paso 1</a></div>
+    <div class="cu-antes">Ficha → pestaña <b>«Historial»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Historial.</b> Arriba, lo relacionado (tareas, PQRSD, mantenimientos, siniestros); abajo, la bitácora de cambios.</p>
+        <figure class="cap" data-cap="h10-03" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Historial.</li><li data-n="2">Relacionado.</li><li data-n="3">Bitácora.</li><li data-n="4">El cambio de estado.</li><li data-n="5">El parqueadero.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-24" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-24</span><div><h3>Los documentos de la unidad</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> tienes a la mano escrituras, planos y soportes de la unidad.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/2">H6, paso 2</a></div>
+    <div class="cu-antes">Ficha → pestaña <b>«Documentos»</b> → <b>«Abrir expediente»</b> o la carpeta <b>«Documentos de la unidad»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Documentos.</b> El expediente de la unidad, el mismo del módulo Documentos.</p>
+        <figure class="cap" data-cap="h10-04" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Documentos.</li><li data-n="2">Abrir expediente.</li><li data-n="3">La carpeta.</li><li data-n="4">Compartir.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Es el mismo expediente del módulo Documentos; se puede compartir con alguien de afuera.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-25" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-25</span><div><h3>Eliminar una unidad</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la unidad desaparece de la copropiedad.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/3">H6, pasos 3 a 4</a></div>
+    <div class="cu-antes">Ficha → papelera → escribe el código de la unidad → <b>«Eliminar definitivamente»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Eliminar.</b> La papelera de la ficha pide escribir el código para confirmar.</p>
+        <figure class="cap" data-cap="h10-05" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">La advertencia.</li><li data-n="2">Lo que no deja borrar.</li><li data-n="3">T3-102.</li><li data-n="4">Eliminar definitivamente.</li></ul></figure></li>
+      <li><p><b>Eliminada.</b> Los indicadores bajan. No sale ningún mensaje de confirmación.</p>
+        <figure class="cap" data-cap="h10-06" data-marks="1,2"><ul class="leg"><li data-n="1">Unidades.</li><li data-n="2">Suma.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si la unidad tiene cartera, PQRSD o reservas, el sistema no la elimina.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>H. Varias a la vez y permisos</h2>
+
+  <article class="cu" id="cu-26" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-26</span><div><h3>Eliminar varias unidades a la vez</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> borras de una vez las unidades que sobran.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h10/3">H10, pasos 3 a 5</a></div>
+    <div class="cu-antes">Marca las casillas → <b>«Eliminar»</b> en la barra violeta → <b>«Si, eliminar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Seleccionar.</b> Se marca la casilla. Aparece la barra violeta.</p>
+        <figure class="cap" data-cap="h11-03" data-marks="1,3,4,5"><ul class="leg"><li data-n="1">La casilla.</li><li data-n="3">Eliminar.</li><li data-n="4">Deseleccionar.</li><li data-n="5">Todas.</li></ul></figure></li>
+      <li><p><b>Confirmar.</b> La ventana pide confirmar.</p>
+        <figure class="cap" data-cap="h11-04" data-marks="1,2"><ul class="leg"><li data-n="1">La advertencia.</li><li data-n="2">Sí, eliminar.</li></ul></figure></li>
+      <li><p><b>Eliminada.</b> La unidad desaparece y el indicador vuelve a 605.</p>
+        <figure class="cap" data-cap="h11-05" data-marks="1,2"><ul class="leg"><li data-n="1">605 unidades.</li><li data-n="2">Ya no está.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La casilla del encabezado marca todas las filas filtradas.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-27" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-27</span><div><h3>El menú de clic derecho</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> tienes a mano las acciones de la fila.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h10/1">H10, pasos 1 a 2</a></div>
+    <div class="cu-antes">Clic derecho sobre una fila: insertar arriba o abajo, abrir la ficha, copiar el enlace, eliminar.</div>
+    <ol class="steps">
+      <li><p><b>Clic derecho.</b> Sobre la fila: insertar, abrir la ficha, copiar el enlace y eliminar.</p>
+        <figure class="cap" data-cap="h11-01" data-marks="1,2,4,5,6"><ul class="leg"><li data-n="1">La fila.</li><li data-n="2">Insertar arriba.</li><li data-n="4">Abrir ficha.</li><li data-n="5">Copiar enlace.</li><li data-n="6">Eliminar.</li></ul></figure></li>
+      <li><p><b>No disponible.</b> <b>«Insertar registro arriba»</b> responde que la acción aún no está disponible.</p>
+        <figure class="cap" data-cap="h11-02" data-marks="1"><ul class="leg"><li data-n="1">El mensaje.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li><b>«Copiar enlace del registro»</b> copia un enlace que abre la ficha de la unidad.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> <b>«Insertar registro arriba»</b> y <b>«abajo»</b> se ofrecen pero responden <b>«Accion aun no disponible en esta version.»</b>.</div>
+  </article>
+
+  <article class="cu" id="cu-28" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-28</span><div><h3>Un usuario sin permiso de editar</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> quien solo puede consultar no cambia los datos.</div>
+    <div class="cu-antes">Se revisó en el código: sin el permiso Crear no aparece <b>«Agregar registro»</b>; sin Editar las celdas quedan de solo lectura.</div>
+    <div class="falla"><b>Por corregir.</b> No se probó con un usuario real. En el código, la ficha de la unidad no revisa permisos (deja editar y el sistema rechaza al guardar) y los botones de eliminar se muestran aunque el usuario no tenga el permiso Eliminar.</div>
+  </article>
+</section>
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del 13 de diciembre de 2026, versión v0.0.281, en una copia de la base con datos de prueba.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#cu-01">01</a></td><td>Ver las unidades, los indicadores y el buscador</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-02">02</a></td><td>Filtrar, ordenar y agrupar</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-03">03</a></td><td>La vista de tarjetas</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-04">04</a></td><td>Descargar la tabla en Excel o CSV</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-05">05</a></td><td>Crear una unidad en la tabla</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-06">06</a></td><td>Crear con el formulario «Nueva unidad»</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-07">07</a></td><td>Cambiar un dato en la celda</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-08">08</a></td><td>Intentar crear un código que ya existe</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-09">09</a></td><td>Que los coeficientes sumen 100 %</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-10">10</a></td><td>Agregar un parqueadero a un apartamento</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-11">11</a></td><td>Editar una unidad anexa</td><td><span class="pill bad">FALLA</span></td></tr>
+      <tr><td><a href="#cu-12">12</a></td><td>Pasar una anexa a otra unidad</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-13">13</a></td><td>Eliminar una unidad anexa</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-14">14</a></td><td>Ver quién es el propietario</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-15">15</a></td><td>Crear un campo propio</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-16">16</a></td><td>Ordenar, ocultar y mostrar columnas</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-17">17</a></td><td>Agregar una opción a Estado o Tipo</td><td><span class="pill bad">FALLA</span></td></tr>
+      <tr><td><a href="#cu-18">18</a></td><td>Eliminar un campo propio</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-19">19</a></td><td>Descargar la plantilla</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-20">20</a></td><td>Cargar unidades desde Excel</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-21">21</a></td><td>Ver los errores de la carga</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-22">22</a></td><td>Editar y guardar la ficha</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-23">23</a></td><td>El historial de la unidad</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-24">24</a></td><td>Los documentos de la unidad</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-25">25</a></td><td>Eliminar una unidad</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-26">26</a></td><td>Eliminar varias unidades a la vez</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-27">27</a></td><td>El menú de clic derecho</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-28">28</a></td><td>Un usuario sin permiso de editar</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Todavía no están arreglados.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<tr><td><span class="pill bad">Alta</span></td><td>Editar una anexa borra su estado, observaciones, cuota mensual y módulos contributivos (el formulario no los muestra y al guardar los manda vacíos).</td><td><a href="#cu-11">11</a></td></tr><tr><td><span class="pill bad">Alta</span></td><td>Al editar las opciones de Estado, <b>«Guardar cambios»</b> borra la opción que se acaba de añadir.</td><td><a href="#cu-17">17</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>La tabla y el Excel muestran 328 de 605 unidades: las 277 anexas solo se ven en la ficha de su principal, y nada lo explica.</td><td><a href="#cu-01">01</a></td></tr><tr><td><span class="pill warn">Media</span></td><td><b>«Mover a otra unidad privada»</b> ofrece solo 14 destinos, sin buscador; no deja mover a la mayoría de apartamentos. Tampoco avisa ni queda en la bitácora.</td><td><a href="#cu-12">12</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>No hay columna Propietario en la tabla: no se puede ver ni asignar desde Unidades, aunque el buscador busca por propietario.</td><td><a href="#cu-14">14</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>La papelera de los campos propios en el menú <b>«Columnas»</b> no hace nada.</td><td><a href="#cu-16">16</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Una unidad cargada por Excel sin coeficiente entra con 0 % sin advertencia.</td><td><a href="#cu-21">21</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>La ficha de la unidad no revisa permisos y los botones de eliminar salen aunque el usuario no tenga el permiso (visto en el código).</td><td><a href="#cu-28">28</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>El error de código repetido sale en verde, como un mensaje de éxito.</td><td><a href="#cu-08">08</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>El aviso de la suma de coeficientes no se recalcula al eliminar unidades.</td><td><a href="#cu-09">09</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Los mensajes de la tabla (creada, error, suma de coeficientes) salen al pie de la tabla, fuera de la pantalla en una laptop: hay que bajar para verlos. Al eliminar no sale ningún mensaje.</td><td><a href="#cu-05">05</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>La ventana de carga de Unidades dice <b>«Usa la plantilla descargada»</b> pero la descarga está en Configuración → Copropiedad.</td><td><a href="#cu-19">19</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td><b>«Insertar registro arriba/abajo»</b> aparece en el menú pero no está disponible.</td><td><a href="#cu-27">27</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Faltan tildes: <b>«AREA»</b> y <b>«MATRICULA»</b> en la ficha; <b>«Accion aun no disponible en esta version.»</b>; <b>«Esta accion es permanente… Se perderan… NO la eliminara»</b> al eliminar; <b>«Si, eliminar»</b>; <b>«por pagina»</b> en tarjetas; <b>«definicion»</b> en la papelera de columnas; <b>«Matricula»</b> en la bitácora.</td><td><a href="#cu-22">22</a></td></tr>
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><li>Un usuario sin permiso de editar o eliminar (no hay un usuario de prueba con ese rol); el caso se revisó en el código.</li><li>Agregar una opción a la lista Tipo (crea un tipo propio; solo se probó Estado).</li><li>Subir un documento al expediente de la unidad (es el mismo expediente del manual de Documentos).</li><li>Cargar personas, vehículos, mascotas, zonas y equipos con la plantilla (este manual solo cargó unidades).</li><li>El mensaje «Valor fuera de rango… fracción» de la fila nueva con un coeficiente mayor a 100.</li><li>Si guardar la ficha de una unidad borra sus módulos contributivos (la unidad de prueba no tenía).</li><li>La pantalla en celular y en tableta.</li></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Unidades &middot; 13 de diciembre de 2026</div>
+</main>
+</div>
+<script src="capturas.js?v=202612132156"></script>
+<script src="js/manual.js?v=202612132156"></script>
+</body>
+</html>
