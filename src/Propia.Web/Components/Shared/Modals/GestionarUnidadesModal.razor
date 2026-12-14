@@ -59,6 +59,10 @@
                         </select>
                     </div>
                     <div class="cpe-field">
+                        <label class="cpe-flabel"><i class="fi fi-rr-layers"></i> @PisoLabelSingular.ToUpperInvariant()</label>
+                        <input type="number" class="cpe-fin" @bind="_edit.Piso" placeholder="-" />
+                    </div>
+                    <div class="cpe-field">
                         <label class="cpe-flabel"><i class="fi fi-rr-calculator"></i> @AliasCampo("coef", "COEFICIENTE")</label>
                         <input type="number" step="0.00001" class="cpe-fin" @bind="_edit.CoeficientePropiedad" />
                     </div>
@@ -530,6 +534,13 @@
     /// redundante. El usuario puede traerlo de vuelta con el boton de lista de la cabecera.
     /// </summary>
     [Parameter] public bool OcultarArbol { get; set; }
+    /// <summary>Alta desde la fila de la tabla (Alex 2026-12-14): sin UnidadInicialId la ficha abre en "nueva unidad"
+    /// precargada con lo que se escribio en la fila; todo se crea en esta misma ficha (ya no hay formulario chico).</summary>
+    [Parameter] public string? NuevaCodigo { get; set; }
+    [Parameter] public string? NuevaTipoKey { get; set; }
+    [Parameter] public int? NuevaPiso { get; set; }
+    [Parameter] public decimal? NuevaArea { get; set; }
+    [Parameter] public decimal? NuevaCoeficiente { get; set; }
     /// <summary>Sin permiso de Editar en Mi Copropiedad (Alex 2026-11-27): la ficha abre en vista, sin editar ni
     /// eliminar (el API igual bloquea las escrituras).</summary>
     [Parameter] public bool SoloLectura { get; set; }
@@ -688,7 +699,14 @@
         _nuevaUnidad = true;
         _selected = null;
         _editMode = true;
-        _edit = new EditUnidadForm();
+        _edit = new EditUnidadForm
+        {
+            Codigo = NuevaCodigo?.Trim() ?? "",
+            Piso = NuevaPiso,
+            AreaM2 = NuevaArea,
+            CoeficientePropiedad = NuevaCoeficiente ?? 0m,
+        };
+        if (!string.IsNullOrEmpty(NuevaTipoKey)) _edit.TipoKey = NuevaTipoKey;
         _msg = "";
     }
 
