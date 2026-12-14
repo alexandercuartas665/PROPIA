@@ -1,5 +1,15 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `BackfillTareasMantenimiento` (2026-12-13, hallazgos Media de Mantenimiento): SOLO DATOS, sin cambios de
+> esquema ni config.** Va junto con el codigo de `e357f4cc`. Alinea las tareas viejas con lo que el codigo hace hoy:
+> (1) tareas del job de programaciones de equipo/zona -> Origen ModuloExterno, modulo MANTENIMIENTO, activo en
+> OrigenEntidadId (antes decian "Manual"); (2)-(3) tareas de intervenciones -> modulo y activo; (4) tareas ABIERTAS de
+> intervenciones ya Completadas/Canceladas -> se cierran (Completada + motivo "correcto" o Cancelada + motivo "perdida")
+> con una entrada en su historial ("... la intervencion MNT-xxxx ya estaba cerrada/cancelada"). Idempotente; Down no
+> deshace. Suspende FORCE RLS solo durante el UPDATE en 8 tablas. Probado en seco (BEGIN/ROLLBACK): dev 64+2 tareas
+> alineadas, 0 cerradas (1 sin tablero se deja igual); sandbox 62+7 alineadas, 3 cerradas. VERIFICAR en prod: contar
+> antes/despues `tareas` con `programacion_tarea_id` de programaciones equipo/zona y `modulo_origen_codigo IS NULL` (-> 0).
+
 > **REGISTRO DE CUENTAS NUEVAS (2026-12-12, Ola C): SIN MIGRACION, SIN CONFIG NUEVA. API y Web.** Endpoint nuevo
 > `POST /api/onboarding/paso1/reenviar-codigo` (anonimo, politica "auth": 60 s entre codigos, maximo 5 por registro) y
 > `GET /api/mi-copropiedad/primeros-pasos` (guia en Mi Copropiedad, solo Administrador). Errores del registro en espanol;
