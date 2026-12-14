@@ -2344,10 +2344,15 @@ else
                     await RestaurarVistaAsync();
                     await RestaurarPrefsAsync();
                     await CargarAsync();
+                    StateHasChanged();
+                    await AbrirDesdeQueryAsync();
+                    // Estando ya en la pagina, la busqueda global solo cambia la direccion: sin esto no abria.
+                    if (!_cerrado) Nav.LocationChanged += AlCambiarDireccion;
                 }
                 else
                 {
-                    Nav.NavigateTo("/login?returnUrl=%2Fdistribucion", true);
+                    var volver = new Uri(Nav.Uri).PathAndQuery;
+                    Nav.NavigateTo("/login?returnUrl=" + Uri.EscapeDataString(volver), true);
                     return;
                 }
                 StateHasChanged();
@@ -3059,7 +3064,7 @@ else
     private Task StubCtxAsync() { _inlineMsgU = "Accion aun no disponible en esta version."; StateHasChanged(); return Task.CompletedTask; }
     private async Task CopiarEnlaceAsync(UnidadDto uu)
     {
-        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", $"{Nav.BaseUri}mi-copropiedad#unidad-{uu.Id}"); _inlineMsgU = "Enlace del registro copiado."; }
+        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", $"{Nav.BaseUri}distribucion?abrir={uu.Id}"); _inlineMsgU = "Enlace del registro copiado."; }
         catch { _inlineMsgU = "No se pudo copiar el enlace."; }
         StateHasChanged();
     }
@@ -3097,7 +3102,7 @@ else
         if (w is null) o.Remove("w"); else o["w"] = w.Value;
         return o.Count == 0 ? null : o.ToJsonString();
     }
-    public void Dispose() => _self?.Dispose();
+    public void Dispose() { _cerrado = true; Nav.LocationChanged -= AlCambiarDireccion; _self?.Dispose(); }
 
     private async Task RecargarCamposDefAsync()
     {
@@ -3373,6 +3378,31 @@ else
                 new List<ImportacionFilaError> { new(0, "archivo", ex.Message) });
         }
         finally { _impBusy = false; }
+    }
+
+    // Deep-link /distribucion?abrir={unidadId} (busqueda global, "Copiar enlace del registro"): abre la
+    // ficha (modal) de la unidad. Reemplaza a la pagina vieja /mi-copropiedad/unidades/{id} (retirada 2026-12-13).
+    private bool _cerrado;
+    private void AlCambiarDireccion(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        var uri = new Uri(e.Location);
+        if (_cerrado || string.IsNullOrEmpty(_jwt) || string.IsNullOrEmpty(uri.Query)) return;
+        if (uri.AbsolutePath.TrimEnd('/').ToLowerInvariant() != "/distribucion") return;
+        _ = InvokeAsync(async () => { await AbrirDesdeQueryAsync(); StateHasChanged(); });
+    }
+
+    private async Task AbrirDesdeQueryAsync()
+    {
+        try
+        {
+            var uri = new Uri(Nav.Uri);
+            var q = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+            if (!q.TryGetValue("abrir", out var v) || !Guid.TryParse(v, out var id)) return;
+            Nav.NavigateTo(uri.GetLeftPart(UriPartial.Path), replace: true);  // limpia el query
+            if (_unidades.Any(x => x.Id == id)) await AbrirModalAsync(id);
+            else { _inlineMsgU = "La unidad del enlace no existe en esta copropiedad."; StateHasChanged(); }
+        }
+        catch { }
     }
 
     // Mismo modal para el boton y para el clic en una fila; con UnidadInicialId abre en su ficha.
