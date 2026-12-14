@@ -10,8 +10,13 @@
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 @inject Propia.Web.Services.MisPermisos PermisosVistas
+@inject IModalService ModalsVistas
 
 <section class="pv-section">
+    @* SinEncabezado (2026-12-14, Mi Copropiedad): sin titulo/subtitulo; la pagina pone los botones en su cabecera
+       y llama a AbrirNuevaVista / RestablecerAsync por @ref. *@
+    @if (!SinEncabezado)
+    {
     <div class="pv-topbar">
         <div>
             <div class="pv-title">Vistas del sistema</div>
@@ -25,6 +30,7 @@
             }
         </div>
     </div>
+    }
 
     @if (_err is not null)
     {
@@ -179,13 +185,13 @@
         </div>
     }
 
-    @if (!_ready)
+    @* Inicio (2026-12-14): tarjetas que la pagina pone ANTES de los widgets, en la misma grilla (Mi Copropiedad:
+       presentacion + Primeros pasos). Sin Inicio, el vacio/cargando se ve como antes. *@
+    @if (!_ready || (_vistas.Count == 0 && !_builderOpen))
     {
-        <div class="pv-sum-empty">Cargando vistas&hellip;</div>
-    }
-    else if (_vistas.Count == 0 && !_builderOpen)
-    {
-        <div class="pv-sum-empty">Aún no hay vistas. Crea una con &ldquo;Nueva vista&rdquo; o restablece los ejemplos.</div>
+        @if (Inicio is not null) { <div class="pv-sum-grid">@Inicio</div> }
+        @if (!_ready) { <div class="pv-sum-empty">Cargando vistas&hellip;</div> }
+        else { <div class="pv-sum-empty">Aún no hay vistas. Crea una con &ldquo;Nueva vista&rdquo; o restablece los ejemplos.</div> }
     }
     else
     {
@@ -194,6 +200,7 @@
             <div class="pv-menu-backdrop" @onclick="() => _widthMenuFor = null"></div>
         }
         <div class="pv-sum-grid">
+            @Inicio
             @foreach (var v in _vistas.OrderBy(x => x.Orden).ToList())
             {
                 var d = v.Def;
@@ -304,6 +311,17 @@
 </section>
 
 @code {
+    /// <summary>Tarjetas propias de la pagina que van primero en la grilla de widgets (ancho lo da su clase).</summary>
+    [Parameter] public RenderFragment? Inicio { get; set; }
+    /// <summary>Oculta titulo, subtitulo y botones (la pagina los pone en su cabecera).</summary>
+    [Parameter] public bool SinEncabezado { get; set; }
+    /// <summary>Se dispara cuando ya se sabe el permiso de edicion (para que la pagina pinte sus botones).</summary>
+    [Parameter] public EventCallback OnListo { get; set; }
+    public bool PuedeEditar => _ready && _puedeEditar;
+    public bool Ocupado => _busy;
+    public void AbrirNuevaVista() { NuevaVista(); StateHasChanged(); }
+    public async Task RestablecerAsync() { await Restablecer(); StateHasChanged(); }
+
     // ----------------- Catalogo de datasets (dims para pivotar/filtrar, meas numericas, fields mostrables) -----------------
     private static readonly Dictionary<string, Dataset> Datasets = new()
     {
@@ -456,6 +474,7 @@
             await CargarDatosNecesariosAsync();
             _ready = true;
             StateHasChanged();
+            await OnListo.InvokeAsync();
         }
         catch { /* prerender */ }
     }
@@ -1082,7 +1101,12 @@
 
     private async Task Restablecer()
     {
-        if (!await Js.InvokeAsync<bool>("confirm", "Esto reemplaza las vistas actuales por los 8 ejemplos. ¿Continuar?")) return;
+        // Doble confirmacion (2026-12-14, pedido de Alex): modal canonico con casilla obligatoria.
+        if (!await ModalsVistas.ConfirmAsync(
+                "Esto reemplaza todas las vistas actuales por los 8 ejemplos. Las vistas que creaste o cambiaste se pierden.",
+                titulo: "Restablecer ejemplos",
+                confirmar: "S\u00ed, restablecer",
+                confirmacionCheck: "Entiendo que se borran las vistas actuales y no se puede deshacer.")) return;
         _busy = true; _err = null;
         try
         {

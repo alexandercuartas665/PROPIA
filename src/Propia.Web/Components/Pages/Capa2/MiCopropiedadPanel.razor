@@ -19,6 +19,14 @@
         </div>
     }
     @* El boton "Guiame paso a paso" (y su wizard) se quito por pedido de Alex. *@
+    @* Botones de los widgets a la altura del titulo (2026-12-14, pedido de Alex): el panel de vistas va sin encabezado. *@
+    @if (!Embedded && _vistasPanel is not null && _vistasPanel.PuedeEditar)
+    {
+        <div class="mc-pagehead-acts">
+            <button class="pv-btn" @onclick="() => _vistasPanel!.RestablecerAsync()" disabled="@_vistasPanel.Ocupado">Restablecer ejemplos</button>
+            <button class="pv-btn pv-btn--primary" @onclick="() => _vistasPanel!.AbrirNuevaVista()" disabled="@_vistasPanel.Ocupado">+ Nueva vista</button>
+        </div>
+    }
 </div>
 
 @if (!_authChecked)
@@ -75,9 +83,10 @@ else
        identidad y solo interesa la parte de datos. En la ruta suelta /mi-copropiedad se mantiene. *@
     @if (!Embedded)
     {
-    @* Fila superior (2026-12-14, pedido de Alex): presentacion y Primeros pasos a 1/2 de ancho cada una,
-       como dos widgets lado a lado. *@
-    <div class="mc-toprow">
+    @* Presentacion + Primeros pasos combinados con los widgets (2026-12-14, pedido de Alex): son las primeras
+       tarjetas de la grilla de "Vistas del sistema" (1/2 cada una); los widgets siguen detras. *@
+    <VistasSistemaPanel @ref="_vistasPanel" SinEncabezado="true" OnListo="StateHasChanged">
+    <Inicio>
     <div class="mc-hero">
         <div class="mc-hero-banner" style="@HeroBackgroundStyle">
             @if (!HasFachada)
@@ -143,17 +152,13 @@ else
     </div>
     @* Ola C (L-05, 2026-12-12): guia de primeros pasos para la copropiedad recien creada. *@
     <Propia.Web.Components.Shared.PrimerosPasos />
-    </div>
+    </Inicio>
+    </VistasSistemaPanel>
     }
 
     @* "Hitos de configuracion" + subtitulo y el wizard guiado se quitaron por pedido de Alex (no van ni en la
        vista suelta ni en el hub). *@
 
-    @* Explorador "Vistas del sistema": SOLO en la vista suelta /mi-copropiedad, bajo el hero. *@
-    @if (!Embedded)
-    {
-        <VistasSistemaPanel />
-    }
 
     @* Seccion 1 - Identidad. SOLO en el hub de Configuracion (Embedded): la vista suelta /mi-copropiedad
        queda unicamente con el hero. En /configuracion-copropiedad (pestaña General) se muestran los datos y
@@ -572,6 +577,7 @@ else
 <ModalHost />
 
 @code {
+    private VistasSistemaPanel? _vistasPanel;   // botones de vistas en la cabecera (Restablecer / Nueva vista)
     // Embebido en el hub de Configuracion como pestaña "General": oculta su page-head/PageTitle.
     [Parameter] public bool Embedded { get; set; }
 
