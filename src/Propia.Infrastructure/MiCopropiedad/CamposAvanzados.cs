@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Propia.Application.MiCopropiedad;
 using Propia.Domain.Enums;
 using Propia.Infrastructure.Persistence;
 
@@ -44,5 +45,64 @@ public static class CamposAvanzados
                     && v.EntidadId == entidadId && v.Estado == EstadoVinculo.Activo, ct))
                 throw new InvalidOperationException("El tercero seleccionado no esta en el directorio de esta copropiedad.");
         }
+    }
+
+    /// <summary>
+    /// Resuelve el texto de una celda de Excel a la persona/empresa de un campo Usuario o Directorio. Acepta
+    /// el id, el correo, el documento (o NIT) o el nombre completo (sin importar mayusculas ni tildes). Solo
+    /// busca entre los usuarios / terceros del directorio del tenant activo (RLS). Devuelve (id, null) o
+    /// (null, error) con un mensaje para el usuario; un nombre repetido pide usar el correo o el documento.
+    /// </summary>
+    public static async Task<(string? Id, string? Error)> ResolverRelacionAsync(
+        PropiaDbContext db, TipoCampoTablero tipo, string texto, CancellationToken ct)
+    {
+        var t = (texto ?? "").Trim();
+        if (t.Length == 0) return (null, null);
+        var clave = CampoValorTipado.Clave(t);
+        var esUsuario = tipo == TipoCampoTablero.Usuario;
+        var quien = esUsuario ? "usuario de la copropiedad" : "tercero del directorio";
+
+        List<(Guid Id, string Nombre, string? Email, string? Doc)> cand;
+        if (esUsuario)
+        {
+            cand = (await db.UsuariosTenant.AsNoTracking()
+                    .Select(u => new { u.PersonaId, u.Persona!.Nombres, u.Persona.Apellidos, u.Persona.Email, u.Persona.Documento })
+                    .ToListAsync(ct))
+                .Select(p => (p.PersonaId, (p.Nombres + " " + p.Apellidos).Trim(), p.Email, (string?)p.Documento)).ToList();
+        }
+        else
+        {
+            var vinc = await db.DirectorioVinculos.AsNoTracking()
+                .Where(v => (v.EntidadTipo == EntidadDirectorio.Persona || v.EntidadTipo == EntidadDirectorio.Empresa)
+                            && v.Estado == EstadoVinculo.Activo)
+                .Select(v => new { v.EntidadTipo, v.EntidadId }).ToListAsync(ct);
+            var idsPer = vinc.Where(v => v.EntidadTipo == EntidadDirectorio.Persona).Select(v => v.EntidadId).ToList();
+            var idsEmp = vinc.Where(v => v.EntidadTipo == EntidadDirectorio.Empresa).Select(v => v.EntidadId).ToList();
+            cand = (await db.Personas.AsNoTracking().Where(p => idsPer.Contains(p.Id))
+                    .Select(p => new { p.Id, p.Nombres, p.Apellidos, p.Email, p.Documento }).ToListAsync(ct))
+                .Select(p => (p.Id, (p.Nombres + " " + p.Apellidos).Trim(), p.Email, (string?)p.Documento)).ToList();
+            cand.AddRange((await db.Empresas.AsNoTracking().Where(e => idsEmp.Contains(e.Id))
+                    .Select(e => new { e.Id, e.RazonSocial, e.NombreComercial, e.Email, e.Nit }).ToListAsync(ct))
+                .SelectMany(e => new[]
+                {
+                    (e.Id, e.RazonSocial, e.Email, (string?)e.Nit),
+                    (e.Id, e.NombreComercial ?? "", (string?)null, (string?)null),
+                }));
+        }
+
+        if (Guid.TryParse(t, out var gid))
+            return cand.Any(c => c.Id == gid) ? (gid.ToString(), null) : (null, $"El id \u00ab{t}\u00bb no es de un {quien}.");
+
+        var hits = cand.Where(c =>
+                (!string.IsNullOrWhiteSpace(c.Email) && string.Equals(c.Email.Trim(), t, StringComparison.OrdinalIgnoreCase))
+                || (!string.IsNullOrWhiteSpace(c.Doc) && string.Equals(c.Doc.Trim(), t, StringComparison.OrdinalIgnoreCase))
+                || (!string.IsNullOrWhiteSpace(c.Nombre) && CampoValorTipado.Clave(c.Nombre) == clave))
+            .Select(c => c.Id).Distinct().ToList();
+        return hits.Count switch
+        {
+            1 => (hits[0].ToString(), null),
+            0 => (null, $"\u00ab{t}\u00bb no es un {quien} (escribe su nombre completo, correo o documento)."),
+            _ => (null, $"Hay {hits.Count} con el nombre \u00ab{t}\u00bb; usa el correo o el documento."),
+        };
     }
 }

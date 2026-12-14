@@ -117,12 +117,12 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
 
             // Catalogos de campos dinamicos de ESTA copropiedad (las definiciones son por tenant, y
             // el tenant ya quedo fijado arriba). Solo se consultan si la hoja trae columnas [Label].
-            var defsUni = dinUni.Count == 0 ? SinCampos : Catalogo(await _mi.ListCamposDefinicionAsync(ct), d => d.Id, d => d.Label);
-            var defsPer = dinPer.Count == 0 ? SinCampos : Catalogo(await _mi.ListCamposDefPersonaAsync(ct), d => d.Id, d => d.Label);
-            var defsVeh = dinVeh.Count == 0 ? SinCampos : Catalogo(await _mi.ListCamposDefVehiculoAsync(ct), d => d.Id, d => d.Label);
-            var defsMas = dinMas.Count == 0 ? SinCampos : Catalogo(await _mi.ListCamposDefMascotaAsync(ct), d => d.Id, d => d.Label);
-            var defsZon = dinZon.Count == 0 ? SinCampos : Catalogo(await _mi.ListCamposDefZonaAsync(ct), d => d.Id, d => d.Label);
-            var defsEqu = dinEqu.Count == 0 ? SinCampos : Catalogo(await _mi.ListCamposDefEquipoAsync(ct), d => d.Id, d => d.Label);
+            var defsUni = dinUni.Count == 0 ? SinCampos : Catalogo(await _mi.ListCamposDefinicionAsync(ct), d => d.Id, d => d.Label, d => d.Tipo, d => d.Opciones);
+            var defsPer = dinPer.Count == 0 ? SinCampos : Catalogo(await _mi.ListCamposDefPersonaAsync(ct), d => d.Id, d => d.Label, d => d.Tipo, d => d.Opciones);
+            var defsVeh = dinVeh.Count == 0 ? SinCampos : Catalogo(await _mi.ListCamposDefVehiculoAsync(ct), d => d.Id, d => d.Label, d => d.Tipo, d => d.Opciones);
+            var defsMas = dinMas.Count == 0 ? SinCampos : Catalogo(await _mi.ListCamposDefMascotaAsync(ct), d => d.Id, d => d.Label, d => d.Tipo, d => d.Opciones);
+            var defsZon = dinZon.Count == 0 ? SinCampos : Catalogo(await _mi.ListCamposDefZonaAsync(ct), d => d.Id, d => d.Label, d => d.Tipo, d => d.Opciones);
+            var defsEqu = dinEqu.Count == 0 ? SinCampos : Catalogo(await _mi.ListCamposDefEquipoAsync(ct), d => d.Id, d => d.Label, d => d.Tipo, d => d.Opciones);
 
             // Importador ALIAS-AWARE: mapa {encabezado-alias del tenant -> encabezado canonico} por hoja.
             // Si la copropiedad renombro un campo, el usuario puede haber escrito el encabezado con SU nombre;
@@ -285,7 +285,7 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                     // Campos dinamicos [Label] de la unidad: mismo camino al crear y al actualizar
                     // (numeroToId ya tiene el id en ambos casos).
                     var unidadId = numeroToId[numero];
-                    await EscribirDinamicosAsync("UNIDADES PRIVADAS", row, defsUni,
+                    await EscribirDinamicosAsync("UNIDADES PRIVADAS", row, fila, defsUni,
                         (d, v) => _mi.SetCampoValorUnidadAsync(unidadId, d, new SetCampoValorRequest(v), ct),
                         errores, avisados);
 
@@ -374,7 +374,7 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                             _db.ChangeTracker.Clear();
                         }
                     }
-                    await EscribirDinamicosAsync("PERSONAS", row, defsPer,
+                    await EscribirDinamicosAsync("PERSONAS", row, fila, defsPer,
                         (d, v) => _mi.SetCampoValorPersonaDefAsync(creadaPer.Id, d, new SetCampoValorRequest(v), ct),
                         errores, avisados);
                 }
@@ -434,7 +434,7 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                             placasVistas[clavePlaca] = placaId;
                         }
                         // Campos dinamicos del vehiculo: cuelgan de la placa habilitada (unidad_placas).
-                        await EscribirDinamicosAsync("VEHICULOS", row, defsVeh,
+                        await EscribirDinamicosAsync("VEHICULOS", row, fila, defsVeh,
                             (d, v) => _mi.SetCampoValorVehiculoDefAsync(placaId, d, new SetCampoValorRequest(v), ct),
                             errores, avisados);
                     }
@@ -460,7 +460,7 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                         nom, tipoMas, NullIfEmpty(Val(row, "RAZA")), tipoMasCustom), ct);
                     nMas++;
                     if (creadaMas is not null)
-                        await EscribirDinamicosAsync("MASCOTAS", row, defsMas,
+                        await EscribirDinamicosAsync("MASCOTAS", row, fila, defsMas,
                             (d, v) => _mi.SetCampoValorMascotaDefAsync(creadaMas.Id, d, new SetCampoValorRequest(v), ct),
                             errores, avisados);
                 }
@@ -487,7 +487,7 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                     var est = ParseEnum(Val(row, "ESTADO"), EstadoZonaComunMantenimiento.Activa);
                     if (est != EstadoZonaComunMantenimiento.Activa)
                         await _mi.CambiarEstadoZonaAsync(creada.Id, new CambiarEstadoZonaRequest(est), ct);
-                    await EscribirDinamicosAsync("ZONAS COMUNES", row, defsZon,
+                    await EscribirDinamicosAsync("ZONAS COMUNES", row, fila, defsZon,
                         (d, v) => _mi.SetCampoValorZonaDefAsync(creada.Id, d, new SetCampoValorRequest(v), ct),
                         errores, avisados);
                     nZon++;
@@ -528,7 +528,7 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                     var est = ParseEnum(Val(row, "ESTADO"), EstadoEquipoActivo.Operativo);
                     if (est != EstadoEquipoActivo.Operativo)
                         await _mi.CambiarEstadoEquipoAsync(creado.Id, new CambiarEstadoEquipoRequest(est), ct);
-                    await EscribirDinamicosAsync("EQUIPOS", row, defsEqu,
+                    await EscribirDinamicosAsync("EQUIPOS", row, fila, defsEqu,
                         (d, v) => _mi.SetCampoValorEquipoDefAsync(creado.Id, d, new SetCampoValorRequest(v), ct),
                         errores, avisados);
                     nEqu++;
@@ -730,7 +730,10 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
     // catalogo con Trim e ignorando mayusculas/minusculas.
 
     // Catalogo vacio (la hoja no trae ninguna columna entre corchetes): evita consultar definiciones.
-    private static readonly Dictionary<string, Guid> SinCampos = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, DefCampo> SinCampos = new(StringComparer.OrdinalIgnoreCase);
+
+    // Definicion de un campo propio para la carga: su id y lo que hace falta para validar el valor.
+    private readonly record struct DefCampo(Guid Id, string Label, TipoCampoTablero Tipo, string? Opciones);
 
     // Devuelve el label interior de un encabezado entre corchetes ("[N DE MEDIDOR]" -> "N DE MEDIDOR")
     // o null si el encabezado no es una columna de campo dinamico.
@@ -756,12 +759,17 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
         return res;
     }
 
-    // Catalogo de definiciones de la copropiedad ACTIVA como label -> definicionId (case-insensitive).
+    // Catalogo de definiciones de la copropiedad ACTIVA como label -> definicion (case-insensitive).
     // TryAdd para tolerar labels duplicados por mayusculas/minusculas (gana el de menor Orden).
-    private static Dictionary<string, Guid> Catalogo<T>(IReadOnlyList<T> defs, Func<T, Guid> id, Func<T, string> label)
+    private static Dictionary<string, DefCampo> Catalogo<T>(IReadOnlyList<T> defs, Func<T, Guid> id, Func<T, string> label,
+        Func<T, TipoCampoTablero> tipo, Func<T, string?> opciones)
     {
-        var map = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
-        foreach (var d in defs) map.TryAdd((label(d) ?? "").Trim(), id(d));
+        var map = new Dictionary<string, DefCampo>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in defs)
+        {
+            var lbl = (label(d) ?? "").Trim();
+            map.TryAdd(lbl, new DefCampo(id(d), lbl, tipo(d), opciones(d)));
+        }
         return map;
     }
 
@@ -772,15 +780,19 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
     // MATRICULA/REF PAGO en unidades). Columna [X] sin campo configurado en la copropiedad: se
     // reporta como AVISO una sola vez por hoja+columna (nunca por fila) y el resto de la fila SI se
     // carga; asi el dato deja de descartarse en silencio.
-    private static async Task EscribirDinamicosAsync(
-        string hoja, Dictionary<string, string> row, Dictionary<string, Guid> defs,
+    // Cada valor se valida y se lleva al formato del tipo (CampoValorTipado): una fecha de Excel queda
+    // "2021-06-01", "Si"/"No" canonicos, la opcion de la lista con su texto exacto. Un valor invalido es un
+    // error de ESA celda: no se guarda, se reporta con su fila y el resto de la fila SI se carga. Usuario y
+    // Directorio aceptan nombre, correo o documento (se resuelven al id). La Formula es calculada: se ignora.
+    private async Task EscribirDinamicosAsync(
+        string hoja, Dictionary<string, string> row, int fila, Dictionary<string, DefCampo> defs,
         Func<Guid, string, Task> set, List<CargaUnidadesError> errores, HashSet<string> avisados)
     {
         foreach (var (clave, valor) in row)
         {
             var label = LabelEntreCorchetes(clave);
             if (label is null) continue;
-            if (!defs.TryGetValue(label, out var definicionId))
+            if (!defs.TryGetValue(label, out var def))
             {
                 if (avisados.Add(hoja + "|" + label))
                     errores.Add(new(hoja, 0, $"Aviso: la columna '[{label}]' no corresponde a ningun campo " +
@@ -788,8 +800,22 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                         "El resto de los datos de las filas SI se cargo."));
                 continue;
             }
-            if (string.IsNullOrWhiteSpace(valor)) continue;
-            await set(definicionId, valor.Trim());
+            if (string.IsNullOrWhiteSpace(valor) || def.Tipo == TipoCampoTablero.Formula) continue;
+            string? guardar, error;
+            if (def.Tipo is TipoCampoTablero.Usuario or TipoCampoTablero.Directorio)
+                (guardar, error) = await CamposAvanzados.ResolverRelacionAsync(_db, def.Tipo, valor, CancellationToken.None);
+            else
+            {
+                var r = CampoValorTipado.NormalizarCarga(def.Tipo, valor, def.Opciones);
+                (guardar, error) = (r.Valor, r.Error);
+            }
+            if (error is null && guardar is not null)
+            {
+                try { await set(def.Id, guardar); }
+                catch (Exception ex) { error = Fallo(ex); }
+            }
+            if (error is not null)
+                errores.Add(new(hoja, fila, $"[{def.Label}]: {error} Ese dato no se guard\u00f3; el resto de la fila s\u00ed se carg\u00f3."));
         }
     }
 
@@ -899,10 +925,18 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                 // Las celdas NUMERICAS se emiten en cultura invariante ("1234.5"): GetString() usa la
                 // cultura del servidor y en es-CO devolvia "1.234,5", que ParseDecimal no entendia
                 // (el punto de miles sobrevivia al cambio de coma por punto). Texto y fechas siguen igual.
+                // Las celdas de FECHA salen en ISO ("2021-06-01", o "2021-06-01 09:30" si traen hora):
+                // GetString() las formateaba con la cultura del servidor ("1/06/2021 12:00:00 a. m.") y ese
+                // texto llegaba tal cual a la base, donde la tabla ya no lo reconocia como fecha.
                 var celda = ws.Cell(r, col);
-                var v = celda.DataType == XLDataType.Number
-                    ? celda.GetDouble().ToString("0.############", CultureInfo.InvariantCulture)
-                    : celda.GetString().Trim();
+                var v = celda.DataType switch
+                {
+                    XLDataType.Number => celda.GetDouble().ToString("0.############", CultureInfo.InvariantCulture),
+                    XLDataType.DateTime => celda.GetDateTime() is var dt && dt.TimeOfDay == TimeSpan.Zero
+                        ? dt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                        : dt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                    _ => celda.GetString().Trim(),
+                };
                 dict[h] = v;
                 if (v.Length > 0) any = true;
             }
