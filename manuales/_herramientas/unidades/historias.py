@@ -1,6 +1,6 @@
 # Historias del simulador de Unidades (tabla, anexas, campos, carga por Excel y ficha).
 # Paso: (captura, actor, titulo, texto, [(accion, marca, leyenda)], caso)
-# Capturas: _herramientas/capt-unidades/<captura>.json (corrida del 13 de diciembre de 2026, base de prueba).
+# Capturas: _herramientas/capt-unidades/<captura>.json (corridas del 13 y 14 de diciembre de 2026, base de prueba).
 A, S = 'Administración', 'Sistema'
 HISTORIAS = [
 dict(id='h1', titulo='Recorrer la tabla de unidades', perfil=A, res='PASA EN PARTE',
@@ -98,5 +98,37 @@ dict(id='h10', titulo='Limpiar lo de prueba', perfil=A, res='PASA EN PARTE',
  ('h11-03', A, 'Seleccionar', 'Se marca la casilla. Aparece la barra violeta.', [('click',1,'La casilla.'),('click',3,'Eliminar.'),('look',4,'Deseleccionar.'),('look',5,'Todas.')], 'cu-26'),
  ('h11-04', A, 'Confirmar', 'La ventana pide confirmar.', [('look',1,'La advertencia.'),('click',2,'Sí, eliminar.')], 'cu-26'),
  ('h11-05', S, 'Eliminada', 'La unidad desaparece y el indicador vuelve a 605.', [('look',1,'605 unidades.'),('look',2,'Ya no está.')], 'cu-26'),
+ ]),
+dict(id='h11', titulo='Un campo de cada tipo', perfil=A, res='PASA EN PARTE',
+ resumen='Marcela crea los 16 tipos de campo que ofrece Unidades, los llena en A1-101, los filtra, agrupa, descarga y carga por Excel, y al final los borra. Funcionan, pero varios no validan lo que reciben y la fecha cargada desde Excel se pierde.',
+ ficha='16 campos · A1-101 · Excel y plantilla', pasos=[
+ ('h12-01', A, 'Texto', 'El «+» del encabezado abre «Crear campo nuevo». Nombre «Medidor de gas», tipo «Texto de una sola línea».', [('fill',1,'Medidor de gas.'),('click',2,'Texto de una sola línea.'),('look',3,'Sin configuración.'),('click',5,'Crear campo.')], 'cu-29'),
+ ('h12-01', A, 'Texto largo', '«Texto largo» se crea igual. En la ficha se escribe en un cuadro de varias líneas; en la celda, en una sola.', [('click',6,'Texto largo.')], 'cu-30'),
+ ('h12-02', A, 'Número', 'Tipo «Número»: se escogen los decimales y el separador de miles.', [('fill',1,'Número de mascotas.'),('click',2,'Número.'),('pick',3,'Decimales.'),('look',4,'Separador de miles.'),('click',5,'Crear campo.')], 'cu-31'),
+ ('h12-01', A, 'Moneda', '«Moneda» trae el mismo cuadro de decimales y miles; en la tabla y en el Excel sale en pesos ($ 2.500.000).', [('click',8,'Moneda.')], 'cu-32'),
+ ('h12-01', A, 'Porcentaje', '«Porcentaje» también pide decimales.', [('click',9,'Porcentaje.')], 'cu-33'),
+ ('h12-05', S, 'Acepta texto', 'En «Descuento pronto pago» se escribió «cinco» y se guardó. En el Excel ese valor sale vacío.', [('look',3,'«cinco».')], 'cu-33'),
+ ('h12-01', A, 'Módulo contributivo', '«Módulo contributivo» guarda hasta 5 decimales (1,23456 para el ascensor).', [('click',10,'Módulo contributivo.')], 'cu-34'),
+ ('h12-04', A, 'Función', 'Tipo «Función / calculado»: operación División, campo A Valor del arriendo, campo B Área.', [('click',1,'Función.'),('pick',2,'División.'),('pick',3,'Campo A.'),('pick',4,'Campo B.'),('look',5,'La fórmula.'),('click',6,'Crear campo.')], 'cu-44'),
+ ('h12-04', S, 'Fuentes de la función', 'La lista de campos solo trae Número, Moneda y Fecha: «Descuento pronto pago» y «Módulo ascensor» no aparecen.', [('look',3,'Campos que ofrece.')], 'cu-34'),
+ ('h12-03', A, 'Lista', 'Tipo «Lista»: se escriben las opciones Vivienda, Oficina y Local comercial.', [('click',1,'Lista.'),('fill',2,'Primera opción.'),('click',3,'Agregar opción.'),('click',4,'Crear campo.')], 'cu-37'),
+ ('h12-05', A, 'Escoger en la celda', 'En la celda de A1-101 se escoge «Oficina».', [('click',1,'Uso de la unidad.'),('click',2,'Oficina.')], 'cu-37'),
+ ('h12-01', A, 'Fecha', '«Fecha» abre un calendario en la celda y en la ficha.', [('click',11,'Fecha.')], 'cu-35'),
+ ('h12-01', A, 'Fecha y hora', '«Fecha y hora» se ofrece al lado…', [('click',12,'Fecha y hora.')], 'cu-36'),
+ ('h12-05', S, 'Sin calendario', '…pero en la celda es texto libre: «20/11/2026 10:30» se guardó tal cual.', [('look',4,'Texto libre.')], 'cu-36'),
+ ('h12-06', A, 'La ficha', 'La ficha muestra cada campo con su editor: calendario, lista, Sí / No, buscador de usuario y de directorio. La función se ve pero no se edita.', [('look',2,'Fecha de escritura.'),('look',3,'Uso de la unidad.')], 'cu-35'),
+ ('h12-06', A, 'Usuario', 'En «Responsable» se busca y se escoge a Laura Villa Salazar.', [('fill',4,'Responsable.')], 'cu-39'),
+ ('h12-06', A, 'Directorio', '«Inmobiliaria» se escoge en la ficha; Fortuna Inmobiliaria no estaba en la copropiedad y se trajo con «Traer».', [('fill',5,'Inmobiliaria.')], 'cu-40'),
+ ('h12-06', S, 'Correo sin validar', 'El correo guardó «esto no es un correo», sin aviso.', [('look',7,'Correo de facturación.')], 'cu-41'),
+ ('h12-06', S, 'Teléfono sin validar', 'El teléfono guardó «abc».', [('look',8,'Teléfono de emergencia.')], 'cu-42'),
+ ('h12-01', A, 'URL', '«URL» guarda el enlace al plano; se filtra con «contiene» y sale en el Excel.', [('click',19,'URL.')], 'cu-43'),
+ ('h12-07', A, 'Filtrar', '«Filtros» → Uso de la unidad es Oficina: queda A1-101. Con «contiene» se filtran también el enlace, el correo y los textos.', [('pick',1,'Campo.'),('pick',2,'Operador.'),('pick',3,'Valor.'),('look',4,'A1-101.')], 'cu-37'),
+ ('h12-01', A, 'Sí / No', '«Sí / No» se crea sin configuración…', [('click',14,'Sí / No.')], 'cu-38'),
+ ('h12-07', S, 'No filtra', '…pero con «Tiene depósito» el filtro ofrece «true» y «false» y nunca encuentra nada: el valor se guarda «Si».', [('look',1,'Campo.'),('look',3,'Valor.')], 'cu-38'),
+ ('h12-08', A, 'Agrupar', '«Agrupar» → Responsable. Las unidades sin responsable quedan en el grupo «-»; al final, el grupo «Laura Villa Salazar» con A1-101. Igual con Uso, Tiene depósito e Inmobiliaria.', [('pick',1,'Responsable.')], 'cu-39'),
+ ('h12-09', S, 'Carga con errores', 'Una fila con «dos», «Bodega», «Tal vez», una fecha y un usuario por nombre. Solo avisa del usuario; lo demás entra sin validar.', [('look',1,'1 advertencia.'),('look',2,'1 creada.'),('look',3,'Usuario por id.')], 'cu-37'),
+ ('h12-09', S, 'Fecha desde Excel', 'En otra carga, con datos correctos, la fecha 1/06/2021 quedó como «1/06/2021 12:00:00 a. m.» y la tabla la muestra vacía.', [('look',2,'Unidades.')], 'cu-35'),
+ ('h12-10', A, 'Borrar un campo', 'Menú de «Valor del arriendo» → «Eliminar campo». No avisa que la función lo usa.', [('look',1,'Eliminar campo.'),('click',2,'Entiendo.'),('click',3,'Eliminar campo.')], 'cu-45'),
+ ('h12-11', S, 'La función rota', '«Arriendo por m²» queda en «-». Su editor muestra «- elige campo -» y el código interno del campo borrado.', [('look',1,'Función.'),('look',2,'Sin campo.'),('look',3,'Código interno.')], 'cu-45'),
  ]),
 ]

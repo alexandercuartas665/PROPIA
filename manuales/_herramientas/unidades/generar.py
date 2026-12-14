@@ -11,7 +11,7 @@ def wr(p, s):
     with io.open(p, 'w', encoding='utf-8', newline='\n') as f: f.write(s)
 caps = json.loads(re.match(r'window\.CAPTURAS = (.*);\s*$', rd(os.path.join(out, 'capturas.js')), re.S).group(1))
 base = rd(os.path.join(here, 'base.html'))
-FECHA, VERSION = '13 de diciembre de 2026', 'v0.0.281'
+FECHA, VERSION = '14 de diciembre de 2026', 'v0.0.281'
 PILL = {'PASA': 'ok', 'PASA EN PARTE': 'warn', 'FALLA': 'bad'}
 casos = {c['id']: c for _, cs in SECCIONES for c in cs}
 

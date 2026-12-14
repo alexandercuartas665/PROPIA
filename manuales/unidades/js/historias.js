@@ -1,4 +1,4 @@
-/* Historias del simulador de Unidades. Acciones de cada paso: [tipo, numero de la marca]. Generado por _herramientas/mantenimiento/generar.py */
+/* Historias del simulador de Unidades. Acciones de cada paso: [tipo, numero de la marca]. Generado por _herramientas/unidades/generar.py */
 window.HISTORIAS = [
 { id: "h1", titulo: "Recorrer la tabla de unidades", perfil: "Administración", res: "PASA EN PARTE",
   resumen: "Marcela revisa cuántas unidades tiene el conjunto, filtra los apartamentos de la torre 1, los agrupa por tipo, pasa a tarjetas y descarga la tabla.",
@@ -105,5 +105,38 @@ window.HISTORIAS = [
   { cap: "h11-03", actor: "Administración", titulo: "Seleccionar", texto: "Se marca la casilla. Aparece la barra violeta.", a: [["click", 1], ["click", 3], ["look", 4], ["look", 5]], cu: "cu-26" },
   { cap: "h11-04", actor: "Administración", titulo: "Confirmar", texto: "La ventana pide confirmar.", a: [["look", 1], ["click", 2]], cu: "cu-26" },
   { cap: "h11-05", actor: "Sistema", titulo: "Eliminada", texto: "La unidad desaparece y el indicador vuelve a 605.", a: [["look", 1], ["look", 2]], cu: "cu-26" }
+  ] },
+{ id: "h11", titulo: "Un campo de cada tipo", perfil: "Administración", res: "PASA EN PARTE",
+  resumen: "Marcela crea los 16 tipos de campo que ofrece Unidades, los llena en A1-101, los filtra, agrupa, descarga y carga por Excel, y al final los borra. Funcionan, pero varios no validan lo que reciben y la fecha cargada desde Excel se pierde.",
+  ficha: "16 campos · A1-101 · Excel y plantilla",
+  pasos: [
+  { cap: "h12-01", actor: "Administración", titulo: "Texto", texto: "El «+» del encabezado abre «Crear campo nuevo». Nombre «Medidor de gas», tipo «Texto de una sola línea».", a: [["fill", 1], ["click", 2], ["look", 3], ["click", 5]], cu: "cu-29" },
+  { cap: "h12-01", actor: "Administración", titulo: "Texto largo", texto: "«Texto largo» se crea igual. En la ficha se escribe en un cuadro de varias líneas; en la celda, en una sola.", a: [["click", 6]], cu: "cu-30" },
+  { cap: "h12-02", actor: "Administración", titulo: "Número", texto: "Tipo «Número»: se escogen los decimales y el separador de miles.", a: [["fill", 1], ["click", 2], ["pick", 3], ["look", 4], ["click", 5]], cu: "cu-31" },
+  { cap: "h12-01", actor: "Administración", titulo: "Moneda", texto: "«Moneda» trae el mismo cuadro de decimales y miles; en la tabla y en el Excel sale en pesos ($ 2.500.000).", a: [["click", 8]], cu: "cu-32" },
+  { cap: "h12-01", actor: "Administración", titulo: "Porcentaje", texto: "«Porcentaje» también pide decimales.", a: [["click", 9]], cu: "cu-33" },
+  { cap: "h12-05", actor: "Sistema", titulo: "Acepta texto", texto: "En «Descuento pronto pago» se escribió «cinco» y se guardó. En el Excel ese valor sale vacío.", a: [["look", 3]], cu: "cu-33" },
+  { cap: "h12-01", actor: "Administración", titulo: "Módulo contributivo", texto: "«Módulo contributivo» guarda hasta 5 decimales (1,23456 para el ascensor).", a: [["click", 10]], cu: "cu-34" },
+  { cap: "h12-04", actor: "Administración", titulo: "Función", texto: "Tipo «Función / calculado»: operación División, campo A Valor del arriendo, campo B Área.", a: [["click", 1], ["pick", 2], ["pick", 3], ["pick", 4], ["look", 5], ["click", 6]], cu: "cu-44" },
+  { cap: "h12-04", actor: "Sistema", titulo: "Fuentes de la función", texto: "La lista de campos solo trae Número, Moneda y Fecha: «Descuento pronto pago» y «Módulo ascensor» no aparecen.", a: [["look", 3]], cu: "cu-34" },
+  { cap: "h12-03", actor: "Administración", titulo: "Lista", texto: "Tipo «Lista»: se escriben las opciones Vivienda, Oficina y Local comercial.", a: [["click", 1], ["fill", 2], ["click", 3], ["click", 4]], cu: "cu-37" },
+  { cap: "h12-05", actor: "Administración", titulo: "Escoger en la celda", texto: "En la celda de A1-101 se escoge «Oficina».", a: [["click", 1], ["click", 2]], cu: "cu-37" },
+  { cap: "h12-01", actor: "Administración", titulo: "Fecha", texto: "«Fecha» abre un calendario en la celda y en la ficha.", a: [["click", 11]], cu: "cu-35" },
+  { cap: "h12-01", actor: "Administración", titulo: "Fecha y hora", texto: "«Fecha y hora» se ofrece al lado…", a: [["click", 12]], cu: "cu-36" },
+  { cap: "h12-05", actor: "Sistema", titulo: "Sin calendario", texto: "…pero en la celda es texto libre: «20/11/2026 10:30» se guardó tal cual.", a: [["look", 4]], cu: "cu-36" },
+  { cap: "h12-06", actor: "Administración", titulo: "La ficha", texto: "La ficha muestra cada campo con su editor: calendario, lista, Sí / No, buscador de usuario y de directorio. La función se ve pero no se edita.", a: [["look", 2], ["look", 3]], cu: "cu-35" },
+  { cap: "h12-06", actor: "Administración", titulo: "Usuario", texto: "En «Responsable» se busca y se escoge a Laura Villa Salazar.", a: [["fill", 4]], cu: "cu-39" },
+  { cap: "h12-06", actor: "Administración", titulo: "Directorio", texto: "«Inmobiliaria» se escoge en la ficha; Fortuna Inmobiliaria no estaba en la copropiedad y se trajo con «Traer».", a: [["fill", 5]], cu: "cu-40" },
+  { cap: "h12-06", actor: "Sistema", titulo: "Correo sin validar", texto: "El correo guardó «esto no es un correo», sin aviso.", a: [["look", 7]], cu: "cu-41" },
+  { cap: "h12-06", actor: "Sistema", titulo: "Teléfono sin validar", texto: "El teléfono guardó «abc».", a: [["look", 8]], cu: "cu-42" },
+  { cap: "h12-01", actor: "Administración", titulo: "URL", texto: "«URL» guarda el enlace al plano; se filtra con «contiene» y sale en el Excel.", a: [["click", 19]], cu: "cu-43" },
+  { cap: "h12-07", actor: "Administración", titulo: "Filtrar", texto: "«Filtros» → Uso de la unidad es Oficina: queda A1-101. Con «contiene» se filtran también el enlace, el correo y los textos.", a: [["pick", 1], ["pick", 2], ["pick", 3], ["look", 4]], cu: "cu-37" },
+  { cap: "h12-01", actor: "Administración", titulo: "Sí / No", texto: "«Sí / No» se crea sin configuración…", a: [["click", 14]], cu: "cu-38" },
+  { cap: "h12-07", actor: "Sistema", titulo: "No filtra", texto: "…pero con «Tiene depósito» el filtro ofrece «true» y «false» y nunca encuentra nada: el valor se guarda «Si».", a: [["look", 1], ["look", 3]], cu: "cu-38" },
+  { cap: "h12-08", actor: "Administración", titulo: "Agrupar", texto: "«Agrupar» → Responsable. Las unidades sin responsable quedan en el grupo «-»; al final, el grupo «Laura Villa Salazar» con A1-101. Igual con Uso, Tiene depósito e Inmobiliaria.", a: [["pick", 1]], cu: "cu-39" },
+  { cap: "h12-09", actor: "Sistema", titulo: "Carga con errores", texto: "Una fila con «dos», «Bodega», «Tal vez», una fecha y un usuario por nombre. Solo avisa del usuario; lo demás entra sin validar.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-37" },
+  { cap: "h12-09", actor: "Sistema", titulo: "Fecha desde Excel", texto: "En otra carga, con datos correctos, la fecha 1/06/2021 quedó como «1/06/2021 12:00:00 a. m.» y la tabla la muestra vacía.", a: [["look", 2]], cu: "cu-35" },
+  { cap: "h12-10", actor: "Administración", titulo: "Borrar un campo", texto: "Menú de «Valor del arriendo» → «Eliminar campo». No avisa que la función lo usa.", a: [["look", 1], ["click", 2], ["click", 3]], cu: "cu-45" },
+  { cap: "h12-11", actor: "Sistema", titulo: "La función rota", texto: "«Arriendo por m²» queda en «-». Su editor muestra «- elige campo -» y el código interno del campo borrado.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-45" }
   ] }
 ];
