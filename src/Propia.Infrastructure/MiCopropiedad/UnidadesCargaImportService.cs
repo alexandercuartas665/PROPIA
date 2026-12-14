@@ -203,7 +203,11 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                             continue;
                         }
                     }
-                    var coef = ParseDecimal(Val(row, "COEFICIENTE"));
+                    // COEFICIENTE vacio: al actualizar se conserva el que tenia (como los demas campos);
+                    // al crear queda en 0 y se avisa en el resultado (no se rechaza la fila).
+                    var coefTxt = Val(row, "COEFICIENTE");
+                    var coefVacio = string.IsNullOrWhiteSpace(coefTxt);
+                    var coef = ParseDecimal(coefTxt);
                     var matricula = NullIfEmpty(Val(row, "MATRICULA"));
                     var refPago = NullIfEmpty(Val(row, "REF PAGO"));
                     // Modulos contributivos: la plantilla solo trae las columnas de los campos
@@ -240,7 +244,7 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                     {
                         var upd = new ActualizarUnidadRequest(
                             existente.Numero, tipoRes?.Tipo ?? existente.Tipo, piso ?? existente.Piso,
-                            coef, area ?? existente.AreaM2,
+                            coefVacio ? existente.CoeficientePropiedad : coef, area ?? existente.AreaM2,
                             habitaciones ?? existente.Habitaciones, banos ?? existente.Banos,
                             parqueaderos ?? existente.Parqueaderos,
                             estado ?? existente.Estado, observaciones ?? existente.Observaciones,
@@ -273,6 +277,9 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                         var creada = await _mi.CrearUnidadAsync(req, ct);
                         numeroToId[numero] = creada.Id;
                         nUni++;
+                        if (coefVacio)
+                            errores.Add(new("UNIDADES PRIVADAS", fila,
+                                $"Aviso: la unidad '{numero}' no tra\u00eda COEFICIENTE y qued\u00f3 con 0 %. Corr\u00edgelo en la tabla de Unidades."));
                     }
 
                     // Campos dinamicos [Label] de la unidad: mismo camino al crear y al actualizar

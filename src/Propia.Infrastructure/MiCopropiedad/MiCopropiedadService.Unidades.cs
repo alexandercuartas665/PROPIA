@@ -363,8 +363,13 @@ public partial class MiCopropiedadService
     {
         var v = await _db.UnidadVinculos.FirstOrDefaultAsync(x => x.Id == vinculoId, ct);
         if (v is null) return false;
+        var principal = await _db.UnidadesPrivadas.AsNoTracking().FirstOrDefaultAsync(u => u.Id == v.UnidadPrincipalId, ct);
+        var asociada = await _db.UnidadesPrivadas.AsNoTracking().FirstOrDefaultAsync(u => u.Id == v.UnidadAsociadaId, ct);
         _db.UnidadVinculos.Remove(v);
         await _db.SaveChangesAsync(ct);
+        // Bitacora de la principal (RN-06): al mover una anexa queda la salida aqui y la entrada en el destino.
+        if (principal is not null && asociada is not null)
+            await RegistrarBitacoraAsync("Unidad", $"{asociada.Tipo} '{asociada.Numero}' desvinculado de unidad '{principal.Numero}'.", ct, principal.Id);
         return true;
     }
 

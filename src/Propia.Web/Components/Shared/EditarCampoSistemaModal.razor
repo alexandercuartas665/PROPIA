@@ -576,12 +576,26 @@
             Entidad: EntidadConfig,
             Descripcion: string.IsNullOrWhiteSpace(_descripcion) ? null : _descripcion.Trim());
 
+    // Opciones vigentes en el servidor para esta fila de config. En el modo clasico las opciones las
+    // persiste el padre (OnAgregarOpcion / gestor de colores) mientras el modal esta abierto: reenviar
+    // la copia leida al abrir borraria lo que se acaba de agregar.
+    private async Task<string?> OpcionesVigentesAsync()
+    {
+        try
+        {
+            var filas = await Auth().GetFromJsonAsync<List<UnidadCampoConfigDto>>($"{CfgUrl}?entidad={EntidadConfig}") ?? new();
+            return filas.FirstOrDefault(f => string.Equals(f.CampoClave, Clave, StringComparison.OrdinalIgnoreCase))?.Opciones;
+        }
+        catch { return _opcionesJson; }
+    }
+
     private async Task GuardarAsync()
     {
         _busy = true; _msg = null;
         try
         {
-            var r = await Auth().PutAsJsonAsync(CfgUrl, FilaRequest(_opcionesJson));
+            var opciones = AutoServido ? _opcionesJson : await OpcionesVigentesAsync();
+            var r = await Auth().PutAsJsonAsync(CfgUrl, FilaRequest(opciones));
             if (r.IsSuccessStatusCode) { await Guardado.InvokeAsync(); await Cerrado.InvokeAsync(); }
             else { _msg = "No se pudo guardar el campo."; }
         }

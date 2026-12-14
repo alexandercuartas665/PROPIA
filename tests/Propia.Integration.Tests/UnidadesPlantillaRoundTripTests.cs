@@ -292,6 +292,76 @@ public class UnidadesPlantillaRoundTripTests
         finally { await CleanupTenantAsync(tenantId); }
     }
 
+    [Fact]
+    public async Task Coeficiente_vacio_crea_en_cero_con_aviso_y_al_actualizar_conserva_el_existente()
+    {
+        var tenantId = await SeedTenantAsync("CP Coef Vacio");
+        try
+        {
+            // 1. Unidad nueva sin COEFICIENTE: entra con 0 % y el resultado trae un aviso (no un error).
+            var ws = await GenerarHojaUnidadesAsync(tenantId);
+            LlenarFila(ws, 5, "", new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["UNIDAD PRIVADA"] = "C-501",
+                ["TIPO"] = "Apartamento",
+                ["COEFICIENTE"] = "",
+            });
+            LlenarFila(ws, 6, "", new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["UNIDAD PRIVADA"] = "C-502",
+                ["TIPO"] = "Apartamento",
+                ["COEFICIENTE"] = "1.5",
+            });
+            var res = await ImportarAsync(tenantId, ws.Workbook);
+            var aviso = Assert.Single(res.Errores);
+            Assert.Equal(5, aviso.Fila);
+            Assert.StartsWith("Aviso:", aviso.Motivo);
+            Assert.Contains("C-501", aviso.Motivo);
+            Assert.Equal(0m, (await GetUnidadAsync(tenantId, "C-501")).CoeficientePropiedad);
+            Assert.Equal(2, res.Unidades);
+
+            // 2. Recarga de C-502 sin COEFICIENTE: se conserva el 1.5 que tenia (antes quedaba en 0).
+            var ws2 = await GenerarHojaUnidadesAsync(tenantId);
+            LlenarFila(ws2, 5, "", new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["UNIDAD PRIVADA"] = "C-502",
+                ["COEFICIENTE"] = "",
+            });
+            var res2 = await ImportarAsync(tenantId, ws2.Workbook);
+            Assert.Empty(res2.Errores);
+            Assert.Equal(1, res2.UnidadesActualizadas);
+            Assert.Equal(1.5m, (await GetUnidadAsync(tenantId, "C-502")).CoeficientePropiedad);
+        }
+        finally { await CleanupTenantAsync(tenantId); }
+    }
+
+    [Fact]
+    public async Task Desvincular_una_anexa_queda_en_la_bitacora_de_la_principal()
+    {
+        var tenantId = await SeedTenantAsync("CP Bitacora Anexa");
+        try
+        {
+            var (db, tenantCtx) = BuildDb(tenantId);
+            var blob = new NoopBlobStorage();
+            var dir = new Propia.Infrastructure.Directorio.DirectorioService(db, tenantCtx, blob);
+            var mi = new MiCopropiedadService(db, tenantCtx, blob, new StubSeedUsuarioRolService(), dir);
+            var ct = CancellationToken.None;
+            var apto = await mi.CrearUnidadAsync(new CrearUnidadRequest("B-101", TipoUnidad.Apartamento, 1, 1m, null, null, null, null, null, null), ct);
+            var pq = await mi.CrearUnidadAsync(new CrearUnidadRequest("PQ-B1", TipoUnidad.Parqueadero, null, 0.1m, null, null, null, null, null, null), ct);
+            var v = await mi.CrearVinculoAsync(apto.Id, new CrearVinculoUnidadRequest(pq.Id, false), ct);
+
+            Assert.True(await mi.EliminarVinculoAsync(v.Id, ct));
+
+            await using var owner = OwnerCtx();
+            var notas = await owner.BitacoraMiCopropiedad.IgnoreQueryFilters().AsNoTracking()
+                .Where(b => b.TenantId == tenantId && b.EntidadId == apto.Id)
+                .Select(b => b.Descripcion).ToListAsync();
+            Assert.Contains(notas, n => n.Contains("'PQ-B1' vinculado a unidad 'B-101'"));
+            Assert.Contains(notas, n => n.Contains("'PQ-B1' desvinculado de unidad 'B-101'"));
+        }
+        finally { await CleanupTenantAsync(tenantId); }
+    }
+
     // ===================== helpers =====================
 
     // Formula de la lista desplegable de una columna: un nombre definido ("=LISTA_TIPO_UNIDAD")
