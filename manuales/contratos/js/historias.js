@@ -8,7 +8,9 @@ window.HISTORIAS = [
   { cap: "h1-01", actor: "Administración", titulo: "La ventana del contrato", texto: "Arriba se sueltan los PDF; con «Leer con IA automáticamente» la IA los lee al subirlos. Las plantillas rápidas llenan tipo y categoría de los contratos más comunes.", a: [["click", 1], ["look", 2], ["look", 3], ["look", 4]], cu: "cu-01" },
   { cap: "h1-02", actor: "Sistema", titulo: "La IA lo lee", texto: "El PDF queda en la lista mientras la IA lo lee.", a: [["look", 1]], cu: "cu-01" },
   { cap: "h1-03", actor: "Sistema", titulo: "17 campos llenos", texto: "La IA trajo el contratista, su NIT, teléfono, correo, representante, número, valor total, 12 cuotas de $9.000.000, fechas y la cláusula de renovación. Todo coincidió con el PDF.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-01" },
-  { cap: "h1-04", actor: "Administración", titulo: "Completar y crear", texto: "La IA no eligió tipo de servicio, categoría ni forma de pago: Marcela los pone, marca «Se paga mensualmente», deja el aviso 30 días antes y pulsa «Crear contrato».", a: [["click", 7]], cu: "cu-01" },
+  { cap: "h1-04", actor: "Administración", titulo: "Tipo y categoría", texto: "La IA no eligió el tipo de servicio ni la categoría. Marcela baja en la ventana y pone «Seguridad» en los dos.", a: [["pick", 1], ["pick", 2]], cu: "cu-01" },
+  { cap: "h1-05", actor: "Administración", titulo: "Forma de pago", texto: "Elige «Transferencia» y marca «Se paga mensualmente»: el pago mensual sale de dividir el valor entre las cuotas.", a: [["pick", 1], ["check", 2]], cu: "cu-01" },
+  { cap: "h1-07", actor: "Administración", titulo: "Aviso y crear", texto: "Deja el aviso 30 días antes del vencimiento y pulsa «Crear contrato» arriba a la derecha.", a: [["look", 1], ["look", 2], ["click", 3]], cu: "cu-01" },
   { cap: "h1-06", actor: "Sistema", titulo: "Contrato creado", texto: "Sale «Contrato creado.» y la fila queda resaltada. El PDF queda en el expediente del contrato.", a: [["look", 1], ["look", 2]], cu: "cu-01" }
   ] },
 { id: "h2", titulo: "Dos PDF, uno repetido", perfil: "Administración", res: "PASA EN PARTE",
