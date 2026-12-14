@@ -299,7 +299,7 @@ public sealed record CampoFormulaConfig(
     public static string? Validar(CampoFormulaConfig cfg, Func<string, TipoCampoTablero?> tipoDe)
     {
         var pasos = cfg.Pasos ?? Array.Empty<PasoFormula>();
-        if (pasos.Count == 0) return "Una formula debe tener al menos un paso.";
+        if (pasos.Count == 0) return "Una f\u00f3rmula debe tener al menos un paso.";
         for (var i = 0; i < pasos.Count; i++)
         {
             var paso = pasos[i];
@@ -316,18 +316,18 @@ public sealed record CampoFormulaConfig(
                 switch (o.Tipo)
                 {
                     case OperandoFormula.TipoCampo:
-                        if (string.IsNullOrWhiteSpace(o.Campo)) return $"El paso {i + 1} tiene un campo vacio.";
+                        if (string.IsNullOrWhiteSpace(o.Campo)) return $"El paso {i + 1} tiene un campo vac\u00edo.";
                         var tipo = tipoDe(o.Campo!);
                         if (tipo is null) return $"El campo fuente '{o.Campo}' no existe.";
                         if (!EsFuenteValida(tipo.Value))
-                            return $"El campo fuente '{o.Campo}' es {tipo.Value}; una formula solo usa campos Numero o Moneda (no otra formula ni usuario/directorio).";
+                            return $"El campo fuente '{o.Campo}' es {tipo.Value}; una f\u00f3rmula solo usa campos N\u00famero o Moneda (no otra formula ni usuario/directorio).";
                         break;
                     case OperandoFormula.TipoPaso:
                         if (o.Paso is not int p || p < 0 || p >= i)
-                            return $"El paso {i + 1} referencia un paso invalido (solo puede usar un paso anterior).";
+                            return $"El paso {i + 1} referencia un paso inv\u00e1lido (solo puede usar un paso anterior).";
                         break;
                     case OperandoFormula.TipoConstante:
-                        if (o.Valor is null) return $"El paso {i + 1} tiene una constante vacia.";
+                        if (o.Valor is null) return $"El paso {i + 1} tiene una constante vac\u00eda.";
                         break;
                     default:
                         return $"El paso {i + 1} tiene un operando de tipo desconocido '{o.Tipo}'.";

@@ -66,9 +66,9 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
         // emite las columnas ACTIVAS (los campos ocultos en la tabla de unidades no se piden).
         var cfgUnidad = await ConfigCamposUnidadAsync(ct);
         var defsUnidad = await _db.UnidadCamposDefiniciones.AsNoTracking()
-            .OrderBy(c => c.Orden).ThenBy(c => c.Label).Select(c => new { c.Id, c.Label }).ToListAsync(ct);
+            .OrderBy(c => c.Orden).ThenBy(c => c.Label).Select(c => new { c.Id, c.Label, c.Tipo, c.Opciones }).ToListAsync(ct);
         // Los campos dinamicos guardan su visibilidad con la clave "cd:{id}" de la definicion.
-        var camposUnidad = defsUnidad.Where(d => cfgUnidad.Visible("cd:" + d.Id)).Select(d => (d.Id, d.Label)).ToList();
+        var camposUnidad = defsUnidad.Where(d => cfgUnidad.Visible("cd:" + d.Id)).Select(d => new CampoDin(d.Id, d.Label, d.Tipo, d.Opciones)).ToList();
         // Tipos de unidad PROPIOS de la copropiedad: van en el desplegable de TIPO junto a los del sistema.
         var tiposPropios = (await _db.TiposUnidadCustom.AsNoTracking()
                 .OrderBy(t => t.Nombre).Select(t => new { t.Id, t.Nombre }).ToListAsync(ct))
@@ -80,24 +80,24 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
         var cfgVehiculo = await ConfigCamposAsync("vehiculos", ct);
         var cfgMascota = await ConfigCamposAsync("mascotas", ct);
         var defsPersona = await _db.PersonaCamposDefiniciones.AsNoTracking()
-            .OrderBy(c => c.Orden).ThenBy(c => c.Label).Select(c => new { c.Id, c.Label }).ToListAsync(ct);
-        var camposPersona = defsPersona.Where(d => cfgPersona.VisibleConDefault("cd:" + d.Id, true)).Select(d => (d.Id, d.Label)).ToList();
+            .OrderBy(c => c.Orden).ThenBy(c => c.Label).Select(c => new { c.Id, c.Label, c.Tipo, c.Opciones }).ToListAsync(ct);
+        var camposPersona = defsPersona.Where(d => cfgPersona.VisibleConDefault("cd:" + d.Id, true)).Select(d => new CampoDin(d.Id, d.Label, d.Tipo, d.Opciones)).ToList();
         var defsVehiculo = await _db.VehiculoCamposDefiniciones.AsNoTracking()
-            .OrderBy(c => c.Orden).ThenBy(c => c.Label).Select(c => new { c.Id, c.Label }).ToListAsync(ct);
-        var camposVehiculo = defsVehiculo.Where(d => cfgVehiculo.VisibleConDefault("cd:" + d.Id, true)).Select(d => (d.Id, d.Label)).ToList();
+            .OrderBy(c => c.Orden).ThenBy(c => c.Label).Select(c => new { c.Id, c.Label, c.Tipo, c.Opciones }).ToListAsync(ct);
+        var camposVehiculo = defsVehiculo.Where(d => cfgVehiculo.VisibleConDefault("cd:" + d.Id, true)).Select(d => new CampoDin(d.Id, d.Label, d.Tipo, d.Opciones)).ToList();
         var defsMascota = await _db.MascotaCamposDefiniciones.AsNoTracking()
-            .OrderBy(c => c.Orden).ThenBy(c => c.Label).Select(c => new { c.Id, c.Label }).ToListAsync(ct);
-        var camposMascota = defsMascota.Where(d => cfgMascota.VisibleConDefault("cd:" + d.Id, true)).Select(d => (d.Id, d.Label)).ToList();
+            .OrderBy(c => c.Orden).ThenBy(c => c.Label).Select(c => new { c.Id, c.Label, c.Tipo, c.Opciones }).ToListAsync(ct);
+        var camposMascota = defsMascota.Where(d => cfgMascota.VisibleConDefault("cd:" + d.Id, true)).Select(d => new CampoDin(d.Id, d.Label, d.Tipo, d.Opciones)).ToList();
         // ZONAS/EQUIPOS: sus tablas tambien guardan orden (y alias/oculto) en unidad_campos_config con
         // entidad 'zona' / 'equipo'; la plantilla lo usa para emitir las columnas en el mismo orden.
         var cfgZona = await ConfigCamposAsync("zona", ct);
         var cfgEquipo = await ConfigCamposAsync("equipo", ct);
         var camposZona = (await _db.ZonaCamposDefiniciones.AsNoTracking()
-            .OrderBy(c => c.Orden).ThenBy(c => c.Label).Select(c => new { c.Id, c.Label }).ToListAsync(ct))
-            .Select(d => (d.Id, d.Label)).ToList();
+            .OrderBy(c => c.Orden).ThenBy(c => c.Label).Select(c => new { c.Id, c.Label, c.Tipo, c.Opciones }).ToListAsync(ct))
+            .Select(d => new CampoDin(d.Id, d.Label, d.Tipo, d.Opciones)).ToList();
         var camposEquipo = (await _db.EquipoCamposDefiniciones.AsNoTracking()
-            .OrderBy(c => c.Orden).ThenBy(c => c.Label).Select(c => new { c.Id, c.Label }).ToListAsync(ct))
-            .Select(d => (d.Id, d.Label)).ToList();
+            .OrderBy(c => c.Orden).ThenBy(c => c.Label).Select(c => new { c.Id, c.Label, c.Tipo, c.Opciones }).ToListAsync(ct))
+            .Select(d => new CampoDin(d.Id, d.Label, d.Tipo, d.Opciones)).ToList();
 
         using var wb = new XLWorkbook();
 
@@ -217,7 +217,7 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
     // y PRINCIPAL es la que vincula un anexo con su unidad principal. Sin ellas la plantilla quedaria
     // inservible, asi que no dependen de la configuracion.
     private static void HojaUnidades(XLWorkbook wb, HojaListas listas,
-        List<(Guid Id, string Label)> camposUnidad, ConfigCamposUnidad cfg, List<(Guid Id, string Nombre)> tiposPropios)
+        List<CampoDin> camposUnidad, ConfigCamposUnidad cfg, List<(Guid Id, string Nombre)> tiposPropios)
     {
         // Las columnas salen del catalogo UNICO de campos de sistema (UnidadCamposSistema), el mismo
         // que alimenta la tabla de unidades. Antes esta lista estaba duplicada aqui y se quedo corta:
@@ -237,6 +237,7 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
         var cols = OrdenarComoTabla(cand, cfg, "UNIDAD PRIVADA");
 
         var ws = Encabezado(wb, "UNIDADES PRIVADAS", cols);
+        DropdownsDinamicos(ws, cols, camposUnidad, listas);
         // Dropdowns y ejemplo POR ENCABEZADO (no por posicion): al filtrar columnas los indices se
         // mueven, y una columna ausente simplemente no recibe nada.
         // TIPO: los tipos que ofrece ESTA copropiedad (del sistema que no oculto + los propios), con
@@ -275,7 +276,7 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
     // UNIDAD PRIVADA es estructural (el importador la necesita) y trae un desplegable con las unidades ya
     // cargadas de la copropiedad; no depende de config.
     private static void HojaPersonas(XLWorkbook wb, HojaListas listas, string? unidadesRange,
-        List<(Guid Id, string Label)> camposPersona, ConfigCamposUnidad cfg)
+        List<CampoDin> camposPersona, ConfigCamposUnidad cfg)
     {
         var cand = new List<ColP>
         {
@@ -288,6 +289,7 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
         var cols = OrdenarComoTabla(cand, cfg, "UNIDAD PRIVADA");
 
         var ws = Encabezado(wb, "PERSONAS", cols);
+        DropdownsDinamicos(ws, cols, camposPersona, listas);
         Dropdown(ws, Indice(cols, "UNIDAD PRIVADA"), unidadesRange);
         Dropdown(ws, Indice(cols, "TIPO RESIDENTE"), listas.Definir("TIPO_RESIDENTE", PersonaCamposSistema.TiposResidenteSemilla));
         Dropdown(ws, Indice(cols, "TIPO ID"), listas.Definir("TIPO_ID", TiposId));
@@ -300,7 +302,7 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
     }
 
     private static void HojaVehiculos(XLWorkbook wb, HojaListas listas, string? unidadesRange,
-        List<(Guid Id, string Label)> camposVehiculo, ConfigCamposUnidad cfg)
+        List<CampoDin> camposVehiculo, ConfigCamposUnidad cfg)
     {
         var cand = new List<ColP>
         {
@@ -313,6 +315,7 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
         var cols = OrdenarComoTabla(cand, cfg, "UNIDAD PRIVADA");
 
         var ws = Encabezado(wb, "VEHICULOS", cols);
+        DropdownsDinamicos(ws, cols, camposVehiculo, listas);
         Dropdown(ws, Indice(cols, "UNIDAD PRIVADA"), unidadesRange);
         Dropdown(ws, Indice(cols, "TIPO DE VEHICULO"), listas.Definir("TIPO_VEHICULO", EnumNombres<Domain.Enums.TipoVehiculo>()));
         Ejemplo(ws, cols,
@@ -322,7 +325,7 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
     }
 
     private static void HojaMascotas(XLWorkbook wb, HojaListas listas, string? unidadesRange,
-        List<(Guid Id, string Label)> camposMascota, ConfigCamposUnidad cfg)
+        List<CampoDin> camposMascota, ConfigCamposUnidad cfg)
     {
         var cand = new List<ColP>
         {
@@ -335,6 +338,7 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
         var cols = OrdenarComoTabla(cand, cfg, "UNIDAD PRIVADA");
 
         var ws = Encabezado(wb, "MASCOTAS", cols);
+        DropdownsDinamicos(ws, cols, camposMascota, listas);
         Dropdown(ws, Indice(cols, "UNIDAD PRIVADA"), unidadesRange);
         Dropdown(ws, Indice(cols, "TIPO MASCOTA"), listas.Definir("TIPO_MASCOTA",
             cfg.OpcionesMascotaTipo(EnumNombres<Domain.Enums.TipoMascota>())));
@@ -365,7 +369,7 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
     }
 
     // ===================== Hojas nuevas: Zonas comunes y Equipos =====================
-    private static void HojaZonasComunes(XLWorkbook wb, HojaListas listas, List<(Guid Id, string Label)> camposZona, ConfigCamposUnidad cfg)
+    private static void HojaZonasComunes(XLWorkbook wb, HojaListas listas, List<CampoDin> camposZona, ConfigCamposUnidad cfg)
     {
         // Las claves son las de ZonaCamposSistema (las mismas con las que la tabla de zonas guarda
         // alias/oculto/orden en unidad_campos_config, entidad 'zona').
@@ -384,6 +388,7 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
         var cols = OrdenarComoTabla(cand, cfg, "NOMBRE");
 
         var ws = Encabezado(wb, "ZONAS COMUNES", cols);
+        DropdownsDinamicos(ws, cols, camposZona, listas);
         Dropdown(ws, Indice(cols, "CATEGORIA"), listas.Definir("CATEGORIA_ZONA", EnumNombres<CategoriaZonaComun>()));
         Dropdown(ws, Indice(cols, "RESERVABLE"), listas.Definir("SI_NO", SiNo));
         Dropdown(ws, Indice(cols, "ESTADO"), listas.Definir("ESTADO_ZONA", EnumNombres<EstadoZonaComunMantenimiento>()));
@@ -395,7 +400,7 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
         Ajustar(ws, cols.Count);
     }
 
-    private static void HojaEquipos(XLWorkbook wb, HojaListas listas, List<(Guid Id, string Label)> camposEquipo, ConfigCamposUnidad cfg)
+    private static void HojaEquipos(XLWorkbook wb, HojaListas listas, List<CampoDin> camposEquipo, ConfigCamposUnidad cfg)
     {
         // Las claves son las de EquipoCamposSistema (las mismas con las que la tabla de equipos guarda
         // alias/oculto/orden en unidad_campos_config, entidad 'equipo').
@@ -420,6 +425,7 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
         var cols = OrdenarComoTabla(cand, cfg, "NOMBRE");
 
         var ws = Encabezado(wb, "EQUIPOS", cols);
+        DropdownsDinamicos(ws, cols, camposEquipo, listas);
         Dropdown(ws, Indice(cols, "CATEGORIA"), listas.Definir("CATEGORIA_EQUIPO", EnumNombres<CategoriaEquipo>()));
         Dropdown(ws, Indice(cols, "TIPO"), listas.Definir("TIPO_ELEMENTO", EnumNombres<TipoElemento>()));
         Dropdown(ws, Indice(cols, "RESERVABLE"), listas.Definir("SI_NO", SiNo));
@@ -442,11 +448,28 @@ public sealed class UnidadesPlantillaService : IUnidadesPlantillaService
     // label contra el catalogo de la entidad y guarda el valor. Van al final para no mover los
     // indices de columna de los dropdowns ni de la fila de ejemplo (Ejemplo escribe solo el prefijo
     // de valores que recibe, asi que las columnas dinamicas quedan sin muestra).
-    private static void AgregarColumnasDinamicas(List<ColP> cols, List<(Guid Id, string Label)> campos)
+    private static void AgregarColumnasDinamicas(List<ColP> cols, List<CampoDin> campos)
     {
         // La clave "cd:{id}" es la misma con la que la tabla guarda el orden/visibilidad del campo propio.
-        foreach (var (id, lbl) in campos) cols.Add(new("cd:" + id, $"[{lbl}]", "Campo dinamico de la copropiedad"));
+        // La ayuda dice el formato que espera el importador segun el tipo (fecha, numero, Si/No...).
+        foreach (var c in campos) cols.Add(new("cd:" + c.Id, $"[{c.Label}]", CampoValorTipado.AyudaPlantilla(c.Tipo)));
     }
+
+    // Desplegable en las columnas de campos propios Lista (sus opciones) y Si/No. El resto queda libre:
+    // el importador valida el formato y reporta la celda que no cumple.
+    private static void DropdownsDinamicos(IXLWorksheet ws, List<(string H, string Ayuda)> cols, List<CampoDin> campos, HojaListas listas)
+    {
+        foreach (var c in campos)
+        {
+            var col = Indice(cols, $"[{c.Label}]");
+            if (c.Tipo == TipoCampoTablero.Booleano) Dropdown(ws, col, listas.Definir("SI_NO", SiNo));
+            else if (c.Tipo == TipoCampoTablero.Seleccion)
+                Dropdown(ws, col, listas.Definir("CD_" + c.Id.ToString("N").ToUpperInvariant(), CampoValorTipado.OpcionesLista(c.Opciones)));
+        }
+    }
+
+    // Campo propio de una hoja: lo que la plantilla necesita para la columna, su ayuda y su desplegable.
+    private readonly record struct CampoDin(Guid Id, string Label, TipoCampoTablero Tipo, string? Opciones);
 
     // ===================== Orden de columnas = orden de la tabla =====================
     // Una columna candidata de una hoja: la CLAVE con la que la tabla del modulo guarda su orden en

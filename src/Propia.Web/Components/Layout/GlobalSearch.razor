@@ -58,7 +58,7 @@
                             <div class="gs-group">Unidades</div>
                             @foreach (var u in _unidades)
                             {
-                                var url = $"/mi-copropiedad/unidades/{u.Id}";
+                                var url = $"/distribucion?abrir={u.Id}";
                                 <button class="gs-item" type="button" @onclick="() => Ir(url)">
                                     <span class="gs-ico gs-ico--u">U</span>
                                     <span class="gs-item-body">
@@ -213,7 +213,7 @@
 
     private string? PrimerDestino()
     {
-        if (_unidades.Count > 0) return $"/mi-copropiedad/unidades/{_unidades[0].Id}";
+        if (_unidades.Count > 0) return $"/distribucion?abrir={_unidades[0].Id}";
         if (_personas.Count > 0) return "/directorio";
         if (_tareas.Count > 0) return $"/tareas/{_tareas[0].Id}";
         return null;

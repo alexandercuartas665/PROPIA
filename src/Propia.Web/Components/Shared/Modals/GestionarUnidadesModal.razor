@@ -113,7 +113,7 @@
                         </div>
                     </div>
                     <ModalHeaderActions EnEdicion="_editMode"
-                                        MostrarEditar="@(!SoloLectura)" MostrarEliminar="@(!SoloLectura)"
+                                        MostrarEditar="@(!SoloLectura)" MostrarEliminar="@(!SoloLectura && PuedeEliminar)"
                                         Guardando="_busy"
                                         TituloEditar="Editar ficha"
                                         TituloEliminar="Eliminar unidad"
@@ -130,6 +130,14 @@
                     <button type="button" class="cpe-tab @(_fichaTab == "historial" ? "on" : "")" @onclick='() => _fichaTab = "historial"'>Historial</button>
                     <button type="button" class="cpe-tab @(_fichaTab == "documentos" ? "on" : "")" @onclick='() => _fichaTab = "documentos"'>Documentos</button>
                 </div>
+
+                @if (!string.IsNullOrEmpty(_msg) && !_confirmDel && !_anxConfirmDel)
+                {
+                    <div class="gum-msg gum-msg--bar @(_msgError ? "gum-msg--err" : "gum-msg--ok")" role="status">
+                        <span>@_msg</span>
+                        <button type="button" class="gum-msg-x" title="Cerrar mensaje" @onclick="@(() => _msg = "")"><i class="fi fi-rr-cross-small"></i></button>
+                    </div>
+                }
 
                 <div class="cpe-body">
                     @* ===== DETALLE: campos de la unidad, edicion inline (misma tabla Unidades Privadas) ===== *@
@@ -269,9 +277,11 @@
                                             <div class="cpe-anx-menu" @onclick:stopPropagation="true">
                                                 @if (_anxMoveOpen)
                                                 {
+                                                    <input class="cpe-anx-menu-q" placeholder="Buscar unidad destino..." autocomplete="off"
+                                                           @bind="_anxMoveQ" @bind:event="oninput" />
                                                     @if (AnexMoverDestinos().Count == 0)
                                                     {
-                                                        <div class="cpe-anx-menu-empty">No hay otras unidades privadas</div>
+                                                        <div class="cpe-anx-menu-empty">@(string.IsNullOrWhiteSpace(_anxMoveQ) ? "No hay otras unidades privadas" : "Ninguna unidad coincide")</div>
                                                     }
                                                     else
                                                     {
@@ -280,14 +290,21 @@
                                                             var dd = dest;
                                                             <button type="button" class="cpe-anx-menu-it" @onclick="() => MoverAnexa(vv, dd)"><i class="fi fi-rr-home"></i> @LabelU(dd) @dd.Numero</button>
                                                         }
+                                                        @if (AnexMoverTotal() > AnexMoverDestinos().Count)
+                                                        {
+                                                            <div class="cpe-anx-menu-empty">y @(AnexMoverTotal() - AnexMoverDestinos().Count) más: escribe para filtrar</div>
+                                                        }
                                                     }
                                                 }
                                                 else
                                                 {
                                                     <button type="button" class="cpe-anx-menu-it" @onclick="() => AbrirEditarAnexa(vv)"><i class="fi fi-rr-pencil"></i> Editar</button>
-                                                    <button type="button" class="cpe-anx-menu-it" @onclick="() => _anxMoveOpen = true"><i class="fi fi-rr-exchange"></i> Mover a otra unidad privada</button>
-                                                    <div class="cpe-anx-menu-sep"></div>
-                                                    <button type="button" class="cpe-anx-menu-it cpe-anx-menu-it--danger" @onclick="() => AbrirEliminarAnexa(vv)"><i class="fi fi-rr-trash"></i> Eliminar</button>
+                                                    <button type="button" class="cpe-anx-menu-it" @onclick="() => { _anxMoveOpen = true; _anxMoveQ = string.Empty; }"><i class="fi fi-rr-exchange"></i> Mover a otra unidad privada</button>
+                                                    @if (PuedeEliminar)
+                                                    {
+                                                        <div class="cpe-anx-menu-sep"></div>
+                                                        <button type="button" class="cpe-anx-menu-it cpe-anx-menu-it--danger" @onclick="() => AbrirEliminarAnexa(vv)"><i class="fi fi-rr-trash"></i> Eliminar</button>
+                                                    }
                                                 }
                                             </div>
                                         }
@@ -516,6 +533,8 @@
     /// <summary>Sin permiso de Editar en Mi Copropiedad (Alex 2026-11-27): la ficha abre en vista, sin editar ni
     /// eliminar (el API igual bloquea las escrituras).</summary>
     [Parameter] public bool SoloLectura { get; set; }
+    // Sin permiso Eliminar en Mi Copropiedad no se ofrecen "Eliminar unidad" ni "Eliminar" de las anexas.
+    [Parameter] public bool PuedeEliminar { get; set; } = true;
 
     private List<UnidadDto> _unidades = new();
     private UnidadDto? _selected;
@@ -604,6 +623,7 @@
     private Dictionary<Guid, string?> _anxCampos = new();   // valores de campos propios para la anexa en el form
     private Guid? _anxMenu;                // vinculo con el menu ... abierto
     private bool _anxMoveOpen;             // submenu "Mover" abierto
+    private string _anxMoveQ = "";         // buscador del submenu "Mover"
     private ElementReference _anxFirstInput;
     private bool _anxFocusPending;
     private bool _anxConfirmDel;
@@ -818,7 +838,12 @@
             string.IsNullOrWhiteSpace(_edit.Estado) ? null : _edit.Estado,
             string.IsNullOrWhiteSpace(_edit.Observaciones) ? null : _edit.Observaciones,
             string.IsNullOrWhiteSpace(_edit.MatriculaInmobiliaria) ? null : _edit.MatriculaInmobiliaria,
-            _edit.PagaAdministracion, _edit.CuotaMensual, TipoCustomId: _edit.TipoCustomId);
+            _edit.PagaAdministracion, _edit.CuotaMensual,
+            ReferenciaPago: _selected.ReferenciaPago, TipoCustomId: _edit.TipoCustomId,
+            // El formulario de la ficha no muestra estos campos: se reenvian tal cual (el PUT reemplaza todo).
+            ModuloContributivo1: _selected.ModuloContributivo1, ModuloContributivo2: _selected.ModuloContributivo2,
+            ModuloContributivo3: _selected.ModuloContributivo3, ModuloContributivo4: _selected.ModuloContributivo4,
+            ModuloContributivo5: _selected.ModuloContributivo5);
         var resp = await Auth().PutAsJsonAsync($"/api/mi-copropiedad/unidades/{_selected.Id}", req);
         if (resp.IsSuccessStatusCode)
         {
@@ -939,10 +964,18 @@
     }
 
     // Otras unidades privadas (principales) a las que se puede mover la anexa.
+    // Destinos para "Mover": unidades principales (no anexas), filtradas por el buscador. Se listan
+    // como maximo 14; con mas, el menu pide escribir para filtrar.
+    private IEnumerable<UnidadDto> AnexMoverCandidatos()
+    {
+        if (_selected is null) return Enumerable.Empty<UnidadDto>();
+        var q = (_anxMoveQ ?? "").Trim();
+        return _unidades.Where(u => u.Id != _selected.Id && u.PrincipalId is null
+                                    && (q.Length == 0 || u.Numero.Contains(q, StringComparison.OrdinalIgnoreCase)));
+    }
+    private int AnexMoverTotal() => AnexMoverCandidatos().Count();
     private List<UnidadDto> AnexMoverDestinos()
-        => _selected is null ? new()
-           : _unidades.Where(u => u.Id != _selected.Id && u.PrincipalId is null)
-                      .OrderBy(u => u.Numero, StringComparer.OrdinalIgnoreCase).Take(14).ToList();
+        => AnexMoverCandidatos().OrderBy(u => u.Numero, StringComparer.OrdinalIgnoreCase).Take(14).ToList();
 
     private void AbrirAltaAnexa()
     {
@@ -1007,10 +1040,18 @@
             var custom = _anx.TipoCustomId;
             if (_anxEditId is Guid editId)
             {
+                // El PUT reemplaza la unidad completa: lo que el formulario de la anexa no muestra
+                // (estado, observaciones, cuota, contributivos...) se toma de la unidad actual para no borrarlo.
+                var actual = await Auth().GetFromJsonAsync<UnidadDto>($"/api/mi-copropiedad/unidades/{editId}");
+                if (actual is null) { ShowMsg("No se pudo leer la unidad anexa.", true); return; }
                 var req = new ActualizarUnidadRequest(
                     _anx.Numero.Trim(), tipo, _anx.Piso,
                     _anx.CoeficientePropiedad, _anx.AreaM2,
-                    null, null, null, null, null, null, true, null, null, custom);
+                    actual.Habitaciones, actual.Banos, actual.Parqueaderos,
+                    actual.Estado, actual.Observaciones, actual.MatriculaInmobiliaria,
+                    actual.PagaAdministracion, actual.CuotaMensual, actual.ReferenciaPago, custom,
+                    actual.ModuloContributivo1, actual.ModuloContributivo2, actual.ModuloContributivo3,
+                    actual.ModuloContributivo4, actual.ModuloContributivo5);
                 var resp = await Auth().PutAsJsonAsync($"/api/mi-copropiedad/unidades/{editId}", req);
                 if (!resp.IsSuccessStatusCode) { ShowMsg("No se pudo guardar: " + await resp.Content.ReadAsStringAsync(), true); return; }
                 await GuardarAnexaCamposAsync(editId);

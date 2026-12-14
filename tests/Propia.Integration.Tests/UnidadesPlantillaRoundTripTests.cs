@@ -292,6 +292,76 @@ public class UnidadesPlantillaRoundTripTests
         finally { await CleanupTenantAsync(tenantId); }
     }
 
+    [Fact]
+    public async Task Coeficiente_vacio_crea_en_cero_con_aviso_y_al_actualizar_conserva_el_existente()
+    {
+        var tenantId = await SeedTenantAsync("CP Coef Vacio");
+        try
+        {
+            // 1. Unidad nueva sin COEFICIENTE: entra con 0 % y el resultado trae un aviso (no un error).
+            var ws = await GenerarHojaUnidadesAsync(tenantId);
+            LlenarFila(ws, 5, "", new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["UNIDAD PRIVADA"] = "C-501",
+                ["TIPO"] = "Apartamento",
+                ["COEFICIENTE"] = "",
+            });
+            LlenarFila(ws, 6, "", new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["UNIDAD PRIVADA"] = "C-502",
+                ["TIPO"] = "Apartamento",
+                ["COEFICIENTE"] = "1.5",
+            });
+            var res = await ImportarAsync(tenantId, ws.Workbook);
+            var aviso = Assert.Single(res.Errores);
+            Assert.Equal(5, aviso.Fila);
+            Assert.StartsWith("Aviso:", aviso.Motivo);
+            Assert.Contains("C-501", aviso.Motivo);
+            Assert.Equal(0m, (await GetUnidadAsync(tenantId, "C-501")).CoeficientePropiedad);
+            Assert.Equal(2, res.Unidades);
+
+            // 2. Recarga de C-502 sin COEFICIENTE: se conserva el 1.5 que tenia (antes quedaba en 0).
+            var ws2 = await GenerarHojaUnidadesAsync(tenantId);
+            LlenarFila(ws2, 5, "", new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["UNIDAD PRIVADA"] = "C-502",
+                ["COEFICIENTE"] = "",
+            });
+            var res2 = await ImportarAsync(tenantId, ws2.Workbook);
+            Assert.Empty(res2.Errores);
+            Assert.Equal(1, res2.UnidadesActualizadas);
+            Assert.Equal(1.5m, (await GetUnidadAsync(tenantId, "C-502")).CoeficientePropiedad);
+        }
+        finally { await CleanupTenantAsync(tenantId); }
+    }
+
+    [Fact]
+    public async Task Desvincular_una_anexa_queda_en_la_bitacora_de_la_principal()
+    {
+        var tenantId = await SeedTenantAsync("CP Bitacora Anexa");
+        try
+        {
+            var (db, tenantCtx) = BuildDb(tenantId);
+            var blob = new NoopBlobStorage();
+            var dir = new Propia.Infrastructure.Directorio.DirectorioService(db, tenantCtx, blob);
+            var mi = new MiCopropiedadService(db, tenantCtx, blob, new StubSeedUsuarioRolService(), dir);
+            var ct = CancellationToken.None;
+            var apto = await mi.CrearUnidadAsync(new CrearUnidadRequest("B-101", TipoUnidad.Apartamento, 1, 1m, null, null, null, null, null, null), ct);
+            var pq = await mi.CrearUnidadAsync(new CrearUnidadRequest("PQ-B1", TipoUnidad.Parqueadero, null, 0.1m, null, null, null, null, null, null), ct);
+            var v = await mi.CrearVinculoAsync(apto.Id, new CrearVinculoUnidadRequest(pq.Id, false), ct);
+
+            Assert.True(await mi.EliminarVinculoAsync(v.Id, ct));
+
+            await using var owner = OwnerCtx();
+            var notas = await owner.BitacoraMiCopropiedad.IgnoreQueryFilters().AsNoTracking()
+                .Where(b => b.TenantId == tenantId && b.EntidadId == apto.Id)
+                .Select(b => b.Descripcion).ToListAsync();
+            Assert.Contains(notas, n => n.Contains("'PQ-B1' vinculado a unidad 'B-101'"));
+            Assert.Contains(notas, n => n.Contains("'PQ-B1' desvinculado de unidad 'B-101'"));
+        }
+        finally { await CleanupTenantAsync(tenantId); }
+    }
+
     // ===================== helpers =====================
 
     // Formula de la lista desplegable de una columna: un nombre definido ("=LISTA_TIPO_UNIDAD")
@@ -496,6 +566,109 @@ public class UnidadesPlantillaRoundTripTests
         finally { await CleanupTenantAsync(tenantId); }
     }
 
+    [Fact]
+    public async Task Campos_propios_se_validan_por_tipo_y_un_valor_malo_no_frena_el_resto_de_la_fila()
+    {
+        var tenantId = await SeedTenantAsync("CP Tipos de Campo");
+        try
+        {
+            await SeedCampoPropioUnidadAsync(tenantId, "Escritura", TipoCampoTablero.Fecha);
+            await SeedCampoPropioUnidadAsync(tenantId, "Mascotas", TipoCampoTablero.Numero);
+            await SeedCampoPropioUnidadAsync(tenantId, "Uso", TipoCampoTablero.Seleccion,
+                "[{\"K\":\"Vivienda\",\"Oculta\":false},{\"K\":\"Oficina\",\"Oculta\":false}]");
+            await SeedCampoPropioUnidadAsync(tenantId, "Deposito", TipoCampoTablero.Booleano);
+            await SeedCampoPropioUnidadAsync(tenantId, "Correo", TipoCampoTablero.Email);
+            await SeedCampoPropioUnidadAsync(tenantId, "Calculado", TipoCampoTablero.Formula);
+
+            var ws = await GenerarHojaUnidadesAsync(tenantId);
+            // La plantilla dice el formato de cada tipo y trae desplegable en Lista y Si/No.
+            Assert.Contains("Fecha", ws.Cell(3, ColumnaDe(ws, "[Escritura]")).GetString());
+            Assert.Equal(new[] { "Vivienda", "Oficina" }, OpcionesDe(ws, "[Uso]"));
+            Assert.Equal(new[] { "Si", "No" }, OpcionesDe(ws, "[Deposito]"));
+
+            // Fila 5: valores malos en Numero, Lista y Si/No; la fecha es una celda de FECHA de Excel.
+            LlenarFila(ws, 5, "", new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["UNIDAD PRIVADA"] = "TC-101", ["TIPO"] = "Apartamento", ["COEFICIENTE"] = "1",
+                ["[Mascotas]"] = "dos", ["[Uso]"] = "Bodega", ["[Deposito]"] = "Tal vez",
+                ["[Correo]"] = "facturas@ejemplo.co", ["[Calculado]"] = "999",
+            });
+            ws.Cell(5, ColumnaDe(ws, "[Escritura]")).Value = new DateTime(2021, 6, 1);
+            // Fila 6: todo bien, escrito como lo escribiria una persona.
+            LlenarFila(ws, 6, "", new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["UNIDAD PRIVADA"] = "TC-102", ["TIPO"] = "Apartamento", ["COEFICIENTE"] = "1",
+                ["[Escritura]"] = "15/03/2020", ["[Mascotas]"] = "2", ["[Uso]"] = "oficina", ["[Deposito]"] = "S\u00ed",
+            });
+
+            var res = await ImportarAsync(tenantId, ws.Workbook);
+            Assert.Equal(2, res.Unidades);
+            var errores = res.Errores.Where(e => e.Fila == 5).Select(e => e.Motivo).ToList();
+            Assert.Equal(3, errores.Count);
+            Assert.Contains(errores, m => m.Contains("[Mascotas]") && m.Contains("dos"));
+            Assert.Contains(errores, m => m.Contains("[Uso]") && m.Contains("Bodega"));
+            Assert.Contains(errores, m => m.Contains("[Deposito]") && m.Contains("Tal vez"));
+            Assert.DoesNotContain(res.Errores, e => e.Fila == 6);
+
+            var v1 = await ValoresPropiosAsync(tenantId, "TC-101");
+            Assert.Equal("2021-06-01", v1["Escritura"]);              // antes: "1/06/2021 12:00:00 a. m."
+            Assert.Equal("facturas@ejemplo.co", v1["Correo"]);         // se guardo aunque la fila traia errores
+            Assert.False(v1.ContainsKey("Mascotas"));
+            Assert.False(v1.ContainsKey("Uso"));
+            Assert.False(v1.ContainsKey("Calculado"));                 // la formula se ignora sin error
+
+            var v2 = await ValoresPropiosAsync(tenantId, "TC-102");
+            Assert.Equal("2020-03-15", v2["Escritura"]);
+            Assert.Equal("2", v2["Mascotas"]);
+            Assert.Equal("Oficina", v2["Uso"]);
+            Assert.Equal("Si", v2["Deposito"]);
+        }
+        finally { await CleanupTenantAsync(tenantId); }
+    }
+
+    [Fact]
+    public async Task Hoja_de_zonas_tambien_valida_sus_campos_propios_por_tipo()
+    {
+        var tenantId = await SeedTenantAsync("CP Tipos Zonas");
+        try
+        {
+            await using (var ctx = OwnerCtx())
+            {
+                ctx.ZonaCamposDefiniciones.Add(new ZonaCampoDefinicion { TenantId = tenantId, Label = "Aforo extra", Orden = 1, Tipo = TipoCampoTablero.Numero });
+                ctx.ZonaCamposDefiniciones.Add(new ZonaCampoDefinicion { TenantId = tenantId, Label = "Apertura", Orden = 2, Tipo = TipoCampoTablero.Fecha });
+                await ctx.SaveChangesAsync();
+            }
+            var wb = await GenerarPlantillaAsync(tenantId, PlantillaCargaScope.Todas);
+            var ws = wb.Worksheet("ZONAS COMUNES");
+            LlenarFila(ws, 5, "", new(StringComparer.OrdinalIgnoreCase) { ["NOMBRE"] = "Piscina", ["[Aforo extra]"] = "abc" });
+            ws.Cell(5, ColumnaDe(ws, "[Apertura]")).Value = new DateTime(2022, 1, 15);
+
+            var res = await ImportarAsync(tenantId, wb);
+            var err = Assert.Single(res.Errores);
+            Assert.Equal("ZONAS COMUNES", err.Hoja);
+            Assert.Contains("[Aforo extra]", err.Motivo);
+
+            await using var c2 = OwnerCtx();
+            var vals = await c2.ZonaCamposValores.IgnoreQueryFilters().Where(v => v.TenantId == tenantId)
+                .Select(v => new { v.Definicion!.Label, v.Valor }).ToListAsync();
+            var ap = Assert.Single(vals);
+            Assert.Equal("Apertura", ap.Label);
+            Assert.Equal("2022-01-15", ap.Valor);
+        }
+        finally { await CleanupTenantAsync(tenantId); }
+    }
+
+    private async Task<Dictionary<string, string?>> ValoresPropiosAsync(Guid tenantId, string numero)
+    {
+        await using var ctx = OwnerCtx();
+        var uid = await ctx.UnidadesPrivadas.IgnoreQueryFilters()
+            .Where(u => u.TenantId == tenantId && u.Numero == numero).Select(u => u.Id).SingleAsync();
+        return await ctx.UnidadCamposValores.IgnoreQueryFilters()
+            .Where(v => v.TenantId == tenantId && v.UnidadId == uid)
+            .Select(v => new { v.Definicion!.Label, v.Valor })
+            .ToDictionaryAsync(v => v.Label, v => v.Valor);
+    }
+
     private static string ListaDeValidacion(IXLWorksheet ws, string encabezado)
     {
         var col = ColumnaDe(ws, encabezado);
@@ -571,10 +744,11 @@ public class UnidadesPlantillaRoundTripTests
         await ctx.SaveChangesAsync();
     }
 
-    private async Task<Guid> SeedCampoPropioUnidadAsync(Guid tenantId, string label)
+    private async Task<Guid> SeedCampoPropioUnidadAsync(Guid tenantId, string label,
+        TipoCampoTablero tipo = TipoCampoTablero.Texto, string? opciones = null)
     {
         await using var ctx = OwnerCtx();
-        var d = new UnidadCampoDefinicion { TenantId = tenantId, Label = label, Orden = 1, Tipo = TipoCampoTablero.Texto };
+        var d = new UnidadCampoDefinicion { TenantId = tenantId, Label = label, Orden = 1, Tipo = tipo, Opciones = opciones };
         ctx.UnidadCamposDefiniciones.Add(d);
         await ctx.SaveChangesAsync();
         return d.Id;

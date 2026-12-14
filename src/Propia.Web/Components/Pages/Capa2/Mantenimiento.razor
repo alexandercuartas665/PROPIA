@@ -51,7 +51,7 @@
 @if (_editSisClaveProg is not null)
 {
     <EditarCampoSistemaModal Clave="@_editSisClaveProg" DefLabel="@_editSisLabelProg" Tipo="_editSisTipoProg" Requerido="_editSisReqProg"
-                             EntidadConfig="programacion" TituloSingular="programacion" Jwt="@_jwt"
+                             EntidadConfig="programacion" TituloSingular="programación" Jwt="@_jwt"
                              ListaTenant="@(_editSisClaveProg == "periodicidad" ? "mantenimiento.periodicidad" : _editSisClaveProg == "prioridad" ? "mantenimiento.prioridad" : null)"
                              ColorPopupClasico="@(_editSisClaveProg is "periodicidad" or "prioridad")"
                              PermiteAgregar="false"
@@ -61,7 +61,7 @@
 @if (_editSisClaveInterv is not null)
 {
     <EditarCampoSistemaModal Clave="@_editSisClaveInterv" DefLabel="@_editSisLabelInterv" Tipo="_editSisTipoInterv" Requerido="_editSisReqInterv"
-                             EntidadConfig="intervencion" TituloSingular="intervencion" Jwt="@_jwt"
+                             EntidadConfig="intervencion" TituloSingular="intervención" Jwt="@_jwt"
                              ListaTenant="@(_editSisClaveInterv == "tipo" ? "mantenimiento.intervtipo" : _editSisClaveInterv == "estado" ? "mantenimiento.intervestado" : _editSisClaveInterv == "prioridad" ? "mantenimiento.intervprioridad" : null)"
                              ColorPopupClasico="@(_editSisClaveInterv is "tipo" or "estado" or "prioridad")"
                              PermiteAgregar="false"
@@ -356,7 +356,12 @@
                             @if (CampoCustomProg(c.Key) is { } cdefA)
                             {
                                 <div>
-                                    @if (cdefA.Tipo == TipoCampoTablero.Seleccion)
+                                    @if (cdefA.Tipo == TipoCampoTablero.Formula)
+                                    {
+                                        @* Calculado y de solo lectura (como Equipos/Unidades): no se captura en el alta. *@
+                                        <div class="mtp-muted" style="font-size:11px;" title="Se calcula automáticamente">(se calcula)</div>
+                                    }
+                                    else if (cdefA.Tipo == TipoCampoTablero.Seleccion)
                                     {
                                         <select class="mtp-nf-inp" value="@(_nuCamposProg.GetValueOrDefault(cdefA.Id))" @onchange="e => _nuCamposProg[cdefA.Id] = e.Value?.ToString()">
                                             <option value="">@cdefA.Label</option>
@@ -628,7 +633,12 @@
                             @if (CampoCustomInterv(c.Key) is { } cdefA)
                             {
                                 <div>
-                                    @if (cdefA.Tipo == TipoCampoTablero.Seleccion)
+                                    @if (cdefA.Tipo == TipoCampoTablero.Formula)
+                                    {
+                                        @* Calculado y de solo lectura (como Equipos/Unidades): no se captura en el alta. *@
+                                        <div class="mtp-muted" style="font-size:11px;" title="Se calcula automáticamente">(se calcula)</div>
+                                    }
+                                    else if (cdefA.Tipo == TipoCampoTablero.Seleccion)
                                     {
                                         <select class="mtp-nf-inp" value="@(_nuCamposInterv.GetValueOrDefault(cdefA.Id))" @onchange="e => _nuCamposInterv[cdefA.Id] = e.Value?.ToString()">
                                             <option value="">@cdefA.Label</option>
@@ -912,12 +922,13 @@ else if (_tab == "prog" && _vistaProg == "calendario")
             <div class="mtm-head">
                 <div class="mtm-head-tt">
                     <div class="mtm-title">@i.Codigo &middot; @i.Titulo</div>
-                    <div class="mtm-sub">@RenderTipoBadge(i.Tipo) &middot; @i.ActivoNombre &middot; Origen: @i.Origen</div>
+                    <div class="mtm-sub">@RenderTipoBadge(i.Tipo) &middot; @i.ActivoNombre &middot; Origen: @LblOrigenInt(i.Origen)</div>
                 </div>
                 <ModalHeaderActions MostrarEditar="false" MostrarEliminar="false" MostrarCancelar="false"
                                     OnCerrar="@(() => _fichaIntervencion = null)" />
             </div>
             <div class="mtm-body">
+                @if (!string.IsNullOrEmpty(_fichaMsg)) { <div class="alert @_fichaMsgClass py-2 small">@_fichaMsg</div> }
                 <div class="mtm-grid">
                     <div class="mtm-stat mtm-c4"><div class="mtm-stat-l">Estado</div><div class="mtm-stat-v">@RenderEstadoBadge(i.Estado)</div></div>
                     <div class="mtm-stat mtm-c4"><div class="mtm-stat-l">Prioridad</div><div class="mtm-stat-v">@RenderPrioridadBadge(i.Prioridad)</div></div>
@@ -943,7 +954,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                             {
                                 <button class="mtm-btn" @onclick="() => CambiarEstado(i.Id, EstadoIntervencion.EnRevision)">Pasar a revisión</button>
                             }
-                            <button class="mtm-btn mtm-btn--brand" @onclick="() => _mostrarCerrar = true">Cerrar intervencion</button>
+                            <button class="mtm-btn mtm-btn--brand" @onclick="() => _mostrarCerrar = true">Cerrar intervención</button>
                             <button class="mtm-btn mtm-btn--danger" @onclick="() => _mostrarCancelar = true">Cancelar</button>
                         </div>
                     }
@@ -958,7 +969,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                         @foreach (var b in i.Bitacora.OrderByDescending(x => x.CreadoAt))
                         {
                             <div class="mtm-bita">
-                                <div class="mtm-bita-meta">@b.CreadoAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm") &middot; @b.TipoAutor &middot; @b.AutorNombre</div>
+                                <div class="mtm-bita-meta">@b.CreadoAt.LocalDateTime.ToString("yyyy-MM-dd HH:mm") &middot; @LblAutor(b.TipoAutor) &middot; @b.AutorNombre</div>
                                 <p class="mtm-bita-txt">@b.Contenido</p>
                             </div>
                         }
@@ -971,7 +982,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                             <textarea class="mtm-inp" style="margin-bottom:8px;" rows="2" @bind="_nuevaEntrada" @bind:event="oninput"></textarea>
                             <div class="mtm-act-row" style="margin-bottom:0;align-items:center;">
                                 <select class="mtm-inp" style="width:auto;" @bind="_nuevaEntradaTipo">
-                                    @foreach (var t in Enum.GetValues<TipoAutorBitacoraMantenimiento>()) { <option value="@t">@t</option> }
+                                    @foreach (var t in Enum.GetValues<TipoAutorBitacoraMantenimiento>()) { <option value="@t">@LblAutor(t)</option> }
                                 </select>
                                 <button class="mtm-btn mtm-btn--brand" @onclick="AgregarEntrada" disabled="@(_busy || string.IsNullOrWhiteSpace(_nuevaEntrada))">
                                     Agregar
@@ -983,7 +994,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                     @if (_mostrarCerrar)
                     {
                         <div class="mtm-card mtm-card--ok">
-                            <div class="mtm-card-h">Cerrar intervencion</div>
+                            <div class="mtm-card-h">Cerrar intervención</div>
                             <div class="mtm-grid">
                                 <div class="mtm-fld mtm-c4">
                                     <label class="mtm-lbl">Fecha cierre *</label>
@@ -1006,11 +1017,11 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                                             <option value="">Seleccione...</option>
                                             @if (i.ActivoTipo == TipoActivoMantenimiento.Equipo)
                                             {
-                                                @foreach (var s in Enum.GetValues<EstadoEquipoActivo>()) { <option value="@s">@s</option> }
+                                                @foreach (var s in Enum.GetValues<EstadoEquipoActivo>()) { <option value="@s">@LblEstadoActivoUi(s.ToString())</option> }
                                             }
                                             else
                                             {
-                                                @foreach (var s in Enum.GetValues<EstadoZonaComunMantenimiento>()) { <option value="@s">@s</option> }
+                                                @foreach (var s in Enum.GetValues<EstadoZonaComunMantenimiento>()) { <option value="@s">@LblEstadoActivoUi(s.ToString())</option> }
                                             }
                                         </select>
                                     </div>
@@ -1029,7 +1040,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                     @if (_mostrarCancelar)
                     {
                         <div class="mtm-card mtm-card--danger">
-                            <div class="mtm-card-h mtm-card-h--danger">Cancelar intervencion</div>
+                            <div class="mtm-card-h mtm-card-h--danger">Cancelar intervención</div>
                             <label class="mtm-lbl">Motivo *</label>
                             <textarea class="mtm-inp" style="margin-bottom:8px;" rows="2" @bind="_cancelarMotivo" @bind:event="oninput"></textarea>
                             <div class="mtm-act-row" style="margin-bottom:0;">
@@ -1064,9 +1075,9 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                                      EntidadConfig="programacion"
                                      RutaCatalogo="/api/mi-copropiedad/programacion-campos"
                                      Catalogo="@ProgramacionCatalogo"
-                                     TituloSingular="programacion"
+                                     TituloSingular="programación"
                                      TituloPlural="Programaciones"
-                                     Ejemplo="Ej. Garantia, Responsable externo"
+                                     Ejemplo="Ej. Garantía, Responsable externo"
                                      TiposAvanzados="true"
                                      Jwt="@_jwt"
                                      Cambiado="RecargarCamposYConfigProgAsync" />
@@ -1092,9 +1103,9 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                                      EntidadConfig="intervencion"
                                      RutaCatalogo="/api/mi-copropiedad/intervencion-campos"
                                      Catalogo="@IntervCatalogo"
-                                     TituloSingular="intervencion"
+                                     TituloSingular="intervención"
                                      TituloPlural="Intervenciones"
-                                     Ejemplo="Ej. Garantia, Costo real"
+                                     Ejemplo="Ej. Garantía, Costo real"
                                      TiposAvanzados="true"
                                      Jwt="@_jwt"
                                      Cambiado="RecargarCamposYConfigIntervAsync" />
@@ -1502,22 +1513,22 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                 break;
             case TablaColMenu.Accion.Eliminar:
                 if (CampoCustomProg(col.Key) is { } cdp) _campoAEliminarProg = cdp;
-                else ColToastMant("Los campos del sistema no se eliminan aqui.");
+                else ColToastMant("Los campos del sistema no se eliminan aqu\u00ed.");
                 break;
             case TablaColMenu.Accion.Filtrar:
                 if (_fdProg is not null && CamposFiltroProg.Any(c => c.Key == col.Key)) await _fdProg.AgregarReglaCampo(col.Key);
-                else ColToastMant("Filtrar por este campo no esta disponible; usa el boton Filtros.");
+                else ColToastMant("Filtrar por este campo no est\u00e1 disponible; usa el bot\u00f3n Filtros.");
                 break;
             case TablaColMenu.Accion.Agrupar:
                 if (ProgColsVis.Any(c => c.Key == col.Key)) { if (!_gruposProg.Contains(col.Key)) _gruposProg.Add(col.Key); await OnGruposProgChanged(); }
-                else ColToastMant("Agrupar por este campo no esta disponible aun.");
+                else ColToastMant("Agrupar por este campo no est\u00e1 disponible a\u00fan.");
                 break;
             case TablaColMenu.Accion.InsertarIzq:
             case TablaColMenu.Accion.InsertarDer:
                 _selProgAbierto = true; ColToastMant("Crea el campo nuevo desde el panel de Campos.");
                 break;
             case TablaColMenu.Accion.Duplicar: ColToastMant("Duplicar un campo se hace desde el panel de Campos."); break;
-            default: ColToastMant("Esta accion no aplica a esta columna."); break;
+            default: ColToastMant("Esta acci\u00f3n no aplica a esta columna."); break;
         }
         StateHasChanged();
     }
@@ -1539,22 +1550,22 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                 break;
             case TablaColMenu.Accion.Eliminar:
                 if (CampoCustomInterv(col.Key) is { } cdi) _campoAEliminarInterv = cdi;
-                else ColToastMant("Los campos del sistema no se eliminan aqui.");
+                else ColToastMant("Los campos del sistema no se eliminan aqu\u00ed.");
                 break;
             case TablaColMenu.Accion.Filtrar:
                 if (_fdInterv is not null && CamposFiltroInterv.Any(c => c.Key == col.Key)) await _fdInterv.AgregarReglaCampo(col.Key);
-                else ColToastMant("Filtrar por este campo no esta disponible; usa el boton Filtros.");
+                else ColToastMant("Filtrar por este campo no est\u00e1 disponible; usa el bot\u00f3n Filtros.");
                 break;
             case TablaColMenu.Accion.Agrupar:
                 if (IntervColsVis.Any(c => c.Key == col.Key)) { if (!_gruposInterv.Contains(col.Key)) _gruposInterv.Add(col.Key); await OnGruposIntervChanged(); }
-                else ColToastMant("Agrupar por este campo no esta disponible aun.");
+                else ColToastMant("Agrupar por este campo no est\u00e1 disponible a\u00fan.");
                 break;
             case TablaColMenu.Accion.InsertarIzq:
             case TablaColMenu.Accion.InsertarDer:
                 _selIntervAbierto = true; ColToastMant("Crea el campo nuevo desde el panel de Campos.");
                 break;
             case TablaColMenu.Accion.Duplicar: ColToastMant("Duplicar un campo se hace desde el panel de Campos."); break;
-            default: ColToastMant("Esta accion no aplica a esta columna."); break;
+            default: ColToastMant("Esta acci\u00f3n no aplica a esta columna."); break;
         }
         StateHasChanged();
     }
@@ -2183,7 +2194,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
     private async Task AltaIntervInlineAsync()
     {
         if (string.IsNullOrEmpty(_iaActivoId) || !Guid.TryParse(_iaActivoId, out var activoId)) { _msg = "Elige un activo o zona."; _msgClass = "alert-danger"; return; }
-        if (string.IsNullOrWhiteSpace(_iaTitulo)) { _msg = "La intervencion necesita un titulo."; _msgClass = "alert-danger"; return; }
+        if (string.IsNullOrWhiteSpace(_iaTitulo)) { _msg = "La intervenci\u00f3n necesita un t\u00edtulo."; _msgClass = "alert-danger"; return; }
         // El tipo de activo (Equipo/ZonaComun) se deriva del activo elegido (el select lista ambos).
         var activoTipo = _activos?.FirstOrDefault(a => a.ActivoId == activoId)?.ActivoTipo ?? TipoActivoMantenimiento.Equipo;
         _busy = true; _msg = null;
@@ -2195,7 +2206,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                 activoId, null, OrigenIntervencion.Manual, null,
                 _iaTitulo!.Trim(), null, _iaPrioridad, null, null, _iaFecha, false);
             var resp = await Auth().PostAsJsonAsync("/api/mantenimiento/intervenciones", req);
-            if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; return; }
+            if (!resp.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgClass = "alert-danger"; return; }
             IntervencionDetalleDto? creada = null;
             try { creada = await resp.Content.ReadFromJsonAsync<IntervencionDetalleDto>(); } catch { }
             if (creada is not null) _recienMant.Add(creada.Id);
@@ -2213,7 +2224,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                 catch { }
             }
             _nuCamposInterv.Clear();
-            _msg = "Intervencion creada con tarea vinculada."; _msgClass = "alert-success";
+            _msg = "Intervenci\u00f3n creada con su tarea vinculada."; _msgClass = "alert-success";
             _iaActivoId = ""; _iaTitulo = "";
             _altaIntervAbierta = false;   // canon: la fila se cierra al guardar (vuelve al CTA "Agregar intervencion").
             await CargarAsync();
@@ -2333,8 +2344,8 @@ else if (_tab == "prog" && _vistaProg == "calendario")
     private async Task AltaProgInlineAsync()
     {
         if (string.IsNullOrEmpty(_altaActivoId) || !Guid.TryParse(_altaActivoId, out var activoId)) { _msg = "Elige un activo o zona."; _msgClass = "alert-danger"; return; }
-        if (string.IsNullOrWhiteSpace(_altaTitulo)) { _msg = "La programacion necesita un titulo."; _msgClass = "alert-danger"; return; }
-        if (_altaFecha is null) { _msg = "Indica la fecha de la proxima ejecucion."; _msgClass = "alert-danger"; return; }
+        if (string.IsNullOrWhiteSpace(_altaTitulo)) { _msg = "La programaci\u00f3n necesita un t\u00edtulo."; _msgClass = "alert-danger"; return; }
+        if (_altaFecha is null) { _msg = "Indica la fecha de la pr\u00f3xima ejecuci\u00f3n."; _msgClass = "alert-danger"; return; }
         var tipo = Enum.Parse<TipoActivoMantenimiento>(_altaTipo);
         var modulo = tipo == TipoActivoMantenimiento.ZonaComun ? "zona" : "equipo";
         var referencia = _activos?.FirstOrDefault(a => a.ActivoTipo == tipo && a.ActivoId == activoId)?.Nombre;
@@ -2349,7 +2360,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                 ProveedorId: _altaProveedorId, ContratoId: contratoId, ProveedorNombre: _altaProveedorNombre,
                 CostoEstimado: _altaCosto);
             var r = await Auth().PostAsJsonAsync("/api/programaciones", req);
-            if (!r.IsSuccessStatusCode) { _msg = await r.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; return; }
+            if (!r.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r); _msgClass = "alert-danger"; return; }
             // Campos propios (EAV) de la fila de alta: se guardan sobre la programacion recien creada.
             ProgramacionTareaDto? creada = null;
             try { creada = await r.Content.ReadFromJsonAsync<ProgramacionTareaDto>(); } catch { }
@@ -2368,7 +2379,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                 catch { }
             }
             _nuCamposProg.Clear();
-            _msg = "Programacion creada."; _msgClass = "alert-success";
+            _msg = "Programaci\u00f3n creada."; _msgClass = "alert-success";
             // Limpiar activo/titulo/tercero/contrato/costo; se conservan tipo/prioridad/periodicidad/fecha para altas seguidas.
             _altaTitulo = ""; _altaActivoId = ""; _altaTableroKey = ""; _altaContratoKey = ""; _altaCosto = null;
             _altaProveedorSel = null; _altaProveedorId = null; _altaProveedorNombre = null;
@@ -2429,12 +2440,12 @@ else if (_tab == "prog" && _vistaProg == "calendario")
             var r = await Auth().PostAsJsonAsync("/api/programaciones", req);
             if (r.IsSuccessStatusCode)
             {
-                _msg = "Programacion creada."; _msgClass = "alert-success";
+                _msg = "Programaci\u00f3n creada."; _msgClass = "alert-success";
                 _altaActivoId = ""; _altaTitulo = ""; _altaTableroKey = ""; _altaContratoKey = "";
                 _altaProveedorSel = null; _altaProveedorId = null; _altaProveedorNombre = null;
                 await CargarAsync();
             }
-            else { _msg = await r.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; }
+            else { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r); _msgClass = "alert-danger"; }
         }
         catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
     }
@@ -2463,8 +2474,8 @@ else if (_tab == "prog" && _vistaProg == "calendario")
         try
         {
             var r = await Auth().PutAsJsonAsync($"/api/programaciones/{p.Id}", upd);
-            if (r.IsSuccessStatusCode) { _msg = "Programacion actualizada."; _msgClass = "alert-success"; await CargarAsync(); }
-            else { _msg = await r.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; }
+            if (r.IsSuccessStatusCode) { _msg = "Programaci\u00f3n actualizada."; _msgClass = "alert-success"; await CargarAsync(); }
+            else { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r); _msgClass = "alert-danger"; }
         }
         catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
     }
@@ -2475,7 +2486,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
         {
             var r = await Auth().PutAsync($"/api/programaciones/{p.Id}/activa?activa={(!p.Activa).ToString().ToLower()}", null);
             if (r.IsSuccessStatusCode) await CargarAsync();
-            else { _msg = "No se pudo cambiar el estado de la programacion."; _msgClass = "alert-danger"; }
+            else { _msg = "No se pudo cambiar el estado de la programaci\u00f3n."; _msgClass = "alert-danger"; }
         }
         catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
     }
@@ -2514,7 +2525,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
         try
         {
             var r = await Auth().DeleteAsync($"/api/programaciones/{p.Id}");
-            _msg = r.IsSuccessStatusCode ? "Programacion eliminada." : "No se pudo eliminar: " + await r.Content.ReadAsStringAsync();
+            _msg = r.IsSuccessStatusCode ? "Programaci\u00f3n eliminada." : "No se pudo eliminar: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r);
             _msgClass = r.IsSuccessStatusCode ? "alert-success" : "alert-danger";
             _selProg.Remove(p.Id);
         }
@@ -2541,7 +2552,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
         try
         {
             var resp = await Auth().PostAsJsonAsync($"/api/mantenimiento/intervenciones/{id}/estado", new CambiarEstadoIntervencionRequest(nuevo, null, null));
-            _msg = resp.IsSuccessStatusCode ? "Estado actualizado." : await resp.Content.ReadAsStringAsync();
+            _msg = resp.IsSuccessStatusCode ? "Estado actualizado." : await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp);
             _msgClass = resp.IsSuccessStatusCode ? "alert-success" : "alert-danger";
         }
         catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
@@ -2573,7 +2584,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
             catch { fail++; }
         }
         _selProg.Clear(); _selProgBusy = false;
-        _msg = fail == 0 ? $"{done} programacion(es) eliminada(s)." : $"{done} eliminada(s), {fail} con error.";
+        _msg = fail == 0 ? $"{done} programaci\u00f3n(es) eliminada(s)." : $"{done} eliminada(s), {fail} con error.";
         _msgClass = fail == 0 ? "alert-success" : "alert-danger";
         await CargarAsync();
         StateHasChanged();
@@ -2830,7 +2841,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
         if (p is null) return;
         if (p.EntidadOrigenId is not { } aid)
         {
-            _msg = "Esta programacion no esta ligada a un equipo o zona; no se puede registrar la ejecucion.";
+            _msg = "Esta programaci\u00f3n no est\u00e1 ligada a un equipo o zona; no se puede registrar la ejecuci\u00f3n.";
             _msgClass = "alert-warning";
             return;
         }
@@ -2863,7 +2874,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                 _ejecActivoTipo, _ejecActivoId, TipoIntervencionMantenimiento.Preventivo,
                 _ejecTitulo ?? "Mantenimiento", _ejecDetalle, _ejecFecha.Value, null, _ejecProgId, _ejecFechaOcurrencia);
             var r = await Auth().PostAsJsonAsync("/api/mantenimiento/intervenciones/registrar-ejecucion", req);
-            if (!r.IsSuccessStatusCode) { _ejecMsg = await r.Content.ReadAsStringAsync(); _ejecMsgClass = "alert-danger"; return; }
+            if (!r.IsSuccessStatusCode) { _ejecMsg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r); _ejecMsgClass = "alert-danger"; return; }
             _showRegistrarEjec = false;
             _msg = "Ejecuci\u00f3n registrada; la tarea de la visita qued\u00f3 completada."; _msgClass = "alert-success";
             await CargarAsync();
@@ -2937,7 +2948,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                 plan.ProveedorPreferidoId, plan.Disparo, plan.DiasAlertaPrevio, plan.GeneraNotifResidentes);
             var r = await Auth().PutAsJsonAsync($"/api/mantenimiento/planes/{plan.Id}", req);
             if (r.IsSuccessStatusCode) { _msg = "Frecuencia del plan actualizada."; _msgClass = "alert-success"; await CargarAsync(); }
-            else { _msg = await r.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; }
+            else { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r); _msgClass = "alert-danger"; }
         }
         catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
         finally { _planBusy = null; }
@@ -2958,7 +2969,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                 _planNombre!, null, _planFrecuencia, dias, _planFechaInicio.Value, null,
                 Enum.Parse<DisparoPlanMantenimiento>(_planDisparo), _planDiasAlerta, _planNotificarResidentes);
             var resp = await Auth().PostAsJsonAsync("/api/mantenimiento/planes", req);
-            if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; return; }
+            if (!resp.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgClass = "alert-danger"; return; }
             try { var creado = await resp.Content.ReadFromJsonAsync<PlanDto>(); _planRecienCreado = creado?.Id; } catch { }
             _msg = "Plan preventivo creado."; _msgClass = "alert-success";
             // Limpiar la fila de alta (deja el tipo/disparo/dias como venian para altas seguidas).
@@ -2975,6 +2986,7 @@ else if (_tab == "prog" && _vistaProg == "calendario")
         try
         {
             _fichaIntervencion = await Auth().GetFromJsonAsync<IntervencionDetalleDto>($"/api/mantenimiento/intervenciones/{id}");
+            _fichaMsg = null;
             _mostrarCerrar = _mostrarCancelar = false;
             _cerrarFecha = HoyLocalMt();
             _cerrarNota = _cancelarMotivo = _nuevaEntrada = null;
@@ -3035,8 +3047,12 @@ else if (_tab == "prog" && _vistaProg == "calendario")
     {
         var req = new CambiarEstadoIntervencionRequest(nuevo, null, null);
         var resp = await Auth().PostAsJsonAsync($"/api/mantenimiento/intervenciones/{id}/estado", req);
-        if (resp.IsSuccessStatusCode) { await MostrarFicha(id); await CargarAsync(); }
-        else { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; }
+        if (resp.IsSuccessStatusCode)
+        {
+            await MostrarFicha(id); await CargarAsync();
+            AvisoFicha($"Estado cambiado a \u00ab{LblIntEstado(nuevo)}\u00bb.", true);
+        }
+        else AvisoFicha(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), false);
     }
 
     private async Task ConfirmarCerrar(Guid id)
@@ -3049,8 +3065,12 @@ else if (_tab == "prog" && _vistaProg == "calendario")
                 _cerrarCambiaEstado, _cerrarCambiaEstado ? _cerrarEstadoNuevo : null,
                 false, null);
             var resp = await Auth().PostAsJsonAsync($"/api/mantenimiento/intervenciones/{id}/cerrar", req);
-            if (resp.IsSuccessStatusCode) { _mostrarCerrar = false; await MostrarFicha(id); await CargarAsync(); }
-            else { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; }
+            if (resp.IsSuccessStatusCode)
+            {
+                _mostrarCerrar = false; await MostrarFicha(id); await CargarAsync();
+                AvisoFicha("Intervenci\u00f3n cerrada.", true);
+            }
+            else AvisoFicha(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), false);
         }
         finally { _busy = false; }
     }
@@ -3062,8 +3082,12 @@ else if (_tab == "prog" && _vistaProg == "calendario")
         {
             var req = new CancelarIntervencionRequest(_cancelarMotivo!);
             var resp = await Auth().PostAsJsonAsync($"/api/mantenimiento/intervenciones/{id}/cancelar", req);
-            if (resp.IsSuccessStatusCode) { _mostrarCancelar = false; await MostrarFicha(id); await CargarAsync(); }
-            else { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; }
+            if (resp.IsSuccessStatusCode)
+            {
+                _mostrarCancelar = false; await MostrarFicha(id); await CargarAsync();
+                AvisoFicha("Intervenci\u00f3n cancelada.", true);
+            }
+            else AvisoFicha(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), false);
         }
         finally { _busy = false; }
     }
@@ -3080,8 +3104,9 @@ else if (_tab == "prog" && _vistaProg == "calendario")
             {
                 _nuevaEntrada = null;
                 await MostrarFicha(_fichaIntervencion.Id);
+                AvisoFicha("Entrada agregada a la bit\u00e1cora.", true, tambienEnPagina: false);
             }
-            else { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; }
+            else AvisoFicha(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), false);
         }
         finally { _busy = false; }
     }
@@ -3131,6 +3156,38 @@ else if (_tab == "prog" && _vistaProg == "calendario")
     private string LblIntTipo(TipoIntervencionMantenimiento t) => RowLbl(_listaMtIntTipo, "e:" + t) ?? (_catMtIntTipo.TryGetValue("e:" + t, out var l) && !string.IsNullOrWhiteSpace(l) ? l : t.ToString());
     private string LblIntEstado(EstadoIntervencion e) => RowLbl(_listaMtIntEstado, "e:" + e) ?? (_catMtIntEstado.TryGetValue("e:" + e, out var l) && !string.IsNullOrWhiteSpace(l) ? l : EstadoIntervDefault(e));
     // Respaldo legible cuando ni la copropiedad ni el catalogo traen etiqueta (antes salia el enum crudo "EnEjecucion").
+    // Aviso dentro de la ficha de la intervencion (el aviso de la pagina queda detras del modal). Los exitos
+    // tambien reemplazan el aviso de la pagina para que no quede pegado el de la accion anterior.
+    private string? _fichaMsg;
+    private string _fichaMsgClass = "alert-success";
+    private void AvisoFicha(string texto, bool ok, bool tambienEnPagina = true)
+    {
+        _fichaMsg = texto; _fichaMsgClass = ok ? "alert-success" : "alert-danger";
+        if (ok && tambienEnPagina) { _msg = texto; _msgClass = "alert-success"; }
+    }
+
+    private static string LblOrigenInt(OrigenIntervencion o) => o switch
+    {
+        OrigenIntervencion.Automatico => "Autom\u00e1tico",
+        OrigenIntervencion.Pqrsd => "PQRSD",
+        OrigenIntervencion.WhatsAppIa => "WhatsApp (IA)",
+        OrigenIntervencion.Porteria => "Porter\u00eda",
+        _ => "Manual"
+    };
+
+    private static string LblAutor(TipoAutorBitacoraMantenimiento t) => t switch
+    {
+        TipoAutorBitacoraMantenimiento.PersonalInterno => "Personal interno",
+        _ => t.ToString()
+    };
+
+    private static string LblEstadoActivoUi(string estado) => estado switch
+    {
+        "EnMantenimiento" => "En mantenimiento",
+        "FueraDeServicio" => "Fuera de servicio",
+        _ => estado
+    };
+
     private static string EstadoIntervDefault(EstadoIntervencion e) => e switch
     {
         EstadoIntervencion.Programada => "Programada",

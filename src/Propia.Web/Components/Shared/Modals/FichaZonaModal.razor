@@ -33,7 +33,7 @@ else
     }
     <div class="fz-head-tt">
         <div class="fz-head-h">@_ficha.Zona.Nombre</div>
-        <div class="fz-head-s">@_ficha.Zona.Categoria &middot; Aforo @(_aforo?.ToString() ?? "-") &middot; @_ficha.Zona.Estado</div>
+        <div class="fz-head-s">@EtiquetasActivos.Categoria(_ficha.Zona.Categoria) &middot; Aforo @(_aforo?.ToString() ?? "-") &middot; @EtiquetasActivos.Estado(_ficha.Zona.Estado)</div>
     </div>
     @if (_reservable) { <span class="fz-badge-res">Reservable</span> }
     <ModalHeaderActions EnEdicion="@(_editMode && _tab == "ficha")" MostrarEditar="@(_tab == "ficha" && !SoloLectura)"
@@ -149,13 +149,13 @@ else if (_tab == "ficha" && _editMode)
         <div>
             <label class="fz-lbl">Categoría</label>
             <select class="fz-in" @bind="_form.Categoria">
-                @foreach (var c in (CategoriaZonaComun[])System.Enum.GetValues(typeof(CategoriaZonaComun))) { <option value="@c">@c</option> }
+                @foreach (var c in (CategoriaZonaComun[])System.Enum.GetValues(typeof(CategoriaZonaComun))) { <option value="@c">@EtiquetasActivos.Categoria(c)</option> }
             </select>
         </div>
         <div>
             <label class="fz-lbl">Estado</label>
             <select class="fz-in" @bind="_form.Estado">
-                @foreach (var s in (EstadoZonaComunMantenimiento[])System.Enum.GetValues(typeof(EstadoZonaComunMantenimiento))) { <option value="@s">@s</option> }
+                @foreach (var s in (EstadoZonaComunMantenimiento[])System.Enum.GetValues(typeof(EstadoZonaComunMantenimiento))) { <option value="@s">@EtiquetasActivos.Estado(s)</option> }
             </select>
         </div>
         <div><label class="fz-lbl">Tarifa de reserva</label><input class="fz-in" type="number" min="0" step="any" @bind="_form.TarifaReserva" placeholder="$ 0" /></div>
@@ -671,7 +671,7 @@ else if (_tab == "historial")
             EstadoZonaComunMantenimiento.EnMantenimiento => new FichaIdentidad.Chip("En mantenimiento", "warn"),
             _ => new FichaIdentidad.Chip("Inactiva", "neutral"),
         };
-        return new() { new(z.Categoria.ToString(), "brand"), estado };
+        return new() { new(EtiquetasActivos.Categoria(z.Categoria), "brand"), estado };
     }
 
     private List<FichaIdentidad.Dato> DatosIdentidad()

@@ -71,7 +71,7 @@ public class TareasController : ControllerBase
     // invitar gente de afuera. Pasan a Aprobar, que hoy solo tiene Administrador. Las acciones SOBRE una
     // tarea (comentar, adjuntar, etiquetar, colaboradores, dependencias) se quedan como estaban.
     [HttpGet("estados")]
-    public async Task<IActionResult> ListarEstados(CancellationToken ct) => Ok(await _svc.ListarEstadosAsync(ct));
+    public async Task<IActionResult> ListarEstados([FromQuery] Guid? tableroId, CancellationToken ct) => Ok(await _svc.ListarEstadosAsync(ct, tableroId));
 
     [RequierePermiso(ModuloCodigo.Tareas, AccionPermiso.Aprobar)]
     [HttpPost("estados")]

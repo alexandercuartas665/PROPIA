@@ -106,6 +106,9 @@ public class ProgramacionTareasJob : IBackgroundJob
                     {
                         if (!vistas.Add(oc.Instante)) continue;   // esa ocurrencia ya existe
 
+                        // Mantenimiento (equipo/zona): la tarea nace ligada al modulo y al activo, para que
+                        // diga de donde viene y salga en el historial del equipo o la zona.
+                        var esMantenimiento = prog.ModuloOrigenCodigo is "equipo" or "zona";
                         var req = new CrearTareaRequest(
                             prog.Titulo,
                             prog.Descripcion,
@@ -119,7 +122,10 @@ public class ProgramacionTareasJob : IBackgroundJob
                             TableroId: prog.TableroId,
                             OrigenTipo: prog.ModuloOrigenCodigo,
                             OrigenReferencia: prog.OrigenReferencia,
-                            ResponsablePersonaIds: colaboradores.Count > 0 ? colaboradores : null);
+                            ResponsablePersonaIds: colaboradores.Count > 0 ? colaboradores : null,
+                            OrigenEntidadId: prog.EntidadOrigenId,
+                            ModuloOrigenCodigo: esMantenimiento ? OrigenModulo.Mantenimiento : null,
+                            ModuloOrigenEntidadId: esMantenimiento ? prog.Id : null);
 
                         var tarea = await _tareas.CrearTareaAsync(req, ct);
 

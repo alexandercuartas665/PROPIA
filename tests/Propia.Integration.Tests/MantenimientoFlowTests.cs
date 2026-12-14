@@ -405,6 +405,36 @@ public class MantenimientoFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Cerrar_con_el_mismo_estado_del_activo_cierra_sin_cambiar_el_activo()
+    {
+        // Antes: elegir para el activo el estado que ya tenia hacia fallar el cierre entero
+        // ("El nuevo estado debe ser diferente al actual.") y no se guardaba nada.
+        var tenantId = await SeedTenantAsync("Mant Cerrar Mismo Estado");
+        await SeedPersonaConApplicationUser(tenantId);
+        var eqId = await SeedEquipoAsync(tenantId, "Ascensor torre 9");
+        var (svc, db, _) = Build(tenantId);
+
+        var i = await svc.CrearIntervencionAsync(new CrearIntervencionRequest(
+            TipoIntervencionMantenimiento.Correctivo, TipoActivoMantenimiento.Equipo, eqId, null,
+            OrigenIntervencion.Manual, null, "Puerta no cierra", null, PrioridadIntervencion.Alta,
+            null, null, null, false), CancellationToken.None);
+
+        var ok = await svc.CerrarIntervencionAsync(i.Id, new CerrarIntervencionRequest(
+            DateOnly.FromDateTime(DateTime.UtcNow), "Ajustada.",
+            true, nameof(EstadoEquipoActivo.Operativo), false, null), CancellationToken.None);
+
+        Assert.True(ok);
+        var cerrada = await db.MantenimientoIntervenciones.AsNoTracking().FirstAsync(x => x.Id == i.Id);
+        Assert.Equal(EstadoIntervencion.Completada, cerrada.Estado);
+        Assert.False(cerrada.CambioEstadoActivo);
+        var eq = await db.EquiposActivos.AsNoTracking().FirstAsync(e => e.Id == eqId);
+        Assert.Equal(EstadoEquipoActivo.Operativo, eq.Estado);
+        Assert.Equal(0, await db.MantenimientoHistorialEstados.AsNoTracking().CountAsync(h => h.ActivoId == eqId));
+
+        await CleanTenant(tenantId);
+    }
+
+    [Fact]
     public async Task Cerrar_requiere_bitacora_validacion_seccion16()
     {
         var tenantId = await SeedTenantAsync("Mant Bitacora Obligatoria");
@@ -692,6 +722,143 @@ public class MantenimientoFlowTests : IAsyncLifetime
     // =======================================================================
     // Helpers
     // =======================================================================
+
+    [Fact]
+    public async Task Cerrar_intervencion_completa_su_tarea_y_cancelar_la_cancela()
+    {
+        // Manual de Mantenimiento 2026-12-13 (Media): cerrar o cancelar la intervencion dejaba su tarea pendiente.
+        var tenantId = await SeedTenantAsync("Mant Tarea Cierre");
+        await SeedPersonaConApplicationUser(tenantId);
+        var eqId = await SeedEquipoAsync(tenantId, "Ascensor torre 5");
+        var (svc, db, scope) = Build(tenantId);
+        await TareasDe(scope, db).ListarTablerosAsync(CancellationToken.None);   // siembra estados y el General
+
+        var a = await svc.CrearIntervencionAsync(new CrearIntervencionRequest(
+            TipoIntervencionMantenimiento.Correctivo, TipoActivoMantenimiento.Equipo, eqId, null,
+            OrigenIntervencion.Manual, null, "Puerta descuadrada", null, PrioridadIntervencion.Alta,
+            null, null, null, false), CancellationToken.None);
+        var b = await svc.CrearIntervencionAsync(new CrearIntervencionRequest(
+            TipoIntervencionMantenimiento.Correctivo, TipoActivoMantenimiento.Equipo, eqId, null,
+            OrigenIntervencion.Manual, null, "Demarcar foso", null, PrioridadIntervencion.Baja,
+            null, null, null, false), CancellationToken.None);
+
+        Assert.True(await svc.CerrarIntervencionAsync(a.Id, new CerrarIntervencionRequest(
+            DateOnly.FromDateTime(DateTime.UtcNow), "Ajustada.", false, null, false, null), CancellationToken.None));
+        Assert.True(await svc.CancelarIntervencionAsync(b.Id, new CancelarIntervencionRequest("Ya no hace falta"), CancellationToken.None));
+
+        var ta = await db.Tareas.AsNoTracking().Include(t => t.Estado).FirstAsync(t => t.Id == a.TareaId);
+        Assert.True(ta.Cerrada);
+        Assert.Equal(EstadoTareaBase.Completada, ta.Estado!.Nombre);
+        var tb = await db.Tareas.AsNoTracking().Include(t => t.Estado).FirstAsync(t => t.Id == b.TareaId);
+        Assert.True(tb.Cerrada);
+        Assert.Equal(EstadoTareaBase.Cancelada, tb.Estado!.Nombre);
+        Assert.Equal(ta.TableroId, tb.Estado.TableroId);
+
+        await CleanTenant(tenantId);
+    }
+
+    [Fact]
+    public async Task Tarea_de_intervencion_sale_en_el_historial_del_equipo()
+    {
+        // Manual 2026-12-13: la ficha del equipo decia "0 tareas" en Historial aunque "Tareas y mant." mostraba una.
+        var tenantId = await SeedTenantAsync("Mant Historial Tarea");
+        await SeedPersonaConApplicationUser(tenantId);
+        var eqId = await SeedEquipoAsync(tenantId, "Planta electrica 2");
+        var (svc, db, scope) = Build(tenantId);
+
+        var i = await svc.CrearIntervencionAsync(new CrearIntervencionRequest(
+            TipoIntervencionMantenimiento.Preventivo, TipoActivoMantenimiento.Equipo, eqId, null,
+            OrigenIntervencion.Manual, null, "Cambio de aceite", null, PrioridadIntervencion.Normal,
+            null, null, null, false), CancellationToken.None);
+
+        var tarea = await db.Tareas.AsNoTracking().FirstAsync(t => t.Id == i.TareaId);
+        Assert.Equal(eqId, tarea.OrigenEntidadId);
+        Assert.Equal("equipo", tarea.OrigenTipo);
+
+        // Tarea vieja (creada antes del arreglo): sin OrigenEntidadId; igual sale por la intervencion.
+        await db.Tareas.Where(t => t.Id == i.TareaId)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.OrigenEntidadId, (Guid?)null).SetProperty(t => t.OrigenTipo, (string?)null));
+
+        var hist = await new Propia.Infrastructure.Historial.HistorialRelacionadoService(db)
+            .GetAsync(TipoEntidadHistorial.Equipo, eqId, CancellationToken.None);
+        Assert.Equal(1, hist.TotalTareas);
+        Assert.Contains(hist.Items, x => x.Id == i.TareaId);
+
+        await CleanTenant(tenantId);
+    }
+
+    [Fact]
+    public async Task Estados_de_tarea_filtrados_por_tablero_no_se_repiten()
+    {
+        // La ficha /tareas/{id} listaba los estados de TODOS los tableros (~25, repetidos).
+        var tenantId = await SeedTenantAsync("Mant Estados Tablero");
+        await SeedPersonaConApplicationUser(tenantId);
+        var (_, db, scope) = Build(tenantId);
+        var tareas = TareasDe(scope, db);
+        await tareas.ListarTablerosAsync(CancellationToken.None);
+        var tgId = await tareas.AsegurarTableroGeneralAsync(CancellationToken.None);
+        await tareas.CrearTableroAsync(new Propia.Application.Tareas.GuardarTableroRequest("Obras", null, "#6D4FE3", Array.Empty<Guid>()), CancellationToken.None);
+
+        var todos = await tareas.ListarEstadosAsync(CancellationToken.None);
+        var delGeneral = await tareas.ListarEstadosAsync(CancellationToken.None, tgId);
+        Assert.True(todos.Count > delGeneral.Count);
+        Assert.Equal(delGeneral.Count, delGeneral.Select(e => e.Nombre).Distinct().Count());
+        Assert.Contains(delGeneral, e => e.Nombre == EstadoTareaBase.Completada);
+
+        await CleanTenant(tenantId);
+    }
+
+    [Fact]
+    public async Task Job_de_programaciones_crea_la_tarea_ligada_al_equipo_y_a_Mantenimiento()
+    {
+        // Manual 2026-12-13: la tarea que crea una programacion de Mantenimiento salia "Manual", sin activo.
+        var tenantId = await SeedTenantAsync("Mant Job Programacion");
+        await SeedPersonaConApplicationUser(tenantId);
+        var eqId = await SeedEquipoAsync(tenantId, "Motobomba 7");
+        var (_, db, scope) = Build(tenantId);
+        var tareas = TareasDe(scope, db);
+        await tareas.ListarTablerosAsync(CancellationToken.None);
+        var tgId = await tareas.AsegurarTableroGeneralAsync(CancellationToken.None);
+        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var prog = new ProgramacionTarea
+        {
+            Titulo = "Revision mensual motobomba",
+            Periodicidad = PeriodicidadProgramacion.Mensual,
+            FechaProximaEjecucion = hoy,
+            TableroId = tgId,
+            ModuloOrigenCodigo = "equipo",
+            EntidadOrigenId = eqId,
+            OrigenReferencia = "Motobomba 7",
+            CreadoPorUsuarioId = _userId
+        };
+        db.ProgramacionTareas.Add(prog);
+        await db.SaveChangesAsync();
+
+        var job = new Propia.Infrastructure.Jobs.ProgramacionTareasJob(db,
+            scope.ServiceProvider.GetRequiredService<ITenantContext>(), tareas, new CorreoNulo());
+        await job.EjecutarAsync(CancellationToken.None);
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant(tenantId);
+        await db.Database.CloseConnectionAsync();
+
+        var t = await db.Tareas.AsNoTracking().FirstAsync(x => x.ProgramacionTareaId == prog.Id);
+        Assert.Equal(OrigenTarea.ModuloExterno, t.Origen);
+        Assert.Equal(OrigenModulo.Mantenimiento, t.ModuloOrigenCodigo);
+        Assert.Equal(prog.Id, t.ModuloOrigenEntidadId);
+        Assert.Equal(eqId, t.OrigenEntidadId);
+
+        await CleanTenant(tenantId);
+    }
+
+    private static Propia.Infrastructure.Tareas.TareasService TareasDe(IServiceScope scope, PropiaDbContext db) =>
+        new(db, scope.ServiceProvider.GetRequiredService<ITenantContext>(),
+            scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>(),
+            scope.ServiceProvider.GetRequiredService<Propia.Application.Notificaciones.INotificacionDispatcher>());
+
+    private sealed class CorreoNulo : IEmailSender
+    {
+        public Task<EmailSendResult> SendAsync(string toEmail, string subject, string htmlBody, CancellationToken cancellationToken = default)
+            => Task.FromResult(new EmailSendResult(true, null));
+    }
 
     private (IMantenimientoService svc, PropiaDbContext db, IServiceScope scope) Build(Guid tenantId)
     {

@@ -7,7 +7,9 @@ namespace Propia.Application.Tareas;
 public interface ITareasService
 {
     // Estados (catalogo de la copropiedad)
-    Task<IReadOnlyList<EstadoTareaDto>> ListarEstadosAsync(CancellationToken ct);
+    /// <summary>Estados de tarea. Con tableroId, solo los de ese tablero (cada tablero tiene su copia de
+    /// Pendiente/En progreso/...; sin filtro salen repetidos).</summary>
+    Task<IReadOnlyList<EstadoTareaDto>> ListarEstadosAsync(CancellationToken ct, Guid? tableroId = null);
     Task<EstadoTareaDto> CrearEstadoAsync(CrearEstadoRequest req, CancellationToken ct);
     Task<bool> ActualizarEstadoAsync(Guid id, ActualizarEstadoRequest req, CancellationToken ct);
     Task<bool> SetEstadoTerminalAsync(Guid id, bool esTerminal, CancellationToken ct);

@@ -355,6 +355,10 @@ else
         <div class="dst-kpi">
             <div class="dst-kpi-n">@_unidades.Count</div>
             <div class="dst-kpi-l">Unidades privadas</div>
+            @if (AnexasCount > 0)
+            {
+                <div class="dst-kpi-nota" title="Las unidades anexas (parqueaderos, depósitos...) no salen en la tabla: se ven y se gestionan en la ficha de su unidad principal.">@(_unidades.Count - AnexasCount) en la tabla · @AnexasCount anexas en la ficha de su principal</div>
+            }
         </div>
         <div class="dst-kpi">
             <div class="dst-kpi-n">@_unidades.Count(u => u.TipoCustomId is null && u.Tipo == TipoUnidad.Apartamento)</div>
@@ -427,7 +431,7 @@ else
                                     {
                                         <button class="dst-col-eye @(visible ? "on" : "")" title="@(visible ? "Ocultar" : "Mostrar")" @onclick="() => ToggleVisibleColAsync(it.Key)"><i class="fi @(visible ? "fi-rr-eye" : "fi-rr-eye-crossed")"></i></button>
                                     }
-                                    @if (it.EsCustom) { <button class="dst-col-del" title="Eliminar campo (definicion y valores)" @onclick="() => _campoAEliminar = it.Campo"><i class="fi fi-rr-trash"></i></button> }
+                                    @if (it.EsCustom && _puedeEditar) { <button class="dst-col-del" title="Eliminar campo (definición y valores)" @onclick="() => EliminarCampoDesdeColumnasAsync(it.Campo)"><i class="fi fi-rr-trash"></i></button> }
                                 </div>
                             }
                         </div>
@@ -454,10 +458,13 @@ else
     {
         <div class="dst-selbar">
             <span class="dst-selbar-n">@_sel.Count seleccionada@(_sel.Count == 1 ? "" : "s")</span>
-            <button type="button" class="dst-selbar-del" @onclick="() => _confirmDelSel = true">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
-                Eliminar
-            </button>
+            @if (_puedeEliminar)
+            {
+                <button type="button" class="dst-selbar-del" @onclick="() => _confirmDelSel = true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+                    Eliminar
+                </button>
+            }
             <button type="button" class="dst-selbar-x" @onclick="LimpiarSel">Deseleccionar</button>
         </div>
     }
@@ -1214,6 +1221,7 @@ else
     private const decimal ToleranciaCoef = 0.01m;
     private decimal SumaCoef => _unidades.Sum(u => u.CoeficientePropiedad);
     private bool CoefCuadra => Math.Abs(SumaCoef - 100m) <= ToleranciaCoef;
+    private int AnexasCount => _unidades.Count(u => u.PrincipalId is not null);
     private string KpiCoefClase => _unidades.Count == 0 ? "" : (CoefCuadra ? "dst-kpi--ok" : "dst-kpi--mal");
     private string? _avisoCoef;
     // Tras guardar un coeficiente (alta o inline): aviso si la suma DESBORDA 100 %. No bloquea (cargas por etapas).
@@ -1378,6 +1386,16 @@ else
         foreach (var it in ColumnasOrdenadas) await GuardarCampoConfigAsync(FilaConfig(it.Key) with { Oculto = !VisiblePorDefecto(it.Key), Orden = null });
         await CargarCamposConfigAsync(); StateHasChanged();
     }
+    // Papelera del menu "Columnas": cierra el menu y pide la misma doble confirmacion del menu de la columna.
+    private async Task EliminarCampoDesdeColumnasAsync(UnidadCampoDefinicionDto? campo)
+    {
+        if (campo is null) return;
+        _showColMenu = false;
+        _campoAEliminar = campo;
+        if (await Modals.ConfirmEliminarCampoAsync(campo.Label)) await EliminarCampoDinAsync();
+        else _campoAEliminar = null;
+    }
+
     private async Task EliminarCampoDinAsync()
     {
         if (_campoAEliminar is null) return;
@@ -2320,13 +2338,14 @@ else
     // Permisos de la pantalla (Alex 2026-11-27): sin Crear en Mi Copropiedad no se ofrecen el alta, la carga de
     // plantilla ni el FAB; sin Editar las celdas y la ficha quedan de solo lectura y no se crean columnas. Mientras no
     // se leen (o si fallan) quedan habilitados: el API igual bloquea las escrituras con su mensaje.
-    private bool _puedeCrear = true, _puedeEditar = true;
+    private bool _puedeCrear = true, _puedeEditar = true, _puedeEliminar = true;
     private async Task CargarPermisosPantallaAsync()
     {
         var p = await PermisosPantalla.ObtenerAsync();
         if (p is null) return;
         _puedeCrear = p.Puede(Propia.Domain.Enums.ModuloCodigo.MiCopropiedad, Propia.Domain.Enums.AccionPermiso.Crear);
         _puedeEditar = p.Puede(Propia.Domain.Enums.ModuloCodigo.MiCopropiedad, Propia.Domain.Enums.AccionPermiso.Editar);
+        _puedeEliminar = p.Puede(Propia.Domain.Enums.ModuloCodigo.MiCopropiedad, Propia.Domain.Enums.AccionPermiso.Eliminar);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -2344,10 +2363,15 @@ else
                     await RestaurarVistaAsync();
                     await RestaurarPrefsAsync();
                     await CargarAsync();
+                    StateHasChanged();
+                    await AbrirDesdeQueryAsync();
+                    // Estando ya en la pagina, la busqueda global solo cambia la direccion: sin esto no abria.
+                    if (!_cerrado) Nav.LocationChanged += AlCambiarDireccion;
                 }
                 else
                 {
-                    Nav.NavigateTo("/login?returnUrl=%2Fdistribucion", true);
+                    var volver = new Uri(Nav.Uri).PathAndQuery;
+                    Nav.NavigateTo("/login?returnUrl=" + Uri.EscapeDataString(volver), true);
                     return;
                 }
                 StateHasChanged();
@@ -3051,15 +3075,18 @@ else
             new("Insertar registro arriba", "fi-rr-arrow-small-up", OnClick: StubCtxAsync),
             new("Insertar registro abajo", "fi-rr-arrow-small-down", OnClick: StubCtxAsync),            new("Abrir ficha", "fi-rr-expand", OnClick: () => AbrirFichaAsync(uu)),
             new("Copiar enlace del registro", "fi-rr-link-alt", OnClick: () => CopiarEnlaceAsync(uu)),
-            new(Sep: true),
-            new("Eliminar registro", "fi-rr-trash", Danger: true, OnClick: () => { _sel.Clear(); _sel.Add(uu.Id); _confirmDelSel = true; StateHasChanged(); return Task.CompletedTask; }),
         };
+        if (_puedeEliminar)
+        {
+            _ctxItems.Add(new(Sep: true));
+            _ctxItems.Add(new("Eliminar registro", "fi-rr-trash", Danger: true, OnClick: () => { _sel.Clear(); _sel.Add(uu.Id); _confirmDelSel = true; StateHasChanged(); return Task.CompletedTask; }));
+        }
         _ctxOpen = true;
     }
     private Task StubCtxAsync() { _inlineMsgU = "Accion aun no disponible en esta version."; StateHasChanged(); return Task.CompletedTask; }
     private async Task CopiarEnlaceAsync(UnidadDto uu)
     {
-        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", $"{Nav.BaseUri}mi-copropiedad#unidad-{uu.Id}"); _inlineMsgU = "Enlace del registro copiado."; }
+        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", $"{Nav.BaseUri}distribucion?abrir={uu.Id}"); _inlineMsgU = "Enlace del registro copiado."; }
         catch { _inlineMsgU = "No se pudo copiar el enlace."; }
         StateHasChanged();
     }
@@ -3097,7 +3124,7 @@ else
         if (w is null) o.Remove("w"); else o["w"] = w.Value;
         return o.Count == 0 ? null : o.ToJsonString();
     }
-    public void Dispose() => _self?.Dispose();
+    public void Dispose() { _cerrado = true; Nav.LocationChanged -= AlCambiarDireccion; _self?.Dispose(); }
 
     private async Task RecargarCamposDefAsync()
     {
@@ -3315,7 +3342,9 @@ else
     private IEnumerable<ResumenHoja> ResumenHojas()
     {
         if (_cargaResult is null) yield break;
-        int Err(string h) => _cargaResult.Errores.Count(e => string.Equals(e.Hoja, h, StringComparison.OrdinalIgnoreCase));
+        // Los "Aviso: ..." (fila cargada con una observacion) no cuentan como errores de la hoja.
+        int Err(string h) => _cargaResult.Errores.Count(e => string.Equals(e.Hoja, h, StringComparison.OrdinalIgnoreCase)
+                                                             && !e.Motivo.StartsWith("Aviso:", StringComparison.Ordinal));
         yield return new("UNIDADES PRIVADAS", _cargaResult.Unidades + _cargaResult.Anexos, _cargaResult.UnidadesActualizadas, Err("UNIDADES PRIVADAS"));
         yield return new("PERSONAS", _cargaResult.Personas, 0, Err("PERSONAS"));
         yield return new("VEHICULOS", _cargaResult.Vehiculos, 0, Err("VEHICULOS"));
@@ -3375,6 +3404,31 @@ else
         finally { _impBusy = false; }
     }
 
+    // Deep-link /distribucion?abrir={unidadId} (busqueda global, "Copiar enlace del registro"): abre la
+    // ficha (modal) de la unidad. Reemplaza a la pagina vieja /mi-copropiedad/unidades/{id} (retirada 2026-12-13).
+    private bool _cerrado;
+    private void AlCambiarDireccion(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        var uri = new Uri(e.Location);
+        if (_cerrado || string.IsNullOrEmpty(_jwt) || string.IsNullOrEmpty(uri.Query)) return;
+        if (uri.AbsolutePath.TrimEnd('/').ToLowerInvariant() != "/distribucion") return;
+        _ = InvokeAsync(async () => { await AbrirDesdeQueryAsync(); StateHasChanged(); });
+    }
+
+    private async Task AbrirDesdeQueryAsync()
+    {
+        try
+        {
+            var uri = new Uri(Nav.Uri);
+            var q = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+            if (!q.TryGetValue("abrir", out var v) || !Guid.TryParse(v, out var id)) return;
+            Nav.NavigateTo(uri.GetLeftPart(UriPartial.Path), replace: true);  // limpia el query
+            if (_unidades.Any(x => x.Id == id)) await AbrirModalAsync(id);
+            else { _inlineMsgU = "La unidad del enlace no existe en esta copropiedad."; StateHasChanged(); }
+        }
+        catch { }
+    }
+
     // Mismo modal para el boton y para el clic en una fila; con UnidadInicialId abre en su ficha.
     private async Task AbrirModalAsync(Guid? unidadId)
     {
@@ -3383,7 +3437,8 @@ else
             .Set("Jwt", _jwt)
             .Set("AgrupacionLabelSingular", LabelAgrupacionSingular)
             .Set("PisoLabelSingular", LabelPisoSingular)
-            .Set("SoloLectura", !_puedeEditar);
+            .Set("SoloLectura", !_puedeEditar)
+            .Set("PuedeEliminar", _puedeEliminar);
         // Clic en una fila -> abre en la ficha de esa unidad y oculta el arbol de torres (redundante
         // porque ya se eligio la unidad). El boton "Gestionar unidades" abre en modo navegacion.
         if (unidadId is not null)
@@ -3431,6 +3486,7 @@ else
     .dst-kpi--mal { border-color: var(--propia-danger); background: var(--propia-danger-soft); }
     .dst-kpi--mal .dst-kpi-n { color: var(--propia-danger); }
     .dst-kpi-s { font-size: 11.5px; font-weight: 600; color: var(--propia-danger); margin-top: 2px; }
+    .dst-kpi-nota { font-size: 11.5px; font-weight: 600; color: var(--propia-text-muted); margin-top: 2px; }
     .dst-aviso-coef { margin: 10px 16px 0; padding: 8px 12px; border: 1px solid var(--propia-warning-border); background: var(--propia-warning-bg); color: var(--propia-text-body); border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
     .dst-loading { display: flex; justify-content: center; padding: 60px 0; }
 

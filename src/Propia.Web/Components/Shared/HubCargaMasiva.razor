@@ -264,7 +264,9 @@
     private IEnumerable<ResumenHoja> ResumenHojas()
     {
         if (_result is null) yield break;
-        int Err(string h) => _result.Errores.Count(e => string.Equals(e.Hoja, h, StringComparison.OrdinalIgnoreCase));
+        // Los "Aviso: ..." (fila cargada con una observacion) no cuentan como errores de la hoja.
+        int Err(string h) => _result.Errores.Count(e => string.Equals(e.Hoja, h, StringComparison.OrdinalIgnoreCase)
+                                                        && !e.Motivo.StartsWith("Aviso:", StringComparison.Ordinal));
         if (EsConfig)
         {
             yield return new("UNIDADES PRIVADAS", _result.Unidades + _result.Anexos, _result.UnidadesActualizadas, Err("UNIDADES PRIVADAS"));

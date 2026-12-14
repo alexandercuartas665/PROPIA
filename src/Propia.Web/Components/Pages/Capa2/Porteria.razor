@@ -879,9 +879,16 @@
                 }
                 <div>
                     <label class="po-lbl">Descripción *</label>
-                    <textarea class="po-input" rows="3" @bind="_nvDescripcion" @bind:event="oninput" placeholder="Describe la novedad, dano o reclamo..."></textarea>
+                    <textarea class="po-input" rows="3" @bind="_nvDescripcion" @bind:event="oninput" placeholder="Describe la novedad, daño o reclamo..."></textarea>
                 </div>
-                <label class="po-check"><input type="checkbox" @bind="_nvGeneraTarea" /> Generar tarea de seguimiento</label>
+                @if (_nvTareaHabilitada)
+                {
+                    <label class="po-check"><input type="checkbox" @bind="_nvGeneraTarea" /> Generar tarea de seguimiento</label>
+                }
+                else
+                {
+                    <div class="text-muted small">Las tareas de seguimiento están apagadas. Se activan en Portería → Configuración («Generar tarea automática desde novedad»).</div>
+                }
                 <div class="po-modal-foot">
                     <button class="po-btn-ghost" style="flex:1" @onclick="CerrarNovedad">Cancelar</button>
                     <button class="po-btn-primary" style="flex:1" disabled="@(_busy || _turno is null || string.IsNullOrWhiteSpace(_nvDescripcion))" @onclick="RegistrarNovedad">Registrar</button>
@@ -1869,7 +1876,7 @@
             var resp = await Auth().PutAsJsonAsync("/api/porteria/configuracion", req);
             if (!resp.IsSuccessStatusCode) { Flash(await ErrorDeAsync(resp), false); return; }
             _config = await resp.Content.ReadFromJsonAsync<ConfiguracionDto>();
-            Flash("Configuracion guardada.", true);
+            Flash("Configuraci\u00f3n guardada.", true);
         }
         finally { _busy = false; }
     }
@@ -1927,11 +1934,19 @@
     private string CampoLabel(Guid id) => _campos?.FirstOrDefault(c => c.Id == id)?.Label ?? "Campo";
 
     // ----- Novedades -----
-    private void AbrirNovedad()
+    private async Task AbrirNovedad()
     {
         _showNovedad = true;
         _nvTipo = TipoNovedadPorteria.General; _nvDescripcion = ""; _nvDestinoTipo = ""; _nvDestinoId = Guid.Empty; _nvGeneraTarea = false;
         _msg = null;
+        // La casilla solo se ofrece si la configuracion la deja crear (antes se marcaba y se ignoraba sin aviso).
+        _nvTareaHabilitada = _config?.GeneraTareaDesdeNovedad ?? await LeerTareaDesdeNovedadAsync();
+    }
+    private bool _nvTareaHabilitada = true;
+    private async Task<bool> LeerTareaDesdeNovedadAsync()
+    {
+        try { return (await Auth().GetFromJsonAsync<ConfiguracionDto>("/api/porteria/configuracion"))?.GeneraTareaDesdeNovedad ?? true; }
+        catch { return true; }
     }
     private void CerrarNovedad() => _showNovedad = false;
 
@@ -1940,9 +1955,9 @@
     {
         if (_turno is null) { Flash("Abre un turno (vista Operación) antes de reportar una alerta.", false); return; }
         await CambiarVista("minuta");
-        AbrirNovedad();
+        await AbrirNovedad();
         _nvTipo = TipoNovedadPorteria.Seguridad;
-        _nvGeneraTarea = true;
+        _nvGeneraTarea = _nvTareaHabilitada;
     }
     private void OnNvDestinoTipo(ChangeEventArgs e) { _nvDestinoTipo = e.Value?.ToString() ?? ""; _nvDestinoId = Guid.Empty; }
     private async Task RegistrarNovedad()

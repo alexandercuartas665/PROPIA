@@ -33,7 +33,7 @@
     <div class="card-body">
         <div class="d-flex justify-content-between align-items-start">
             <div>
-                <div class="text-muted small">@_t.NumeroTarea &middot; @_t.Origen</div>
+                <div class="text-muted small">@_t.NumeroTarea &middot; @OrigenTexto(_t)</div>
                 <h3 class="mb-1">@_t.Titulo</h3>
                 <div class="mb-1">
                     <span class="badge me-1" style="background:@(_t.Estado.Color ?? "#94a3b8"); color:white;">@_t.Estado.Nombre</span>
@@ -50,8 +50,8 @@
                 </div>
             </div>
             <div>
-                <select class="form-select form-select-sm" value="@_t.Estado.Id" @onchange="CambiarEstado">
-                    @if (_estados is not null) { @foreach (var e in _estados) { <option value="@e.Id">@e.Nombre</option> } }
+                <select @key="_selKey" class="form-select form-select-sm" @onchange="CambiarEstado">
+                    @if (_estados is not null) { @foreach (var e in _estados) { <option value="@e.Id" selected="@(e.Id == _t.Estado.Id)">@e.Nombre</option> } }
                 </select>
             </div>
         </div>
@@ -252,7 +252,9 @@
         {
             var http = Auth();
             _t = await http.GetFromJsonAsync<TareaDetalleDto>($"/api/tareas/{Id}");
-            _estados ??= await http.GetFromJsonAsync<List<EstadoTareaDto>>("/api/tareas/estados") ?? new();
+            // Solo los estados del tablero de la tarea (sin el filtro salian los de todos los tableros, repetidos).
+            var urlEstados = _t?.TableroId is Guid tab ? $"/api/tareas/estados?tableroId={tab}" : "/api/tareas/estados";
+            _estados ??= await http.GetFromJsonAsync<List<EstadoTareaDto>>(urlEstados) ?? new();
             _dependencias = await http.GetFromJsonAsync<List<TareaDependenciaDto>>($"/api/tareas/{Id}/dependencias") ?? new();
         }
         catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
@@ -314,13 +316,31 @@
         try
         {
             var nuevoEstado = _estados?.FirstOrDefault(x => x.Id == newId);
+            if (nuevoEstado?.EsTerminal == true)
+            {
+                // Cerrar exige motivo de cierre y esta ficha no lo pide: se cierra desde el tablero.
+                _msg = "Cerrar una tarea pide un motivo de cierre: ci\u00e9rrala desde su tablero en Tareas.";
+                _msgClass = "alert-warning";
+                _selKey++;   // el desplegable vuelve al estado real
+                return;
+            }
             var req = new CambiarEstadoRequest(newId, nuevoEstado?.Nombre == "Cancelada" ? "Cancelado desde UI" : null);
             var resp = await Auth().PutAsJsonAsync($"/api/tareas/{Id}/estado", req);
             if (resp.IsSuccessStatusCode) await CargarAsync();
-            else { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; }
+            else { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgClass = "alert-danger"; _selKey++; }
         }
         finally { _busy = false; }
     }
+
+    private int _selKey;
+
+    /// <summary>Origen legible (antes salia el enum crudo: "ModuloExterno").</summary>
+    private static string OrigenTexto(TareaDetalleDto t) => t.Origen switch
+    {
+        OrigenTarea.ModuloExterno => string.IsNullOrWhiteSpace(t.ModuloOrigenCodigo) ? "Otro m\u00f3dulo" : OrigenModulo.Etiqueta(t.ModuloOrigenCodigo),
+        OrigenTarea.WhatsappIa => "WhatsApp (IA)",
+        _ => "Manual"
+    };
 
     private async Task AgregarComentario()
     {

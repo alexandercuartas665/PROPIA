@@ -360,9 +360,9 @@ public class ReservasService : IReservasService
             .FirstOrDefaultAsync(ct)
             ?? throw new InvalidOperationException("Zona no encontrada.");
         if (estadoZona == EstadoZonaComunMantenimiento.EnMantenimiento)
-            throw new InvalidOperationException("RN-08: la zona esta en mantenimiento y no admite reservas.");
+            throw new InvalidOperationException("La zona est\u00e1 en mantenimiento y no admite reservas.");
         if (estadoZona == EstadoZonaComunMantenimiento.Inactiva)
-            throw new InvalidOperationException("RN-01: la zona esta inactiva y no admite reservas.");
+            throw new InvalidOperationException("La zona est\u00e1 inactiva y no admite reservas.");
 
         var cfg = await _db.ZonaConfigReservas.AsNoTracking().Include(c => c.Franjas)
             .FirstOrDefaultAsync(c => c.ZonaComunId == req.ZonaComunId, ct)
