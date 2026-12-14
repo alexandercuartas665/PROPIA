@@ -445,6 +445,37 @@ public class CorreoPqrsdFlowTests : IAsyncLifetime
         finally { await CleanupAsync(t, "-"); }
     }
 
+    [Fact]
+    public async Task Envio_por_buzon_sin_conexion_SMTP_dice_la_fase_el_host_y_la_causa()
+    {
+        // Diagnostico de prod (2026-12-14): "no responde" no decia por que. Un host sin servidor SMTP
+        // (127.0.0.1:587 cerrado) debe devolver la fase "conectar", el host y el tipo de excepcion.
+        var t = await SeedTenantAsync("[BZ] diagnostico");
+        try
+        {
+            var bz = await SeedBuzonAsync(t, null, conClave: true);
+            await using (var scope = Scope(t))
+            {
+                var db = scope.ServiceProvider.GetRequiredService<PropiaDbContext>();
+                var b = await db.BuzonesCorreo.FirstAsync(x => x.Id == bz);
+                b.ImapHost = "127.0.0.1";
+                await db.SaveChangesAsync();
+                Assert.Null(await Entrante(scope, new IaRuteada(0.9m, 0.9m))
+                    .GuardarBuzonesPqrsdAsync(new BuzonesPqrsdRequest(new List<Guid> { bz }), Ct));
+
+                var envio = new BuzonEnvioService(db, new FakeSecret());
+                var r = await envio.EnviarRespuestaPqrsdAsync(null, new[] { "vecino@ejemplo.com" }, "Respuesta", "<p>x</p>",
+                    Array.Empty<CorreoAdjunto>(), Ct);
+                Assert.True(r.HayBuzon);
+                Assert.False(r.Ok);
+                Assert.Contains("no responde", r.Error);
+                Assert.Contains("conectar 127.0.0.1:587", r.Error);
+                Assert.Contains("Exception", r.Error);
+            }
+        }
+        finally { await CleanupAsync(t, "-"); }
+    }
+
     private sealed class ScopeT : IAsyncDisposable
     {
         private readonly IServiceScope _s;
