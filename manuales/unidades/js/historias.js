@@ -30,13 +30,14 @@ window.HISTORIAS = [
   { cap: "h2-05", actor: "Sistema", titulo: "Guardado", texto: "El estado queda guardado al escogerlo.", a: [["look", 1]], cu: "cu-07" },
   { cap: "h2-06", actor: "Administración", titulo: "Un código repetido", texto: "En otra fila nueva se escribe t1-1001, que ya existe. El sistema no la crea, pero el mensaje sale en verde, como si todo estuviera bien.", a: [["fill", 1], ["look", 2]], cu: "cu-08" }
   ] },
-{ id: "h4", titulo: "Con el formulario y la ficha", perfil: "Administración", res: "PASA",
-  resumen: "Marcela crea el T3-102 con el formulario «Nueva unidad», y en su ficha le pone la matrícula y el estado.",
+{ id: "h4", titulo: "En la ficha de la unidad", perfil: "Administración", res: "PASA",
+  resumen: "Marcela crea el T3-102 en la ficha de la unidad, y ahí mismo le pone la matrícula y el estado.",
   ficha: "T3-102 · piso 1 · 72,5 m²",
   pasos: [
-  { cap: "h3-01", actor: "Administración", titulo: "Nueva unidad", texto: "Con la fila nueva vacía, el expansor abre el formulario. Si se pulsa «Crear unidad» sin código, avisa.", a: [["look", 6], ["fill", 1], ["pick", 2], ["look", 8]], cu: "cu-06" },
-  { cap: "h3-02", actor: "Administración", titulo: "Los datos", texto: "Código, piso, área y coeficiente.", a: [["fill", 1], ["fill", 3], ["fill", 4], ["fill", 5], ["click", 6]], cu: "cu-06" },
-  { cap: "h3-03", actor: "Sistema", titulo: "La ficha", texto: "La unidad se crea y se abre su ficha para completar el resto.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["look", 5], ["look", 6], ["look", 7], ["look", 9]], cu: "cu-06" },
+  { cap: "h3-01", actor: "Administración", titulo: "Abrir la ficha", texto: "Con la fila nueva vacía, el expansor (las flechas a la izquierda) abre la ficha de la unidad, lista para crearla.", a: [["look", 2], ["click", 1]], cu: "cu-06" },
+  { cap: "h3-02", actor: "Administración", titulo: "Falta el código", texto: "Si se pulsa «Crear unidad» sin escribir el código, la ficha avisa.", a: [["click", 2], ["look", 1], ["look", 3]], cu: "cu-06" },
+  { cap: "h3-03", actor: "Administración", titulo: "Los datos", texto: "Código, tipo, piso, coeficiente y área. Luego «Crear unidad», el ✓ de arriba.", a: [["fill", 1], ["pick", 2], ["fill", 3], ["fill", 4], ["fill", 5], ["click", 6]], cu: "cu-06" },
+  { cap: "h3-04", actor: "Sistema", titulo: "Creada, en la misma ficha", texto: "Sale «Unidad T3-102 creada.» sin cerrar la ventana, y aparecen las pestañas para completar el resto.", a: [["look", 1], ["look", 8], ["look", 2], ["look", 3], ["look", 4], ["look", 5], ["look", 6], ["look", 7]], cu: "cu-06" },
   { cap: "h10-01", actor: "Administración", titulo: "Completar", texto: "Se escoge el estado y se escribe la matrícula. El botón ✓ guarda.", a: [["pick", 1], ["fill", 2], ["click", 3], ["look", 4]], cu: "cu-22" },
   { cap: "h10-02", actor: "Sistema", titulo: "Guardada", texto: "La ficha vuelve a modo lectura con los datos guardados.", a: [["look", 1], ["look", 2], ["look", 4], ["look", 5], ["look", 3]], cu: "cu-22" }
   ] },
