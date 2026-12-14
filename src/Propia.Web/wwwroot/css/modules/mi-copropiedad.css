@@ -1,6 +1,11 @@
 /* MiCopropiedad (R-02): CSS movido desde el <style> inline del componente a un modulo global
    (patron de tareas.css/pqrs.css). Enlazado en App.razor. Reglas identicas; @@->@ desescapado. */
     .mc-layout { display: flex; gap: 18px; align-items: flex-start; }
+    /* Presentacion + Primeros pasos: dos widgets de 1/2 lado a lado (mismo gap que la grilla de vistas). */
+    .mc-toprow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; margin-bottom: 18px; }
+    .mc-toprow > .mc-hero, .mc-toprow > .pp-card { margin-bottom: 0; }
+    .mc-toprow .mc-kpis { grid-template-columns: repeat(2, 1fr); }
+    @media (max-width: 1000px) { .mc-toprow { grid-template-columns: minmax(0, 1fr); } }
     .mc-main { flex: 1; min-width: 0; }
     @media (max-width: 1200px) {
         .mc-layout { flex-direction: column; align-items: stretch; }
@@ -42,8 +47,8 @@
         box-shadow: 0 0 50px 14px rgba(255,193,75,.55);
     }
     .mc-hero-logo-wrap {
-        position: absolute; left: 22px; bottom: -40px;
-        width: 96px; height: 96px; border-radius: 20px;
+        position: absolute; left: 22px; bottom: -48px;
+        width: 115px; height: 115px; border-radius: 22px;
         background: var(--propia-bg-card); padding: 6px;
         box-shadow: 0 8px 22px rgba(27,42,58,.22);
     }
@@ -56,7 +61,7 @@
     .mc-hero-logo-img {
         width: 100%; height: 100%; border-radius: 13px; object-fit: cover; background: var(--propia-bg-card);
     }
-    .mc-hero-body { padding: 54px 26px 22px; }
+    .mc-hero-body { padding: 62px 26px 22px; }
     .mc-hero-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
     .mc-hero-title-row { display: flex; align-items: center; gap: 10px; }
     .mc-hero-title {
