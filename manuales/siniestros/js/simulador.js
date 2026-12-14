@@ -1,7 +1,7 @@
 /* Simulador de historias de usuario de PROPIA.
    Columna izquierda: historias y sus pasos. Derecha: la pantalla REAL del paso (captura congelada de la app),
    un cursor que va a cada control marcado y lo diligencia (escribe, elige, marca, firma, pulsa) y la narracion.
-   Reproducir avanza solo: cada paso dura lo que diga el control de velocidad (1 a 10 s, 3 s por defecto).
+   Reproducir avanza solo: cada paso dura lo que tarda hacerlo (campo por campo); el control de velocidad es el minimo por paso.
    Dos modos: Ver (se reproduce solo) y Practicar (la persona hace clic en cada numero para avanzar). */
 (function () {
   'use strict';
@@ -150,7 +150,7 @@
       textEl.appendChild(a);
     }
     badge.classList.remove('show');
-    [].forEach.call(ov.querySelectorAll('.box, .ripple'), function (b) { b.remove(); });
+    [].forEach.call(ov.querySelectorAll('.box, .ripple, .menu-ghost'), function (b) { b.remove(); });
     if (!c) { stage.innerHTML = ''; viewport.classList.add('nocap'); return; }
     fit(c);
     loadCapture(p.cap, c, function (doc) {
@@ -257,6 +257,23 @@
     var iy = Math.max(0, Math.min(r.bottom, m.y + m.h) - Math.max(r.top, m.y));
     return ix * iy >= 0.5 * Math.max(1, r.width * r.height) || (ix > 0 && iy > 0 && r.width * r.height > m.w * m.h);
   }
+  function rectOf(e) {
+    var r = e.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  }
+  // Textos cortos visibles dentro de la marca (hojas del arbol), en orden de lectura.
+  function hojas(doc, m) {
+    var out = [];
+    [].forEach.call(doc.body.querySelectorAll('*'), function (e) {
+      if (e.children.length || /SCRIPT|STYLE|SVG|PATH|OPTION/i.test(e.tagName)) return;
+      var t = (e.textContent || '').trim();
+      if (!t || t.length > 90) return;
+      var r = e.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return;
+      if (r.left >= m.x - 2 && r.right <= m.x + m.w + 2 && r.top >= m.y - 2 && r.bottom <= m.y + m.h + 2) out.push(e);
+    });
+    return out.slice(0, 6);
+  }
   function prepare(doc, p, c) {
     var ops = [];
     (p.a || []).forEach(function (act) {
@@ -268,11 +285,24 @@
         q('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=button]):not([type=submit]), textarea').forEach(function (e) {
           var v = e.value;
           if (!v) return;
-          op.items.push({ e: e, v: v, whole: /date|time|month|week|color/.test(e.type) });
+          op.items.push({ e: e, v: v, r: rectOf(e), whole: /date|time|month|week|color/.test(e.type) });
           e.value = '';
         });
+        // Celda o campo que la captura muestra como texto (sin <input>): se escribe sobre el texto.
+        if (!op.items.length) hojas(doc, m).forEach(function (e) {
+          op.items.push({ e: e, v: e.textContent, r: rectOf(e), txt: true });
+          e.textContent = '';
+        });
       } else if (kind === 'pick') {
-        q('select').forEach(function (e) { op.items.push({ e: e, v: e.selectedIndex }); e.selectedIndex = -1; });
+        q('select').forEach(function (e) { op.items.push({ e: e, v: e.selectedIndex, r: rectOf(e) }); e.selectedIndex = -1; });
+        // Listas propias de PROPIA (botones .lbx-trg, chips): el valor se oculta y aparece al elegirlo.
+        if (!op.items.length) {
+          var trg = q('.lbx-trg, [role=combobox], .chip, [class*="chip"]');
+          (trg.length ? trg.slice(0, 1) : hojas(doc, m).slice(0, 1)).forEach(function (e) {
+            op.items.push({ e: e, r: rectOf(e), lista: true });
+            e.style.opacity = '0';
+          });
+        }
       } else if (kind === 'check') {
         q('input[type=checkbox], input[type=radio]').forEach(function (e) { if (e.checked) { op.items.push({ e: e }); e.checked = false; } });
       } else if (kind === 'sign') {
@@ -287,70 +317,115 @@
     return new Promise(function (res, rej) { setTimeout(function () { if (tok === st.tok) res(); else rej('cancel'); }, ms); });
   }
   function typeInto(item, ms, tok) {
-    if (item.whole) { item.e.value = item.v; return wait(Math.min(ms, 200), tok); }
+    var put = function (v) { if (item.txt) item.e.textContent = v; else item.e.value = v; };
+    if (item.whole) { put(item.v); return wait(Math.min(ms, 200), tok); }
     var v = item.v, n = v.length, steps = Math.max(1, Math.min(n, Math.floor(ms / 28))), per = ms / steps;
     var k = 0;
     return new Promise(function (res, rej) {
       (function tick() {
         if (tok !== st.tok) { rej('cancel'); return; }
         k++;
-        item.e.value = v.slice(0, Math.ceil(n * k / steps));
+        put(v.slice(0, Math.ceil(n * k / steps)));
         if (item.e.tagName === 'TEXTAREA') item.e.scrollTop = item.e.scrollHeight;
         if (k >= steps) res(); else setTimeout(tick, per);
       })();
     });
   }
-  function markRun(on) {
+  function markRun(on, ms) {
     var seg = prog.children[st.s];
     if (!seg) return;
     seg.classList.remove('run');
-    if (on) { seg.style.setProperty('--d', (st.speed) + 's'); void seg.offsetWidth; seg.classList.add('run'); }
+    if (on) { seg.style.setProperty('--d', ((ms || st.speed * 1000) / 1000) + 's'); void seg.offsetWidth; seg.classList.add('run'); }
   }
+  // Ritmo de una persona real (Alex 2026-12-14): el cursor va campo por campo y cada paso dura lo que tarda
+  // hacerlo. El control de velocidad es el minimo por paso; por debajo de 3 s todo va proporcionalmente mas rapido.
+  function ritmo() { return Math.min(1, st.speed / 3); }
+  function tecleo(v) { return Math.max(450, Math.min(1800, String(v || '').length * 60)); }
+  function durOp(op) {
+    var k = ritmo(), n = Math.max(1, op.items.length);
+    if (op.kind === 'fill') return k * (560 + op.items.reduce(function (a, it) { return a + 420 + tecleo(it.v); }, 0) + (op.items.length ? 0 : 900));
+    if (op.kind === 'pick') return k * (560 + 1300 * n);
+    if (op.kind === 'check') return k * (560 + 700 * n);
+    if (op.kind === 'sign') return k * 2200;
+    if (op.kind === 'click') return k * 1300;
+    return k * 1300;
+  }
+
+  function menuFantasma(it) {
+    var r = it.r, d = el('div', 'menu-ghost', '<i></i><i></i><i></i><i></i>');
+    d.style.left = (r.x * scale) + 'px';
+    d.style.top = ((r.y + r.h + 4) * scale) + 'px';
+    d.style.width = Math.max(150, r.w) * scale + 'px';
+    ov.appendChild(d);
+    return d;
+  }
+  function puntoItem(it) { return { x: (it.r.x + Math.min(24, it.r.w / 2)) * scale, y: (it.r.y + it.r.h / 2) * scale }; }
 
   async function run(tok, p, c, loaded) {
     var ops = loaded.ops.length ? loaded.ops : (p.a || []).map(function (a) { return { kind: a[0], m: markOf(c, a[1]), items: [] }; });
-    var T = st.speed * 1000, t0 = Date.now();
-    if (st.playing) markRun(true);
+    var k = ritmo(), vis = ops.filter(function (op) { return visible(c, op.m); });
+    var T = Math.max(st.speed * 1000, 350 * k + vis.reduce(function (a, op) { return a + durOp(op); }, 0) + 1200 * k), t0 = Date.now();
+    if (st.playing) markRun(true, T);
     try {
       ops.forEach(function (op) { if (visible(c, op.m)) boxFor(c, op.m.n); });
-      await wait(Math.min(350, T * 0.12), tok);
-      var budget = T * 0.86 - (Date.now() - t0), slot = Math.max(260, budget / Math.max(1, ops.length));
+      await wait(350 * k, tok);
       for (var i = 0; i < ops.length; i++) {
         var op = ops[i];
         if (!visible(c, op.m)) continue;
-        var box = boxFor(c, op.m.n), pt = pointOf(op.m, op.kind), mv = Math.min(650, slot * 0.38);
+        var box = boxFor(c, op.m.n), pt = pointOf(op.m, op.kind), mv = 560 * k;
         [].forEach.call(ov.querySelectorAll('.box'), function (b) { b.classList.remove('act'); });
         box.classList.add('show', 'act');
-        moveCursor(pt, mv);
-        await wait(mv + 40, tok);
-        var rest = Math.max(120, slot - mv - 40);
-        if (op.kind === 'fill') {
-          ripple(pt);
-          var per = rest * 0.9 / Math.max(1, op.items.length);
-          for (var k = 0; k < op.items.length; k++) await typeInto(op.items[k], per, tok);
-          await wait(rest * 0.1, tok);
-        } else if (op.kind === 'pick') {
-          ripple(pt);
-          await wait(rest * 0.4, tok);
-          op.items.forEach(function (it) { it.e.selectedIndex = it.v; });
-          await wait(rest * 0.6, tok);
-        } else if (op.kind === 'check') {
-          await wait(rest * 0.25, tok);
-          ripple(pt);
-          op.items.forEach(function (it) { it.e.checked = true; });
-          await wait(rest * 0.75, tok);
-        } else if (op.kind === 'sign') {
-          var d = Math.max(200, rest * 0.8);
-          op.items.forEach(function (it) { it.e.style.transition = 'clip-path ' + d + 'ms ease-in-out'; void it.e.offsetWidth; it.e.style.clipPath = 'inset(0 0 0 0)'; });
-          var r0 = op.m;
-          moveCursor({ x: (r0.x + r0.w * 0.85) * scale, y: (r0.y + r0.h * 0.6) * scale }, d);
-          await wait(rest, tok);
-        } else if (op.kind === 'click') {
-          await wait(rest * 0.3, tok);
-          ripple(pt);
-          await wait(rest * 0.7, tok);
+        if (op.kind === 'fill' && op.items.length) {
+          // Campo por campo: el cursor va a cada uno, hace clic y escribe.
+          for (var j = 0; j < op.items.length; j++) {
+            var it = op.items[j], q = it.r ? puntoItem(it) : pt;
+            moveCursor(q, j ? 380 * k : mv);
+            await wait((j ? 380 : mv) * k + 40, tok);
+            ripple(q);
+            await typeInto(it, tecleo(it.v) * k, tok);
+          }
+          await wait(200 * k, tok);
+        } else if (op.kind === 'pick' && op.items.length) {
+          for (var j2 = 0; j2 < op.items.length; j2++) {
+            var it2 = op.items[j2], q2 = it2.r ? puntoItem(it2) : pt;
+            moveCursor(q2, j2 ? 380 * k : mv);
+            await wait((j2 ? 380 : mv) * k + 40, tok);
+            ripple(q2);
+            var menu = it2.r ? menuFantasma(it2) : null;   // la lista se abre...
+            await wait(650 * k, tok);
+            if (menu) { moveCursor({ x: q2.x + 10, y: (it2.r.y + it2.r.h + 30) * scale }, 260 * k); await wait(300 * k, tok); ripple({ x: q2.x + 10, y: (it2.r.y + it2.r.h + 30) * scale }); }
+            if (menu) menu.remove();                          // ...y se elige el valor
+            if (it2.lista) { it2.e.style.transition = 'opacity .25s'; it2.e.style.opacity = '1'; } else it2.e.selectedIndex = it2.v;
+            await wait(300 * k, tok);
+          }
         } else {
-          await wait(rest, tok);
+          moveCursor(pt, mv);
+          await wait(mv + 40, tok);
+          var rest = Math.max(300, durOp(op) - mv);
+          if (op.kind === 'fill') {
+            ripple(pt);
+            await wait(rest, tok);
+          } else if (op.kind === 'pick') {
+            ripple(pt);
+            await wait(rest, tok);
+          } else if (op.kind === 'check') {
+            await wait(rest * 0.3, tok);
+            ripple(pt);
+            op.items.forEach(function (it) { it.e.checked = true; });
+            await wait(rest * 0.7, tok);
+          } else if (op.kind === 'sign') {
+            var d = Math.max(200, rest * 0.8);
+            op.items.forEach(function (it) { it.e.style.transition = 'clip-path ' + d + 'ms ease-in-out'; void it.e.offsetWidth; it.e.style.clipPath = 'inset(0 0 0 0)'; });
+            var r0 = op.m;
+            moveCursor({ x: (r0.x + r0.w * 0.85) * scale, y: (r0.y + r0.h * 0.6) * scale }, d);
+            await wait(rest, tok);
+          } else if (op.kind === 'click') {
+            await wait(rest * 0.3, tok);
+            ripple(pt);
+            await wait(rest * 0.7, tok);
+          } else {
+            await wait(rest, tok);
+          }
         }
       }
       [].forEach.call(ov.querySelectorAll('.box'), function (b) { b.classList.remove('act'); });
@@ -397,8 +472,8 @@
         ripple(pt);
         for (var k = 0; k < op.items.length; k++) {
           var it = op.items[k];
-          if (op.kind === 'fill') await typeInto(it, 900 / op.items.length, tok);
-          else if (op.kind === 'pick') it.e.selectedIndex = it.v;
+          if (op.kind === 'fill') await typeInto(it, tecleo(it.v) * 0.6, tok);
+          else if (op.kind === 'pick') { if (it.lista) it.e.style.opacity = '1'; else it.e.selectedIndex = it.v; }
           else if (op.kind === 'check') it.e.checked = true;
           else it.e.style.clipPath = 'none';
         }

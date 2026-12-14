@@ -21,11 +21,17 @@ window.HISTORIAS = [
   { cap: "h2-06", actor: "Administración", titulo: "Marcar un paso", texto: "En «Detalle», el checklist se marca con un clic (1 de 3) y se guarda la tarea.", a: [["click", 1], ["look", 2], ["click", 3]], cu: "cu-02" }
   ] },
 { id: "h3", titulo: "Una tarea rápida en la tabla", perfil: "Administración", res: "PASA EN PARTE",
-  resumen: "Hay que podar los jardines de la entrada antes de Navidad. Marcela la crea en la fila de alta, sin abrir ventanas.",
-  ficha: "T-2026-0016 · $450.000",
+  resumen: "Hay que pintar el muro del parqueadero antes de Navidad. Marcela la crea en la fila de alta, columna por columna, sin abrir ventanas.",
+  ficha: "T-2026-0033 · Alta · $850.000",
   pasos: [
-  { cap: "h3-01", actor: "Administración", titulo: "La fila de alta", texto: "«Agregar tarea» abre una fila al final: título, etapa, responsable, etiquetas, prioridad, fecha, valor y relación. Enter en el título guarda; Esc cancela.", a: [["fill", 1], ["fill", 2], ["fill", 3], ["look", 4]], cu: "cu-04" },
-  { cap: "h3-02", actor: "Sistema", titulo: "Creada", texto: "La fila nueva queda resaltada. Ojo: Enter en el campo del valor no guarda; hay que estar en el título.", a: [["look", 1], ["look", 2]], cu: "cu-04" }
+  { cap: "h3-01", actor: "Administración", titulo: "Agregar tarea", texto: "Al final de la tabla, «Agregar tarea» abre una fila vacía para escribir ahí mismo.", a: [["click", 1]], cu: "cu-04" },
+  { cap: "h3-02", actor: "Administración", titulo: "El título", texto: "El cursor queda en el título. Marcela escribe qué hay que hacer.", a: [["fill", 1]], cu: "cu-04" },
+  { cap: "h3-03", actor: "Administración", titulo: "La etapa", texto: "En la columna Etapa se abre la lista y elige «En progreso».", a: [["click", 1], ["click", 2]], cu: "cu-04" },
+  { cap: "h3-04", actor: "Administración", titulo: "El responsable", texto: "En «Asignado» elige quién la hace: Marcela.", a: [["click", 1], ["click", 2]], cu: "cu-04" },
+  { cap: "h3-05", actor: "Administración", titulo: "La prioridad", texto: "Corre la tabla a la derecha. En Prioridad elige «Alta».", a: [["click", 1], ["click", 2]], cu: "cu-04" },
+  { cap: "h3-06", actor: "Administración", titulo: "Vence y valor", texto: "Pone la fecha en que vence y el valor estimado.", a: [["fill", 1], ["fill", 2]], cu: "cu-04" },
+  { cap: "h3-07", actor: "Administración", titulo: "Guardar", texto: "De vuelta en el título, Enter guarda la fila; Esc la cancela. Ojo: Enter en el campo del valor no guarda; hay que estar en el título.", a: [["click", 1]], cu: "cu-04" },
+  { cap: "h3-08", actor: "Sistema", titulo: "Creada", texto: "La tarea queda creada con su número y la fila resaltada.", a: [["look", 1], ["look", 2]], cu: "cu-04" }
   ] },
 { id: "h4", titulo: "Cerrar la tarea del citófono", perfil: "Administración", res: "PASA",
   resumen: "Llegó el repuesto y el técnico arregló el citófono del 502. Marcela la pasa a «Completada» desde la tabla.",
