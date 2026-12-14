@@ -50,7 +50,7 @@ window.HISTORIAS = [
   resumen: "La aseguradora renueva la póliza todo riesgo. Marcela sube el PDF de la renovación sobre la misma póliza y la IA actualiza la vigencia y los valores.",
   ficha: "TR-2027-1001 · vigencia 2028-2029",
   pasos: [
-  { cap: "h6-01", actor: "Sistema", titulo: "Actualizar desde un PDF", texto: "En la ficha, «Actualizar desde un PDF» relee la póliza. La IA cambió fechas, prima y valor asegurado, pero dejó el valor de la póliza viejo ($2.400.000.000).", a: [["click", 1], ["look", 2], ["look", 6]], cu: "cu-09" },
+  { cap: "h6-01", actor: "Sistema", titulo: "Actualizar desde un PDF", texto: "En la ficha, «Actualizar desde un PDF» relee la póliza. La IA cambió fechas, prima y valor asegurado, pero dejó el valor de la póliza viejo ($2.400.000.000).", a: [["click", 1], ["look", 2]], cu: "cu-09" },
   { cap: "h6-02", actor: "Administración", titulo: "Corregir y guardar", texto: "Marcela pone el valor nuevo ($2.600.000.000) y pulsa «Guardar póliza». La ventana se cierra sin mensaje.", a: [["fill", 1], ["click", 2]], cu: "cu-09" },
   { cap: "h6-03", actor: "Sistema", titulo: "Vigencia nueva", texto: "La póliza muestra la nueva vigencia y sus días. Ojo: el PDF de la renovación no quedó en el expediente; solo se ve con «Ver PDF origen».", a: [["look", 1]], cu: "cu-09" }
   ] },

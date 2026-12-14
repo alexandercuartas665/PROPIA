@@ -110,9 +110,10 @@ window.HISTORIAS = [
   resumen: "Marcela crea los 16 tipos de campo que ofrece Unidades, los llena en A1-101, los filtra, agrupa, descarga y carga por Excel, y al final los borra. Funcionan, pero varios no validan lo que reciben y la fecha cargada desde Excel se pierde.",
   ficha: "16 campos · A1-101 · Excel y plantilla",
   pasos: [
-  { cap: "h12-01", actor: "Administración", titulo: "Texto", texto: "El «+» del encabezado abre «Crear campo nuevo». Nombre «Medidor de gas», tipo «Texto de una sola línea».", a: [["fill", 1], ["click", 2], ["look", 3], ["click", 5]], cu: "cu-29" },
+  { cap: "h12-01", actor: "Administración", titulo: "Texto", texto: "El «+» del encabezado abre «Crear campo nuevo». Nombre «Medidor de gas», tipo «Texto de una sola línea».", a: [["fill", 1], ["click", 2], ["click", 5]], cu: "cu-29" },
   { cap: "h12-01", actor: "Administración", titulo: "Texto largo", texto: "«Texto largo» se crea igual. En la ficha se escribe en un cuadro de varias líneas; en la celda, en una sola.", a: [["click", 6]], cu: "cu-30" },
-  { cap: "h12-02", actor: "Administración", titulo: "Número", texto: "Tipo «Número»: se escogen los decimales y el separador de miles.", a: [["fill", 1], ["click", 2], ["pick", 3], ["look", 4], ["click", 5]], cu: "cu-31" },
+  { cap: "h12-02a", actor: "Administración", titulo: "Número", texto: "Nombre «Número de mascotas» y tipo «Número».", a: [["fill", 1], ["click", 2]], cu: "cu-31" },
+  { cap: "h12-02", actor: "Administración", titulo: "Decimales y miles", texto: "Al bajar en la ventana aparecen los decimales y el separador de miles. Luego «Crear campo».", a: [["pick", 3], ["look", 4], ["click", 5]], cu: "cu-31" },
   { cap: "h12-01", actor: "Administración", titulo: "Moneda", texto: "«Moneda» trae el mismo cuadro de decimales y miles; en la tabla y en el Excel sale en pesos ($ 2.500.000).", a: [["click", 8]], cu: "cu-32" },
   { cap: "h12-01", actor: "Administración", titulo: "Porcentaje", texto: "«Porcentaje» también pide decimales.", a: [["click", 9]], cu: "cu-33" },
   { cap: "h12-05", actor: "Sistema", titulo: "Acepta texto", texto: "En «Descuento pronto pago» se escribió «cinco» y se guardó. En el Excel ese valor sale vacío.", a: [["look", 3]], cu: "cu-33" },
