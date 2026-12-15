@@ -43,6 +43,7 @@ window.HISTORIAS = [
   { cap: "h5-03", actor: "Sistema", titulo: "Reservado", texto: "Queda PRE-2026-0001 «Reservado», con el día y de qué hora a qué hora.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 6], ["look", 5], ["click", 4]], cu: "cu-06" },
   { cap: "h5-04", actor: "Administración", titulo: "La entrega", texto: "Se toma una foto de cómo sale el equipo. Si la fecha reservada todavía no llega, la ventana lo avisa; se puede registrar igual si el equipo sale antes.", a: [["look", 4], ["look", 1], ["click", 2], ["look", 3]], cu: "cu-06" },
   { cap: "h5-05", actor: "Sistema", titulo: "Entregado", texto: "El préstamo pasa a «Entregado» con la hora y la foto.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 5], ["click", 4]], cu: "cu-06" },
+  { cap: "h5-05b", actor: "Administración", titulo: "La devolución", texto: "Cuando el equipo vuelve, «Registrar devolución» abre la misma ventana: se toma la foto de cómo vuelve (la observación es opcional) y «Guardar».", a: [["look", 5], ["look", 1], ["look", 2], ["click", 3], ["look", 4]], cu: "cu-06" },
   { cap: "h5-06", actor: "Sistema", titulo: "Devuelto", texto: "Con la devolución se cierra el préstamo.", a: [["look", 1], ["look", 2], ["look", 5], ["look", 3], ["look", 4]], cu: "cu-06" }
   ] },
 { id: "h6", titulo: "El gimnasio cerrado por arreglo", perfil: "Administración", res: "PASA",
@@ -115,7 +116,7 @@ window.HISTORIAS = [
   { cap: "h13-01", actor: "Portería", titulo: "La novedad", texto: "Portería → Minuta → «Registrar novedad»: tipo Daño, el equipo y qué pasó. En vez de la casilla «Generar tarea de seguimiento», la ventana avisa que esas tareas están apagadas y dónde se activan.", a: [["pick", 1], ["pick", 2], ["pick", 3], ["fill", 4], ["look", 5], ["click", 6]], cu: "cu-20" },
   { cap: "h13-02", actor: "Sistema", titulo: "Solo en la minuta", texto: "La novedad queda solo en la minuta: con la opción apagada no se crea nada en Mantenimiento, tal como avisó la ventana.", a: [["look", 1], ["look", 2]], cu: "cu-20" },
   { cap: "h13-03", actor: "Administración", titulo: "La configuración", texto: "Portería → Configuración: activar «Generar tarea automática desde novedad» y guardar.", a: [["look", 1], ["click", 2], ["click", 3]], cu: "cu-20" },
-  { cap: "h13-04", actor: "Portería", titulo: "Otra vez", texto: "Con la opción encendida, la novedad muestra su «Tarea».", a: [["look", 1], ["look", 2]], cu: "cu-20" },
+  { cap: "h13-04", actor: "Portería", titulo: "Otra vez", texto: "El portero registra la misma novedad con el formulario del primer paso (Daño, la motobomba y qué pasó). Con la opción encendida, ahora la novedad muestra su «Tarea».", a: [["look", 1], ["look", 2]], cu: "cu-20" },
   { cap: "h13-05", actor: "Sistema", titulo: "La correctiva", texto: "En Mantenimiento nace MNT-2026-0005, correctiva, prioridad Alta, con su tarea y «Origen: Portería». Ojo: sin fecha programada.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4]], cu: "cu-20" }
   ] },
 { id: "h14", titulo: "Todo lo de la motobomba", perfil: "Administración", res: "PASA",
