@@ -105,7 +105,7 @@ window.HISTORIAS = [
   { cap: "h5-03", actor: "Administración", titulo: "Crea la tarea", texto: "Pulsa «Nueva tarea». También puedes usar «Agregar» en una columna.", a: [["click", 1], ["look", 2]], cu: "cu-22" },
   { cap: "h5-04", actor: "Administración", titulo: "Escribe qué hay que hacer", texto: "Un título corto y los detalles.", a: [["fill", 1], ["fill", 2]], cu: "cu-22" },
   { cap: "h5-05", actor: "Administración", titulo: "Elige quién la hace", texto: "En «Responsables», busca a Jorge Pérez.", a: [["click", 2]], cu: "cu-22" },
-  { cap: "h5-06", actor: "Administración", titulo: "Ponle fechas y guarda", texto: "Cuándo empieza y cuándo debe estar lista.", a: [["look", 1], ["look", 2], ["click", 3]], cu: "cu-22" },
+  { cap: "h5-06", actor: "Administración", titulo: "Ponle fechas y guarda", texto: "Cuándo empieza y cuándo debe estar lista. Luego «Guardar».", a: [["fill", 1], ["fill", 2], ["click", 3]], cu: "cu-22" },
   { cap: "h5-07", actor: "Sistema", titulo: "Queda en «Pendiente»", texto: "La tarjeta aparece en el tablero del caso, con la persona y la fecha.", a: [["look", 1]], cu: "cu-22" },
   { cap: "h5-09", actor: "Responsable", titulo: "Muévela a «En progreso»", texto: "Arrastra la tarjeta a la columna «En progreso».", a: [["look", 1]], cu: "cu-22" },
   { cap: "h5-10", actor: "Sistema", titulo: "También está en el módulo Tareas", texto: "En Gestión Operativa → Tareas sale junto a las demás, con la misma persona, etapa y fecha.", a: [["look", 1]], cu: "cu-22" },
@@ -123,7 +123,7 @@ window.HISTORIAS = [
   { cap: "h6-04", actor: "Sistema", titulo: "Nueva fecha", texto: "El vencimiento pasa del 14 al 21 de diciembre: quedan 6 días hábiles.", a: [["look", 1], ["look", 2]], cu: "cu-07" },
   { cap: "h6-05", actor: "Sistema", titulo: "Queda en el historial", texto: "La pestaña «Historial» guarda la prórroga, las dos fechas y el motivo.", a: [["look", 1]], cu: "cu-26" },
   { cap: "h6-06", actor: "Administración", titulo: "Un caso con tutela", texto: "Este venció hace 3 días y llegó una tutela. Pulsa «Tutela».", a: [["look", 1], ["click", 2]], cu: "cu-07" },
-  { cap: "h6-07", actor: "Administración", titulo: "Escribe qué llegó", texto: "El juzgado, el número y el plazo que dieron. Baja un poco y confirma.", a: [["fill", 1]], cu: "cu-07" },
+  { cap: "h6-07", actor: "Administración", titulo: "Escribe qué llegó", texto: "En una sola nota: el juzgado, el número de la tutela y el plazo que dieron. Luego «Activar tutela».", a: [["fill", 1], ["click", 2]], cu: "cu-07" },
   { cap: "h6-08", actor: "Sistema", titulo: "El caso queda marcado", texto: "La ficha dice «Tutela activa», con la fecha.", a: [["look", 1]], cu: "cu-07" },
   { cap: "h6-09", actor: "Sistema", titulo: "Se nota en el tablero", texto: "La tarjeta queda con borde rojo y la palabra TUTELA.", a: [["look", 1]], cu: "cu-07" }
   ] },
@@ -145,7 +145,7 @@ window.HISTORIAS = [
   pasos: [
   { cap: "h8-01", actor: "Administración", titulo: "Reconoce la reserva", texto: "Donde irían el nombre y el apartamento dice «[Reservada]».", a: [["look", 2], ["click", 1]], cu: "cu-25" },
   { cap: "h8-02", actor: "Administración", titulo: "Pásala al Comité", texto: "En las denuncias sale una caja del Comité de Convivencia. Pulsa «Escalar a Comité».", a: [["look", 1], ["click", 2]], cu: "cu-25" },
-  { cap: "h8-03", actor: "Administración", titulo: "Cita la sesión", texto: "Presencial o virtual, la fecha y quiénes van. Busca a cada miembro por su nombre y pulsa «Escalar».", a: [["pick", 1], ["look", 2], ["look", 3], ["click", 4]], cu: "cu-25" },
+  { cap: "h8-03", actor: "Administración", titulo: "Cita la sesión", texto: "Presencial o virtual, la fecha y hora, y quiénes van: busca a cada miembro por su nombre. Luego «Escalar».", a: [["pick", 1], ["fill", 2], ["fill", 3], ["click", 4]], cu: "cu-25" },
   { cap: "h8-04", actor: "Administración", titulo: "Registra lo que pasó", texto: "Después de la reunión, pulsa «Registrar sesión».", a: [["look", 1], ["click", 2]], cu: "cu-25" },
   { cap: "h8-05", actor: "Administración", titulo: "Di si hubo acuerdo", texto: "La fecha, el resultado y un resumen.", a: [["look", 1], ["pick", 2], ["fill", 3], ["click", 4]], cu: "cu-25" },
   { cap: "h8-06", actor: "Sistema", titulo: "Queda el resultado", texto: "Dice «Acuerdo». Lo que sigue es responder y cerrar la denuncia.", a: [["look", 1]], cu: "cu-25" }

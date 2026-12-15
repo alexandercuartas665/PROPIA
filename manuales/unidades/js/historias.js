@@ -49,7 +49,7 @@ window.HISTORIAS = [
   { cap: "h5-02", actor: "Administración", titulo: "El parqueadero", texto: "Código, tipo, área y coeficiente.", a: [["fill", 1], ["pick", 2], ["fill", 3], ["fill", 4], ["click", 5]], cu: "cu-10" },
   { cap: "h5-03", actor: "Sistema", titulo: "Vinculado", texto: "El parqueadero queda en la ficha del apartamento. Los tres puntos dan las opciones.", a: [["look", 1], ["look", 2], ["click", 3]], cu: "cu-10" },
   { cap: "h5-04", actor: "Administración", titulo: "Las opciones", texto: "Editar, mover a otra unidad o eliminar.", a: [["click", 1], ["look", 2], ["look", 3]], cu: "cu-11" },
-  { cap: "h5-05", actor: "Administración", titulo: "Editar", texto: "Se cambia el área a 13 y se guarda. El formulario no muestra el estado, las observaciones ni la cuota.", a: [["look", 1], ["fill", 2]], cu: "cu-11" },
+  { cap: "h5-05", actor: "Administración", titulo: "Editar", texto: "Se cambia el área a 13 y se pulsa «Guardar cambios». El formulario no muestra el estado, las observaciones ni la cuota.", a: [["fill", 2], ["click", 3]], cu: "cu-11" },
   { cap: "h5-06", actor: "Sistema", titulo: "Perdió datos", texto: "El área quedó en 13, pero el parqueadero perdió su estado «Arrendada», sus observaciones, su cuota de $45.000 y su módulo contributivo.", a: [["look", 1]], cu: "cu-11" },
   { cap: "h5-07", actor: "Administración", titulo: "Mover", texto: "«Mover a otra unidad privada» ofrece solo 14 unidades, sin buscador. Se escoge A-999.", a: [["click", 1], ["look", 2], ["look", 3]], cu: "cu-12" },
   { cap: "h5-08", actor: "Sistema", titulo: "Movido", texto: "El parqueadero sale de esta ficha. No aparece ningún mensaje.", a: [["look", 1]], cu: "cu-12" },
@@ -71,7 +71,7 @@ window.HISTORIAS = [
   ficha: "Campo propio · Medidor de agua",
   pasos: [
   { cap: "h7-02", actor: "Administración", titulo: "Crear campo", texto: "El «+» al final del encabezado abre «Crear campo nuevo»: nombre y tipo.", a: [["fill", 1], ["click", 2], ["look", 3], ["click", 4]], cu: "cu-15" },
-  { cap: "h7-06", actor: "Sistema", titulo: "La columna nueva", texto: "Aparece la columna «Medidor de agua» y se llena en la celda (MA-55821).", a: [["look", 1]], cu: "cu-15" },
+  { cap: "h7-02c", actor: "Administración", titulo: "La columna nueva", texto: "Aparece la columna «Medidor de agua» al final de la tabla. Se llena ahí mismo: clic en la celda y se escribe el número del medidor.", a: [["look", 1], ["fill", 2]], cu: "cu-15" },
   { cap: "h7-01", actor: "Administración", titulo: "Columnas", texto: "El menú «Columnas» sube, baja, oculta y muestra columnas.", a: [["click", 1], ["look", 2], ["look", 3], ["look", 4], ["look", 7], ["look", 8], ["look", 9]], cu: "cu-16" },
   { cap: "h7-04", actor: "Administración", titulo: "Subir y ocultar", texto: "Se sube el medidor un lugar y se oculta con el ojo.", a: [["click", 1], ["click", 2], ["look", 3]], cu: "cu-16" },
   { cap: "h7-05", actor: "Administración", titulo: "La papelera", texto: "La papelera del campo no hace nada: no pide confirmación ni borra.", a: [["click", 2], ["look", 1]], cu: "cu-16" },
