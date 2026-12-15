@@ -2746,6 +2746,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("rol");
 
+                    b.Property<bool>("Silenciado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("silenciado");
+
                     b.Property<string>("Telefono")
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)")

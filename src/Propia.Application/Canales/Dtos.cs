@@ -42,7 +42,9 @@ public record CanalResumenDto(
     PuenteCanal Puente,
     int Miembros,
     int NoLeidos,
-    CanalMensajeDto? Ultimo);
+    CanalMensajeDto? Ultimo,
+    bool Archivado = false,
+    bool Silenciado = false);
 
 public record CanalDetalleDto(
     Guid Id,
@@ -54,7 +56,9 @@ public record CanalDetalleDto(
     IReadOnlyList<CanalMiembroDto> Miembros,
     IReadOnlyList<CanalMensajeDto> Mensajes,
     CanalAnclaDto? Ancla = null,
-    string? Modulo = null);
+    string? Modulo = null,
+    bool Archivado = false,
+    bool Silenciado = false);
 
 /// <summary>Registro ancla de un canal de Caso. Ruta = pagina del modulo donde se abre el registro.</summary>
 public record CanalAnclaDto(string Modulo, Guid RegistroId, string Etiqueta, string? Ruta);
@@ -115,6 +119,24 @@ public record CrearCanalRequest(
     IReadOnlyList<CanalFuenteDto>? Fuentes = null,
     string? AnclaModulo = null,
     Guid? AnclaRegistroId = null);
+
+/// <summary>
+/// Menu "Mas opciones" (2026-12-15). MERGE: lo que llega null no cambia. Reglas = filtros nuevos del canal
+/// Inteligente (mismo modulo); un Caso no cambia de registro.
+/// </summary>
+public record EditarCanalRequest(string? Nombre = null, string? Icono = null, IReadOnlyList<CanalReglaDto>? Reglas = null);
+
+/// <summary>Iconos que se pueden elegir al renombrar un canal (el servidor rechaza otros).</summary>
+public static class CanalIconos
+{
+    public static readonly IReadOnlyList<string> Permitidos = new[]
+    {
+        "fi-rr-comments", "fi-rr-anchor", "fi-rr-filter", "fi-rr-comment-question", "fi-rr-list-check",
+        "fi-rr-screwdriver", "fi-rr-file-signature", "fi-rr-tools", "fi-rr-users", "fi-rr-shield-check",
+        "fi-rr-building", "fi-rr-megaphone", "fi-rr-home", "fi-rr-leaf", "fi-rr-broom", "fi-rr-water",
+        "fi-rr-bulb", "fi-rr-car", "fi-rr-key", "fi-rr-calendar-clock",
+    };
+}
 
 public record EnviarMensajeCanalRequest(string Texto, string? Hilo = null);
 

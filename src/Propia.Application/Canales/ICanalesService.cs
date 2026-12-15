@@ -24,6 +24,18 @@ public interface ICanalesService
     /// <summary>Marca el canal como leido para el usuario actual.</summary>
     Task<bool> MarcarLeidoAsync(Guid canalId, CancellationToken ct);
 
+    /// <summary>Menu "Mas opciones": nombre, icono y filtros del Inteligente (MERGE). Null = no es integrante.</summary>
+    Task<CanalDetalleDto?> EditarAsync(Guid canalId, EditarCanalRequest req, CancellationToken ct);
+
+    /// <summary>Archiva (solo lectura, sin hitos ni externos) o restaura el canal. False = no es integrante.</summary>
+    Task<bool> ArchivarAsync(Guid canalId, bool archivar, CancellationToken ct);
+
+    /// <summary>El canal deja (o vuelve) a contarle no leidos al usuario actual.</summary>
+    Task<bool> SilenciarAsync(Guid canalId, bool silenciar, CancellationToken ct);
+
+    /// <summary>El usuario actual deja el canal (no si es el unico integrante del equipo).</summary>
+    Task<bool> SalirAsync(Guid canalId, CancellationToken ct);
+
     /// <summary>Agrega miembros. Externos solo en canales acotados a sus propios registros (regla fija).</summary>
     Task<IReadOnlyList<CanalMiembroDto>?> InvitarAsync(Guid canalId, InvitarCanalRequest req, CancellationToken ct);
 

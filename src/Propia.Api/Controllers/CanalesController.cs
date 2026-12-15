@@ -73,6 +73,33 @@ public class CanalesController : ControllerBase
     public Task<IActionResult> Invitar(Guid id, [FromBody] InvitarCanalRequest req, CancellationToken ct)
         => Validar(async () => await _svc.InvitarAsync(id, req, ct) is { } l ? Ok(l) : NotFound());
 
+    // ===================== Mas opciones (2026-12-15) =====================
+
+    /// <summary>Renombrar / icono / filtros del Inteligente (MERGE: lo que no llega no cambia).</summary>
+    [HttpPut("{id:guid}")]
+    [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Editar)]
+    public Task<IActionResult> Editar(Guid id, [FromBody] EditarCanalRequest req, CancellationToken ct)
+        => Validar(async () => await _svc.EditarAsync(id, req, ct) is { } c ? Ok(c) : NotFound());
+
+    [HttpPost("{id:guid}/archivar")]
+    [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Editar)]
+    public async Task<IActionResult> Archivar(Guid id, CancellationToken ct)
+        => await _svc.ArchivarAsync(id, true, ct) ? NoContent() : NotFound();
+
+    [HttpPost("{id:guid}/restaurar")]
+    [RequierePermiso(ModuloCodigo.Canales, AccionPermiso.Editar)]
+    public async Task<IActionResult> Restaurar(Guid id, CancellationToken ct)
+        => await _svc.ArchivarAsync(id, false, ct) ? NoContent() : NotFound();
+
+    /// <summary>Silenciar es de cada integrante: no pide permiso, solo ser miembro.</summary>
+    [HttpPost("{id:guid}/silenciar")]
+    public async Task<IActionResult> Silenciar(Guid id, [FromQuery] bool activo, CancellationToken ct)
+        => await _svc.SilenciarAsync(id, activo, ct) ? NoContent() : NotFound();
+
+    [HttpPost("{id:guid}/salir")]
+    public Task<IActionResult> Salir(Guid id, CancellationToken ct)
+        => Validar(async () => await _svc.SalirAsync(id, ct) ? NoContent() : NotFound());
+
     // ===================== Externos (Fase 4) =====================
 
     /// <summary>Residentes y proveedores invitables (regla de privacidad: ligados a un registro de la fuente).</summary>

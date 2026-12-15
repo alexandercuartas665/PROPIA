@@ -74,14 +74,14 @@ public partial class CanalesService : ICanalesService
         if (a.PersonaId is null) return Array.Empty<CanalResumenDto>();
 
         var mias = await _db.CanalMiembros.AsNoTracking()
-            .Where(m => m.PersonaId == a.PersonaId && m.Canal != null && !m.Canal.Archivado)
-            .Select(m => new { m.Id, m.CanalId, m.UltimaLecturaAt, m.CreatedAt })
+            .Where(m => m.PersonaId == a.PersonaId && m.Canal != null)
+            .Select(m => new { m.Id, m.CanalId, m.UltimaLecturaAt, m.CreatedAt, m.Silenciado })
             .ToListAsync(ct);
         if (mias.Count == 0) return Array.Empty<CanalResumenDto>();
         var ids = mias.Select(m => m.CanalId).ToList();
 
         var canales = await _db.Canales.AsNoTracking().Where(c => ids.Contains(c.Id))
-            .Select(c => new { c.Id, c.Nombre, c.Tipo, c.Icono, c.Puente, c.UltimoMensajeAt, c.CreatedAt, Miembros = c.Miembros.Count })
+            .Select(c => new { c.Id, c.Nombre, c.Tipo, c.Icono, c.Puente, c.UltimoMensajeAt, c.CreatedAt, c.Archivado, Miembros = c.Miembros.Count })
             .ToListAsync(ct);
 
         var ultimos = await _db.CanalMensajes.AsNoTracking().Where(m => ids.Contains(m.CanalId))
@@ -115,20 +115,21 @@ public partial class CanalesService : ICanalesService
             .OrderByDescending(c => c.UltimoMensajeAt ?? c.CreatedAt)
             .Select(c => new CanalResumenDto(c.Id, c.Nombre, c.Tipo, c.Icono, c.Puente, c.Miembros,
                 noLeidos.GetValueOrDefault(c.Id),
-                ultimoPor.TryGetValue(c.Id, out var u) ? Map(u) : null))
+                ultimoPor.TryGetValue(c.Id, out var u) ? Map(u) : null,
+                c.Archivado, miembroPor[c.Id].Silenciado))
             .ToList();
     }
 
     public async Task<CanalDetalleDto?> ObtenerAsync(Guid canalId, CancellationToken ct)
     {
-        if (await MiMembresiaAsync(canalId, ct) is null) return null;
+        if (await MiMembresiaAsync(canalId, ct) is not { } yo) return null;
         var c = await _db.Canales.AsNoTracking().Include(x => x.Miembros).FirstOrDefaultAsync(x => x.Id == canalId, ct);
         if (c is null) return null;
         // En un Inteligente los hilos por registro se piden aparte (MensajesHiloAsync); aqui va la conversacion general.
         var mensajes = await _db.CanalMensajes.AsNoTracking().Where(m => m.CanalId == canalId && m.Hilo == CanalMensaje.HiloGeneral)
             .OrderByDescending(m => m.CreatedAt).Take(MaxMensajes).ToListAsync(ct);
         mensajes.Reverse();
-        return MapDetalle(c, mensajes);
+        return MapDetalle(c, mensajes) with { Silenciado = yo.Silenciado };
     }
 
     public async Task<IReadOnlyList<CanalMensajeDto>?> MensajesDesdeAsync(Guid canalId, DateTimeOffset? desde, CancellationToken ct)
@@ -401,6 +402,7 @@ public partial class CanalesService : ICanalesService
         if (await MiMembresiaAsync(canalId, ct) is null) return null;
         var canal = await _db.Canales.Include(c => c.Miembros).FirstOrDefaultAsync(c => c.Id == canalId, ct);
         if (canal is null) return null;
+        if (canal.Archivado) throw new InvalidOperationException("El canal est\u00e1 archivado.");
 
         var ids = (req.PersonaIds ?? Array.Empty<Guid>()).Distinct().ToList();
         if (ids.Count == 0) throw new InvalidOperationException("Elige a qui\u00e9n invitar.");
@@ -469,7 +471,7 @@ public partial class CanalesService : ICanalesService
             : null;
         return new(c.Id, c.Nombre, c.Tipo, c.Icono, c.Puente, fuentes,
             c.Miembros.OrderBy(m => m.CreatedAt).Select(MapMiembro).ToList(),
-            mensajes.Select(Map).ToList(), ancla, c.AnclaModulo);
+            mensajes.Select(Map).ToList(), ancla, c.AnclaModulo, c.Archivado);
     }
 
     private static string EtiquetaDe(CanalRegistroDto r)

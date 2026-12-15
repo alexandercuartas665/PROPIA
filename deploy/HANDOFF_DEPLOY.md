@@ -1,5 +1,12 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddCanalSilenciado` (2026-12-15, menu "Mas opciones" de Canales): COLUMNA NUEVA, sin tocar datos.**
+> `canal_miembros.silenciado` (boolean NOT NULL default false). Sin config nueva. API nueva en `api/canales/{id}`: `PUT`
+> (renombrar, icono, filtros del Inteligente; CANALES Editar), `POST archivar` / `POST restaurar` (CANALES Editar),
+> `POST silenciar?activo=` y `POST salir` (solo ser integrante). Los canales archivados ya NO desaparecen: salen en el
+> grupo "Archivados" de la lista, de solo lectura. canales.css?v=16. VERIFICAR en prod: /canales > un canal > "..." >
+> Renombrar (queda el aviso en la conversacion); Archivar -> pasa a "Archivados" sin caja de escribir; Restaurar.
+
 > **MIGRACION `BackfillTareasMantenimiento` (2026-12-13, hallazgos Media de Mantenimiento): SOLO DATOS, sin cambios de
 > esquema ni config.** Va junto con el codigo de `e357f4cc`. Alinea las tareas viejas con lo que el codigo hace hoy:
 > (1) tareas del job de programaciones de equipo/zona -> Origen ModuloExterno, modulo MANTENIMIENTO, activo en

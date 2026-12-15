@@ -1,0 +1,60 @@
+@using Propia.Application.Canales
+@using Propia.Domain.Enums
+@inherits ModalBase<EditarCanalRequest>
+@*
+   Modulo Canales, menu "Mas opciones" (2026-12-15): renombrar el canal y elegir su icono. Devuelve el request
+   (MERGE: solo nombre e icono); la pagina hace el PUT /api/canales/{id}.
+*@
+<div class="cnx-nw">
+    <div class="cnx-nw-h">Renombrar canal</div>
+    <div class="cnx-nw-sub">El cambio de nombre queda anotado en la conversación.</div>
+
+    <div class="cnx-field">
+        <label>Nombre del canal</label>
+        <input type="text" maxlength="160" @bind="_nombre" @bind:event="oninput" />
+    </div>
+
+    <div class="cnx-field">
+        <label>Ícono</label>
+        <div class="cnx-ico-grid">
+            @foreach (var i in CanalIconos.Permitidos)
+            {
+                var ico = i;
+                <button type="button" class="cnx-ico-opt @(_icono == ico ? "on" : "")" title="@ico.Replace("fi-rr-", "")" @onclick="() => _icono = ico"><i class="fi @ico"></i></button>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="cnx-err">@_error</div>
+    }
+
+    <div class="cnx-nw-acts">
+        <button type="button" class="cnx-btn-ghost" @onclick="Cancel">Cancelar</button>
+        <button type="button" class="cnx-btn-primary" @onclick="Guardar">Guardar</button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Nombre { get; set; } = "";
+    [Parameter] public string? Icono { get; set; }
+
+    private string _nombre = "";
+    private string? _icono;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _nombre = Nombre;
+        _icono = Icono;
+    }
+
+    private void Guardar()
+    {
+        var n = _nombre.Trim();
+        if (n.Length == 0) { _error = "Ponle un nombre al canal."; return; }
+        var icono = _icono is not null && _icono != Icono && CanalIconos.Permitidos.Contains(_icono) ? _icono : null;
+        Close(new EditarCanalRequest(Nombre: n == Nombre ? null : n, Icono: icono));
+    }
+}

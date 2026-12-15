@@ -65,6 +65,7 @@ public class CanalAccionesService : ICanalAccionesService
     {
         var c = await _canales.ObtenerAsync(canalId, ct);
         if (c is null) return null;
+        if (c.Archivado) throw new InvalidOperationException("El canal est\u00e1 archivado: rest\u00e1uralo para usar las acciones.");
         var h = string.IsNullOrWhiteSpace(hilo) ? CanalMensaje.HiloGeneral : hilo.Trim();
         if (h == CanalMensaje.HiloGeneral) return new Ctx(c, c.Ancla, h);
         if (c.Tipo != TipoCanal.Consulta || !Guid.TryParse(h, out var rid))

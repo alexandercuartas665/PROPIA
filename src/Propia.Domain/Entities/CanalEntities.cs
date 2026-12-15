@@ -79,6 +79,8 @@ public class CanalMiembro : TenantEntity
 
     /// <summary>Fase 4: ultimo mensaje que el externo escribio por WhatsApp (ventana de 24 h para texto libre).</summary>
     public DateTimeOffset? UltimoEntranteAt { get; set; }
+    /// <summary>2026-12-15: el integrante silencio el canal (la lista no le muestra el conteo de no leidos).</summary>
+    public bool Silenciado { get; set; }
 }
 
 /// <summary>Mensaje de un canal: escrito por un miembro, o hito/resumen del sistema.</summary>
