@@ -31,7 +31,26 @@ public record CanalMensajeDto(
     string? Icono,
     DateTimeOffset CreatedAt,
     string? EstadoEnvio = null,
-    string? EnvioError = null);
+    string? EnvioError = null,
+    CanalPropuestaDto? Propuesta = null);
+
+/// <summary>
+/// Asistente Propia: accion propuesta en un mensaje (tipo unidad / pqrsd / tarea). Estado pendiente, confirmada o
+/// descartada; al confirmar trae el codigo y la ruta del registro creado y quien la resolvio.
+/// </summary>
+public record CanalPropuestaDto(
+    string Tipo,
+    string Titulo,
+    IReadOnlyList<CanalPropuestaDatoDto> Datos,
+    string Estado,
+    string? ResultadoCodigo = null,
+    string? ResultadoUrl = null,
+    string? ResueltaPor = null);
+
+public record CanalPropuestaDatoDto(string Etiqueta, string Valor);
+
+/// <summary>Llamar a Propia por el mensaje que la menciono (ya enviado al canal).</summary>
+public record PreguntarPropiaRequest(Guid MensajeId);
 
 /// <summary>Fila de la lista (rail) de canales del usuario.</summary>
 public record CanalResumenDto(
@@ -138,7 +157,7 @@ public static class CanalIconos
     };
 }
 
-public record EnviarMensajeCanalRequest(string Texto, string? Hilo = null);
+public record EnviarMensajeCanalRequest(string Texto, string? Hilo = null, IReadOnlyList<Guid>? Menciones = null);
 
 /// <summary>Invitar al canal. Externo = residente/proveedor: la regla de privacidad lo valida el servidor.</summary>
 public record InvitarCanalRequest(

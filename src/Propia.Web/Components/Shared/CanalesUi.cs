@@ -18,6 +18,16 @@ public static class CanalesUi
         "<svg" + (clase is null ? "" : $" class=\"{clase}\"") + (estilo is null ? "" : $" style=\"{estilo}\"")
         + " viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm0 1.8c2.17 0 4.2.85 5.74 2.38a8.08 8.08 0 0 1 2.38 5.73c0 4.48-3.65 8.12-8.13 8.12-1.52 0-3-.41-4.3-1.19l-.31-.18-3.12.82.83-3.04-.2-.31a8.07 8.07 0 0 1-1.25-4.32c0-4.48 3.65-8.12 8.13-8.12zm-2.54 4.3c-.15 0-.4.06-.61.28-.21.22-.8.78-.8 1.9 0 1.12.82 2.21.93 2.36.12.15 1.6 2.56 3.96 3.49 1.96.77 2.36.62 2.79.58.43-.04 1.37-.56 1.56-1.1.19-.54.19-1 .14-1.1-.06-.09-.21-.15-.43-.26-.22-.11-1.37-.68-1.58-.75-.21-.08-.37-.11-.52.11-.15.22-.59.75-.73.9-.13.15-.27.17-.49.06-.22-.11-.95-.35-1.8-1.11-.67-.6-1.12-1.33-1.25-1.55-.13-.22-.01-.34.1-.45.1-.1.22-.26.33-.39.11-.13.14-.22.22-.37.07-.15.04-.28-.02-.39-.06-.11-.5-1.26-.71-1.72-.17-.4-.35-.4-.5-.41h-.43z\"/></svg>";
 
+    /// <summary>Minusculas sin tildes, para filtrar el autocompletado de @menciones.</summary>
+    public static string Norm(string? s)
+    {
+        var d = (s ?? "").ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+        var sb = new System.Text.StringBuilder(d.Length);
+        foreach (var ch in d)
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark) sb.Append(ch);
+        return sb.ToString();
+    }
+
     public static string Iniciales(string? nombre)
     {
         var p = (nombre ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);

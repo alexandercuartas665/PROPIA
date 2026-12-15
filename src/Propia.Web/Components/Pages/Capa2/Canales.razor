@@ -267,6 +267,50 @@ else
                                     </div>
                                     continue;
                                 }
+                                if (m.Tipo == TipoMensajeCanal.Asistente)
+                                {
+                                    <div class="cnx-msg cnx-propia">
+                                        <span class="cnx-msg-av cnx-propia-av"><i class="fi fi-rr-sparkles"></i></span>
+                                        <div class="cnx-bubble">
+                                            <div class="cnx-msg-de">Propia <span class="cnx-msg-via">Asistente</span></div>
+                                            <div class="cnx-msg-tx">@m.Texto</div>
+                                            @if (m.Propuesta is { } pr)
+                                            {
+                                                <div class="cnx-prop @pr.Estado">
+                                                    <div class="cnx-prop-h"><i class="fi @IconoPropuesta(pr.Tipo)"></i> @pr.Titulo</div>
+                                                    <dl class="cnx-prop-datos">
+                                                        @foreach (var d in pr.Datos)
+                                                        {
+                                                            <dt>@d.Etiqueta</dt><dd>@d.Valor</dd>
+                                                        }
+                                                    </dl>
+                                                    @if (pr.Estado == "pendiente")
+                                                    {
+                                                        <div class="cnx-prop-acts">
+                                                            <button type="button" class="cnx-btn-ghost" disabled="@_resolviendo" @onclick="() => ResolverPropuestaAsync(m, false)">Descartar</button>
+                                                            <button type="button" class="cnx-btn-primary" disabled="@_resolviendo" @onclick="() => ResolverPropuestaAsync(m, true)"><i class="fi fi-rr-check"></i> Confirmar</button>
+                                                        </div>
+                                                    }
+                                                    else if (pr.Estado == "confirmada")
+                                                    {
+                                                        <div class="cnx-prop-res ok">
+                                                            <i class="fi fi-rr-check-circle"></i>
+                                                            <span>Confirmada por @pr.ResueltaPor:</span>
+                                                            @if (!string.IsNullOrEmpty(pr.ResultadoUrl)) { <a href="@pr.ResultadoUrl">@pr.ResultadoCodigo <i class="fi fi-rr-arrow-up-right-from-square"></i></a> }
+                                                            else { <b>@pr.ResultadoCodigo</b> }
+                                                        </div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="cnx-prop-res"><i class="fi fi-rr-cross-circle"></i> Descartada por @pr.ResueltaPor</div>
+                                                    }
+                                                </div>
+                                            }
+                                            <div class="cnx-msg-hora">@CanalesUi.Hora(m.CreatedAt)</div>
+                                        </div>
+                                    </div>
+                                    continue;
+                                }
                                 var mio = _miPersonaId is not null && m.AutorPersonaId == _miPersonaId;
                                 <div class="cnx-msg @(mio ? "mio" : "")">
                                     <span class="cnx-msg-av" style="@CanalesUi.AvatarStyle(m.AutorNombre, m.AutorClase)">
@@ -286,7 +330,7 @@ else
                                                 @if (m.Via == ViaCanal.WhatsApp) { <span class="cnx-msg-via">@((MarkupString)CanalesUi.SvgWhatsApp(clase: "cnx-wa")) WhatsApp</span> }
                                             </div>
                                         }
-                                        <div class="cnx-msg-tx">@m.Texto</div>
+                                        <div class="cnx-msg-tx">@ConMenciones(m.Texto)</div>
                                         <div class="cnx-msg-hora">@CanalesUi.Hora(m.CreatedAt)</div>
                                         @if (m.EstadoEnvio == "enviado")
                                         {
@@ -303,6 +347,13 @@ else
                                     </div>
                                 </div>
                             }
+                            @if (_propiaPensando)
+                            {
+                                <div class="cnx-msg cnx-propia">
+                                    <span class="cnx-msg-av cnx-propia-av"><i class="fi fi-rr-sparkles"></i></span>
+                                    <div class="cnx-bubble cnx-propia-typing">Propia está pensando<span class="cnx-dots"><i></i><i></i><i></i></span></div>
+                                </div>
+                            }
                         </div>
 
                         @if (c.Archivado)
@@ -316,6 +367,29 @@ else
                         else
                         {
                         <div class="cnx-composer @(_accionando ? "ocupado" : "")">
+                            @if (Sugerencias is { Count: > 0 } sug)
+                            {
+                                <div class="cnx-mention-pop" role="listbox">
+                                    <div class="cnx-mention-h">Mencionar <span data-cerrar @onmousedown="CerrarMenciones" @onmousedown:preventDefault="true" title="Cerrar (Esc)"><i class="fi fi-rr-cross-small"></i></span></div>
+                                    @for (var i = 0; i < sug.Count; i++)
+                                    {
+                                        var x = sug[i];
+                                        <div class="cnx-mention-it @(i == 0 ? "on" : "")" data-mencion role="option"
+                                             @onmousedown="() => ElegirMencion(x)" @onmousedown:preventDefault="true">
+                                            @if (x.EsPropia)
+                                            {
+                                                <span class="cnx-msg-av cnx-propia-av"><i class="fi fi-rr-sparkles"></i></span>
+                                            }
+                                            else
+                                            {
+                                                <span class="cnx-msg-av" style="@CanalesUi.AvatarStyle(x.Nombre, ClaseMiembroCanal.Interno)">@CanalesUi.Iniciales(x.Nombre)</span>
+                                            }
+                                            <span class="cnx-mention-n">@x.Nombre</span>
+                                            <span class="cnx-mention-r">@x.Detalle</span>
+                                        </div>
+                                    }
+                                </div>
+                            }
                             <button type="button" class="cnx-plus" title="Acciones" @onclick="() => _plusOpen = !_plusOpen">
                                 <i class="fi fi-rr-plus"></i>
                                 @if (_plusOpen)
@@ -336,7 +410,7 @@ else
                                     </div>
                                 }
                             </button>
-                            <textarea id="cnx-input" class="cnx-input" rows="1" maxlength="4000" placeholder="@(RegistroHilo is { } rph ? $"Mensaje en {rph.Codigo}..." : "Mensaje al canal...")"
+                            <textarea id="cnx-input" class="cnx-input" rows="1" maxlength="4000" placeholder="@(RegistroHilo is { } rph ? $"Mensaje en {rph.Codigo}... (@Propia para preguntar)" : "Mensaje al canal... (escribe @Propia para preguntarle)")"
                                       @bind="_texto" @bind:event="oninput"></textarea>
                             <button type="button" id="cnx-send" class="cnx-send" title="Enviar" disabled="@_enviando" @onclick="EnviarAsync"><i class="fi fi-rr-paper-plane"></i></button>
                         </div>
@@ -410,6 +484,13 @@ else
     private bool _masOpen;
     private bool _verArchivados;
 
+    // Asistente @Propia y @menciones del equipo.
+    private bool _propiaPensando;
+    private bool _resolviendo;
+    private readonly HashSet<Guid> _menciones = new();
+    private string? _mencionOcultaEn;
+    private sealed record Sugerencia(string Nombre, string? Detalle, Guid? PersonaId, bool EsPropia);
+
     // Canal Inteligente (Fase 3): hilo abierto ("general" o id del registro), registros de la consulta y chip de estado.
     private const string General = "general";
     private static readonly (string Clave, string Etiqueta)[] FiltrosEstado =
@@ -444,6 +525,7 @@ else
     {
         if (_detalle is not null)
         {
+            try { await Js.InvokeVoidAsync("propiaUI.chatMenciones", "#cnx-input", ".cnx-mention-pop"); } catch { }
             try { await Js.InvokeVoidAsync("propiaUI.chatEnter", "#cnx-input", "#cnx-send"); } catch { }
         }
         if (_scrollPend)
@@ -621,18 +703,141 @@ else
         try
         {
             var id = _detalle.Id;
-            var resp = await SendAsync(h => h.PostAsJsonAsync($"/api/canales/{id}/mensajes", new EnviarMensajeCanalRequest(texto, _hilo == General ? null : _hilo)));
+            var menciones = _detalle.Miembros
+                .Where(x => x.PersonaId is Guid pid && _menciones.Contains(pid) && texto.Contains("@" + x.Nombre, StringComparison.OrdinalIgnoreCase))
+                .Select(x => x.PersonaId!.Value).Distinct().ToList();
+            var resp = await SendAsync(h => h.PostAsJsonAsync($"/api/canales/{id}/mensajes",
+                new EnviarMensajeCanalRequest(texto, _hilo == General ? null : _hilo, menciones.Count > 0 ? menciones : null)));
             if (resp is { IsSuccessStatusCode: true })
             {
                 var m = await resp.Content.ReadFromJsonAsync<CanalMensajeDto>();
                 if (m is not null) Agregar(new[] { m });
                 _texto = "";
+                _menciones.Clear();
+                _mencionOcultaEn = null;
                 _scrollPend = true;
                 await CargarListaAsync();
+                if (m is not null && Propia.Application.InfraestructuraIa.AsistenteCanalAgente.EsMencion(m.Texto))
+                    _ = PreguntarPropiaAsync(id, m.Id, _hilo);
             }
             else if (resp is not null) Toast(await MensajeErrorAsync(resp, "No se pudo enviar el mensaje."));
         }
         finally { _enviando = false; }
+    }
+
+    // =============================== asistente @Propia ===============================
+
+    /// <summary>Propia responde al mensaje que la menciono. Corre aparte: el envio ya termino y el canal sigue usable.</summary>
+    private async Task PreguntarPropiaAsync(Guid canalId, Guid mensajeId, string hilo)
+    {
+        _propiaPensando = true;
+        _scrollPend = true;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var resp = await SendAsync(h => h.PostAsJsonAsync($"/api/canales/{canalId}/propia", new PreguntarPropiaRequest(mensajeId)));
+            if (resp is { IsSuccessStatusCode: true })
+            {
+                var r = await resp.Content.ReadFromJsonAsync<CanalMensajeDto>();
+                if (r is not null && _detalle?.Id == canalId && _hilo == hilo) { Agregar(new[] { r }); _scrollPend = true; await MarcarLeidoAsync(canalId); }
+                await CargarListaAsync();
+            }
+            else Toast(resp is null ? "Propia no pudo responder." : await MensajeErrorAsync(resp, "Propia no pudo responder."));
+        }
+        catch (Exception) { Toast("Propia no pudo responder."); }
+        finally { _propiaPensando = false; await InvokeAsync(StateHasChanged); }
+    }
+
+    private async Task ResolverPropuestaAsync(CanalMensajeDto m, bool confirmar)
+    {
+        if (_detalle is null || _resolviendo) return;
+        _resolviendo = true;
+        try
+        {
+            var id = _detalle.Id;
+            var resp = await SendAsync(h => h.PostAsync($"/api/canales/{id}/mensajes/{m.Id}/" + (confirmar ? "confirmar" : "descartar"), null));
+            if (resp is { IsSuccessStatusCode: true })
+            {
+                var nuevo = await resp.Content.ReadFromJsonAsync<CanalMensajeDto>();
+                if (nuevo is not null)
+                {
+                    var i = _mensajes.FindIndex(x => x.Id == nuevo.Id);
+                    if (i >= 0) _mensajes[i] = nuevo;
+                }
+                await RefrescarAsync();
+                _scrollPend = true;
+                Toast(confirmar ? $"Listo: {nuevo?.Propuesta?.ResultadoCodigo} creado." : "Propuesta descartada.");
+            }
+            else Toast(resp is null ? "No se pudo resolver la propuesta." : await MensajeErrorAsync(resp, "No se pudo resolver la propuesta."));
+        }
+        finally { _resolviendo = false; }
+    }
+
+    private static string IconoPropuesta(string tipo) => tipo switch
+    {
+        "unidad" => "fi-rr-home",
+        "pqrsd" => "fi-rr-headset",
+        _ => "fi-rr-list-check",
+    };
+
+    /// <summary>Texto de "@algo" al final de la caja (lo que se esta escribiendo despues de la ultima @), o null.</summary>
+    private string? MencionQuery
+    {
+        get
+        {
+            var t = _texto ?? "";
+            if (_mencionOcultaEn == t) return null;
+            var at = t.LastIndexOf('@');
+            if (at < 0 || (at > 0 && !char.IsWhiteSpace(t[at - 1]))) return null;
+            var q = t[(at + 1)..];
+            if (q.Length > 30 || q.Contains('\n')) return null;
+            return q;
+        }
+    }
+
+    private List<Sugerencia>? Sugerencias
+    {
+        get
+        {
+            if (_detalle is null || _detalle.Archivado || MencionQuery is not { } q) return null;
+            var todas = new List<Sugerencia> { new("Propia", "Asistente: pregunta o pide algo", null, true) };
+            todas.AddRange(_detalle.Miembros
+                .Where(x => x.Clase == ClaseMiembroCanal.Interno && x.PersonaId is not null && x.PersonaId != _miPersonaId)
+                .OrderBy(x => x.Nombre)
+                .Select(x => new Sugerencia(x.Nombre, x.Rol, x.PersonaId, false)));
+            var n = CanalesUi.Norm(q);
+            // Ya escrita completa ("@Marcela Duque "): no se vuelve a ofrecer.
+            if (q.EndsWith(' ') && todas.Any(x => CanalesUi.Norm(x.Nombre) == n.Trim())) return null;
+            return todas.Where(x => n.Length == 0 || CanalesUi.Norm(x.Nombre).StartsWith(n, StringComparison.Ordinal)
+                    || CanalesUi.Norm(x.Nombre).Split(' ').Any(p => p.StartsWith(n, StringComparison.Ordinal)))
+                .Take(8).ToList();
+        }
+    }
+
+    private void ElegirMencion(Sugerencia x)
+    {
+        var t = _texto ?? "";
+        var at = t.LastIndexOf('@');
+        if (at < 0) return;
+        _texto = t[..at] + "@" + x.Nombre + " ";
+        if (x.PersonaId is Guid pid) _menciones.Add(pid);
+        _mencionOcultaEn = null;
+    }
+
+    private void CerrarMenciones() => _mencionOcultaEn = _texto;
+
+    /// <summary>Texto del mensaje con @Propia y @Nombre de los integrantes resaltados.</summary>
+    private MarkupString ConMenciones(string texto)
+    {
+        var html = System.Net.WebUtility.HtmlEncode(texto);
+        if (!texto.Contains('@') || _detalle is null) return new MarkupString(html);
+        var nombres = _detalle.Miembros.Select(x => x.Nombre).Append("Propia")
+            .Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().OrderByDescending(x => x.Length)
+            .Select(x => System.Text.RegularExpressions.Regex.Escape(System.Net.WebUtility.HtmlEncode(x)));
+        // Una sola pasada (el nombre mas largo primero) para no envolver dos veces "Ana" dentro de "Ana Maria".
+        var rx = new System.Text.RegularExpressions.Regex("@(?:" + string.Join("|", nombres) + ")",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return new MarkupString(rx.Replace(html, mm => "<span class=\"cnx-mention\">" + mm.Value + "</span>"));
     }
 
     private Task NuevoCanal() => NuevoCanalAsync(null);

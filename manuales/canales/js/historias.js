@@ -116,5 +116,64 @@ window.HISTORIAS = [
   { cap: "h12-08", actor: "Sistema", titulo: "Archivado", texto: "El canal pasa al grupo «Archivados», sin caja de mensaje ni «Invitar».", a: [["look", 1], ["look", 2], ["look", 3], ["click", 4]], cu: "cu-26" },
   { cap: "h12-09", actor: "Sistema", titulo: "Restaurado", texto: "Vuelve a su grupo y se puede escribir otra vez.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-26" },
   { cap: "h12-10", actor: "Administración", titulo: "Salir", texto: "Salir del canal deja de mostrarlo. Para volver, alguien del canal tiene que invitar de nuevo.", a: [["look", 1], ["look", 2]], cu: "cu-27" }
+  ] },
+{ id: "h13", titulo: "Llamar a Propia", perfil: "Administración", res: "PASA",
+  resumen: "En el canal «Comité de administración», Marcela escribe @ y aparece la lista: Propia, la asistente, y sus compañeros del canal.",
+  ficha: "Canal Tema · @Propia",
+  pasos: [
+  { cap: "h13-01", actor: "Administración", titulo: "La @", texto: "Al escribir @ se abre «Mencionar»: primero Propia y luego los integrantes del equipo que están en el canal. Flechas para moverse, Enter o Tab para escoger, Esc para cerrar.", a: [["look", 5], ["fill", 4], ["look", 1], ["click", 2], ["look", 3]], cu: "cu-28" }
+  ] },
+{ id: "h14", titulo: "¿Qué contratos vencen?", perfil: "Administración", res: "PASA",
+  resumen: "Marcela le pregunta a Propia qué contratos terminan en los próximos dos meses.",
+  ficha: "Contratos · por vencer",
+  pasos: [
+  { cap: "h14-01", actor: "Administración", titulo: "La pregunta", texto: "Con Propia escogida, Marcela escribe la pregunta y la envía. Lo que se le pregunta a Propia no sale a residentes ni proveedores.", a: [["fill", 1], ["click", 2]], cu: "cu-29" },
+  { cap: "h14-02", actor: "Sistema", titulo: "Responde con datos", texto: "Propia consulta los contratos y responde en el canal: número, proveedor, fecha de fin, días que faltan y valor. Solo lo ve el equipo.", a: [["look", 1], ["look", 3], ["look", 4]], cu: "cu-29" }
+  ] },
+{ id: "h15", titulo: "Un resumen para el comité", perfil: "Administración", res: "PASA",
+  resumen: "Antes del comité, Marcela le pide a Propia un resumen de datos de la copropiedad.",
+  ficha: "Resumen de datos",
+  pasos: [
+  { cap: "h15-01", actor: "Sistema", titulo: "El resumen", texto: "Propia junta la ficha de la copropiedad, los contratos, los PQRSD y las tareas, y avisa lo que no cuadra (aquí, que los coeficientes no suman 100 %).", a: [["look", 1], ["look", 2]], cu: "cu-30" }
+  ] },
+{ id: "h16", titulo: "El apartamento T4-102", perfil: "Administración", res: "PASA",
+  resumen: "Falta registrar el apartamento T4-102. Marcela se lo pide a Propia, revisa la propuesta y la confirma.",
+  ficha: "Unidad T4-102 · creada desde el canal",
+  pasos: [
+  { cap: "h16-01", actor: "Sistema", titulo: "Propia trabaja", texto: "Marcela pide crear el apartamento. Mientras Propia revisa, la columna de agentes la muestra trabajando.", a: [["look", 1], ["look", 3]], cu: "cu-31" },
+  { cap: "h16-02", actor: "Sistema", titulo: "La propuesta", texto: "Propia revisa que el número no exista y deja una tarjeta con los datos. Todavía no se ha creado nada.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["look", 5], ["click", 6]], cu: "cu-31" },
+  { cap: "h16-03", actor: "Sistema", titulo: "Creada", texto: "Al confirmar, la unidad se crea. La tarjeta dice quién la confirmó y el canal lo anota.", a: [["look", 1], ["look", 2], ["click", 3], ["look", 4]], cu: "cu-31" },
+  { cap: "h16-04", actor: "Administración", titulo: "En Unidades", texto: "El enlace lleva a Unidades: ahí está la T4-102 con su coeficiente.", a: [["look", 1], ["look", 3]], cu: "cu-31" }
+  ] },
+{ id: "h17", titulo: "La queja por ruido", perfil: "Administración", res: "PASA",
+  resumen: "El residente de la T4-102 se queja del ruido del vecino de arriba. Marcela radica la queja desde el canal con Propia.",
+  ficha: "PQRSD-2026-0026 · Queja de convivencia",
+  pasos: [
+  { cap: "h17-01", actor: "Sistema", titulo: "La propuesta", texto: "Propia escoge el tipo, la categoría y la unidad, redacta la descripción y deja la tarjeta.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["look", 5], ["look", 6], ["click", 7]], cu: "cu-32" },
+  { cap: "h17-02", actor: "Sistema", titulo: "Radicada", texto: "Al confirmar, el PQRSD queda radicado con su número y empieza a correr el plazo. El canal lo anota.", a: [["look", 1], ["look", 2], ["click", 3], ["look", 4]], cu: "cu-32" },
+  { cap: "h17-03", actor: "Administración", titulo: "En PQRSD", texto: "El enlace abre la ficha del PQRSD: recibido, con la unidad y la descripción. El medio de recibido queda en «Otro».", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["look", 5], ["look", 6]], cu: "cu-32" }
+  ] },
+{ id: "h18", titulo: "Una tarea con Propia", perfil: "Administración", res: "PASA",
+  resumen: "Marcela le pide a Propia una tarea para Laura con fecha de vencimiento. Después pide otra sin datos y decide no crearla.",
+  ficha: "T-2026-0036 · vence 19 dic",
+  pasos: [
+  { cap: "h18-01", actor: "Sistema", titulo: "La propuesta", texto: "Propia arma la tarea con título, detalle, responsable y vencimiento; el radicado de la queja va en el detalle.", a: [["look", 2], ["look", 3], ["look", 4], ["look", 5], ["click", 6]], cu: "cu-33" },
+  { cap: "h18-02", actor: "Sistema", titulo: "Creada", texto: "La tarea queda creada en este canal, a nombre de Laura.", a: [["look", 1], ["click", 2], ["look", 3]], cu: "cu-33" },
+  { cap: "h18-03", actor: "Sistema", titulo: "Otra propuesta", texto: "Marcela pide otra tarea sin decir responsable ni fecha. Propia lo advierte y Marcela decide no crearla.", a: [["look", 1], ["look", 2], ["click", 3]], cu: "cu-33" },
+  { cap: "h18-04", actor: "Sistema", titulo: "Descartada", texto: "La tarjeta queda descartada y no se crea nada. Ya no se puede confirmar.", a: [["look", 1], ["look", 2]], cu: "cu-33" }
+  ] },
+{ id: "h19", titulo: "¿Cómo va el caso de Natalia?", perfil: "Administración", res: "PASA",
+  resumen: "En el canal del cobro doble, Marcela le pregunta a Propia por el caso y luego le pide responderlo.",
+  ficha: "PQRSD-2026-0011 · consulta",
+  pasos: [
+  { cap: "h19-01", actor: "Sistema", titulo: "El caso del canal", texto: "Propia lee el PQRSD del canal: estado, responsable, plazo, respuesta y tareas ligadas.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-34" },
+  { cap: "h19-02", actor: "Sistema", titulo: "Lo que no hace", texto: "Propia no responde ni cierra PQRSD: eso se hace en su módulo. Lo dice y ofrece lo que sí puede hacer.", a: [["look", 1], ["look", 2]], cu: "cu-34" }
+  ] },
+{ id: "h20", titulo: "Avisarle a Laura", perfil: "Administración", res: "PASA",
+  resumen: "Marcela menciona a Laura para que sepa que le quedó la tarea del ruido.",
+  ficha: "@mención",
+  pasos: [
+  { cap: "h20-01", actor: "Administración", titulo: "Buscar a Laura", texto: "Al escribir «@lau» la lista se filtra.", a: [["fill", 1], ["look", 2], ["click", 3]], cu: "cu-35" },
+  { cap: "h20-02", actor: "Sistema", titulo: "La mención", texto: "El nombre queda resaltado y Laura recibe un aviso (en la campana y por correo). Quien escribe no se avisa a sí mismo.", a: [["look", 1], ["look", 2]], cu: "cu-35" }
   ] }
 ];

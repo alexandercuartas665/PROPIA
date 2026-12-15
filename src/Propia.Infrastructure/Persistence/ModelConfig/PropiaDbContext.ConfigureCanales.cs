@@ -57,6 +57,8 @@ public partial class PropiaDbContext
             b.Property(x => x.ExternalId).HasMaxLength(120);
             b.Property(x => x.EstadoEnvio).HasMaxLength(20);
             b.Property(x => x.EnvioError).HasMaxLength(300);
+            b.Property(x => x.PropuestaJson).HasMaxLength(8000);
+            b.Property(x => x.PropuestaEstado).HasMaxLength(20);
             b.HasIndex(x => new { x.TenantId, x.ExternalId }).IsUnique().HasFilter("external_id IS NOT NULL");
             b.HasIndex(x => new { x.TenantId, x.EstadoEnvio }).HasFilter("estado_envio = 'pendiente'");
             b.HasOne(x => x.Canal).WithMany().HasForeignKey(x => x.CanalId).OnDelete(DeleteBehavior.Cascade);

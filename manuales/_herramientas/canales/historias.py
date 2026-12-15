@@ -1,4 +1,4 @@
-# Historias del simulador de Canales (Tema, Caso, Inteligente, externos, IA y Mas opciones).
+# Historias del simulador de Canales (Tema, Caso, Inteligente, externos, IA, Mas opciones y el asistente @Propia).
 # Paso: (captura, actor, titulo, texto, [(accion, marca, leyenda)], caso)
 # Capturas: _herramientas/capt-canales/<captura>.json (corrida del 15 de diciembre de 2026, base de prueba).
 A, S, R, V = 'Administración', 'Sistema', 'Residente', 'Proveedor'
@@ -107,5 +107,56 @@ dict(id='h12', titulo='Ordenar los canales', perfil=A, res='PASA',
  ('h12-08', S, 'Archivado', 'El canal pasa al grupo «Archivados», sin caja de mensaje ni «Invitar».', [('look',1,'Archivados.'),('look',2,'El canal.'),('look',3,'Solo lectura.'),('click',4,'Restaurar.')], 'cu-26'),
  ('h12-09', S, 'Restaurado', 'Vuelve a su grupo y se puede escribir otra vez.', [('look',1,'El canal.'),('look',2,'Aviso.'),('look',3,'Caja de mensaje.')], 'cu-26'),
  ('h12-10', A, 'Salir', 'Salir del canal deja de mostrarlo. Para volver, alguien del canal tiene que invitar de nuevo.', [('look',1,'Qué pasa.'),('look',2,'Salir del canal.')], 'cu-27'),
+ ]),
+dict(id='h13', titulo='Llamar a Propia', perfil=A, res='PASA',
+ resumen='En el canal «Comité de administración», Marcela escribe @ y aparece la lista: Propia, la asistente, y sus compañeros del canal.',
+ ficha='Canal Tema · @Propia', pasos=[
+ ('h13-01', A, 'La @', 'Al escribir @ se abre «Mencionar»: primero Propia y luego los integrantes del equipo que están en el canal. Flechas para moverse, Enter o Tab para escoger, Esc para cerrar.', [('look',5,'El canal.'),('fill',4,'Escribir @.'),('look',1,'Mencionar.'),('click',2,'Propia.'),('look',3,'Una compañera.')], 'cu-28'),
+ ]),
+dict(id='h14', titulo='¿Qué contratos vencen?', perfil=A, res='PASA',
+ resumen='Marcela le pregunta a Propia qué contratos terminan en los próximos dos meses.',
+ ficha='Contratos · por vencer', pasos=[
+ ('h14-01', A, 'La pregunta', 'Con Propia escogida, Marcela escribe la pregunta y la envía. Lo que se le pregunta a Propia no sale a residentes ni proveedores.', [('fill',1,'La pregunta.'),('click',2,'Enviar.')], 'cu-29'),
+ ('h14-02', S, 'Responde con datos', 'Propia consulta los contratos y responde en el canal: número, proveedor, fecha de fin, días que faltan y valor. Solo lo ve el equipo.', [('look',1,'La pregunta.'),('look',3,'La respuesta de Propia.'),('look',4,'Propia en los agentes.')], 'cu-29'),
+ ]),
+dict(id='h15', titulo='Un resumen para el comité', perfil=A, res='PASA',
+ resumen='Antes del comité, Marcela le pide a Propia un resumen de datos de la copropiedad.',
+ ficha='Resumen de datos', pasos=[
+ ('h15-01', S, 'El resumen', 'Propia junta la ficha de la copropiedad, los contratos, los PQRSD y las tareas, y avisa lo que no cuadra (aquí, que los coeficientes no suman 100 %).', [('look',1,'Lo que pidió Marcela.'),('look',2,'El resumen.')], 'cu-30'),
+ ]),
+dict(id='h16', titulo='El apartamento T4-102', perfil=A, res='PASA',
+ resumen='Falta registrar el apartamento T4-102. Marcela se lo pide a Propia, revisa la propuesta y la confirma.',
+ ficha='Unidad T4-102 · creada desde el canal', pasos=[
+ ('h16-01', S, 'Propia trabaja', 'Marcela pide crear el apartamento. Mientras Propia revisa, la columna de agentes la muestra trabajando.', [('look',1,'El pedido.'),('look',3,'Propia trabajando.')], 'cu-31'),
+ ('h16-02', S, 'La propuesta', 'Propia revisa que el número no exista y deja una tarjeta con los datos. Todavía no se ha creado nada.', [('look',1,'La respuesta.'),('look',2,'La tarjeta.'),('look',3,'Qué se va a hacer.'),('look',4,'Los datos.'),('look',5,'Descartar.'),('click',6,'Confirmar.')], 'cu-31'),
+ ('h16-03', S, 'Creada', 'Al confirmar, la unidad se crea. La tarjeta dice quién la confirmó y el canal lo anota.', [('look',1,'La tarjeta.'),('look',2,'Confirmada.'),('click',3,'Abrir.'),('look',4,'Aviso automático.')], 'cu-31'),
+ ('h16-04', A, 'En Unidades', 'El enlace lleva a Unidades: ahí está la T4-102 con su coeficiente.', [('look',1,'Buscar.'),('look',3,'La unidad nueva.')], 'cu-31'),
+ ]),
+dict(id='h17', titulo='La queja por ruido', perfil=A, res='PASA',
+ resumen='El residente de la T4-102 se queja del ruido del vecino de arriba. Marcela radica la queja desde el canal con Propia.',
+ ficha='PQRSD-2026-0026 · Queja de convivencia', pasos=[
+ ('h17-01', S, 'La propuesta', 'Propia escoge el tipo, la categoría y la unidad, redacta la descripción y deja la tarjeta.', [('look',1,'El pedido.'),('look',2,'La tarjeta.'),('look',3,'Tipo.'),('look',4,'Categoría.'),('look',5,'Unidad.'),('look',6,'Descripción.'),('click',7,'Confirmar.')], 'cu-32'),
+ ('h17-02', S, 'Radicada', 'Al confirmar, el PQRSD queda radicado con su número y empieza a correr el plazo. El canal lo anota.', [('look',1,'La tarjeta.'),('look',2,'Confirmada.'),('click',3,'Abrir el PQRSD.'),('look',4,'Aviso automático.')], 'cu-32'),
+ ('h17-03', A, 'En PQRSD', 'El enlace abre la ficha del PQRSD: recibido, con la unidad y la descripción. El medio de recibido queda en «Otro».', [('look',1,'El radicado.'),('look',2,'Recibida.'),('look',3,'La unidad.'),('look',4,'La descripción.'),('look',5,'Medio de recibido.'),('look',6,'Su canal.')], 'cu-32'),
+ ]),
+dict(id='h18', titulo='Una tarea con Propia', perfil=A, res='PASA',
+ resumen='Marcela le pide a Propia una tarea para Laura con fecha de vencimiento. Después pide otra sin datos y decide no crearla.',
+ ficha='T-2026-0036 · vence 19 dic', pasos=[
+ ('h18-01', S, 'La propuesta', 'Propia arma la tarea con título, detalle, responsable y vencimiento; el radicado de la queja va en el detalle.', [('look',2,'Título.'),('look',3,'Detalle.'),('look',4,'Responsable.'),('look',5,'Vence.'),('click',6,'Confirmar.')], 'cu-33'),
+ ('h18-02', S, 'Creada', 'La tarea queda creada en este canal, a nombre de Laura.', [('look',1,'Confirmada.'),('click',2,'Abrir la tarea.'),('look',3,'Aviso automático.')], 'cu-33'),
+ ('h18-03', S, 'Otra propuesta', 'Marcela pide otra tarea sin decir responsable ni fecha. Propia lo advierte y Marcela decide no crearla.', [('look',1,'Lo que advierte Propia.'),('look',2,'Sin asignar.'),('click',3,'Descartar.')], 'cu-33'),
+ ('h18-04', S, 'Descartada', 'La tarjeta queda descartada y no se crea nada. Ya no se puede confirmar.', [('look',1,'La tarjeta.'),('look',2,'Descartada.')], 'cu-33'),
+ ]),
+dict(id='h19', titulo='¿Cómo va el caso de Natalia?', perfil=A, res='PASA',
+ resumen='En el canal del cobro doble, Marcela le pregunta a Propia por el caso y luego le pide responderlo.',
+ ficha='PQRSD-2026-0011 · consulta', pasos=[
+ ('h19-01', S, 'El caso del canal', 'Propia lee el PQRSD del canal: estado, responsable, plazo, respuesta y tareas ligadas.', [('look',1,'El canal del caso.'),('look',2,'La pregunta.'),('look',3,'La respuesta.')], 'cu-34'),
+ ('h19-02', S, 'Lo que no hace', 'Propia no responde ni cierra PQRSD: eso se hace en su módulo. Lo dice y ofrece lo que sí puede hacer.', [('look',1,'El pedido.'),('look',2,'La respuesta.')], 'cu-34'),
+ ]),
+dict(id='h20', titulo='Avisarle a Laura', perfil=A, res='PASA',
+ resumen='Marcela menciona a Laura para que sepa que le quedó la tarea del ruido.',
+ ficha='@mención', pasos=[
+ ('h20-01', A, 'Buscar a Laura', 'Al escribir «@lau» la lista se filtra.', [('fill',1,'@lau.'),('look',2,'Mencionar.'),('click',3,'Laura.')], 'cu-35'),
+ ('h20-02', S, 'La mención', 'El nombre queda resaltado y Laura recibe un aviso (en la campana y por correo). Quien escribe no se avisa a sí mismo.', [('look',1,'El mensaje.'),('look',2,'La mención.')], 'cu-35'),
  ]),
 ]

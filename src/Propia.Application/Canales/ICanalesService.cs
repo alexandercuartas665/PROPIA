@@ -91,6 +91,20 @@ public interface ICanalAccionesService
     Task<CanalMensajeDto?> ResumenIaAsync(Guid canalId, CancellationToken ct, string? hilo = null);
 }
 
+/// <summary>
+/// Asistente Propia en el canal: responde al mensaje que lo menciono (@Propia) y resuelve sus propuestas. La
+/// membresia se valida igual que en el canal (null = no es miembro); el permiso del modulo de destino de una propuesta
+/// lo exige el controller al confirmar (TipoPropuestaAsync dice cual).
+/// </summary>
+public interface ICanalAsistenteService
+{
+    Task<CanalMensajeDto?> PreguntarAsync(Guid canalId, Guid mensajeId, CancellationToken ct);
+    /// <summary>Tipo de la propuesta pendiente del mensaje (unidad / pqrsd / tarea) o null si no hay.</summary>
+    Task<string?> TipoPropuestaAsync(Guid canalId, Guid mensajeId, CancellationToken ct);
+    Task<CanalMensajeDto?> ConfirmarAsync(Guid canalId, Guid mensajeId, CancellationToken ct);
+    Task<CanalMensajeDto?> DescartarAsync(Guid canalId, Guid mensajeId, CancellationToken ct);
+}
+
 /// <summary>Fase 3: resumen DIARIO sin IA de los canales con actividad (lo corre el job CanalesResumenDiario).</summary>
 public interface ICanalesResumenService
 {

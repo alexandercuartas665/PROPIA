@@ -126,6 +126,15 @@ public class CanalMensaje : TenantEntity
     /// <summary>Fase 4: motivo del fallo de la salida (sin ventana y sin plantilla, linea caida...).</summary>
     public string? EnvioError { get; set; }
 
+    /// <summary>
+    /// Asistente Propia: accion propuesta (crear unidad, PQRSD o tarea) en JSON. Nada se crea hasta que un integrante
+    /// pulsa Confirmar; al confirmar se guarda aqui el resultado (codigo y enlace del registro creado).
+    /// </summary>
+    public string? PropuestaJson { get; set; }
+
+    /// <summary>Estado de la propuesta: pendiente, confirmada o descartada (null = el mensaje no trae propuesta).</summary>
+    public string? PropuestaEstado { get; set; }
+
     public int EnvioIntentos { get; set; }
 }
 

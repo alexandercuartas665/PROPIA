@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Propia.Api.Authorization;
+using System.Security.Claims;
 using Propia.Application.Canales;
+using Propia.Application.UsuariosAccesos;
 using Propia.Domain.Enums;
 
 namespace Propia.Api.Controllers;
@@ -18,7 +20,12 @@ public class CanalesController : ControllerBase
 {
     private readonly ICanalesService _svc;
     private readonly ICanalAccionesService _acc;
-    public CanalesController(ICanalesService svc, ICanalAccionesService acc) { _svc = svc; _acc = acc; }
+    private readonly ICanalAsistenteService _propia;
+    private readonly IRolesService _roles;
+    public CanalesController(ICanalesService svc, ICanalAccionesService acc, ICanalAsistenteService propia, IRolesService roles)
+    {
+        _svc = svc; _acc = acc; _propia = propia; _roles = roles;
+    }
 
     [HttpGet]
     public async Task<IActionResult> Listar(CancellationToken ct) => Ok(await _svc.ListarAsync(ct));
@@ -144,6 +151,44 @@ public class CanalesController : ControllerBase
     [HttpPost("{id:guid}/acciones/resumen")]
     public Task<IActionResult> Resumen(Guid id, [FromQuery] string? hilo, CancellationToken ct)
         => Validar(async () => await _acc.ResumenIaAsync(id, ct, hilo) is { } m ? Ok(m) : NotFound());
+
+    // ===================== Asistente @Propia =====================
+
+    /// <summary>Propia responde al mensaje que la menciono. Abierto a los integrantes del canal (las consultas son de
+    /// solo lectura; lo que crea queda como propuesta y se gatea al confirmar).</summary>
+    [HttpPost("{id:guid}/propia")]
+    public Task<IActionResult> Preguntar(Guid id, [FromBody] PreguntarPropiaRequest req, CancellationToken ct)
+        => Validar(async () => await _propia.PreguntarAsync(id, req.MensajeId, ct) is { } m ? Ok(m) : NotFound());
+
+    /// <summary>Confirmar una propuesta de Propia: exige el permiso Crear del modulo de destino (unidad, PQRSD, tarea).</summary>
+    [HttpPost("{id:guid}/mensajes/{mensajeId:guid}/confirmar")]
+    public Task<IActionResult> ConfirmarPropuesta(Guid id, Guid mensajeId, CancellationToken ct)
+        => Validar(async () =>
+        {
+            var tipo = await _propia.TipoPropuestaAsync(id, mensajeId, ct);
+            if (tipo is null) return NotFound();
+            var modulo = tipo switch { "unidad" => ModuloCodigo.MiCopropiedad, "pqrsd" => ModuloCodigo.Pqrs, _ => ModuloCodigo.Tareas };
+            if (await PermisoDenegadoAsync(modulo, AccionPermiso.Crear, ct) is { } denegado) return denegado;
+            return await _propia.ConfirmarAsync(id, mensajeId, ct) is { } m ? Ok(m) : NotFound();
+        });
+
+    [HttpPost("{id:guid}/mensajes/{mensajeId:guid}/descartar")]
+    public Task<IActionResult> DescartarPropuesta(Guid id, Guid mensajeId, CancellationToken ct)
+        => Validar(async () => await _propia.DescartarAsync(id, mensajeId, ct) is { } m ? Ok(m) : NotFound());
+
+    /// <summary>La misma regla de RequierePermiso, para cuando el modulo depende del dato (tipo de la propuesta).</summary>
+    private async Task<IActionResult?> PermisoDenegadoAsync(string modulo, AccionPermiso accion, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue("persona_id"), out var personaId))
+            return PermisoDenegado.Respuesta("sin_persona", modulo, accion);
+        var rolActivo = RequiereRolFilter.RolActivo(User);
+        var rol = await _roles.GetRolActorAsync(personaId, ct, rolActivo);
+        if (string.Equals(rol, "Administrador", StringComparison.OrdinalIgnoreCase)) return null;
+        var permisos = await _roles.GetPermisosEfectivosAsync(personaId, ct, rolActivo);
+        return permisos.Any(p => p.ModuloCodigo == modulo && p.Accion == accion && p.Habilitado)
+            ? null
+            : PermisoDenegado.Respuesta("permiso_insuficiente", modulo, accion);
+    }
 
     private async Task<IActionResult> Validar(Func<Task<IActionResult>> accion)
     {

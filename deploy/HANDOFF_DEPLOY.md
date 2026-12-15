@@ -1,5 +1,18 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddCanalPropuestaAsistente` (2026-12-15, asistente @Propia en Canales): 2 COLUMNAS NUEVAS, sin tocar datos.**
+> `canal_mensajes.propuesta_json` (varchar 8000, null) y `canal_mensajes.propuesta_estado` (varchar 20, null). Sin config
+> nueva. Al arrancar, la API y el Web siembran la plantilla de agente "Propia" (clave `asistente-canal`, Super Admin >
+> Plantillas de Agentes IA, sin tools MCP: sus herramientas son locales) con el proveedor habilitado mas reciente; el
+> agente se crea en cada copropiedad al primer uso. API nueva en `api/canales/{id}`: `POST propia` (body `{mensajeId}`,
+> responde a un mensaje que menciona @Propia), `POST mensajes/{mensajeId}/confirmar` (permiso segun la propuesta:
+> MI_COPROPIEDAD Crear / PQRS Crear / TAREAS Crear) y `POST mensajes/{mensajeId}/descartar`. `EnviarMensajeCanalRequest`
+> acepta `menciones` (personas del equipo del canal: reciben aviso en la app y por correo). Los mensajes con @Propia y
+> sus respuestas NO salen a externos ni por WhatsApp. canales.css?v=17, propia-ui.js?v=59. VERIFICAR en prod: /canales >
+> un canal de tema > escribir "@" (sale Propia y los companeros) > "@Propia que contratos vencen?" -> responde con datos;
+> "@Propia crea una tarea para revisar X" -> tarjeta > Descartar (no crea nada). Si responde "no hay proveedor/llave",
+> revisar el proveedor de la plantilla "Propia" en Super Admin.
+
 > **MIGRACION `AddCanalSilenciado` (2026-12-15, menu "Mas opciones" de Canales): COLUMNA NUEVA, sin tocar datos.**
 > `canal_miembros.silenciado` (boolean NOT NULL default false). Sin config nueva. API nueva en `api/canales/{id}`: `PUT`
 > (renombrar, icono, filtros del Inteligente; CANALES Editar), `POST archivar` / `POST restaurar` (CANALES Editar),

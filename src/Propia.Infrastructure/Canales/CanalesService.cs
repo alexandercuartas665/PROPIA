@@ -3,6 +3,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Propia.Application.Canales;
+using Propia.Application.InfraestructuraIa;
+using Propia.Application.Notificaciones;
 using Propia.Domain.Entities;
 using Propia.Domain.Enums;
 using Propia.Infrastructure.Persistence;
@@ -25,10 +27,13 @@ public partial class CanalesService : ICanalesService
     private readonly ICanalPuenteService? _puente;
     private readonly ICanalEnlaceService? _enlace;
 
-    public CanalesService(PropiaDbContext db, IHttpContextAccessor http, ICanalPuenteService? puente = null, ICanalEnlaceService? enlace = null)
+    public CanalesService(PropiaDbContext db, IHttpContextAccessor http, ICanalPuenteService? puente = null, ICanalEnlaceService? enlace = null,
+        INotificacionDispatcher? notificaciones = null)
     {
-        _db = db; _http = http; _puente = puente; _enlace = enlace;
+        _db = db; _http = http; _puente = puente; _enlace = enlace; _notificaciones = notificaciones;
     }
+
+    private readonly INotificacionDispatcher? _notificaciones;
 
     // =============================== Actor ===============================
 
@@ -366,10 +371,11 @@ public partial class CanalesService : ICanalesService
             AutorMiembroId = yo.Id,
             Via = ViaCanal.App,
             Texto = texto,
-            VisibleExternos = true,
+            // Una pregunta a @Propia es del equipo: no sale a los externos (ni por WhatsApp ni por el enlace).
+            VisibleExternos = !(yo.Clase == ClaseMiembroCanal.Interno && AsistenteCanalAgente.EsMencion(texto)),
         };
         // Fase 4: lo que escribe el equipo sale por WhatsApp a los externos del hilo.
-        if (yo.Clase == ClaseMiembroCanal.Interno && await HayExternosWhatsAppAsync(_db, canal, hilo, ct))
+        if (m.VisibleExternos && yo.Clase == ClaseMiembroCanal.Interno && await HayExternosWhatsAppAsync(_db, canal, hilo, ct))
             m.EstadoEnvio = "pendiente";
         _db.CanalMensajes.Add(m);
         await _db.SaveChangesAsync(ct);
@@ -385,7 +391,33 @@ public partial class CanalesService : ICanalesService
             var est = await _db.CanalMensajes.AsNoTracking().Where(x => x.Id == m.Id).Select(x => new { x.EstadoEnvio, x.EnvioError }).FirstAsync(ct);
             m.EstadoEnvio = est.EstadoEnvio; m.EnvioError = est.EnvioError;
         }
+        if (yo.Clase == ClaseMiembroCanal.Interno && req.Menciones is { Count: > 0 })
+            await AvisarMencionesAsync(canal, yo, req.Menciones, texto, ct);
         return Map(m);
+    }
+
+    /// <summary>
+    /// @menciones: aviso a cada integrante INTERNO mencionado (en la app y por sus contactos de Mi Perfil). Solo cuenta
+    /// quien es integrante del canal y no es el autor; el aviso no rompe el envio si falla.
+    /// </summary>
+    private async Task AvisarMencionesAsync(Canal canal, CanalMiembro autor, IReadOnlyList<Guid> menciones, string texto, CancellationToken ct)
+    {
+        if (_notificaciones is null) return;
+        var ids = menciones.Where(x => x != Guid.Empty && x != autor.PersonaId).Distinct().Take(20).ToList();
+        if (ids.Count == 0) return;
+        var destino = await _db.CanalMiembros.AsNoTracking()
+            .Where(x => x.CanalId == canal.Id && x.Clase == ClaseMiembroCanal.Interno && x.PersonaId != null && ids.Contains(x.PersonaId.Value))
+            .Select(x => x.PersonaId!.Value).Distinct().ToListAsync(ct);
+        var cuerpo = texto.Length > 300 ? texto[..300] + "..." : texto;
+        foreach (var pid in destino)
+        {
+            try
+            {
+                await _notificaciones.EnviarEventoUsuarioAsync(pid, $"{autor.Nombre} te mencion\u00f3 en el canal \u00ab{canal.Nombre}\u00bb",
+                    cuerpo, ModuloCodigo.Canales, canal.Id, canal.TenantId, ct: ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException) { }
+        }
     }
 
     public async Task<bool> MarcarLeidoAsync(Guid canalId, CancellationToken ct)
@@ -459,7 +491,10 @@ public partial class CanalesService : ICanalesService
 
     private static CanalMensajeDto Map(CanalMensaje m) => new(
         m.Id, m.Hilo, m.Tipo, m.AutorPersonaId, m.AutorNombre, m.AutorClase, m.Via, m.Texto, m.Icono, m.CreatedAt,
-        m.EstadoEnvio, m.EnvioError);
+        m.EstadoEnvio, m.EnvioError, CanalPropuesta.Dto(m));
+
+    /// <summary>Para los otros servicios del modulo (asistente): el mismo mapeo del canal.</summary>
+    internal static CanalMensajeDto MapMensaje(CanalMensaje m) => Map(m);
 
     private static CanalMiembroDto MapMiembro(CanalMiembro m) => new(m.Id, m.Clase, m.PersonaId, m.Nombre, m.Rol, m.Via, m.RegistroScope);
 

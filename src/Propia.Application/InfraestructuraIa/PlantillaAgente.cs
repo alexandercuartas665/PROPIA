@@ -24,6 +24,8 @@ public static class PlantillaAgente
     public const string ClaveRadicadorPqrsd = "radicador-pqrsd-correo";
     /// <summary>Resumen de canal (modulo Canales): resume la conversacion de un canal en pocos puntos accionables.</summary>
     public const string ClaveResumenCanal = "resumen-canal";
+    /// <summary>Asistente de canal "Propia" (modulo Canales): responde cuando lo mencionan con @Propia y propone acciones.</summary>
+    public const string ClaveAsistenteCanal = "asistente-canal";
 
     /// <summary>{COPROPIEDAD_NOMBRE} y {ORGANIZACION_NOMBRE} (sin organizacion, el de la copropiedad).</summary>
     public static string Render(string? texto, string copropiedadNombre, string? organizacionNombre)
