@@ -6,7 +6,8 @@ window.HISTORIAS = [
   pasos: [
   { cap: "s01-tabla", actor: "Administración", titulo: "La pantalla", texto: "Marcela abre Gestión Operativa → Tareas. Se abre el tablero General: cada fila es una tarea con su etapa, responsable, prioridad y fecha.", a: [["look", 2], ["look", 3], ["look", 5], ["look", 7], ["click", 1]], cu: "cu-01" },
   { cap: "h1-01", actor: "Administración", titulo: "La ventana de la tarea", texto: "Lo único obligatorio es el título: mientras está vacío, «Guardar» no se puede pulsar.", a: [["fill", 1], ["fill", 2], ["look", 3], ["look", 4], ["look", 6]], cu: "cu-01" },
-  { cap: "h1-02", actor: "Administración", titulo: "Llenarla", texto: "Prioridad Alta, «Relacionado con» Zona común → Gimnasio, responsable Marcela, inicio y fin, y tres pasos en el checklist. Ojo: Esc cierra la ventana y se pierde todo lo escrito sin preguntar.", a: [["pick", 2], ["pick", 3], ["pick", 4], ["click", 6]], cu: "cu-01" },
+  { cap: "h1-02", actor: "Administración", titulo: "Prioridad y zona", texto: "Prioridad Alta y «Relacionado con» Zona común → Gimnasio. Ojo: Esc cierra la ventana y se pierde todo lo escrito sin preguntar.", a: [["pick", 2], ["pick", 3]], cu: "cu-01" },
+  { cap: "h1-02b", actor: "Administración", titulo: "Responsable, fechas y pasos", texto: "Más abajo: responsable Marcela, inicio y fin, y los tres pasos del checklist, uno por uno con «Agregar». Luego «Guardar».", a: [["pick", 1], ["fill", 2], ["fill", 3], ["fill", 4], ["fill", 5], ["fill", 6], ["click", 7]], cu: "cu-01" },
   { cap: "h1-03", actor: "Sistema", titulo: "La tarea creada", texto: "Queda en la tabla con su número consecutivo. No sale ningún mensaje.", a: [["look", 1], ["look", 2]], cu: "cu-01" }
   ] },
 { id: "h2", titulo: "Seguir la tarea por dentro", perfil: "Administración", res: "PASA EN PARTE",
