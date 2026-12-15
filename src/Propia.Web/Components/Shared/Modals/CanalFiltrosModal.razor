@@ -1,0 +1,97 @@
+@using Propia.Application.Canales
+@using Propia.Domain.Enums
+@inherits ModalBase<List<CanalReglaDto>>
+@*
+   Modulo Canales, menu "Mas opciones" (2026-12-15): editar los filtros del canal Inteligente (mismo modulo).
+   Mismo editor de reglas que "Nuevo canal". Devuelve las reglas; la pagina hace el PUT /api/canales/{id}.
+*@
+<div class="cnx-nw">
+    <div class="cnx-nw-h">Editar filtros</div>
+    <div class="cnx-nw-sub">Canal inteligente de <b>@ModuloEtiqueta</b>. La lista de registros se arma de nuevo con los filtros que elijas; los hilos de cada registro se conservan.</div>
+
+    <div class="cnx-field">
+        <label>Filtros</label>
+        @foreach (var r in _reglas)
+        {
+            var regla = r;
+            var campo = Campos.FirstOrDefault(c => c.Campo == regla.Campo);
+            <div class="cnx-src-row cnx-regla">
+                <select value="@regla.Campo" @onchange="e => { regla.Campo = e.Value?.ToString() ?? string.Empty; regla.Valor = string.Empty; }">
+                    @foreach (var c in Campos)
+                    {
+                        <option value="@c.Campo">@c.Etiqueta</option>
+                    }
+                </select>
+                <select value="@regla.Op" @onchange="e => regla.Op = e.Value?.ToString() ?? CanalFuenteCampos.OpIgual">
+                    <option value="@CanalFuenteCampos.OpIgual">es</option>
+                    <option value="@CanalFuenteCampos.OpDistinto">no es</option>
+                </select>
+                <div class="cnx-regla-val">
+                    <select value="@regla.Valor" @onchange="e => regla.Valor = e.Value?.ToString() ?? string.Empty">
+                        <option value="">Elige...</option>
+                        @foreach (var o in campo?.Opciones ?? Array.Empty<CanalOpcionDto>())
+                        {
+                            <option value="@o.Valor">@o.Etiqueta</option>
+                        }
+                    </select>
+                    @if (_reglas.Count > 1)
+                    {
+                        <button type="button" class="cnx-ancla-x" title="Quitar filtro" @onclick="() => _reglas.Remove(regla)"><i class="fi fi-rr-cross-small"></i></button>
+                    }
+                </div>
+            </div>
+        }
+        @if (_reglas.Count < CanalFuenteCampos.MaxReglas && Campos.Count > 0)
+        {
+            <button type="button" class="cnx-src cnx-regla-add" @onclick="AgregarRegla"><i class="fi fi-rr-plus"></i> Agregar filtro</button>
+        }
+        <div class="cnx-tipo-d" style="margin-top:6px">Mismo campo con varios «es» = cualquiera de ellos; campos distintos = todos a la vez.</div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="cnx-err">@_error</div>
+    }
+
+    <div class="cnx-nw-acts">
+        <button type="button" class="cnx-btn-ghost" @onclick="Cancel">Cancelar</button>
+        <button type="button" class="cnx-btn-primary" @onclick="Guardar">Guardar filtros</button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string ModuloEtiqueta { get; set; } = "";
+    [Parameter] public IReadOnlyList<CanalCampoFuenteDto> Campos { get; set; } = Array.Empty<CanalCampoFuenteDto>();
+    [Parameter] public IReadOnlyList<CanalReglaDto> ReglasIniciales { get; set; } = Array.Empty<CanalReglaDto>();
+
+    private sealed class ReglaUi
+    {
+        public string Campo { get; set; } = string.Empty;
+        public string Op { get; set; } = CanalFuenteCampos.OpIgual;
+        public string Valor { get; set; } = string.Empty;
+    }
+
+    private readonly List<ReglaUi> _reglas = new();
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        foreach (var r in ReglasIniciales)
+            _reglas.Add(new ReglaUi { Campo = r.Campo, Op = r.Op, Valor = r.Valor });
+        if (_reglas.Count == 0) AgregarRegla();
+    }
+
+    private void AgregarRegla()
+    {
+        var usado = _reglas.Select(r => r.Campo).ToHashSet();
+        var campo = Campos.FirstOrDefault(c => !usado.Contains(c.Campo)) ?? Campos.FirstOrDefault();
+        if (campo is not null) _reglas.Add(new ReglaUi { Campo = campo.Campo });
+    }
+
+    private void Guardar()
+    {
+        var reglas = _reglas.Where(r => r.Valor.Length > 0).Select(r => new CanalReglaDto(r.Campo, r.Op, r.Valor)).ToList();
+        if (reglas.Count == 0) { _error = "Elige al menos un valor para el filtro."; return; }
+        Close(reglas);
+    }
+}

@@ -46,7 +46,7 @@ dict(id='h5', titulo='Un vendaval daña la puerta del parqueadero', perfil=A, re
 dict(id='h6', titulo='Llega la renovación', perfil=A, res='PASA EN PARTE',
  resumen='La aseguradora renueva la póliza todo riesgo. Marcela sube el PDF de la renovación sobre la misma póliza y la IA actualiza la vigencia y los valores.',
  ficha='TR-2027-1001 · vigencia 2028-2029', pasos=[
- ('h6-01', S, 'Actualizar desde un PDF', 'En la ficha, «Actualizar desde un PDF» relee la póliza. La IA cambió fechas, prima y valor asegurado, pero dejó el valor de la póliza viejo ($2.400.000.000).', [('click',1,'Actualizar desde un PDF.'),('look',2,'Lo que llenó la IA.'),('look',6,'Valor de póliza sin cambiar.')], 'cu-09'),
+ ('h6-01', S, 'Actualizar desde un PDF', 'En la ficha, «Actualizar desde un PDF» relee la póliza. La IA cambió fechas, prima y valor asegurado, pero dejó el valor de la póliza viejo ($2.400.000.000).', [('click',1,'Actualizar desde un PDF.'),('look',2,'Lo que llenó la IA.')], 'cu-09'),
  ('h6-02', A, 'Corregir y guardar', 'Marcela pone el valor nuevo ($2.600.000.000) y pulsa «Guardar póliza». La ventana se cierra sin mensaje.', [('fill',1,'Valor de póliza.'),('click',2,'Guardar póliza.')], 'cu-09'),
  ('h6-03', S, 'Vigencia nueva', 'La póliza muestra la nueva vigencia y sus días. Ojo: el PDF de la renovación no quedó en el expediente; solo se ve con «Ver PDF origen».', [('look',1,'La póliza renovada.')], 'cu-09'),
  ]),

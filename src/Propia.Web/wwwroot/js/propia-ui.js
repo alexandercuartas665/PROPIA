@@ -1462,6 +1462,44 @@ window.propiaUI.explorerSplits = function (rootSelector, storageKey) {
 
     // Compositor de chat (Canales): Enter envia (clic en el boton de enviar), Shift+Enter hace salto de linea.
     // Blazor no puede cancelar el Enter de forma condicional; este listener lo hace. Idempotente por textarea.
+    /* Autocompletado de @menciones (Canales): con la lista abierta, flechas mueven la seleccion, Enter/Tab
+       eligen y Esc cierra. Se registra ANTES de chatEnter y corta la propagacion para que Enter no envie. */
+    window.propiaUI.chatMenciones = function (textareaSel, popSel) {
+        try {
+            var ta = document.querySelector(textareaSel);
+            if (!ta || ta._chatMenciones) return;
+            ta._chatMenciones = true;
+            var items = function () {
+                var pop = document.querySelector(popSel);
+                return pop ? Array.prototype.slice.call(pop.querySelectorAll('[data-mencion]')) : [];
+            };
+            var pulsar = function (el) { if (el) el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); };
+            ta.addEventListener('keydown', function (e) {
+                var it = items();
+                if (!it.length || e.isComposing) return;
+                var i = it.findIndex(function (x) { return x.classList.contains('on'); });
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault(); e.stopImmediatePropagation();
+                    it.forEach(function (x) { x.classList.remove('on'); });
+                    i = e.key === 'ArrowDown' ? (i + 1) % it.length : (i - 1 + it.length) % it.length;
+                    it[i].classList.add('on');
+                    it[i].scrollIntoView({ block: 'nearest' });
+                } else if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+                    e.preventDefault(); e.stopImmediatePropagation();
+                    pulsar(it[i >= 0 ? i : 0]);
+                } else if (e.key === 'Escape') {
+                    e.preventDefault(); e.stopImmediatePropagation();
+                    var pop = document.querySelector(popSel);
+                    pulsar(pop && pop.querySelector('[data-cerrar]'));
+                }
+            }, true);
+            // Al escribir, la seleccion vuelve a la primera opcion (la lista cambia con cada letra).
+            ta.addEventListener('input', function () {
+                setTimeout(function () { items().forEach(function (x, k) { x.classList.toggle('on', k === 0); }); }, 30);
+            });
+        } catch (e) { }
+    };
+
     window.propiaUI.chatEnter = function (textareaSel, sendSel) {
         try {
             var ta = document.querySelector(textareaSel);

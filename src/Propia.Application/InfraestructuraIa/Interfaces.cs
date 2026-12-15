@@ -170,6 +170,15 @@ public interface IAiInferenceService
     Task<AiChatResult> TestChatAsync(Guid agentId, IReadOnlyList<AiChatTurn> turns, string? systemPromptOverride = null, string? bearerToken = null, string? contactPhone = null, Guid? conversationId = null, CancellationToken ct = default);
 
     /// <summary>
+    /// Corre un agente con herramientas LOCALES (no MCP): el que llama define las herramientas y las ejecuta en
+    /// proceso con el tenant y el usuario del request (lo usa el asistente @Propia de Canales). Usa el prompt,
+    /// proveedor y modelo del agente, su cuota y la bitacora de consumo, igual que TestChatAsync.
+    /// </summary>
+    Task<AiChatResult> ChatConHerramientasAsync(Guid agentId, IReadOnlyList<AiChatTurn> turns, IReadOnlyList<AiToolSpec> herramientas,
+        Func<AiToolCall, CancellationToken, Task<string>> ejecutar, CancellationToken ct = default)
+        => Task.FromResult(new AiChatResult(false, null, "Este motor no soporta herramientas locales."));
+
+    /// <summary>
     /// Pre-procesa un MEDIA entrante (audio/pdf) del residente con el proveedor del agente: devuelve
     /// texto plano (transcripcion de la nota de voz o extraccion del documento) para inyectarlo como
     /// texto en el turno antes de la inferencia principal. base64 crudo + mime + instruccion en espanol.

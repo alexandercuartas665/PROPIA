@@ -42,5 +42,7 @@ public enum TipoMensajeCanal
 {
     Normal = 1,
     Hito = 2,
-    Resumen = 3
+    Resumen = 3,
+    /// <summary>Respuesta del asistente Propia (se le llama con @Propia). Solo la ve el equipo interno.</summary>
+    Asistente = 4
 }

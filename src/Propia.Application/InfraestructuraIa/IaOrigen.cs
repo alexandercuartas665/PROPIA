@@ -19,6 +19,7 @@ public static class IaOrigen
     public const string CorreoEntrante = "correo-entrante";
     public const string CorreoPqrsd = "correo-pqrsd";
     public const string ResumenCanal = "canal-resumen";
+    public const string AsistenteCanal = "canal-asistente";
     public const string ActaAsamblea = "acta-asamblea";
     public const string Informe = "informe";
     public const string Corrector = "corrector";
@@ -53,6 +54,7 @@ public static class IaOrigen
         CorreoEntrante => "Leyendo un correo entrante",
         CorreoPqrsd => "Radicando una PQRSD que lleg\u00f3 por correo",
         ResumenCanal => "Resumiendo un canal",
+        AsistenteCanal => "Respondiendo en un canal",
         ActaAsamblea => "Redactando el acta de una asamblea",
         Informe => "Redactando un informe",
         Corrector => "Mejorando la redacci\u00f3n de un texto",

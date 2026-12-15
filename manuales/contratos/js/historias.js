@@ -8,14 +8,17 @@ window.HISTORIAS = [
   { cap: "h1-01", actor: "Administración", titulo: "La ventana del contrato", texto: "Arriba se sueltan los PDF; con «Leer con IA automáticamente» la IA los lee al subirlos. Las plantillas rápidas llenan tipo y categoría de los contratos más comunes.", a: [["click", 1], ["look", 2], ["look", 3], ["look", 4]], cu: "cu-01" },
   { cap: "h1-02", actor: "Sistema", titulo: "La IA lo lee", texto: "El PDF queda en la lista mientras la IA lo lee.", a: [["look", 1]], cu: "cu-01" },
   { cap: "h1-03", actor: "Sistema", titulo: "17 campos llenos", texto: "La IA trajo el contratista, su NIT, teléfono, correo, representante, número, valor total, 12 cuotas de $9.000.000, fechas y la cláusula de renovación. Todo coincidió con el PDF.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-01" },
-  { cap: "h1-04", actor: "Administración", titulo: "Completar y crear", texto: "La IA no eligió tipo de servicio, categoría ni forma de pago: Marcela los pone, marca «Se paga mensualmente», deja el aviso 30 días antes y pulsa «Crear contrato».", a: [["click", 7]], cu: "cu-01" },
+  { cap: "h1-04", actor: "Administración", titulo: "Tipo y categoría", texto: "La IA no eligió el tipo de servicio ni la categoría. Marcela baja en la ventana y pone «Seguridad» en los dos.", a: [["pick", 1], ["pick", 2]], cu: "cu-01" },
+  { cap: "h1-05", actor: "Administración", titulo: "Forma de pago", texto: "Elige «Transferencia» y marca «Se paga mensualmente»: el pago mensual sale de dividir el valor entre las cuotas.", a: [["pick", 1], ["check", 2]], cu: "cu-01" },
+  { cap: "h1-07", actor: "Administración", titulo: "Aviso y crear", texto: "Deja el aviso 30 días antes del vencimiento y pulsa «Crear contrato» arriba a la derecha.", a: [["look", 1], ["look", 2], ["click", 3]], cu: "cu-01" },
   { cap: "h1-06", actor: "Sistema", titulo: "Contrato creado", texto: "Sale «Contrato creado.» y la fila queda resaltada. El PDF queda en el expediente del contrato.", a: [["look", 1], ["look", 2]], cu: "cu-01" }
   ] },
 { id: "h2", titulo: "Dos PDF, uno repetido", perfil: "Administración", res: "PASA EN PARTE",
   resumen: "Marcela sube juntos el contrato de la planta eléctrica y, sin darse cuenta, otra vez el de vigilancia.",
   ficha: "PE-2027-008 y VIG-2027-002 (repetido)",
   pasos: [
-  { cap: "h2-01", actor: "Sistema", titulo: "Uno por uno", texto: "Con dos PDF queda a la izquierda la lista con su estado. Marcela revisa el de la planta, le pone tipo de servicio Energía y lo guarda.", a: [["look", 1], ["look", 3], ["click", 5]], cu: "cu-02" },
+  { cap: "h2-01", actor: "Sistema", titulo: "Uno por uno", texto: "Con dos PDF queda a la izquierda la lista con su estado. Marcela revisa lo que la IA llenó en el de la planta.", a: [["look", 1], ["look", 3]], cu: "cu-02" },
+  { cap: "h2-01b", actor: "Administración", titulo: "Tipo de servicio y guardar", texto: "Más abajo, la IA no eligió el tipo de servicio: Marcela pone «Energía» y pulsa guardar.", a: [["pick", 4], ["click", 5]], cu: "cu-02" },
   { cap: "h2-02", actor: "Administración", titulo: "El segundo", texto: "El primero quedó «Listo». Con el segundo, el botón dice «Guardar y finalizar».", a: [["look", 2], ["click", 4]], cu: "cu-02" },
   { cap: "h2-03", actor: "Sistema", titulo: "Número repetido", texto: "El contrato VIG-2027-002 ya existe: PROPIA no lo guarda y el PDF queda en «Error». «Descartar» lo saca de la lista.", a: [["look", 1], ["click", 3]], cu: "cu-04" },
   { cap: "h2-04", actor: "Sistema", titulo: "La ventana no se cierra", texto: "Tras descartar, la ventana sigue abierta con los datos del contrato que ya se guardó y el botón «Crear contrato». Lo correcto es cerrarla.", a: [["look", 1], ["look", 3], ["click", 4]], cu: "cu-02" },
@@ -27,7 +30,8 @@ window.HISTORIAS = [
   ficha: "Aseo Total SAS · AT-2027-LT · $2.400.000",
   pasos: [
   { cap: "h3-01", actor: "Sistema", titulo: "Falta el contratista", texto: "Escribió solo el número y pulsó Enter. En la tabla el contratista se elige del Directorio y es obligatorio.", a: [["look", 1], ["fill", 2]], cu: "cu-03" },
-  { cap: "h3-02", actor: "Administración", titulo: "La fila completa", texto: "Tipo, contratista del Directorio, número, categoría, a qué equipo se asocia, inicio, fin y valor. Enter, Tab o clic fuera guardan; Esc cancela.", a: [["pick", 1], ["pick", 2], ["fill", 3], ["pick", 4], ["pick", 5]], cu: "cu-03" },
+  { cap: "h3-02", actor: "Administración", titulo: "Quién y qué", texto: "Tipo de contrato, contratista del Directorio, número, categoría y a qué equipo se asocia, columna por columna.", a: [["pick", 1], ["pick", 2], ["fill", 3], ["pick", 4], ["pick", 5]], cu: "cu-03" },
+  { cap: "h3-02b", actor: "Administración", titulo: "Fechas y valor", texto: "Corre la tabla a la derecha: inicio, fin y valor. La vigencia la calcula PROPIA. Enter, Tab o clic fuera guardan; Esc cancela.", a: [["fill", 1], ["fill", 2], ["look", 3], ["fill", 4], ["pick", 5]], cu: "cu-03" },
   { cap: "h3-03", actor: "Sistema", titulo: "Contrato creado", texto: "La fila queda resaltada, asociada a la motobomba. El tipo de servicio quedó «Otros» porque no se eligió.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-03" }
   ] },
 { id: "h4", titulo: "Prorrogar un contrato vencido", perfil: "Administración", res: "PASA",
@@ -43,7 +47,8 @@ window.HISTORIAS = [
   ficha: "Vigilancia Andina S.A. · VA-2026-014",
   pasos: [
   { cap: "h5-01", actor: "Sistema", titulo: "La ficha", texto: "La ficha tiene «Contrato», «Documentos» e «Historial». A la derecha, la actividad del equipo. Arriba, «Canal» abre una conversación del caso.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["look", 5], ["look", 7], ["look", 8]], cu: "cu-06" },
-  { cap: "h5-02", actor: "Administración", titulo: "Nota y vigencia", texto: "Escribe en la actividad que la asamblea cambió de empresa. En «Vigencia» elige «Cancelado», anota el motivo en observaciones y guarda.", a: [["look", 1], ["click", 4]], cu: "cu-07" },
+  { cap: "h5-02", actor: "Administración", titulo: "La nota", texto: "En la actividad, Marcela escribe que la asamblea cambió de empresa y la envía.", a: [["fill", 1], ["click", 2]], cu: "cu-07" },
+  { cap: "h5-02b", actor: "Administración", titulo: "Vigencia y motivo", texto: "Más abajo, en «Vigencia» elige «Cancelado», anota el motivo en observaciones y guarda con el botón de arriba.", a: [["pick", 1], ["fill", 2], ["click", 3]], cu: "cu-07" },
   { cap: "h5-03", actor: "Sistema", titulo: "Cancelado", texto: "Sale «Contrato guardado.» y la vigencia queda «Cancelado»: ya no avisa ni aparece en los vencimientos del Inicio.", a: [["look", 1], ["look", 2]], cu: "cu-07" },
   { cap: "h5-04", actor: "Sistema", titulo: "El historial", texto: "«Historial» guarda cada cambio con fecha y hora. Ojo: muestra «->» y deja ver que PROPIA quitó los puntos del NIT sin avisar.", a: [["click", 1], ["look", 2]], cu: "cu-06" }
   ] },

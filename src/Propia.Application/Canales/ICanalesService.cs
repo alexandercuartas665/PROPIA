@@ -24,6 +24,18 @@ public interface ICanalesService
     /// <summary>Marca el canal como leido para el usuario actual.</summary>
     Task<bool> MarcarLeidoAsync(Guid canalId, CancellationToken ct);
 
+    /// <summary>Menu "Mas opciones": nombre, icono y filtros del Inteligente (MERGE). Null = no es integrante.</summary>
+    Task<CanalDetalleDto?> EditarAsync(Guid canalId, EditarCanalRequest req, CancellationToken ct);
+
+    /// <summary>Archiva (solo lectura, sin hitos ni externos) o restaura el canal. False = no es integrante.</summary>
+    Task<bool> ArchivarAsync(Guid canalId, bool archivar, CancellationToken ct);
+
+    /// <summary>El canal deja (o vuelve) a contarle no leidos al usuario actual.</summary>
+    Task<bool> SilenciarAsync(Guid canalId, bool silenciar, CancellationToken ct);
+
+    /// <summary>El usuario actual deja el canal (no si es el unico integrante del equipo).</summary>
+    Task<bool> SalirAsync(Guid canalId, CancellationToken ct);
+
     /// <summary>Agrega miembros. Externos solo en canales acotados a sus propios registros (regla fija).</summary>
     Task<IReadOnlyList<CanalMiembroDto>?> InvitarAsync(Guid canalId, InvitarCanalRequest req, CancellationToken ct);
 
@@ -77,6 +89,20 @@ public interface ICanalAccionesService
     Task<CanalAccionResultDto?> ProgramarMantenimientoAsync(Guid canalId, CanalProgramarMantenimientoRequest req, CancellationToken ct, string? hilo = null);
     Task<CanalAccionResultDto?> GuardarEnExpedienteAsync(Guid canalId, CancellationToken ct, string? hilo = null);
     Task<CanalMensajeDto?> ResumenIaAsync(Guid canalId, CancellationToken ct, string? hilo = null);
+}
+
+/// <summary>
+/// Asistente Propia en el canal: responde al mensaje que lo menciono (@Propia) y resuelve sus propuestas. La
+/// membresia se valida igual que en el canal (null = no es miembro); el permiso del modulo de destino de una propuesta
+/// lo exige el controller al confirmar (TipoPropuestaAsync dice cual).
+/// </summary>
+public interface ICanalAsistenteService
+{
+    Task<CanalMensajeDto?> PreguntarAsync(Guid canalId, Guid mensajeId, CancellationToken ct);
+    /// <summary>Tipo de la propuesta pendiente del mensaje (unidad / pqrsd / tarea) o null si no hay.</summary>
+    Task<string?> TipoPropuestaAsync(Guid canalId, Guid mensajeId, CancellationToken ct);
+    Task<CanalMensajeDto?> ConfirmarAsync(Guid canalId, Guid mensajeId, CancellationToken ct);
+    Task<CanalMensajeDto?> DescartarAsync(Guid canalId, Guid mensajeId, CancellationToken ct);
 }
 
 /// <summary>Fase 3: resumen DIARIO sin IA de los canales con actividad (lo corre el job CanalesResumenDiario).</summary>

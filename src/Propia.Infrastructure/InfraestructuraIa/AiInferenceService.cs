@@ -133,7 +133,11 @@ public sealed class AiInferenceService : IAiInferenceService
                 + "Cuando te pregunten por unidades, torres, contratos, zonas, equipos, finanzas, consejo o cambios, USA las herramientas para responder con datos exactos; nunca inventes cifras. "
                 + "Si una pregunta abarca varios temas, llama a TODAS las herramientas necesarias antes de responder. "
                 + "Las herramientas de creacion son dry-run por defecto: confirma con el usuario antes de ejecutar cambios reales.";
-            result = await RunToolLoopAsync(agent, model, apiKey, providerCfg.BaseUrl, systemPromptConTools, turns, toolSpecs, resources, bearerToken!, contactPhone, conversationId, ct);
+            result = await RunToolLoopAsync(agent, model, apiKey, providerCfg.BaseUrl, systemPromptConTools, turns, toolSpecs, resources,
+                call => _toolToConnection.TryGetValue(call.Name, out var conexion)
+                    ? _mcp.CallToolAsync(conexion, call.Name, ParseArgs(call.ArgumentsJson), bearerToken!, contactPhone, conversationId, agent.Id, ct)
+                    : Task.FromResult($"La tool '{call.Name}' no esta habilitada para este agente."),
+                ct);
             debug = result.DebugPrompts?.ToList() ?? new();
         }
         else
@@ -175,6 +179,50 @@ public sealed class AiInferenceService : IAiInferenceService
         }
 
         return result with { DebugPrompts = debug };
+    }
+
+    public async Task<AiChatResult> ChatConHerramientasAsync(Guid agentId, IReadOnlyList<AiChatTurn> turns, IReadOnlyList<AiToolSpec> herramientas,
+        Func<AiToolCall, CancellationToken, Task<string>> ejecutar, CancellationToken ct = default)
+    {
+        var agent = await _db.AiAgents.AsNoTracking().FirstOrDefaultAsync(a => a.Id == agentId, ct);
+        if (agent is null) { return new AiChatResult(false, null, "El agente no existe."); }
+        if (turns.Count == 0) { return new AiChatResult(false, null, "No hay nada que responder."); }
+
+        var providerCfg = await _db.AiProviderConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.Provider == agent.Provider, ct);
+        if (providerCfg is null || !providerCfg.IsEnabled || string.IsNullOrWhiteSpace(providerCfg.ApiKeyEncrypted))
+        {
+            return new AiChatResult(false, null, $"El proveedor {agent.Provider} no esta habilitado en la plataforma.");
+        }
+        string apiKey;
+        try { apiKey = _secret.Unprotect(providerCfg.ApiKeyEncrypted); }
+        catch { return new AiChatResult(false, null, "La API key del proveedor esta cifrada con una version anterior. Vuelve a guardarla en Servidores de IA."); }
+
+        var meta = AiProviderCatalog.For(agent.Provider);
+        var model = !string.IsNullOrWhiteSpace(agent.Model) ? agent.Model!
+            : !string.IsNullOrWhiteSpace(providerCfg.Model) ? providerCfg.Model!
+            : meta.DefaultModel;
+
+        var quota = await _usage.GetQuotaAsync(ct);
+        if (quota.Exceeded)
+        {
+            return new AiChatResult(false, null, $"Alcanzaste el limite de llamadas de IA de tu plan este mes ({quota.MonthlyLimitCalls:N0}). Actualiza tu plan para seguir usando los agentes.");
+        }
+
+        var resources = await _db.AiAgentResources.AsNoTracking()
+            .Where(r => r.AgentId == agentId).OrderBy(r => r.SortOrder)
+            .Select(r => new AiChatAttachment(r.Name, r.ResourceType, r.FileUrl, r.FileName, r.Detail))
+            .ToListAsync(ct);
+        var systemPrompt = await BuildSystemPrompt(agentId, agent.SystemPrompt, resources, ct);
+        systemPrompt = await PrependContextoCopropiedadAsync(systemPrompt, ct);
+
+        if (herramientas.Count == 0)
+        {
+            var raw = await _client.CompleteAsync(agent.Provider, apiKey, providerCfg.BaseUrl, model, systemPrompt, turns, ct);
+            if (raw.Ok) await _usage.RecordAsync(agent.Id, agent.Provider, model, raw.InputTokens, raw.OutputTokens, IaOrigen.Actual ?? IaOrigen.SinMarcar, true, ct);
+            return raw;
+        }
+        return await RunToolLoopAsync(agent, model, apiKey, providerCfg.BaseUrl, systemPrompt, turns, herramientas, resources,
+            call => ejecutar(call, ct), ct);
     }
 
     public async Task<string?> DescribeInboundMediaAsync(Guid agentId, string mimeType, string base64, string instruction, CancellationToken ct = default)
@@ -253,8 +301,7 @@ public sealed class AiInferenceService : IAiInferenceService
     private async Task<AiChatResult> RunToolLoopAsync(
         Domain.Entities.AiAgent agent, string model, string apiKey, string? baseUrl, string systemPrompt,
         IReadOnlyList<AiChatTurn> turns, IReadOnlyList<AiToolSpec> toolSpecs,
-        IReadOnlyList<AiChatAttachment> resources, string bearerToken,
-        string? contactPhone, Guid? conversationId, CancellationToken ct)
+        IReadOnlyList<AiChatAttachment> resources, Func<AiToolCall, Task<string>> ejecutar, CancellationToken ct)
     {
         var msgs = new List<AiToolMessage>(turns.Select(t => new AiToolMessage(t.Role, t.Text, Images: t.Images)));
         int inTok = 0, outTok = 0;
@@ -289,18 +336,8 @@ public sealed class AiInferenceService : IAiInferenceService
             foreach (var call in comp.ToolCalls)
             {
                 string resultado;
-                try
-                {
-                    if (!_toolToConnection.TryGetValue(call.Name, out var conexion))
-                    {
-                        resultado = $"La tool '{call.Name}' no esta habilitada para este agente.";
-                    }
-                    else
-                    {
-                        resultado = await _mcp.CallToolAsync(conexion, call.Name, ParseArgs(call.ArgumentsJson), bearerToken, contactPhone, conversationId, agent.Id, ct);
-                    }
-                }
-                catch (Exception ex) { resultado = $"Error ejecutando '{call.Name}': {ex.Message}"; }
+                try { resultado = await ejecutar(call); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { resultado = $"Error ejecutando '{call.Name}': {ex.Message}"; }
 
                 pasoSb.AppendLine($"{call.Name}({call.ArgumentsJson})");
                 resSb.AppendLine($"{call.Name} -> {resultado}");

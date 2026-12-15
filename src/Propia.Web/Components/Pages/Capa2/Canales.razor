@@ -41,33 +41,29 @@ else
                 }
                 @foreach (var (tipo, titulo) in Grupos)
                 {
-                    var lista = filtrados.Where(c => c.Tipo == tipo).ToList();
+                    var lista = filtrados.Where(c => c.Tipo == tipo && !c.Archivado).ToList();
                     if (lista.Count == 0) continue;
                     <div class="cnx-grp-h">@titulo</div>
                     @foreach (var c in lista)
                     {
-                        var id = c.Id;
-                        <div class="cnx-ch tipo-@CanalesUi.TipoClase(c.Tipo) @(c.Id == _sel ? "on" : "")" @onclick="() => SeleccionarAsync(id)">
-                            <span class="cnx-ch-ico"><i class="fi @(c.Icono ?? "fi-rr-comments")"></i></span>
-                            <div class="cnx-ch-body">
-                                <div class="cnx-ch-top">
-                                    <span class="cnx-ch-nom">@c.Nombre</span>
-                                    <span class="cnx-ch-time">@(c.Ultimo is { } u ? CanalesUi.Hora(u.CreatedAt) : "")</span>
-                                </div>
-                                <div class="cnx-ch-meta">
-                                    <span class="cnx-tag cnx-tag--@CanalesUi.TipoClase(c.Tipo)">@CanalesUi.TipoLabel(c.Tipo)</span>
-                                    @if (c.Puente == PuenteCanal.WhatsApp)
-                                    {
-                                        <span class="cnx-tag cnx-tag--wa">@((MarkupString)CanalesUi.SvgWhatsApp(clase: "cnx-wa")) WhatsApp</span>
-                                    }
-                                    @if (c.NoLeidos > 0 && c.Id != _sel)
-                                    {
-                                        <span class="cnx-badge">@c.NoLeidos</span>
-                                    }
-                                </div>
-                                <div class="cnx-ch-last">@CanalesUi.Preview(c.Ultimo)</div>
-                            </div>
-                        </div>
+                        @FilaCanal(c)
+                    }
+                }
+                @{
+                    var archivados = filtrados.Where(c => c.Archivado).ToList();
+                }
+                @if (archivados.Count > 0)
+                {
+                    var abiertos = _verArchivados || _q.Trim().Length > 0;
+                    <button type="button" class="cnx-grp-h cnx-grp-toggle" @onclick="() => _verArchivados = !_verArchivados">
+                        <i class="fi @(abiertos ? "fi-rr-angle-small-down" : "fi-rr-angle-small-right")"></i> Archivados (@archivados.Count)
+                    </button>
+                    @if (abiertos)
+                    {
+                        @foreach (var c in archivados)
+                        {
+                            @FilaCanal(c)
+                        }
                     }
                 }
                 @if (filtrados.Count == 0)
@@ -99,7 +95,7 @@ else
                     <div class="cnx-head-top">
                         <span class="cnx-head-ico"><i class="fi @(c.Icono ?? "fi-rr-comments")"></i></span>
                         <div class="cnx-head-body">
-                            <div class="cnx-head-nom"><span title="@c.Nombre">@c.Nombre</span><span class="cnx-tag cnx-tag--@CanalesUi.TipoClase(c.Tipo)">@CanalesUi.TipoLabel(c.Tipo)</span></div>
+                            <div class="cnx-head-nom"><span title="@c.Nombre">@c.Nombre</span><span class="cnx-tag cnx-tag--@CanalesUi.TipoClase(c.Tipo)">@CanalesUi.TipoLabel(c.Tipo)</span>@if (c.Archivado) { <span class="cnx-tag cnx-tag--arch">Archivado</span> }@if (c.Silenciado) { <i class="fi fi-rr-bell-slash cnx-mute" title="Silenciado"></i> }</div>
                             <div class="cnx-head-sub">@c.Miembros.Count @(c.Miembros.Count == 1 ? "miembro" : "miembros")@(c.Puente == PuenteCanal.Ninguno ? "" : " · puente " + (c.Puente == PuenteCanal.WhatsApp ? "WhatsApp" : "enlace"))</div>
                         </div>
                         <div class="cnx-members">
@@ -142,8 +138,37 @@ else
                                 <span class="cnx-mem-av" style="background:var(--propia-text-faint)">+@(c.Miembros.Count - 4)</span>
                             }
                         </div>
-                        <button type="button" class="cnx-invite" @onclick="InvitarAsync"><i class="fi fi-rr-user-add"></i> Invitar</button>
-                        <button type="button" class="cnx-ico-btn" title="Más opciones" @onclick='() => Toast("Silenciar, editar fuentes y archivar el canal llegan en una fase siguiente.")'><i class="fi fi-rr-menu-dots"></i></button>
+                        @if (!c.Archivado)
+                        {
+                            <button type="button" class="cnx-invite" @onclick="InvitarAsync"><i class="fi fi-rr-user-add"></i> Invitar</button>
+                        }
+                        <div class="cnx-mas-wrap">
+                            <button type="button" class="cnx-ico-btn @(_masOpen ? "on" : "")" title="Más opciones" @onclick="() => _masOpen = !_masOpen"><i class="fi fi-rr-menu-dots"></i></button>
+                            @if (_masOpen)
+                            {
+                                <div class="cnx-mas-back" @onclick="() => _masOpen = false"></div>
+                                <div class="cnx-plus-menu cnx-mas-menu">
+                                    @if (!c.Archivado)
+                                    {
+                                        <button type="button" @onclick="RenombrarAsync"><i class="fi fi-rr-pencil"></i> Renombrar</button>
+                                        @if (c.Tipo == TipoCanal.Consulta)
+                                        {
+                                            <button type="button" @onclick="EditarFiltrosAsync"><i class="fi fi-rr-filter"></i> Editar filtros</button>
+                                        }
+                                    }
+                                    <button type="button" @onclick="SilenciarAsync"><i class="fi @(c.Silenciado ? "fi-rr-bell" : "fi-rr-bell-slash")"></i> @(c.Silenciado ? "Quitar el silencio" : "Silenciar")</button>
+                                    @if (c.Archivado)
+                                    {
+                                        <button type="button" @onclick="RestaurarAsync"><i class="fi fi-rr-box-open"></i> Restaurar canal</button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" @onclick="ArchivarAsync"><i class="fi fi-rr-archive"></i> Archivar canal</button>
+                                    }
+                                    <button type="button" class="peligro" @onclick="SalirAsync"><i class="fi fi-rr-exit"></i> Salir del canal</button>
+                                </div>
+                            }
+                        </div>
                     </div>
                     @if (c.Fuentes.Count > 0)
                     {
@@ -242,6 +267,50 @@ else
                                     </div>
                                     continue;
                                 }
+                                if (m.Tipo == TipoMensajeCanal.Asistente)
+                                {
+                                    <div class="cnx-msg cnx-propia">
+                                        <span class="cnx-msg-av cnx-propia-av"><i class="fi fi-rr-sparkles"></i></span>
+                                        <div class="cnx-bubble">
+                                            <div class="cnx-msg-de">Propia <span class="cnx-msg-via">Asistente</span></div>
+                                            <div class="cnx-msg-tx">@m.Texto</div>
+                                            @if (m.Propuesta is { } pr)
+                                            {
+                                                <div class="cnx-prop @pr.Estado">
+                                                    <div class="cnx-prop-h"><i class="fi @IconoPropuesta(pr.Tipo)"></i> @pr.Titulo</div>
+                                                    <dl class="cnx-prop-datos">
+                                                        @foreach (var d in pr.Datos)
+                                                        {
+                                                            <dt>@d.Etiqueta</dt><dd>@d.Valor</dd>
+                                                        }
+                                                    </dl>
+                                                    @if (pr.Estado == "pendiente")
+                                                    {
+                                                        <div class="cnx-prop-acts">
+                                                            <button type="button" class="cnx-btn-ghost" disabled="@_resolviendo" @onclick="() => ResolverPropuestaAsync(m, false)">Descartar</button>
+                                                            <button type="button" class="cnx-btn-primary" disabled="@_resolviendo" @onclick="() => ResolverPropuestaAsync(m, true)"><i class="fi fi-rr-check"></i> Confirmar</button>
+                                                        </div>
+                                                    }
+                                                    else if (pr.Estado == "confirmada")
+                                                    {
+                                                        <div class="cnx-prop-res ok">
+                                                            <i class="fi fi-rr-check-circle"></i>
+                                                            <span>Confirmada por @pr.ResueltaPor:</span>
+                                                            @if (!string.IsNullOrEmpty(pr.ResultadoUrl)) { <a href="@pr.ResultadoUrl">@pr.ResultadoCodigo <i class="fi fi-rr-arrow-up-right-from-square"></i></a> }
+                                                            else { <b>@pr.ResultadoCodigo</b> }
+                                                        </div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="cnx-prop-res"><i class="fi fi-rr-cross-circle"></i> Descartada por @pr.ResueltaPor</div>
+                                                    }
+                                                </div>
+                                            }
+                                            <div class="cnx-msg-hora">@CanalesUi.Hora(m.CreatedAt)</div>
+                                        </div>
+                                    </div>
+                                    continue;
+                                }
                                 var mio = _miPersonaId is not null && m.AutorPersonaId == _miPersonaId;
                                 <div class="cnx-msg @(mio ? "mio" : "")">
                                     <span class="cnx-msg-av" style="@CanalesUi.AvatarStyle(m.AutorNombre, m.AutorClase)">
@@ -261,7 +330,7 @@ else
                                                 @if (m.Via == ViaCanal.WhatsApp) { <span class="cnx-msg-via">@((MarkupString)CanalesUi.SvgWhatsApp(clase: "cnx-wa")) WhatsApp</span> }
                                             </div>
                                         }
-                                        <div class="cnx-msg-tx">@m.Texto</div>
+                                        <div class="cnx-msg-tx">@ConMenciones(m.Texto)</div>
                                         <div class="cnx-msg-hora">@CanalesUi.Hora(m.CreatedAt)</div>
                                         @if (m.EstadoEnvio == "enviado")
                                         {
@@ -278,9 +347,49 @@ else
                                     </div>
                                 </div>
                             }
+                            @if (_propiaPensando)
+                            {
+                                <div class="cnx-msg cnx-propia">
+                                    <span class="cnx-msg-av cnx-propia-av"><i class="fi fi-rr-sparkles"></i></span>
+                                    <div class="cnx-bubble cnx-propia-typing">Propia está pensando<span class="cnx-dots"><i></i><i></i><i></i></span></div>
+                                </div>
+                            }
                         </div>
 
+                        @if (c.Archivado)
+                        {
+                            <div class="cnx-arch-bar">
+                                <i class="fi fi-rr-archive"></i>
+                                <span>Canal archivado: se puede leer, pero no escribir. No recibe avisos y los externos ya no entran.</span>
+                                <button type="button" class="cnx-btn-ghost" @onclick="RestaurarAsync"><i class="fi fi-rr-box-open"></i> Restaurar</button>
+                            </div>
+                        }
+                        else
+                        {
                         <div class="cnx-composer @(_accionando ? "ocupado" : "")">
+                            @if (Sugerencias is { Count: > 0 } sug)
+                            {
+                                <div class="cnx-mention-pop" role="listbox">
+                                    <div class="cnx-mention-h">Mencionar <span data-cerrar @onmousedown="CerrarMenciones" @onmousedown:preventDefault="true" title="Cerrar (Esc)"><i class="fi fi-rr-cross-small"></i></span></div>
+                                    @for (var i = 0; i < sug.Count; i++)
+                                    {
+                                        var x = sug[i];
+                                        <div class="cnx-mention-it @(i == 0 ? "on" : "")" data-mencion role="option"
+                                             @onmousedown="() => ElegirMencion(x)" @onmousedown:preventDefault="true">
+                                            @if (x.EsPropia)
+                                            {
+                                                <span class="cnx-msg-av cnx-propia-av"><i class="fi fi-rr-sparkles"></i></span>
+                                            }
+                                            else
+                                            {
+                                                <span class="cnx-msg-av" style="@CanalesUi.AvatarStyle(x.Nombre, ClaseMiembroCanal.Interno)">@CanalesUi.Iniciales(x.Nombre)</span>
+                                            }
+                                            <span class="cnx-mention-n">@x.Nombre</span>
+                                            <span class="cnx-mention-r">@x.Detalle</span>
+                                        </div>
+                                    }
+                                </div>
+                            }
                             <button type="button" class="cnx-plus" title="Acciones" @onclick="() => _plusOpen = !_plusOpen">
                                 <i class="fi fi-rr-plus"></i>
                                 @if (_plusOpen)
@@ -301,10 +410,11 @@ else
                                     </div>
                                 }
                             </button>
-                            <textarea id="cnx-input" class="cnx-input" rows="1" maxlength="4000" placeholder="@(RegistroHilo is { } rph ? $"Mensaje en {rph.Codigo}..." : "Mensaje al canal...")"
+                            <textarea id="cnx-input" class="cnx-input" rows="1" maxlength="4000" placeholder="@(RegistroHilo is { } rph ? $"Mensaje en {rph.Codigo}... (@Propia para preguntar)" : "Mensaje al canal... (escribe @Propia para preguntarle)")"
                                       @bind="_texto" @bind:event="oninput"></textarea>
                             <button type="button" id="cnx-send" class="cnx-send" title="Enviar" disabled="@_enviando" @onclick="EnviarAsync"><i class="fi fi-rr-paper-plane"></i></button>
                         </div>
+                        }
                     </div>
                 </div>
             }
@@ -328,6 +438,35 @@ else
         (TipoCanal.Tema, "Temas"),
     };
 
+    /// <summary>Fila de un canal en la lista (activos por grupo y archivados al final).</summary>
+    private RenderFragment FilaCanal(CanalResumenDto c) => @<text>
+        <div class="cnx-ch tipo-@CanalesUi.TipoClase(c.Tipo) @(c.Id == _sel ? "on" : "") @(c.Archivado ? "arch" : "")" @onclick="() => SeleccionarAsync(c.Id)">
+            <span class="cnx-ch-ico"><i class="fi @(c.Icono ?? "fi-rr-comments")"></i></span>
+            <div class="cnx-ch-body">
+                <div class="cnx-ch-top">
+                    <span class="cnx-ch-nom">@c.Nombre</span>
+                    <span class="cnx-ch-time">@(c.Ultimo is { } u ? CanalesUi.Hora(u.CreatedAt) : "")</span>
+                </div>
+                <div class="cnx-ch-meta">
+                    <span class="cnx-tag cnx-tag--@CanalesUi.TipoClase(c.Tipo)">@CanalesUi.TipoLabel(c.Tipo)</span>
+                    @if (c.Puente == PuenteCanal.WhatsApp)
+                    {
+                        <span class="cnx-tag cnx-tag--wa">@((MarkupString)CanalesUi.SvgWhatsApp(clase: "cnx-wa")) WhatsApp</span>
+                    }
+                    @if (c.Silenciado)
+                    {
+                        <i class="fi fi-rr-bell-slash cnx-mute" title="Silenciado: no te cuenta mensajes sin leer"></i>
+                    }
+                    else if (c.NoLeidos > 0 && c.Id != _sel)
+                    {
+                        <span class="cnx-badge">@c.NoLeidos</span>
+                    }
+                </div>
+                <div class="cnx-ch-last">@CanalesUi.Preview(c.Ultimo)</div>
+            </div>
+        </div>
+    </text>;
+
     private string? _jwt;
     private bool _authChecked;
     private Guid? _miPersonaId;
@@ -342,6 +481,15 @@ else
     private string _texto = "";
     private bool _enviando;
     private bool _plusOpen;
+    private bool _masOpen;
+    private bool _verArchivados;
+
+    // Asistente @Propia y @menciones del equipo.
+    private bool _propiaPensando;
+    private bool _resolviendo;
+    private readonly HashSet<Guid> _menciones = new();
+    private string? _mencionOcultaEn;
+    private sealed record Sugerencia(string Nombre, string? Detalle, Guid? PersonaId, bool EsPropia);
 
     // Canal Inteligente (Fase 3): hilo abierto ("general" o id del registro), registros de la consulta y chip de estado.
     private const string General = "general";
@@ -377,6 +525,7 @@ else
     {
         if (_detalle is not null)
         {
+            try { await Js.InvokeVoidAsync("propiaUI.chatMenciones", "#cnx-input", ".cnx-mention-pop"); } catch { }
             try { await Js.InvokeVoidAsync("propiaUI.chatEnter", "#cnx-input", "#cnx-send"); } catch { }
         }
         if (_scrollPend)
@@ -397,7 +546,7 @@ else
             await CargarAgentesAsync();
             if (!await AbrirDesdeRegistroAsync())
             {
-                var primero = _canales.FirstOrDefault()?.Id;
+                var primero = _canales.FirstOrDefault(c => !c.Archivado)?.Id;
                 if (primero is { } p) await SeleccionarAsync(p);
             }
             _timer = new Timer(_ => _ = InvokeAsync(RefrescarAsync), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
@@ -434,6 +583,7 @@ else
     {
         _sel = id;
         _plusOpen = false;
+        _masOpen = false;
         _texto = "";
         _cargandoCanal = true;
         _detalle = null;
@@ -553,18 +703,141 @@ else
         try
         {
             var id = _detalle.Id;
-            var resp = await SendAsync(h => h.PostAsJsonAsync($"/api/canales/{id}/mensajes", new EnviarMensajeCanalRequest(texto, _hilo == General ? null : _hilo)));
+            var menciones = _detalle.Miembros
+                .Where(x => x.PersonaId is Guid pid && _menciones.Contains(pid) && texto.Contains("@" + x.Nombre, StringComparison.OrdinalIgnoreCase))
+                .Select(x => x.PersonaId!.Value).Distinct().ToList();
+            var resp = await SendAsync(h => h.PostAsJsonAsync($"/api/canales/{id}/mensajes",
+                new EnviarMensajeCanalRequest(texto, _hilo == General ? null : _hilo, menciones.Count > 0 ? menciones : null)));
             if (resp is { IsSuccessStatusCode: true })
             {
                 var m = await resp.Content.ReadFromJsonAsync<CanalMensajeDto>();
                 if (m is not null) Agregar(new[] { m });
                 _texto = "";
+                _menciones.Clear();
+                _mencionOcultaEn = null;
                 _scrollPend = true;
                 await CargarListaAsync();
+                if (m is not null && Propia.Application.InfraestructuraIa.AsistenteCanalAgente.EsMencion(m.Texto))
+                    _ = PreguntarPropiaAsync(id, m.Id, _hilo);
             }
             else if (resp is not null) Toast(await MensajeErrorAsync(resp, "No se pudo enviar el mensaje."));
         }
         finally { _enviando = false; }
+    }
+
+    // =============================== asistente @Propia ===============================
+
+    /// <summary>Propia responde al mensaje que la menciono. Corre aparte: el envio ya termino y el canal sigue usable.</summary>
+    private async Task PreguntarPropiaAsync(Guid canalId, Guid mensajeId, string hilo)
+    {
+        _propiaPensando = true;
+        _scrollPend = true;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var resp = await SendAsync(h => h.PostAsJsonAsync($"/api/canales/{canalId}/propia", new PreguntarPropiaRequest(mensajeId)));
+            if (resp is { IsSuccessStatusCode: true })
+            {
+                var r = await resp.Content.ReadFromJsonAsync<CanalMensajeDto>();
+                if (r is not null && _detalle?.Id == canalId && _hilo == hilo) { Agregar(new[] { r }); _scrollPend = true; await MarcarLeidoAsync(canalId); }
+                await CargarListaAsync();
+            }
+            else Toast(resp is null ? "Propia no pudo responder." : await MensajeErrorAsync(resp, "Propia no pudo responder."));
+        }
+        catch (Exception) { Toast("Propia no pudo responder."); }
+        finally { _propiaPensando = false; await InvokeAsync(StateHasChanged); }
+    }
+
+    private async Task ResolverPropuestaAsync(CanalMensajeDto m, bool confirmar)
+    {
+        if (_detalle is null || _resolviendo) return;
+        _resolviendo = true;
+        try
+        {
+            var id = _detalle.Id;
+            var resp = await SendAsync(h => h.PostAsync($"/api/canales/{id}/mensajes/{m.Id}/" + (confirmar ? "confirmar" : "descartar"), null));
+            if (resp is { IsSuccessStatusCode: true })
+            {
+                var nuevo = await resp.Content.ReadFromJsonAsync<CanalMensajeDto>();
+                if (nuevo is not null)
+                {
+                    var i = _mensajes.FindIndex(x => x.Id == nuevo.Id);
+                    if (i >= 0) _mensajes[i] = nuevo;
+                }
+                await RefrescarAsync();
+                _scrollPend = true;
+                Toast(confirmar ? $"Listo: {nuevo?.Propuesta?.ResultadoCodigo} creado." : "Propuesta descartada.");
+            }
+            else Toast(resp is null ? "No se pudo resolver la propuesta." : await MensajeErrorAsync(resp, "No se pudo resolver la propuesta."));
+        }
+        finally { _resolviendo = false; }
+    }
+
+    private static string IconoPropuesta(string tipo) => tipo switch
+    {
+        "unidad" => "fi-rr-home",
+        "pqrsd" => "fi-rr-headset",
+        _ => "fi-rr-list-check",
+    };
+
+    /// <summary>Texto de "@algo" al final de la caja (lo que se esta escribiendo despues de la ultima @), o null.</summary>
+    private string? MencionQuery
+    {
+        get
+        {
+            var t = _texto ?? "";
+            if (_mencionOcultaEn == t) return null;
+            var at = t.LastIndexOf('@');
+            if (at < 0 || (at > 0 && !char.IsWhiteSpace(t[at - 1]))) return null;
+            var q = t[(at + 1)..];
+            if (q.Length > 30 || q.Contains('\n')) return null;
+            return q;
+        }
+    }
+
+    private List<Sugerencia>? Sugerencias
+    {
+        get
+        {
+            if (_detalle is null || _detalle.Archivado || MencionQuery is not { } q) return null;
+            var todas = new List<Sugerencia> { new("Propia", "Asistente: pregunta o pide algo", null, true) };
+            todas.AddRange(_detalle.Miembros
+                .Where(x => x.Clase == ClaseMiembroCanal.Interno && x.PersonaId is not null && x.PersonaId != _miPersonaId)
+                .OrderBy(x => x.Nombre)
+                .Select(x => new Sugerencia(x.Nombre, x.Rol, x.PersonaId, false)));
+            var n = CanalesUi.Norm(q);
+            // Ya escrita completa ("@Marcela Duque "): no se vuelve a ofrecer.
+            if (q.EndsWith(' ') && todas.Any(x => CanalesUi.Norm(x.Nombre) == n.Trim())) return null;
+            return todas.Where(x => n.Length == 0 || CanalesUi.Norm(x.Nombre).StartsWith(n, StringComparison.Ordinal)
+                    || CanalesUi.Norm(x.Nombre).Split(' ').Any(p => p.StartsWith(n, StringComparison.Ordinal)))
+                .Take(8).ToList();
+        }
+    }
+
+    private void ElegirMencion(Sugerencia x)
+    {
+        var t = _texto ?? "";
+        var at = t.LastIndexOf('@');
+        if (at < 0) return;
+        _texto = t[..at] + "@" + x.Nombre + " ";
+        if (x.PersonaId is Guid pid) _menciones.Add(pid);
+        _mencionOcultaEn = null;
+    }
+
+    private void CerrarMenciones() => _mencionOcultaEn = _texto;
+
+    /// <summary>Texto del mensaje con @Propia y @Nombre de los integrantes resaltados.</summary>
+    private MarkupString ConMenciones(string texto)
+    {
+        var html = System.Net.WebUtility.HtmlEncode(texto);
+        if (!texto.Contains('@') || _detalle is null) return new MarkupString(html);
+        var nombres = _detalle.Miembros.Select(x => x.Nombre).Append("Propia")
+            .Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().OrderByDescending(x => x.Length)
+            .Select(x => System.Text.RegularExpressions.Regex.Escape(System.Net.WebUtility.HtmlEncode(x)));
+        // Una sola pasada (el nombre mas largo primero) para no envolver dos veces "Ana" dentro de "Ana Maria".
+        var rx = new System.Text.RegularExpressions.Regex("@(?:" + string.Join("|", nombres) + ")",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return new MarkupString(rx.Replace(html, mm => "<span class=\"cnx-mention\">" + mm.Value + "</span>"));
     }
 
     private Task NuevoCanal() => NuevoCanalAsync(null);
@@ -623,6 +896,110 @@ else
         StateHasChanged();
     }
 
+    // ----------------------------- mas opciones (2026-12-15) -----------------------------
+
+    /// <summary>Tras un cambio del menu: lista y canal de nuevo desde el API.</summary>
+    private async Task RecargarCanalAsync(Guid id)
+    {
+        await CargarListaAsync();
+        await SeleccionarAsync(id);
+        StateHasChanged();
+    }
+
+    private async Task RenombrarAsync()
+    {
+        if (_detalle is null) return;
+        _masOpen = false;
+        var c = _detalle;
+        var req = await Modals.OpenAsync<CanalRenombrarModal, EditarCanalRequest>(
+            new ModalParameters().Set(nameof(CanalRenombrarModal.Nombre), c.Nombre).Set(nameof(CanalRenombrarModal.Icono), c.Icono),
+            new ModalOptions { Width = "480px" });
+        if (req is null || (req.Nombre is null && req.Icono is null)) return;
+        var resp = await SendAsync(h => h.PutAsJsonAsync($"/api/canales/{c.Id}", req));
+        if (resp is { IsSuccessStatusCode: true }) { await RecargarCanalAsync(c.Id); Toast("Canal actualizado."); }
+        else if (resp is not null) Toast(await MensajeErrorAsync(resp, "No se pudo renombrar el canal."));
+    }
+
+    private async Task EditarFiltrosAsync()
+    {
+        if (_detalle is not { Tipo: TipoCanal.Consulta } c || c.Modulo is null) return;
+        _masOpen = false;
+        var campos = await CamposFuenteAsync(c.Modulo);
+        var reglas = await Modals.OpenAsync<CanalFiltrosModal, List<CanalReglaDto>>(
+            new ModalParameters()
+                .Set(nameof(CanalFiltrosModal.ModuloEtiqueta), CanalModuloAncla.Etiqueta(c.Modulo))
+                .Set(nameof(CanalFiltrosModal.Campos), campos)
+                .Set(nameof(CanalFiltrosModal.ReglasIniciales), c.Fuentes.FirstOrDefault()?.Reglas ?? Array.Empty<CanalReglaDto>()),
+            new ModalOptions { Width = "560px" });
+        if (reglas is null) return;
+        var resp = await SendAsync(h => h.PutAsJsonAsync($"/api/canales/{c.Id}", new EditarCanalRequest(Reglas: reglas)));
+        if (resp is { IsSuccessStatusCode: true }) { await RecargarCanalAsync(c.Id); Toast("Filtros actualizados."); }
+        else if (resp is not null) Toast(await MensajeErrorAsync(resp, "No se pudieron cambiar los filtros."));
+    }
+
+    private async Task SilenciarAsync()
+    {
+        if (_detalle is null) return;
+        _masOpen = false;
+        var c = _detalle;
+        var activo = !c.Silenciado;
+        var resp = await SendAsync(h => h.PostAsync($"/api/canales/{c.Id}/silenciar?activo={(activo ? "true" : "false")}", null));
+        if (resp is { IsSuccessStatusCode: true })
+        {
+            if (_detalle?.Id == c.Id) _detalle = _detalle with { Silenciado = activo };
+            await CargarListaAsync();
+            Toast(activo ? "Canal silenciado: ya no te cuenta mensajes sin leer." : "Listo: el canal vuelve a contarte los mensajes sin leer.");
+        }
+        else if (resp is not null) Toast(await MensajeErrorAsync(resp, "No se pudo cambiar el silencio."));
+        StateHasChanged();
+    }
+
+    private async Task ArchivarAsync()
+    {
+        if (_detalle is null) return;
+        _masOpen = false;
+        var c = _detalle;
+        if (!await Modals.ConfirmAsync(
+                "El canal queda de solo lectura: nadie puede escribir, no recibe avisos de sus registros y los residentes o proveedores invitados dejan de recibir mensajes (su enlace deja de abrir). Puedes restaurarlo cuando quieras.",
+                titulo: $"Archivar \u00ab{c.Nombre}\u00bb", confirmar: "Archivar canal")) return;
+        var resp = await SendAsync(h => h.PostAsync($"/api/canales/{c.Id}/archivar", null));
+        if (resp is { IsSuccessStatusCode: true }) { _verArchivados = true; await RecargarCanalAsync(c.Id); Toast("Canal archivado."); }
+        else if (resp is not null) Toast(await MensajeErrorAsync(resp, "No se pudo archivar el canal."));
+    }
+
+    private async Task RestaurarAsync()
+    {
+        if (_detalle is null) return;
+        _masOpen = false;
+        var c = _detalle;
+        var resp = await SendAsync(h => h.PostAsync($"/api/canales/{c.Id}/restaurar", null));
+        if (resp is { IsSuccessStatusCode: true }) { await RecargarCanalAsync(c.Id); Toast("Canal restaurado."); }
+        else if (resp is not null) Toast(await MensajeErrorAsync(resp, "No se pudo restaurar el canal."));
+    }
+
+    private async Task SalirAsync()
+    {
+        if (_detalle is null) return;
+        _masOpen = false;
+        var c = _detalle;
+        if (!await Modals.ConfirmAsync(
+                "Dejas de ver este canal y de recibir sus mensajes. Lo que escribiste queda en el historial. Para volver, alguien del canal tiene que invitarte.",
+                titulo: $"Salir de \u00ab{c.Nombre}\u00bb", confirmar: "Salir del canal")) return;
+        var resp = await SendAsync(h => h.PostAsync($"/api/canales/{c.Id}/salir", null));
+        if (resp is { IsSuccessStatusCode: true })
+        {
+            _sel = null;
+            _detalle = null;
+            _mensajes = new();
+            await CargarListaAsync();
+            var primero = _canales.FirstOrDefault(x => !x.Archivado)?.Id;
+            if (primero is { } p) await SeleccionarAsync(p);
+            Toast("Saliste del canal.");
+        }
+        else if (resp is not null) Toast(await MensajeErrorAsync(resp, "No se pudo salir del canal."));
+        StateHasChanged();
+    }
+
     // ----------------------------- externos (Fase 4) -----------------------------
 
     private async Task<IReadOnlyList<CanalCandidatoExternoDto>> ExternosAsync(Guid canalId)
@@ -663,7 +1040,7 @@ else
         {
             await SeleccionarAsync(id);
             await CargarListaAsync();
-            Toast($"{m.Nombre} salió del canal.");
+            Toast($"{m.Nombre} sali\u00f3 del canal.");
         }
         else if (resp is not null) Toast(await MensajeErrorAsync(resp, "No se pudo quitar del canal."));
         StateHasChanged();
@@ -732,7 +1109,7 @@ else
             if (mios.Count > 0) { await SeleccionarAsync(mios[0].Id); return true; }
             var rr = await SendAsync(h => h.GetAsync($"/api/canales/registros?modulo={modulo}&id={rid}"));
             var reg = rr is { IsSuccessStatusCode: true } ? (await rr.Content.ReadFromJsonAsync<List<CanalRegistroDto>>())?.FirstOrDefault() : null;
-            if (reg is null) { Toast("No se encontró el registro en esta copropiedad."); return false; }
+            if (reg is null) { Toast("No se encontr\u00f3 el registro en esta copropiedad."); return false; }
             var primero = _canales.FirstOrDefault()?.Id;
             if (primero is { } p) await SeleccionarAsync(p);
             StateHasChanged();
@@ -779,7 +1156,7 @@ else
     {
         if (_detalle is null || ModuloEfectivo is null) return;
         _plusOpen = false;
-        Toast("Generando el PDF de la conversación...");
+        Toast("Generando el PDF de la conversaci\u00f3n...");
         var r = await AccionAsync($"/api/canales/{_detalle.Id}/acciones/expediente" + HiloQs, null, "No se pudo guardar en el expediente.");
         if (r is not null) Toast(r.Mensaje + ".");
     }
@@ -789,7 +1166,7 @@ else
         if (_detalle is null || _accionando) return;
         _plusOpen = false;
         _accionando = true;
-        Toast("La IA está resumiendo el canal...");
+        Toast("La IA est\u00e1 resumiendo el canal...");
         StateHasChanged();
         try
         {
@@ -877,7 +1254,7 @@ else
                     && e.GetString() is { Length: > 0 } msg) return msg;
         }
         catch { }
-        if (resp.StatusCode == System.Net.HttpStatusCode.Forbidden) return "No tienes permiso para esta acción.";
+        if (resp.StatusCode == System.Net.HttpStatusCode.Forbidden) return "No tienes permiso para esta acci\u00f3n.";
         return generico;
     }
 

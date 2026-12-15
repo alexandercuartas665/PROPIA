@@ -2652,6 +2652,16 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("icono");
 
+                    b.Property<string>("PropuestaEstado")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("propuesta_estado");
+
+                    b.Property<string>("PropuestaJson")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("propuesta_json");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -2745,6 +2755,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
                         .HasColumnName("rol");
+
+                    b.Property<bool>("Silenciado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("silenciado");
 
                     b.Property<string>("Telefono")
                         .HasMaxLength(30)

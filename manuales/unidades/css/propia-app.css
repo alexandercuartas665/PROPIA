@@ -482,7 +482,14 @@ body { font-family: var(--propia-font-base); }
 .gum-btn-brand:hover { background: var(--propia-brand-hover, var(--propia-brand-hover)); }
 .gum-btn-brand:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
 .gum-btn-ghost { padding: 9px 15px; border-radius: 9px; background: var(--propia-bg-card); border: 1px solid var(--propia-brand-border); font-size: 13px; font-weight: 600; color: var(--propia-text-secondary); cursor: pointer; }
+.gum-msg { margin-top: 10px; padding: 9px 12px; font-size: 12.5px; border-radius: 9px; border: 1px solid; }
+.gum-msg--ok { color: var(--propia-success-hover); background: var(--propia-ok-soft); border-color: var(--propia-success-border); }
+.gum-msg--err { color: var(--propia-error-strong); background: var(--propia-danger-soft); border-color: rgb(254, 202, 202); }
 .gum-panel-right { flex: 1 1 0%; min-width: 0px; background: var(--propia-brand-soft-2); overflow-y: auto; }
+.gum-msg--bar { display: flex; align-items: center; gap: 10px; margin: 10px 22px 0px; }
+.gum-msg--bar > span { flex: 1 1 0%; min-width: 0px; }
+.gum-msg-x { border: 0px; background: transparent; color: inherit; cursor: pointer; padding: 0px; line-height: 1; font-size: 15px; opacity: 0.7; }
+.gum-msg-x:hover { opacity: 1; }
 .gum-unit-card { background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 13px; padding: 14px; }
 .gum-unit-card--full { grid-column: 1 / -1; }
 .gum-unit-eyebrow { font-size: 10.5px; letter-spacing: 0.5px; color: var(--propia-text-faint); font-weight: 700; margin-bottom: 11px; }
@@ -495,6 +502,7 @@ body { font-family: var(--propia-font-base); }
 .gum-bit-body { flex: 1 1 0%; min-width: 0px; }
 .gum-bit-txt { font-size: 12.5px; color: var(--propia-text-body); }
 .gum-bit-meta { font-size: 10.5px; color: var(--propia-text-faint); margin-top: 1px; }
+.gum-fcustom-empty { font-size: 12px; color: var(--propia-text-faint); display: flex; align-items: center; gap: 10px; }
 .gum-cdel-overlay { position: fixed; inset: 0px; z-index: 6000; display: flex; align-items: center; justify-content: center; background: rgba(27, 42, 58, 0.55); padding: 20px; }
 .gum-cdel-card { width: 100%; max-width: 460px; background: var(--propia-bg-card); border-radius: 14px; padding: 26px 26px 22px; box-shadow: rgba(27, 42, 58, 0.4) 0px 24px 60px -12px; text-align: center; }
 .gum-cdel-icon { width: 54px; height: 54px; margin: 0px auto 14px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--propia-danger-soft); color: var(--propia-error); }
@@ -524,8 +532,11 @@ body { font-family: var(--propia-font-base); }
 .cpe-sub { font-size: 11.5px; color: var(--propia-text-faint); padding-left: 4px; }
 .cpe-tabs { display: flex; gap: 0px; padding: 0px 18px; border-bottom: 1px solid var(--propia-border-divider); flex-shrink: 0; overflow-x: auto; }
 .cpe-tab { border-width: 0px 0px 2px; border-style: none none solid; border-color: currentcolor currentcolor transparent; border-image: none; background: transparent; padding: 12px 4px; margin-right: 16px; font-size: 13px; font-weight: 700; color: var(--propia-text-muted); cursor: pointer; font-family: inherit; white-space: nowrap; }
+.cpe-head-acts { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .cpe-tab:hover { color: var(--propia-text-body); }
+.cpe-hact { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--propia-border-card); background: var(--propia-bg-card); color: var(--propia-text-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .cpe-tab.on { color: var(--propia-brand); border-bottom-color: var(--propia-brand); }
+.cpe-hact:hover { border-color: var(--propia-brand); color: var(--propia-brand); }
 .cpe-body { padding: 10px 18px 18px; overflow-y: auto; flex: 1 1 0%; min-height: 0px; }
 .cpe-field { display: flex; align-items: center; gap: 12px; padding: 5px 0px; border-bottom: 1px solid var(--propia-border-divider); }
 .cpe-field:last-of-type { border-bottom: 0px; }
@@ -626,16 +637,6 @@ tr[data-alta-fila][data-alta-fila][data-alta-fila][data-alta-fila] > td:last-chi
 .tbl-fab[hidden] { display: none; }
 .tbl-foot { display: flex; align-items: center; padding: 10px 16px; background: var(--propia-bg-table-head); border-top: 1px solid var(--propia-border-card); font-size: 12.5px; color: var(--propia-text-muted); }
 [data-clave] { cursor: grab !important; }
-.tbl-nv-back { position: fixed; inset: 0px; z-index: 1080; background: rgba(27, 42, 58, 0.45); display: flex; align-items: flex-start; justify-content: center; padding: 70px 16px 20px; overflow-y: auto; }
-.tbl-nv-card { width: 520px; max-width: 100%; background: var(--propia-bg-card); border-radius: 16px; box-shadow: rgba(20, 30, 50, 0.28) 0px 20px 60px; padding: 20px 22px 18px; }
-.tbl-nv-t { font-size: 16px; font-weight: 800; color: var(--propia-text-h1); }
-.tbl-nv-s { font-size: 12.5px; color: var(--propia-text-muted); margin: 4px 0px 16px; }
-.tbl-nv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
-.tbl-nv-lbl { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--propia-text-secondary); min-width: 0px; }
-.tbl-nv-inp { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid var(--propia-border-card); border-radius: 8px; background: var(--propia-bg-card); color: var(--propia-text-body); font-size: 13px; font-family: inherit; transition: border-color 0.12s, box-shadow 0.12s; }
-.tbl-nv-inp:focus { outline: none; border-color: var(--propia-brand); box-shadow: rgba(109, 79, 227, 0.14) 0px 0px 0px 3px; }
-.tbl-nv-err { font-size: 12.5px; color: var(--propia-danger); background: var(--propia-danger-soft); border-radius: 8px; padding: 8px 11px; margin-top: 14px; }
-.tbl-nv-acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .dst-pagehead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
 .dst-pagetitle { font-size: 30px; font-weight: 800; color: var(--propia-text-h1); margin: 0px 0px 4px; letter-spacing: -0.5px; }
 .dst-pagesub { font-size: 14px; color: var(--propia-text-muted); margin: 0px; }

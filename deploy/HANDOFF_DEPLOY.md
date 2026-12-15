@@ -1,5 +1,27 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.366 (2026-12-15): Canales - asistente @Propia + @menciones + menu "Mas opciones" (commits d944f099, aa31283e). 2 MIGRACIONES nuevas, aditivas, sin tocar datos: `20261215130729_AddCanalSilenciado` (canal_miembros.silenciado) y `20261215174459_AddCanalPropuestaAsistente` (canal_mensajes.propuesta_json / propuesta_estado). Sin config nueva. Incluye ademas los manuales (Olas 4-6) y dos tildes en Unidades. Al arrancar se siembra la plantilla de agente "Propia" (clave asistente-canal). Detalle y verificacion en las dos entradas de abajo. API y Web.**
+
+> **MIGRACION `AddCanalPropuestaAsistente` (2026-12-15, asistente @Propia en Canales): 2 COLUMNAS NUEVAS, sin tocar datos.**
+> `canal_mensajes.propuesta_json` (varchar 8000, null) y `canal_mensajes.propuesta_estado` (varchar 20, null). Sin config
+> nueva. Al arrancar, la API y el Web siembran la plantilla de agente "Propia" (clave `asistente-canal`, Super Admin >
+> Plantillas de Agentes IA, sin tools MCP: sus herramientas son locales) con el proveedor habilitado mas reciente; el
+> agente se crea en cada copropiedad al primer uso. API nueva en `api/canales/{id}`: `POST propia` (body `{mensajeId}`,
+> responde a un mensaje que menciona @Propia), `POST mensajes/{mensajeId}/confirmar` (permiso segun la propuesta:
+> MI_COPROPIEDAD Crear / PQRS Crear / TAREAS Crear) y `POST mensajes/{mensajeId}/descartar`. `EnviarMensajeCanalRequest`
+> acepta `menciones` (personas del equipo del canal: reciben aviso en la app y por correo). Los mensajes con @Propia y
+> sus respuestas NO salen a externos ni por WhatsApp. canales.css?v=17, propia-ui.js?v=59. VERIFICAR en prod: /canales >
+> un canal de tema > escribir "@" (sale Propia y los companeros) > "@Propia que contratos vencen?" -> responde con datos;
+> "@Propia crea una tarea para revisar X" -> tarjeta > Descartar (no crea nada). Si responde "no hay proveedor/llave",
+> revisar el proveedor de la plantilla "Propia" en Super Admin.
+
+> **MIGRACION `AddCanalSilenciado` (2026-12-15, menu "Mas opciones" de Canales): COLUMNA NUEVA, sin tocar datos.**
+> `canal_miembros.silenciado` (boolean NOT NULL default false). Sin config nueva. API nueva en `api/canales/{id}`: `PUT`
+> (renombrar, icono, filtros del Inteligente; CANALES Editar), `POST archivar` / `POST restaurar` (CANALES Editar),
+> `POST silenciar?activo=` y `POST salir` (solo ser integrante). Los canales archivados ya NO desaparecen: salen en el
+> grupo "Archivados" de la lista, de solo lectura. canales.css?v=16. VERIFICAR en prod: /canales > un canal > "..." >
+> Renombrar (queda el aviso en la conversacion); Archivar -> pasa a "Archivados" sin caja de escribir; Restaurar.
+
 > **v0.0.365 (2026-12-14): Unidades - alta en la ficha grande + indice central de manuales (commit c53e7074). SIN MIGRACION, SIN CONFIG NUEVA. API y Web.** Unidades: el expansor de la fila de alta (sin codigo) abre la ficha grande en modo "nueva unidad" con lo escrito en la fila; se quito el formulario chico; al crear se queda en la misma ficha (campos propios, anexas, documentos); la ficha nueva trae Piso. Manuales: manuales/index.html (indice central) + enlace "Todos los manuales" en cada manual (no afecta la app). VERIFICAR: /distribucion > Agregar registro > expansor con la fila vacia > abre la ficha grande; cancelar con la flecha de deshacer (sin crear datos).**
 
 > **v0.0.364 (2026-12-14): Mi Copropiedad dentro de la grilla + Buzones log de causa SMTP (commits be0547b6, 2e234e82). SIN MIGRACION, SIN CONFIG NUEVA. API y Web.** Mi Copropiedad: presentacion y Primeros pasos van en la grilla de widgets (foto 180 px completa; sin titulo "Vistas del sistema"; botones Restablecer / + Nueva vista en la cabecera; Restablecer con doble confirmacion). CSS: mi-copropiedad.css?v=10 + vistas.css?v=7. Buzones: el envio de respuestas PQRSD por buzon logea la causa REAL del fallo SMTP (fase, host, tipo de excepcion; nunca la contrasena) y muestra "Detalle tecnico" corto en el error devuelto al usuario; cubre el diagnostico pendiente del dia (catch (Exception) ya no silencia el error). Pruebas: correo PQRSD 10/10. VERIFICAR: (1) /mi-copropiedad con botones arriba y foto full; (2) si un buzon falla al responder, el mensaje trae "Detalle tecnico" y en logs aparece `BuzonEnvioService` con fase+host+excepcion.**
