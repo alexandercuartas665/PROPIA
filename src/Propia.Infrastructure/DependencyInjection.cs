@@ -373,6 +373,7 @@ public static class DependencyInjection
         services.AddScoped<Jobs.IBackgroundJob, Jobs.AutomacionesJob>();
         services.AddScoped<Jobs.IBackgroundJob, Jobs.ReactivacionAgenteJob>();  // Ola G: seguimiento de inactivos
         services.AddScoped<Jobs.IBackgroundJob, Jobs.ContratosVencimientoJob>();
+        services.AddScoped<Jobs.IBackgroundJob, Jobs.FirmasPendientesJob>();
         services.AddScoped<Jobs.IBackgroundJob, Jobs.PurgaRegistrosNoConfirmadosJob>();  // S-04b
         services.AddScoped<Jobs.IBackgroundJob, Jobs.MantenimientoPreventivoJob>();  // M-01: preventivo 2.11
         services.AddScoped<Jobs.IBackgroundJob, Jobs.PlantillasWhatsAppSyncJob>();  // plantillas WA: caen solas cada 30 min

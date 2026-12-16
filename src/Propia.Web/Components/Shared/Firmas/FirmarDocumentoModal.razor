@@ -2,7 +2,9 @@
    Izquierda: visor del PDF original. Derecha: datos, aviso de turno, "He leido", firma (Dibujar / Escribir /
    Firma guardada de Mi Perfil), codigo OTP por correo (si el metodo lo pide) y Rechazar con motivo.
    La firma escrita se convierte a PNG en el navegador (propiaFirma.texto): el servidor siempre recibe una imagen.
-   Cabecera propia frm-sh-* para poder reusar el modal en la pagina publica (Ola 2). Devuelve "firmado", "rechazado", "visto" (solo lo abrio) o null. *@
+   Cabecera propia frm-sh-* para reusar el modal en la pagina publica (Ola 2): con TenantId + Token habla con
+   api/publico/firmas/{tenant}/{token} (sin sesion) y no ofrece "Firma guardada". Devuelve "firmado", "rechazado",
+   "visto" (solo lo abrio) o null. *@
 @inherits ModalBase<string>
 @using Propia.Application.Firmas
 @using Propia.Domain.Enums
@@ -16,7 +18,7 @@
         <div class="frm-sh-h">@(_d?.Resumen.Titulo ?? "Firmar documento")</div>
         @if (_d is not null)
         {
-            <div class="frm-sh-s">@_d.Resumen.Codigo · @_d.Resumen.TipoDocumento · Firmar</div>
+            <div class="frm-sh-s">@_d.Resumen.Codigo · @_d.Resumen.TipoDocumento · Firmar@(Publico ? " (enlace externo)" : "")</div>
         }
     </div>
     <button type="button" class="frm-sh-close" title="Cerrar" @onclick="Cerrar"><i class="fi fi-rr-cross-small"></i></button>
@@ -89,7 +91,10 @@ else
                 <div class="frm-sigtabs">
                     <button type="button" class="frm-sigtab @(_tab == ModoFirma.Dibujada ? "on" : "")" @onclick="() => CambiarTab(ModoFirma.Dibujada)">Dibujar</button>
                     <button type="button" class="frm-sigtab @(_tab == ModoFirma.Escrita ? "on" : "")" @onclick="() => CambiarTab(ModoFirma.Escrita)">Escribir</button>
-                    <button type="button" class="frm-sigtab @(_tab == ModoFirma.Guardada ? "on" : "")" @onclick="() => CambiarTab(ModoFirma.Guardada)">Firma guardada</button>
+                    @if (!Publico)
+                    {
+                        <button type="button" class="frm-sigtab @(_tab == ModoFirma.Guardada ? "on" : "")" @onclick="() => CambiarTab(ModoFirma.Guardada)">Firma guardada</button>
+                    }
                 </div>
                 @if (_tab == ModoFirma.Dibujada)
                 {
@@ -150,6 +155,12 @@ else
 @code {
     [Parameter] public string? Jwt { get; set; }
     [Parameter] public Guid SolicitudId { get; set; }
+    /// <summary>Pagina publica (Ola 2): copropiedad y token del enlace del firmante externo.</summary>
+    [Parameter] public Guid? TenantId { get; set; }
+    [Parameter] public string? Token { get; set; }
+
+    private bool Publico => TenantId is not null && !string.IsNullOrEmpty(Token);
+    private string Base => Publico ? $"/api/publico/firmas/{TenantId}/{Uri.EscapeDataString(Token!)}" : $"/api/firmas/{SolicitudId}";
 
     private FirmasCliente? _api;
     private FirmaDetalleDto? _d;
@@ -188,8 +199,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _api = new FirmasCliente(HttpFactory, Js, Nav, Jwt);
-        var (ok, d, err) = await _api.GetAsync<FirmaDetalleDto>($"/api/firmas/{SolicitudId}");
+        _api = new FirmasCliente(HttpFactory, Js, Nav, Publico ? null : Jwt);
+        FirmaDetalleDto? d;
+        bool ok; string? err;
+        if (Publico) { var p = await _api.GetAsync<FirmaPublicaDto>(Base); ok = p.Ok; d = p.Dato?.Detalle; err = p.Error; }
+        else (ok, d, err) = await _api.GetAsync<FirmaDetalleDto>(Base);
         if (!ok || d is null) { _error = err ?? "No se encontr\u00f3 la solicitud de firma."; return; }
         _d = d;
         _yo = d.Firmantes.FirstOrDefault(f => f.SoyYo && f.Estado is not (EstadoFirmante.Firmado or EstadoFirmante.Rechazado))
@@ -203,12 +217,15 @@ else
         {
             if (_yo.Toca)
             {
-                var v = await _api.EnviarSinDatoAsync(HttpMethod.Post, $"/api/firmas/{SolicitudId}/visto");
+                var v = await _api.EnviarSinDatoAsync(HttpMethod.Post, $"{Base}/visto");
                 if (v.Ok) _cambio = true;
             }
-            var mi = await _api.GetAsync<MiFirmaGuardadaDto>("/api/firmas/mi-firma");
-            _firmaGuardada = mi.Dato?.Url;
-            var doc = await _api.GetAsync<DocumentoFirmaDto>($"/api/firmas/{SolicitudId}/documento");
+            if (!Publico)
+            {
+                var mi = await _api.GetAsync<MiFirmaGuardadaDto>("/api/firmas/mi-firma");
+                _firmaGuardada = mi.Dato?.Url;
+            }
+            var doc = await _api.GetAsync<DocumentoFirmaDto>($"{Base}/documento");
             if (doc.Ok && doc.Dato is not null)
             {
                 try { _visor = await Js.InvokeAsync<string?>("propiaUI.visorBlobUrl", doc.Dato.DataUri); } catch { _visorError = "No se pudo mostrar el documento."; }
@@ -255,7 +272,7 @@ else
         _enviandoCodigo = true;
         try
         {
-            var (ok, dto, err) = await _api.PostAsync<CodigoOtpFirmaDto>($"/api/firmas/{SolicitudId}/codigo", null);
+            var (ok, dto, err) = await _api.PostAsync<CodigoOtpFirmaDto>($"{Base}/codigo", null);
             if (ok && dto is not null) { _otp = dto; _error = null; _cambio = true; }
             else if (manual) _error = err;
         }
@@ -273,7 +290,7 @@ else
             else if (_tab == ModoFirma.Escrita) img = await Js.InvokeAsync<string?>("propiaFirma.texto", _texto, _fuente);
             if (_tab != ModoFirma.Guardada && string.IsNullOrEmpty(img)) { _error = "Dibuja o escribe tu firma."; return; }
             var req = new FirmarDocumentoRequest(_tab, img, _tab == ModoFirma.Escrita ? _texto?.Trim() : null, _codigo, _leido);
-            var (ok, _, err) = await _api.PostAsync<FirmaDetalleDto>($"/api/firmas/{SolicitudId}/firmar", req);
+            var (ok, _, err) = await _api.PostAsync<System.Text.Json.JsonElement>($"{Base}/firmar", req);
             if (!ok) { _error = err; return; }
             Close("firmado");
         }
@@ -287,7 +304,7 @@ else
         _busy = true; _error = null;
         try
         {
-            var (ok, _, err) = await _api.PostAsync<FirmaDetalleDto>($"/api/firmas/{SolicitudId}/rechazar", new RechazarFirmaRequest(_motivo.Trim()));
+            var (ok, _, err) = await _api.PostAsync<System.Text.Json.JsonElement>($"{Base}/rechazar", new RechazarFirmaRequest(_motivo.Trim()));
             if (!ok) { _error = err; return; }
             Close("rechazado");
         }

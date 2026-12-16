@@ -151,6 +151,15 @@
                         {
                             <button type="button" class="propia-btn-brand" title="Firmar" @onclick="FirmarAsync"><i class="fi fi-rr-signature"></i> Firmar</button>
                         }
+                        else if (s.Externo && _d.PuedeGestionar && Activa(r.Estado) && s.Estado is EstadoFirmante.Pendiente or EstadoFirmante.Visto)
+                        {
+                            var fid = s.Id;
+                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Copiar enlace de firma" disabled="@_busy" @onclick="() => CopiarEnlaceAsync(fid)"><i class="fi fi-rr-link"></i></button>
+                            @if (s.Toca)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-secondary" title="Reenviar el enlace por correo" disabled="@_busy" @onclick="() => ReenviarAsync(fid)"><i class="fi fi-rr-envelope"></i></button>
+                            }
+                        }
                         else if (s.Toca && _d.PuedeGestionar)
                         {
                             <button type="button" class="btn btn-sm btn-outline-secondary" title="Recordar" disabled="@_busy" @onclick="RecordarAsync"><i class="fi fi-rr-bell"></i></button>
@@ -167,19 +176,33 @@
             }
             else
             {
+                <div class="frm-add-tipo">
+                    <button type="button" class="frm-sigtab @(_nuevoExterno ? "" : "on")" @onclick="() => _nuevoExterno = false">Del equipo</button>
+                    <button type="button" class="frm-sigtab @(_nuevoExterno ? "on" : "")" @onclick="() => _nuevoExterno = true">Externo</button>
+                </div>
                 <div class="frm-add">
-                    <select class="form-select form-select-sm" @bind="_nuevoPersona">
-                        <option value="">Elige a la persona...</option>
-                        @foreach (var c in _cands.Where(c => !_d.Firmantes.Any(f => f.SoyYo && c.SoyYo) && !_d.Firmantes.Any(f => f.Nombre == c.Nombre && f.Email == c.Email)))
-                        {
-                            <option value="@c.PersonaId">@(c.SoyYo ? c.Nombre + " (tú)" : c.Nombre)@(string.IsNullOrWhiteSpace(c.Rol) ? "" : " · " + c.Rol)</option>
-                        }
-                    </select>
+                    @if (_nuevoExterno)
+                    {
+                        <div class="frm-nf-ext">
+                            <input class="form-control form-control-sm" placeholder="Nombre del externo" maxlength="160" @bind="_nuevoNombre" @bind:event="oninput" />
+                            <input class="form-control form-control-sm" type="email" placeholder="correo@ejemplo.com" maxlength="200" @bind="_nuevoEmail" @bind:event="oninput" />
+                        </div>
+                    }
+                    else
+                    {
+                        <select class="form-select form-select-sm" @bind="_nuevoPersona">
+                            <option value="">Elige a la persona...</option>
+                            @foreach (var c in _cands.Where(c => !_d.Firmantes.Any(f => f.SoyYo && c.SoyYo) && !_d.Firmantes.Any(f => f.Nombre == c.Nombre && f.Email == c.Email)))
+                            {
+                                <option value="@c.PersonaId">@(c.SoyYo ? c.Nombre + " (tú)" : c.Nombre)@(string.IsNullOrWhiteSpace(c.Rol) ? "" : " · " + c.Rol)</option>
+                            }
+                        </select>
+                    }
                     <select class="form-select form-select-sm" @bind="_nuevoRol">
                         @foreach (var rol in FirmasCatalogo.Roles) { <option value="@rol">@rol</option> }
                     </select>
                     <button type="button" class="btn btn-sm btn-outline-dark" @onclick="() => _agregando = false">Cancelar</button>
-                    <button type="button" class="propia-btn-brand" disabled="@(_busy || string.IsNullOrEmpty(_nuevoPersona))" @onclick="AgregarAsync">Agregar</button>
+                    <button type="button" class="propia-btn-brand" disabled="@(_busy || !PuedeAgregar)" @onclick="AgregarAsync">Agregar</button>
                 </div>
             }
         }
@@ -250,7 +273,11 @@
     private string _tab = "resumen";
     private string? _error, _msg, _msgClass, _visor, _visorError, _visorDe, _motivoCancelar, _nuevoPersona;
     private string _nuevoRol = FirmasCatalogo.Roles[0];
-    private bool _busy, _cambio, _cancelando, _agregando;
+    private bool _busy, _cambio, _cancelando, _agregando, _nuevoExterno;
+    private string? _nuevoNombre, _nuevoEmail;
+    private bool PuedeAgregar => _nuevoExterno
+        ? !string.IsNullOrWhiteSpace(_nuevoNombre) && !string.IsNullOrWhiteSpace(_nuevoEmail)
+        : !string.IsNullOrEmpty(_nuevoPersona);
     private List<FirmaCandidatoDto> _cands = new();
 
     private int Idx => Lista?.IndexOf(_id) ?? -1;
@@ -392,10 +419,33 @@
 
     private async Task AgregarAsync()
     {
-        if (!Guid.TryParse(_nuevoPersona, out var pid)) return;
-        await Accion(a => a.EnviarSinDatoAsync(HttpMethod.Post, $"/api/firmas/{_id}/firmantes", new NuevoFirmanteRequest(pid, null, null, _nuevoRol)), "Firmante agregado.");
-        if (_msgClass == "alert-success") { _agregando = false; _nuevoPersona = null; }
+        NuevoFirmanteRequest req;
+        if (_nuevoExterno) req = new NuevoFirmanteRequest(null, _nuevoNombre?.Trim(), _nuevoEmail?.Trim(), _nuevoRol);
+        else if (Guid.TryParse(_nuevoPersona, out var pid)) req = new NuevoFirmanteRequest(pid, null, null, _nuevoRol);
+        else return;
+        await Accion(a => a.EnviarSinDatoAsync(HttpMethod.Post, $"/api/firmas/{_id}/firmantes", req), "Firmante agregado.");
+        if (_msgClass == "alert-success") { _agregando = false; _nuevoPersona = null; _nuevoNombre = null; _nuevoEmail = null; }
     }
+
+    // Externos (Ola 2): el enlace es personal; la ruta llega relativa y aqui se le pone el origen de la app.
+    private async Task CopiarEnlaceAsync(Guid firmanteId)
+    {
+        if (_api is null) return;
+        _busy = true; _msg = null;
+        try
+        {
+            var (ok, e, err) = await _api.GetAsync<EnlaceFirmaDto>($"/api/firmas/{_id}/firmantes/{firmanteId}/enlace");
+            if (!ok || e is null) { Aviso(err ?? "No se pudo generar el enlace.", false); return; }
+            var url = Nav.BaseUri.TrimEnd('/') + e.Ruta;
+            var copiado = false;
+            try { copiado = await Js.InvokeAsync<bool>("propiaUI.copiarTexto", url); } catch { }
+            Aviso(copiado ? "Enlace de firma copiado. Es personal: comp\u00e1rtelo solo con ese firmante." : "Copia este enlace: " + url, copiado);
+        }
+        finally { _busy = false; }
+    }
+
+    private Task ReenviarAsync(Guid firmanteId)
+        => Accion(a => a.EnviarSinDatoAsync(HttpMethod.Post, $"/api/firmas/{_id}/firmantes/{firmanteId}/reenviar"), "Enlace de firma reenviado por correo.");
 
     private async Task DescargarAsync(bool firmado)
     {

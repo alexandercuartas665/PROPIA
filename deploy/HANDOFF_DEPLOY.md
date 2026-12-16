@@ -1,5 +1,17 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **FIRMAS - OLA 2 (2026-12-16): SIN MIGRACION.** Firmantes EXTERNOS (sin usuario) por enlace publico + job nuevo.
+> API anonima nueva `api/publico/firmas/{tenantId}/{token}` (GET, POST visto, GET documento, POST codigo, POST firmar,
+> POST rechazar; rate limit "auth") y pagina publica `/publico/firma/{tenantId}/{token}` (ya cubierta por el prefijo
+> /publico/ anonimo). El token es DataProtection con limite de tiempo (vence 30 dias despues de la fecha limite del sobre)
+> y se revoca al cambiar `firmantes_solicitud.token_hash`. Endpoints internos nuevos: `GET api/firmas/{id}/firmantes/
+> {fid}/enlace` y `POST api/firmas/{id}/firmantes/{fid}/reenviar`. Job nuevo `FirmasPendientes` (cada 60 min, solo en la
+> instancia con Jobs habilitado): vence sobres atrasados (avisa al autor) y manda recordatorios automaticos segun
+> Configuracion. El correo al externo usa `App:PublicBaseUrl` (la misma llave de restablecer contrasena; si falta, no se
+> envia y queda un warning en el log). firmas.css?v=3. VERIFICAR en prod: Nueva solicitud > "+ Externo" con un correo
+> propio > Crear y enviar > llega el correo "Revisar y firmar" > abrir en ventana privada > firmar con el codigo que
+> llega al correo > el sobre queda Firmado y el PDF trae la hoja de evidencias con el externo.
+
 > **MIGRACION `AddFirmas` (2026-12-16, modulo nuevo Firmas - Ola 1): 4 TABLAS NUEVAS + PERMISOS + MENU.**
 > Crea `solicitudes_firma`, `firmantes_solicitud`, `eventos_firma` y `firma_configuracion` (ENABLE + FORCE RLS, policy
 > tenant_isolation, GRANT a propia_app). Siembra el permiso FIRMAS: Administrador copia sus acciones de DOCUMENTOS; los

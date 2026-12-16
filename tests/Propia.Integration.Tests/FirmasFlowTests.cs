@@ -34,6 +34,7 @@ public class FirmasFlowTests
     private readonly AvisosFalsos _avisos = new();
     private readonly CorreoFalso _correo = new();
     private readonly LogFalso _log = new();
+    private readonly Microsoft.AspNetCore.DataProtection.IDataProtectionProvider _proteccion = new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
 
     // PNG 1x1 valido (la firma dibujada llega como PNG desde el navegador).
     private const string Png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -264,6 +265,138 @@ public class FirmasFlowTests
         Assert.Equal(EstadoSolicitudFirma.Cancelada, c.Estado);
     }
 
+    [Fact]
+    public async Task Externo_firma_por_enlace_publico_y_el_enlace_se_puede_revocar()
+    {
+        var t = await SeedTenantAsync("[FIR] externo");
+        var otro = await SeedTenantAsync("[FIR] externo otro");
+        try
+        {
+            var rol = await SeedRolAsync(CategoriaRol.Administrativo);
+            var ana = await SeedUsuarioAsync(t, "Ana", rol, "ana.ext@correo.test");
+
+            // Validaciones del externo: correo valido y no repetido.
+            var malo = Req("Poder", ModalidadFirma.Paralelo, MetodoFirma.Simple, ana) with
+            { Firmantes = new[] { new NuevoFirmanteRequest(null, "Luis Externo", "luis-sin-arroba", "Apoderado") } };
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Build(t, ana).CrearAsync(malo, ana, Ct));
+            var doble = Req("Poder", ModalidadFirma.Paralelo, MetodoFirma.Simple) with
+            {
+                Firmantes = new[]
+                {
+                    new NuevoFirmanteRequest(null, "Luis", "luis@correo.test", "Apoderado"),
+                    new NuevoFirmanteRequest(null, "Luis 2", "LUIS@correo.test", "Testigo"),
+                },
+            };
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Build(t, ana).CrearAsync(doble, ana, Ct));
+
+            // Secuencial: Ana (interna) y luego Luis (externo, con codigo).
+            var req = Req("Contrato con proveedor", ModalidadFirma.Secuencial, MetodoFirma.Otp, ana) with
+            {
+                Firmantes = new[]
+                {
+                    new NuevoFirmanteRequest(ana, null, null, "Representante legal"),
+                    new NuevoFirmanteRequest(null, "Luis Externo", "Luis.Externo@Correo.test", "Contratista"),
+                },
+            };
+            var d = await Build(t, ana).CrearAsync(req, ana, Ct);
+            var id = d.Resumen.Id;
+            var luis = d.Firmantes.Single(f => f.Externo);
+            Assert.Equal("luis.externo@correo.test", luis.Email);
+            Assert.False(luis.Toca);
+
+            // Antes de su turno el enlace ya existe y muestra la espera.
+            var ruta = await Build(t, ana).EnlaceFirmanteAsync(id, luis.Id, ana, false, Ct);
+            Assert.NotNull(ruta);
+            Assert.StartsWith($"/publico/firma/{t}/", ruta);
+            var token = ruta![($"/publico/firma/{t}/").Length..];
+
+            // Token de otra copropiedad o alterado: no vale.
+            Assert.Null(await BuildPublico().PublicoAsync(otro, token, Ct));
+            Assert.Null(await BuildPublico().PublicoAsync(t, token + "x", Ct));
+
+            var pub = await BuildPublico().PublicoAsync(t, token, Ct);
+            Assert.NotNull(pub);
+            Assert.Equal("[FIR] externo", pub!.Copropiedad);
+            var yo = Assert.Single(pub.Detalle.Firmantes); // solo el firmante del enlace
+            Assert.True(yo.SoyYo);
+            Assert.False(yo.Toca);
+            Assert.Equal("Ana Test", yo.EsperaA);
+            Assert.Empty(pub.Detalle.Eventos);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => BuildPublico().PublicoCodigoAsync(t, token, Ct));
+
+            // Ana firma: le toca a Luis. En Development no se manda correo (queda el evento).
+            var otp = await Build(t, ana).SolicitarCodigoAsync(id, ana, Ct);
+            await Build(t, ana).FirmarAsync(id, Firma() with { Codigo = otp.CodigoDev }, ana, Ct);
+            Assert.Empty(_correo.Enviados);
+            var ficha = await Build(t, ana).DetalleAsync(id, ana, false, false, Ct);
+            Assert.Contains(ficha!.Eventos, e => e.Detalle.StartsWith("Enlace de firma listo para Luis Externo"));
+
+            Assert.True(await BuildPublico().PublicoVistoAsync(t, token, Ct));
+            var doc = await BuildPublico().PublicoDocumentoAsync(t, token, Ct);
+            Assert.Equal("documento.pdf", doc!.Nombre);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => BuildPublico().PublicoFirmarAsync(t, token, Firma() with { Modo = ModoFirma.Guardada }, Ct));
+            var cod = await BuildPublico().PublicoCodigoAsync(t, token, Ct);
+            Assert.NotNull(cod!.CodigoDev);
+            var fin = await BuildPublico().PublicoFirmarAsync(t, token, Firma() with { Codigo = cod.CodigoDev }, Ct);
+            Assert.Equal(EstadoSolicitudFirma.Firmada, fin!.Detalle.Resumen.Estado);
+            Assert.Equal(EstadoFirmante.Firmado, fin.Detalle.Firmantes[0].Estado);
+            Assert.True(_log.Errores.Count == 0, string.Join(" | ", _log.Errores));
+            Assert.Contains(_avisos.Enviados, a => a.PersonaId == ana && a.Modulo == "FIRMAS.FIN");
+
+            // Ya sellado: el enlace baja el PDF firmado y no deja firmar otra vez.
+            var firmado = await BuildPublico().PublicoDocumentoAsync(t, token, Ct);
+            Assert.EndsWith("(firmado).pdf", firmado!.Nombre);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => BuildPublico().PublicoRechazarAsync(t, token, "no", Ct));
+            var final = await Build(t, ana).DetalleAsync(id, ana, false, false, Ct);
+            Assert.Equal("10.0.0.7", final!.Firmantes.Single(f => f.Externo).Ip);
+
+            // Revocar = cambiar el sello del firmante: el enlace emitido deja de valer.
+            await using (var db = OwnerDb())
+                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE firmantes_solicitud SET token_hash = 'otro' WHERE id = {luis.Id} AND tenant_id = {t}");
+            Assert.Null(await BuildPublico().PublicoAsync(t, token, Ct));
+        }
+        finally { await CleanupTenantAsync(t); await CleanupTenantAsync(otro); await CleanupGlobalesAsync(); }
+    }
+
+    [Fact]
+    public async Task Job_vence_atrasados_y_manda_recordatorios_automaticos()
+    {
+        var t = await SeedTenantAsync("[FIR] job");
+        try
+        {
+            var rol = await SeedRolAsync(CategoriaRol.Administrativo);
+            var ana = await SeedUsuarioAsync(t, "Ana", rol, "ana.job@correo.test");
+            var beto = await SeedUsuarioAsync(t, "Beto", rol, "beto.job@correo.test");
+            var vence = (await Build(t, ana).CrearAsync(Req("Por vencer", ModalidadFirma.Paralelo, MetodoFirma.Simple, beto), ana, Ct)).Resumen.Id;
+            var recordar = (await Build(t, ana).CrearAsync(Req("Por recordar", ModalidadFirma.Paralelo, MetodoFirma.Simple, beto), ana, Ct)).Resumen.Id;
+            var reciente = (await Build(t, ana).CrearAsync(Req("Reciente", ModalidadFirma.Paralelo, MetodoFirma.Simple, beto), ana, Ct)).Resumen.Id;
+
+            await using (var db = OwnerDb())
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE solicitudes_firma SET vence_at = now() - interval '1 day' WHERE id = {vence} AND tenant_id = {t}");
+                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE solicitudes_firma SET enviado_at = now() - interval '3 days' WHERE id = {recordar} AND tenant_id = {t}");
+                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE firmantes_solicitud SET ultimo_aviso_at = now() - interval '3 days' WHERE solicitud_id = {recordar} AND tenant_id = {t}");
+            }
+            _avisos.Enviados.Clear();
+
+            var (vencidos, recordatorios) = await Build(t, ana).ProcesarPendientesAsync(Ct);
+            Assert.Equal(1, vencidos);
+            Assert.Equal(1, recordatorios); // "Reciente" tuvo aviso hoy: no se repite
+            Assert.Contains(_avisos.Enviados, a => a.PersonaId == ana && a.Modulo == "FIRMAS.VENCIDO");
+            Assert.Contains(_avisos.Enviados, a => a.PersonaId == beto && a.Modulo.StartsWith("FIRMAS.REC") && a.Asunto.StartsWith("Recordatorio"));
+            var dv = await Build(t, ana).DetalleAsync(vence, ana, false, false, Ct);
+            Assert.Equal(EstadoSolicitudFirma.Vencida, dv!.Resumen.Estado);
+            var dr = await Build(t, ana).DetalleAsync(recordar, ana, false, false, Ct);
+            Assert.Contains(dr!.Eventos, e => e.Tipo == TipoEventoFirma.Recordatorio && e.Detalle.StartsWith("Recordatorio autom"));
+
+            // Segunda pasada: ya avisado, no repite recordatorio.
+            var (_, otra) = await Build(t, ana).ProcesarPendientesAsync(Ct);
+            Assert.Equal(0, otra);
+            Assert.NotNull(reciente.ToString());
+        }
+        finally { await CleanupTenantAsync(t); await CleanupGlobalesAsync(); }
+    }
+
     // ===================== Helpers =====================
 
     private static CrearSolicitudFirmaRequest Req(string titulo, ModalidadFirma mod, MetodoFirma metodo, params Guid[] firmantes)
@@ -300,7 +433,20 @@ public class FirmasFlowTests
             },
         };
         http.HttpContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("10.0.0.7");
-        return new FirmasService(AppDb(tenantId, tenantCtx), tenantCtx, _storage, _correo, _avisos, http, new EntornoDev(), _log);
+        return new FirmasService(AppDb(tenantId, tenantCtx), tenantCtx, _storage, _correo, _avisos, http, new EntornoDev(), _log, _proteccion);
+    }
+
+    /// <summary>Servicio como lo usa la pagina publica: sin usuario y sin copropiedad fijada (la fija el token).</summary>
+    private FirmasService BuildPublico()
+    {
+        var tenantCtx = new TenantContext();
+        var http = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
+        http.HttpContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("10.0.0.7");
+        var options = new DbContextOptionsBuilder<PropiaDbContext>()
+            .UseNpgsql(_fx.AppConnectionString)
+            .AddInterceptors(new TenantConnectionInterceptor(tenantCtx))
+            .Options;
+        return new FirmasService(new PropiaDbContext(options, tenantCtx), tenantCtx, _storage, _correo, _avisos, http, new EntornoDev(), _log, _proteccion);
     }
 
     private PropiaDbContext AppDb(Guid tenantId, TenantContext? ctx = null)

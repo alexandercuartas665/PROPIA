@@ -2,8 +2,10 @@ using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Propia.Application.Common;
@@ -30,12 +32,16 @@ public partial class FirmasService : IFirmasService
     private readonly IHttpContextAccessor _http;
     private readonly IHostEnvironment _env;
     private readonly ILogger<FirmasService> _log;
+    private readonly ITimeLimitedDataProtector _enlaces;
+    private readonly IConfiguration? _config;
 
     public FirmasService(PropiaDbContext db, ITenantContext tenant, IBlobStorage storage, IEmailSender email,
-        INotificacionDispatcher notificaciones, IHttpContextAccessor http, IHostEnvironment env, ILogger<FirmasService> log)
+        INotificacionDispatcher notificaciones, IHttpContextAccessor http, IHostEnvironment env, ILogger<FirmasService> log,
+        IDataProtectionProvider proteccion, IConfiguration? config = null)
     {
         _db = db; _tenant = tenant; _storage = storage; _email = email; _notificaciones = notificaciones;
-        _http = http; _env = env; _log = log;
+        _http = http; _env = env; _log = log; _config = config;
+        _enlaces = proteccion.CreateProtector("Propia.Firmas.EnlaceFirmante.v1").ToTimeLimitedDataProtector();
     }
 
     private Guid TenantId => _tenant.CurrentTenantId ?? throw new InvalidOperationException("Copropiedad no seleccionada.");
@@ -79,7 +85,12 @@ public partial class FirmasService : IFirmasService
     {
         var e = new EventoFirma
         {
-            TenantId = s.TenantId, SolicitudId = s.Id, Tipo = tipo, Quien = Corto(quien, 200), Detalle = Corto(detalle, 1000), Ip = ip,
+            TenantId = s.TenantId,
+            SolicitudId = s.Id,
+            Tipo = tipo,
+            Quien = Corto(quien, 200),
+            Detalle = Corto(detalle, 1000),
+            Ip = ip,
             Secuencia = DateTimeOffset.UtcNow.UtcTicks + (++_sec),
         };
         _db.EventosFirma.Add(e);
@@ -277,8 +288,7 @@ public partial class FirmasService : IFirmasService
         if (metodo == MetodoFirma.Certificada) throw new InvalidOperationException("La firma certificada estar\u00e1 disponible pr\u00f3ximamente.");
         var rol = Corto(fr.Rol, 80);
         if (rol.Length == 0) rol = "Firmante";
-        if (fr.PersonaId is not Guid pid)
-            throw new InvalidOperationException("Elige al firmante entre las personas del equipo.");
+        if (fr.PersonaId is not Guid pid) return ConstruirExterno(s, fr, metodo, rol, orden);
         if (s.Firmantes.Any(x => x.PersonaId == pid))
             throw new InvalidOperationException("Una persona est\u00e1 dos veces en la lista de firmantes.");
         // personas es global: el firmante interno debe ser usuario activo de ESTA copropiedad.
@@ -290,10 +300,50 @@ public partial class FirmasService : IFirmasService
             throw new InvalidOperationException($"{u.Nombre} no tiene correo para recibir el c\u00f3digo: usa firma simple o registra su correo.");
         return new FirmanteSolicitud
         {
-            TenantId = s.TenantId, SolicitudId = s.Id, Orden = orden, PersonaId = pid,
-            Nombre = string.IsNullOrWhiteSpace(u.Nombre) ? "Firmante" : u.Nombre, Email = u.Email, Externo = false,
-            Rol = rol, Metodo = metodo, Estado = EstadoFirmante.Pendiente,
+            TenantId = s.TenantId,
+            SolicitudId = s.Id,
+            Orden = orden,
+            PersonaId = pid,
+            Nombre = string.IsNullOrWhiteSpace(u.Nombre) ? "Firmante" : u.Nombre,
+            Email = u.Email,
+            Externo = false,
+            Rol = rol,
+            Metodo = metodo,
+            Estado = EstadoFirmante.Pendiente,
         };
+    }
+
+    /// <summary>Firmante externo (Ola 2): nombre + correo, sin usuario. Firma por el enlace publico que le llega al correo;
+    /// TokenHash guarda el "sello" del enlace (cambiarlo invalida los enlaces emitidos).</summary>
+    private static FirmanteSolicitud ConstruirExterno(SolicitudFirma s, NuevoFirmanteRequest fr, MetodoFirma metodo, string rol, int orden)
+    {
+        var nombre = Corto(fr.Nombre, 160);
+        var email = Corto(fr.Email, 200).ToLowerInvariant();
+        if (nombre.Length == 0) throw new InvalidOperationException("Escribe el nombre del firmante externo.");
+        if (!EmailValido(email)) throw new InvalidOperationException($"El correo de {nombre} no es v\u00e1lido: el enlace de firma le llega por correo.");
+        if (s.Firmantes.Any(x => x.Externo && string.Equals(x.Email, email, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("Un correo est\u00e1 dos veces en la lista de firmantes.");
+        return new FirmanteSolicitud
+        {
+            TenantId = s.TenantId,
+            SolicitudId = s.Id,
+            Orden = orden,
+            PersonaId = null,
+            Nombre = nombre,
+            Email = email,
+            Externo = true,
+            Rol = rol,
+            Metodo = metodo,
+            Estado = EstadoFirmante.Pendiente,
+            TokenHash = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant(),
+        };
+    }
+
+    private static bool EmailValido(string e)
+    {
+        if (e.Length < 5 || e.Contains(' ')) return false;
+        var at = e.IndexOf('@');
+        return at > 0 && at == e.LastIndexOf('@') && e.IndexOf('.', at) > at + 1 && !e.EndsWith('.');
     }
 
     private static void ValidarMetodo(MetodoFirma m, FirmaConfiguracion cfg)
@@ -668,7 +718,7 @@ public partial class FirmasService : IFirmasService
     private const string OrigenTurno = ModuloCodigo.Firmas, OrigenFin = ModuloCodigo.Firmas + ".FIN", OrigenRechazo = ModuloCodigo.Firmas + ".RECHAZO";
     private static string OrigenRecordatorio() => ModuloCodigo.Firmas + ".REC" + DateTime.UtcNow.ToString("yyMMddHHmm", CultureInfo.InvariantCulture);
 
-    /// <summary>Avisa (campana + correo) a los firmantes internos a quienes les toca firmar.</summary>
+    /// <summary>Avisa a quienes les toca firmar: internos por campana + correo; externos con el enlace por correo (Ola 2).</summary>
     private async Task AvisarTurnoAsync(SolicitudFirma s, List<FirmanteSolicitud> firmantes, CancellationToken ct, bool recordatorio = false)
     {
         var cambio = false;
@@ -686,6 +736,10 @@ public partial class FirmasService : IFirmasService
                 cambio = true;
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { _log.LogWarning(ex, "Firmas: no se pudo avisar a {Firmante}", f.Id); }
+        }
+        foreach (var f in firmantes.Where(f => f.Externo))
+        {
+            if (await EnviarEnlaceCorreoAsync(s, f, recordatorio, ct)) cambio = true;
         }
         if (cambio) await _db.SaveChangesAsync(ct);
     }

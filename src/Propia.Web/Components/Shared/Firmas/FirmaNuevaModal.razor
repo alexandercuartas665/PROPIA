@@ -1,5 +1,5 @@
 @* FirmaNuevaModal - "Nueva solicitud de firma" (replica RP.firmaNuevaModal, 640px). PDF a firmar, titulo, tipo,
-   firmantes (Ola 1: personas del equipo de la copropiedad; los externos por enlace llegan en la Ola 2), orden,
+   firmantes (personas del equipo, o externos con nombre + correo que firman por enlace - Ola 2), orden,
    metodo (por defecto el de la configuracion; Certificada = Proximamente), vence en dias y mensaje.
    "Crear y enviar" crea el sobre y lo envia. Devuelve el Id de la solicitud creada (o null si se cancela). *@
 @inherits ModalBase<Guid?>
@@ -58,7 +58,8 @@
                 {
                     <button type="button" class="frm-link" @onclick="Incluirme"><i class="fi fi-rr-user-add"></i> Incluirme</button>
                 }
-                <button type="button" class="frm-link" @onclick="AgregarFila">+ Agregar</button>
+                <button type="button" class="frm-link" @onclick="() => AgregarFila(false)">+ Del equipo</button>
+                <button type="button" class="frm-link" @onclick="() => AgregarFila(true)">+ Externo</button>
             </span>
         </div>
         <div class="frm-nf-list">
@@ -69,14 +70,24 @@
                 var cand = _cands.FirstOrDefault(c => c.PersonaId == fila.PersonaId);
                 <div class="frm-nf-row @(cand?.SoyYo == true ? "frm-nf-row--yo" : "")">
                     <span class="frm-nf-ord">@(idx + 1)</span>
-                    <select class="form-select form-select-sm" value="@(fila.PersonaId?.ToString() ?? "")" @onchange="e => ElegirPersona(idx, e)">
-                        <option value="">Elige a la persona...</option>
-                        @foreach (var c in _cands)
-                        {
-                            var usada = c.PersonaId != fila.PersonaId && _filas.Any(f => f.PersonaId == c.PersonaId);
-                            <option value="@c.PersonaId" disabled="@usada">@(c.SoyYo ? c.Nombre + " (tú)" : c.Nombre)@(string.IsNullOrWhiteSpace(c.Rol) ? "" : " · " + c.Rol)</option>
-                        }
-                    </select>
+                    @if (fila.Externo)
+                    {
+                        <div class="frm-nf-ext">
+                            <input class="form-control form-control-sm" placeholder="Nombre del externo" maxlength="160" @bind="fila.Nombre" @bind:event="oninput" />
+                            <input class="form-control form-control-sm" type="email" placeholder="correo@ejemplo.com" maxlength="200" @bind="fila.Email" @bind:event="oninput" />
+                        </div>
+                    }
+                    else
+                    {
+                        <select class="form-select form-select-sm" value="@(fila.PersonaId?.ToString() ?? "")" @onchange="e => ElegirPersona(idx, e)">
+                            <option value="">Elige a la persona...</option>
+                            @foreach (var c in _cands)
+                            {
+                                var usada = c.PersonaId != fila.PersonaId && _filas.Any(f => f.PersonaId == c.PersonaId);
+                                <option value="@c.PersonaId" disabled="@usada">@(c.SoyYo ? c.Nombre + " (tú)" : c.Nombre)@(string.IsNullOrWhiteSpace(c.Rol) ? "" : " · " + c.Rol)</option>
+                            }
+                        </select>
+                    }
                     <select class="form-select form-select-sm" @bind="fila.Rol">
                         @foreach (var r in FirmasCatalogo.Roles) { <option value="@r">@r</option> }
                     </select>
@@ -89,6 +100,11 @@
                     {
                         <span></span>
                         <span class="frm-nf-mail">@(string.IsNullOrWhiteSpace(cand.Email) ? "Sin correo registrado" : cand.Email)</span>
+                    }
+                    else if (fila.Externo)
+                    {
+                        <span></span>
+                        <span class="frm-nf-mail">Externo: le llega un enlace de firma al correo (sin usuario en Propia).</span>
                     }
                 </div>
             }
@@ -137,7 +153,15 @@
     [Parameter] public string? RelacionadoEtiqueta { get; set; }
     [Parameter] public string? TituloInicial { get; set; }
 
-    private sealed class Fila { public Guid? PersonaId { get; set; } public string Rol { get; set; } = FirmasCatalogo.Roles[0]; }
+    private sealed class Fila
+    {
+        public Guid? PersonaId { get; set; }
+        public bool Externo { get; set; }
+        public string? Nombre { get; set; }
+        public string? Email { get; set; }
+        public string Rol { get; set; } = FirmasCatalogo.Roles[0];
+        public bool Vacia => Externo ? string.IsNullOrWhiteSpace(Nombre) && string.IsNullOrWhiteSpace(Email) : PersonaId is null;
+    }
     private FirmasCliente? _api;
     private FirmaConfiguracionDto? _cfg;
     private List<FirmaCandidatoDto> _cands = new();
@@ -167,12 +191,18 @@
     }
 
     // Fila nueva con el primer rol que aun no se uso (Presidente, Secretario, ...), para no repetir Presidente.
-    private void AgregarFila() => _filas.Add(new Fila { Rol = FirmasCatalogo.Roles.FirstOrDefault(r => _filas.All(f => f.Rol != r)) ?? FirmasCatalogo.Roles[^1] });
+    // El externo empieza como "Proveedor" si nadie lo usa.
+    private void AgregarFila(bool externo)
+    {
+        var rol = externo && _filas.All(f => f.Rol != "Proveedor") ? "Proveedor"
+            : FirmasCatalogo.Roles.FirstOrDefault(r => _filas.All(f => f.Rol != r)) ?? FirmasCatalogo.Roles[^1];
+        _filas.Add(new Fila { Externo = externo, Rol = rol });
+    }
 
     private void Incluirme()
     {
         if (Yo is null) return;
-        var vacia = _filas.FirstOrDefault(f => f.PersonaId is null);
+        var vacia = _filas.FirstOrDefault(f => !f.Externo && f.PersonaId is null);
         if (vacia is not null) _filas.Remove(vacia);
         _filas.Insert(0, new Fila { PersonaId = Yo.PersonaId, Rol = "Administrador" });
     }
@@ -208,8 +238,12 @@
         _error = null;
         if (_pdf is null) { _error = "Adjunta el documento PDF a firmar."; return; }
         if (string.IsNullOrWhiteSpace(_titulo)) { _error = "Escribe el t\u00edtulo del documento."; return; }
-        var firmantes = _filas.Where(f => f.PersonaId is not null)
-            .Select(f => new NuevoFirmanteRequest(f.PersonaId, null, null, f.Rol)).ToList();
+        var incompleto = _filas.FirstOrDefault(f => f.Externo && !f.Vacia && (string.IsNullOrWhiteSpace(f.Nombre) || string.IsNullOrWhiteSpace(f.Email)));
+        if (incompleto is not null) { _error = "Completa el nombre y el correo de cada firmante externo."; return; }
+        var firmantes = _filas.Where(f => !f.Vacia)
+            .Select(f => f.Externo
+                ? new NuevoFirmanteRequest(null, f.Nombre!.Trim(), f.Email!.Trim(), f.Rol)
+                : new NuevoFirmanteRequest(f.PersonaId, null, null, f.Rol)).ToList();
         if (firmantes.Count == 0) { _error = "Agrega al menos un firmante."; return; }
         if (_api is null) return;
         _busy = true;

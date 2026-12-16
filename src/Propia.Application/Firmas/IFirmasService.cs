@@ -42,4 +42,20 @@ public interface IFirmasService
     Task<FirmaConfiguracionDto> ConfiguracionAsync(CancellationToken ct);
     Task<FirmaConfiguracionDto> GuardarConfiguracionAsync(FirmaConfiguracionDto req, CancellationToken ct);
     Task<IReadOnlyList<FirmaCandidatoDto>> CandidatosAsync(Guid personaId, CancellationToken ct);
+
+    // ---- Ola 2: firmantes externos por enlace (sin sesion) ----
+    /// <summary>Ruta relativa del enlace de firma de un firmante externo (/publico/firma/{tenant}/{token}); null si no aplica.</summary>
+    Task<string?> EnlaceFirmanteAsync(Guid id, Guid firmanteId, Guid personaId, bool gestionar, CancellationToken ct);
+    /// <summary>Vuelve a enviar el enlace por correo a un firmante externo a quien le toca (lado solicitante).</summary>
+    Task<bool> ReenviarEnlaceAsync(Guid id, Guid firmanteId, Guid personaId, bool gestionar, CancellationToken ct);
+    Task<FirmaPublicaDto?> PublicoAsync(Guid tenantId, string token, CancellationToken ct);
+    Task<bool> PublicoVistoAsync(Guid tenantId, string token, CancellationToken ct);
+    Task<DocumentoFirmaDto?> PublicoDocumentoAsync(Guid tenantId, string token, CancellationToken ct);
+    Task<CodigoOtpFirmaDto?> PublicoCodigoAsync(Guid tenantId, string token, CancellationToken ct);
+    Task<FirmaPublicaDto?> PublicoFirmarAsync(Guid tenantId, string token, FirmarDocumentoRequest req, CancellationToken ct);
+    Task<FirmaPublicaDto?> PublicoRechazarAsync(Guid tenantId, string token, string motivo, CancellationToken ct);
+
+    /// <summary>Job (por copropiedad, con el tenant ya fijado): vence los sobres atrasados (aviso al autor) y manda los
+    /// recordatorios automaticos segun la configuracion. Devuelve (vencidos, recordatorios).</summary>
+    Task<(int Vencidos, int Recordatorios)> ProcesarPendientesAsync(CancellationToken ct);
 }

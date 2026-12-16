@@ -1,0 +1,143 @@
+@page "/publico/firma/{TenantId:guid}/{Token}"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@layout Propia.Web.Components.Layout.PublicLayout
+@using Propia.Application.Firmas
+@using Propia.Domain.Enums
+@using Propia.Web.Components.Shared
+@using Propia.Web.Components.Shared.Firmas
+@using Propia.Web.Components.Shared.Modals
+@inject IHttpClientFactory HttpFactory
+@inject IModalService Modals
+@inject IJSRuntime Js
+
+<PageTitle>Firmar documento - PROPIA</PageTitle>
+
+@* Firmas, Ola 2: pagina publica para un firmante EXTERNO (sin usuario). Calca RP.modFirmaPublica de la maqueta
+   (publico-firma.html): tarjeta con el documento y "Revisar y firmar", que abre EL MISMO modal de firma de la app
+   en modo publico (TenantId + Token). Al terminar muestra la confirmacion y, si el sobre ya se sello, la descarga
+   del PDF firmado. *@
+
+<div class="frm-pub-wrap">
+    @if (_cargando)
+    {
+        <div class="text-center py-5"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
+    }
+    else if (_p is null)
+    {
+        <div class="frm-pub-card frm-pub-ok">
+            <div class="frm-pub-okic is-bad"><i class="fi fi-rr-link-slash"></i></div>
+            <h3 class="h5 mb-1">Este enlace de firma no es válido o ya venció.</h3>
+            <p class="text-muted mb-0">Pídele a quien te envió el documento un enlace nuevo.</p>
+        </div>
+    }
+    else
+    {
+        var d = _p.Detalle;
+        var r = d.Resumen;
+        var yo = d.Firmantes[0];
+        <div class="frm-pub-hero">
+            <div class="frm-pub-logo">@FirmasUi.Iniciales(_p.Copropiedad)</div>
+            <h1 class="frm-pub-title">@_p.Copropiedad</h1>
+            <p class="frm-pub-sub">Solicitud de firma de documento</p>
+        </div>
+        @if (yo.Estado is EstadoFirmante.Firmado or EstadoFirmante.Rechazado)
+        {
+            var firmo = yo.Estado == EstadoFirmante.Firmado;
+            <div class="frm-pub-card frm-pub-ok">
+                <div class="frm-pub-okic @(firmo ? "" : "is-bad")"><i class="fi @(firmo ? "fi-rr-badge-check" : "fi-rr-cross-circle")"></i></div>
+                <h3 class="h5 mb-1">@(firmo ? "Documento firmado" : "Firma rechazada")</h3>
+                <p class="text-muted mb-0">
+                    @if (!firmo) { <span>Registramos tu rechazo y el solicitante fue notificado.</span> }
+                    else if (r.Estado == EstadoSolicitudFirma.Firmada) { <span>Gracias. Todos firmaron: ya puedes descargar el documento firmado con sus evidencias.</span> }
+                    else { <span>Gracias. Tu firma quedó registrada con fecha y hora. Cuando todos firmen podrás descargar el documento firmado desde este mismo enlace.</span> }
+                </p>
+                <div class="frm-seal">
+                    <div class="frm-seal-t"><i class="fi fi-rr-shield-check"></i> Evidencia</div>
+                    <div class="frm-seal-row"><span>Documento</span><span>@r.Codigo</span></div>
+                    <div class="frm-seal-row"><span>Firmante</span><span>@yo.Nombre</span></div>
+                    <div class="frm-seal-row"><span>@(firmo ? "Firmó" : "Rechazó")</span><span>@FirmasUi.FechaHora(yo.FirmadoAt)</span></div>
+                </div>
+                @if (firmo && r.Estado == EstadoSolicitudFirma.Firmada)
+                {
+                    <div class="mt-3">
+                        <button type="button" class="propia-btn-brand" disabled="@_busy" @onclick="DescargarAsync"><i class="fi fi-rr-download"></i> Descargar documento firmado</button>
+                    </div>
+                }
+                @if (_error is not null) { <div class="frm-err mt-2">@_error</div> }
+            </div>
+        }
+        else
+        {
+            <div class="frm-pub-card">
+                <div class="frm-pub-body">
+                    <div class="frm-docbig"><i class="fi fi-rr-file-signature"></i><div><strong>@r.Titulo</strong><div class="text-muted">@r.Codigo · @r.TipoDocumento</div></div></div>
+                    <div class="frm-sign-meta">
+                        <div><span>Solicitado por</span><b>@r.CreadoPorNombre</b></div>
+                        <div><span>Tu rol</span><b>@yo.Rol</b></div>
+                        <div><span>Método</span><b>@FirmasCatalogo.MetodoLabel(yo.Metodo)</b></div>
+                        <div><span>Vence</span><b>@FirmasUi.Fecha(r.VenceAt)</b></div>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(d.Mensaje)) { <p class="frm-pub-msg">@d.Mensaje</p> }
+                    @if (!yo.Toca)
+                    {
+                        <div class="frm-wait" style="margin-top:12px"><i class="fi fi-rr-clock"></i>
+                            @if (!string.IsNullOrEmpty(yo.EsperaA)) { <span>Aún no es tu turno: primero firma <b>@yo.EsperaA</b>. Te avisaremos por correo.</span> }
+                            else { <span>Este documento ya no está disponible para firma.</span> }
+                        </div>
+                    }
+                </div>
+                <div class="frm-pub-acts">
+                    <button type="button" class="propia-btn-brand" @onclick="AbrirAsync"><i class="fi fi-rr-signature"></i> @(yo.Toca ? "Revisar y firmar" : "Ver el documento")</button>
+                </div>
+            </div>
+        }
+    }
+</div>
+<ModalHost />
+
+@code {
+    [Parameter] public Guid TenantId { get; set; }
+    [Parameter] public string Token { get; set; } = "";
+
+    private FirmaPublicaDto? _p;
+    private bool _cargando = true, _busy;
+    private string? _error;
+    private string Base => $"/api/publico/firmas/{TenantId}/{Uri.EscapeDataString(Token)}";
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        try
+        {
+            var resp = await HttpFactory.CreateClient("PropiaApi").GetAsync(Base);
+            _p = resp.IsSuccessStatusCode ? await resp.Content.ReadFromJsonAsync<FirmaPublicaDto>() : null;
+        }
+        catch { _p = null; }
+        finally { _cargando = false; }
+    }
+
+    private async Task AbrirAsync()
+    {
+        if (_p is null) return;
+        var prm = new ModalParameters().Set("TenantId", (Guid?)TenantId).Set("Token", Token).Set("SolicitudId", _p.Detalle.Resumen.Id);
+        var opts = new ModalOptions { Width = "1056px", Height = "86vh", CssClass = "is-fixedh frm-modal" };
+        var res = await Modals.OpenAsync<FirmarDocumentoModal, string>(prm, opts);
+        if (res is not null) await CargarAsync();
+    }
+
+    private async Task DescargarAsync()
+    {
+        _busy = true; _error = null;
+        try
+        {
+            var resp = await HttpFactory.CreateClient("PropiaApi").GetAsync($"{Base}/documento");
+            var doc = resp.IsSuccessStatusCode ? await resp.Content.ReadFromJsonAsync<DocumentoFirmaDto>() : null;
+            if (doc is null) { _error = "No se pudo descargar el documento."; return; }
+            var coma = doc.DataUri.IndexOf(',');
+            await Js.InvokeVoidAsync("propiaUI.downloadBase64", doc.Nombre, "application/pdf", doc.DataUri[(coma + 1)..]);
+        }
+        catch { _error = "No se pudo descargar el documento."; }
+        finally { _busy = false; }
+    }
+}

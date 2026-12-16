@@ -105,6 +105,29 @@ public class FirmasController : ControllerBase, IActionFilter
     public Task<IActionResult> AgregarFirmante(Guid id, [FromBody] NuevoFirmanteRequest req, CancellationToken ct)
         => Gestion(AccionPermiso.Editar, (p, g) => _svc.AgregarFirmanteAsync(id, req, p, g, ct), ct);
 
+    // ----- Firmantes externos (Ola 2): enlace personal y reenvio por correo -----
+
+    [HttpGet("{id:guid}/firmantes/{firmanteId:guid}/enlace")]
+    public Task<IActionResult> Enlace(Guid id, Guid firmanteId, CancellationToken ct) => ConPersona(async p =>
+    {
+        try
+        {
+            var ruta = await _svc.EnlaceFirmanteAsync(id, firmanteId, p, await TieneAsync(AccionPermiso.Editar, ct), ct);
+            return ruta is null ? NotFound() : Ok(new EnlaceFirmaDto(ruta));
+        }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (UnauthorizedAccessException ex) { return StatusCode(403, new { error = ex.Message }); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    });
+
+    [HttpPost("{id:guid}/firmantes/{firmanteId:guid}/reenviar")]
+    public Task<IActionResult> Reenviar(Guid id, Guid firmanteId, CancellationToken ct)
+        => Gestion(AccionPermiso.Editar, async (p, g) =>
+        {
+            try { return await _svc.ReenviarEnlaceAsync(id, firmanteId, p, g, ct); }
+            catch (KeyNotFoundException) { return false; }
+        }, ct);
+
     // ----- Lado del firmante (sin permiso del modulo: basta ser el firmante) -----
 
     [HttpPost("{id:guid}/visto")]

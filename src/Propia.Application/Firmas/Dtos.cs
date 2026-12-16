@@ -56,6 +56,13 @@ public record DocumentoFirmaDto(string Nombre, string DataUri);
 /// <summary>Firma guardada en Mi Perfil (URL ya resuelta) para el modo "Firma guardada".</summary>
 public record MiFirmaGuardadaDto(string? Url);
 
+/// <summary>Pagina publica de firma (Ola 2): la ficha reducida al firmante del enlace (sin correos ni IPs de los demas,
+/// sin trazabilidad) + el nombre de la copropiedad para la cabecera.</summary>
+public record FirmaPublicaDto(string Copropiedad, FirmaDetalleDto Detalle);
+
+/// <summary>Enlace de firma de un externo (ruta relativa: la Web le pone su origen).</summary>
+public record EnlaceFirmaDto(string Ruta);
+
 /// <summary>Catalogos de la maqueta (mod-firmas-data.js): tipos de documento y roles de firmante.</summary>
 public static class FirmasCatalogo
 {
