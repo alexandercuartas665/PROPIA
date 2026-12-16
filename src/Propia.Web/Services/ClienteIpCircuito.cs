@@ -12,19 +12,30 @@ namespace Propia.Web.Services;
 public sealed class ClienteIpCircuito : IHubFilter
 {
     private static readonly AsyncLocal<IPAddress?> ActualLocal = new();
+    private static readonly AsyncLocal<string?> AgenteLocal = new();
 
     /// <summary>Direccion del navegador que origino el trabajo en curso, o null si no se sabe.</summary>
     public static IPAddress? Actual => ActualLocal.Value;
 
+    /// <summary>Navegador (User-Agent) que origino el trabajo en curso, o null si no se sabe (evidencia de Firmas).</summary>
+    public static string? Agente => AgenteLocal.Value;
+
     public async ValueTask<object?> InvokeMethodAsync(HubInvocationContext ctx, Func<HubInvocationContext, ValueTask<object?>> next)
     {
-        ActualLocal.Value = ctx.Context.GetHttpContext()?.Connection.RemoteIpAddress;
+        Fijar(ctx.Context.GetHttpContext());
         return await next(ctx);
     }
 
     public Task OnConnectedAsync(HubLifetimeContext ctx, Func<HubLifetimeContext, Task> next)
     {
-        ActualLocal.Value = ctx.Context.GetHttpContext()?.Connection.RemoteIpAddress;
+        Fijar(ctx.Context.GetHttpContext());
         return next(ctx);
+    }
+
+    private static void Fijar(HttpContext? http)
+    {
+        ActualLocal.Value = http?.Connection.RemoteIpAddress;
+        var ua = http?.Request.Headers.UserAgent.ToString();
+        AgenteLocal.Value = string.IsNullOrWhiteSpace(ua) ? null : ua;
     }
 }

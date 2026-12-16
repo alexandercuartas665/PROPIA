@@ -292,6 +292,7 @@ public static class DependencyInjection
 
         // Modulo Canales (2026-12-05)
         services.AddScoped<Application.Canales.ICanalesService, Canales.CanalesService>();
+        services.AddScoped<Application.Firmas.IFirmasService, Firmas.FirmasService>();
         services.AddScoped<Application.Canales.ICanalAccionesService, Canales.CanalAccionesService>();
         services.AddScoped<Application.Canales.ICanalAsistenteService, Canales.CanalAsistenteService>();
         services.AddScoped<Application.Canales.ICanalesResumenService, Canales.CanalesService>();

@@ -46,6 +46,7 @@ public static class MenuPermisos
         ["op-porteria"] = ModuloCodigo.Porteria,
         ["op-reservas"] = ModuloCodigo.Reservas,
         ["com-documentos"] = ModuloCodigo.Documentos,
+        ["com-firmas"] = ModuloCodigo.Firmas,
         ["com-reportes"] = ModuloCodigo.Reportes,
         ["fin-servicios"] = SoloAdmin,
         ["fin-seguros"] = ModuloCodigo.Seguros,

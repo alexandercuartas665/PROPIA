@@ -1,5 +1,19 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddFirmas` (2026-12-16, modulo nuevo Firmas - Ola 1): 4 TABLAS NUEVAS + PERMISOS + MENU.**
+> Crea `solicitudes_firma`, `firmantes_solicitud`, `eventos_firma` y `firma_configuracion` (ENABLE + FORCE RLS, policy
+> tenant_isolation, GRANT a propia_app). Siembra el permiso FIRMAS: Administrador copia sus acciones de DOCUMENTOS; los
+> roles globales Administrativo/Personal Operativo (menos Administrador) quedan con Ver + Exportar (nivel 2). Si una
+> copropiedad tiene `menu_overrides` de Documentos, inserta 'com-firmas' a continuacion. Down borra overrides y permisos
+> FIRMAS. Sin config nueva. API nueva `api/firmas` (listar, crear con PDF base64 hasta 20 MB, enviar/cancelar/recordar/
+> eliminar, firmar/rechazar/codigo OTP). En PRODUCCION el codigo OTP sale por correo (IEmailSender); solo en Development
+> vuelve en la respuesta. El PDF sellado (original + hoja de evidencias) se arma con QuestPDF (ya en uso) y se guarda
+> en el storage (R2) bajo `tenants/{tid}/firmas/{id}/`. La evidencia (IP y navegador) llega de la Web por las cabeceras
+> internas `X-Propia-Cliente-Ip` / `X-Propia-Cliente-Agente` (ClienteIpHandler). firmas.css?v=2, propia-ui.js?v=60.
+> VERIFICAR en prod: menu Documentos > Firmas; Nueva solicitud con un PDF, "Incluirme", metodo OTP > Firmar: llega el
+> codigo al correo, dibujar firma, Firmar -> "Firmado"; pestana Documento muestra el PDF de 2 paginas (hoja de evidencias
+> con la IP real del navegador, no la del servidor). Roles y Permisos > un rol > fila "Firmas" en la matriz.
+
 > **MIGRACION `AddCanalPropuestaAsistente` (2026-12-15, asistente @Propia en Canales): 2 COLUMNAS NUEVAS, sin tocar datos.**
 > `canal_mensajes.propuesta_json` (varchar 8000, null) y `canal_mensajes.propuesta_estado` (varchar 20, null). Sin config
 > nueva. Al arrancar, la API y el Web siembran la plantilla de agente "Propia" (clave `asistente-canal`, Super Admin >

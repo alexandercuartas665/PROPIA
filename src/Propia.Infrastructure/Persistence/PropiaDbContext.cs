@@ -114,6 +114,11 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
     public DbSet<CanalMiembro> CanalMiembros => Set<CanalMiembro>();
     public DbSet<CanalMensaje> CanalMensajes => Set<CanalMensaje>();
     public DbSet<CanalLecturaHilo> CanalLecturasHilo => Set<CanalLecturaHilo>();
+    // Modulo Firmas (2026-12-16): sobres de firma electronica
+    public DbSet<SolicitudFirma> SolicitudesFirma => Set<SolicitudFirma>();
+    public DbSet<FirmanteSolicitud> FirmantesSolicitud => Set<FirmanteSolicitud>();
+    public DbSet<EventoFirma> EventosFirma => Set<EventoFirma>();
+    public DbSet<FirmaConfiguracion> FirmaConfiguraciones => Set<FirmaConfiguracion>();
     // Informes de gestion (plantillas inteligentes + generacion IA)
     public DbSet<InformePlantilla> InformePlantillas => Set<InformePlantilla>();
     public DbSet<InformePlantillaSeccion> InformePlantillaSecciones => Set<InformePlantillaSeccion>();
@@ -472,6 +477,7 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
         ConfigureListasTenant(modelBuilder);
         ConfigureSiniestros(modelBuilder);
         ConfigureCanales(modelBuilder);
+        ConfigureFirmas(modelBuilder);
         ConfigureCorreosRecibidos(modelBuilder);
 
     }

@@ -88,6 +88,7 @@ public static class MenuCatalog
         // Comunicacion y documentos
         new MenuItemDef("com-comunicaciones", "tabComunicacion", "Comunicaciones", "/comunicaciones", "fi-rr-megaphone", 1),
         new MenuItemDef("com-documentos", "tabComunicacion", "Documentos", "/documentos", "fi-rr-folder-open", 2),
+        new MenuItemDef("com-firmas", "tabComunicacion", "Firmas", "/firmas", "fi-rr-signature", 2),
         new MenuItemDef("com-reportes", "tabComunicacion", "Reportes e indicadores", "/reportes", "fi-rr-chart-line-up", 3),
         new MenuItemDef("com-informes", "tabComunicacion", "Informes de gesti\u00f3n", "/informes", "fi-rr-document", 4),
         // (rotulo "Infraestructura & IA" retirado a peticion del usuario; los items quedan)
