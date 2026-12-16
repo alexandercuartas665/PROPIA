@@ -22,6 +22,8 @@ for f in sorted(glob.glob(os.path.join(src, '*.json'))):
     body = re.sub(r'href="(?!#)[^"]*"', 'href="#"', body)
     for a, b in cfg.get('reemplazos', {}).get('*', []):
         body = body.replace(a, b)
+    for a, b in cfg.get('reemplazos_re', []):  # cambios de marcado de la app posteriores a la captura
+        body = re.sub(a, b, body)
     for a, b in cfg.get('reemplazos', {}).get(name, []):  # los de una captura deben estar en ella
         assert a in body, (name, a)
         body = body.replace(a, b)
@@ -40,6 +42,8 @@ for f in sorted(glob.glob(os.path.join(src, '*.json'))):
 w('capturas.js', 'window.CAPTURAS = %s;\n' % json.dumps(caps))
 for t in cfg.get('quitar_reglas', []):  # reglas viejas que traen capturas de antes de un cambio de CSS
     assert rules.pop(t, None) is not None, ('regla no encontrada', t)
+for i, t in enumerate(cfg.get('reglas_extra', [])):  # reglas nuevas de la app (copiadas de su hoja en vivo)
+    rules.setdefault(t, 10 ** 9 + i)
 css = '\n'.join(t for t, _ in sorted(rules.items(), key=lambda kv: kv[1]))
 css = css.replace('/img/brand/', '../img/')  # logo del tema oscuro
 fonts = set(re.findall(r'uicons-[a-z-]+\.woff2', css))

@@ -228,6 +228,7 @@ HALLAZGOS = [
  ('Baja', 'Arreglado: el tipo por defecto era «Acta de asamblea» y el rol «Presidente». Ahora el tipo es «Otro» y el rol «Administrador».', 'cu-08'),
  ('Baja', 'Arreglado: el texto «Espera la firma de Laura» confundía. Ahora dice «Espera su turno · ahora firma Laura».', 'cu-25'),
  ('Baja', 'Arreglado en parte: una solicitud rechazada ya se puede eliminar. Mandar una corregida sigue siendo crear otra.', 'cu-32'),
+ ('Media', 'Arreglado: en Documentos, vista miniaturas, el distintivo de firma («Te toca firmar», «En firma 1/2», «Firmado») iba dentro del nombre del archivo y con nombres largos no se veía. Ahora va en su propia línea, debajo del nombre.', 'cu-35'),
 ]
 SIN_PROBAR = [
  'Correos reales: la base de prueba no manda correos; el enlace del externo se copió desde la ficha.',

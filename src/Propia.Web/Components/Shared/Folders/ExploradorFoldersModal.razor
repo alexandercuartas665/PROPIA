@@ -713,6 +713,11 @@
         => d.Cargado && !d.Archivado && EsPdf(d) && !ComoSolicitante
             && !(_firmas.TryGetValue(d.Id, out var f) && f.Estado is EstadoSolicitudFirma.Pendiente or EstadoSolicitudFirma.EnProceso);
 
+    // En miniaturas el distintivo va en su propia linea: dentro del nombre (recortado a 2 lineas) se perdia.
+    private bool TieneBadgeFirma(FolderDocumentoDto d)
+        => _firmas.TryGetValue(d.Id, out var f)
+            && f.Estado is EstadoSolicitudFirma.Pendiente or EstadoSolicitudFirma.EnProceso or EstadoSolicitudFirma.Firmada;
+
     private RenderFragment BadgeFirma(FolderDocumentoDto d) => __builder =>
     {
         if (!_firmas.TryGetValue(d.Id, out var f)) return;
@@ -788,7 +793,8 @@
                     @if (!d.Cargado && d.Obligatorio) { <span class="exp-thumb-oblig">Obligatorio</span> }
                 }
             </div>
-            <div class="exp-thumb-name">@d.Nombre @if (!archivado) { @BadgeFirma(d) }</div>
+            <div class="exp-thumb-name">@d.Nombre</div>
+            @if (!archivado && TieneBadgeFirma(d)) { <div class="exp-thumb-firma">@BadgeFirma(d)</div> }
             @if (_plano && EnExpediente) { <div class="exp-thumb-acc">@AccBadge(d.Acceso)</div> }
             <div class="exp-thumb-sub">@(archivado ? "Archivado" + (d.NumeroVersiones > 1 ? " · v" + d.NumeroVersiones : "") : (d.Cargado ? $"{d.CamposPropios.Count + (d.Valores.Count)} metadato(s)" : "Sin archivo"))</div>
         </div>
