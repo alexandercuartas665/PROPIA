@@ -24,27 +24,28 @@ window.HISTORIAS = [
   { cap: "h2-04", actor: "Sistema", titulo: "Firmó", texto: "La solicitud pasa a «En proceso», 1 de 2. Falta Patricia.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["click", 6]], cu: "cu-16" },
   { cap: "h2-05", actor: "Sistema", titulo: "Quedó registrado", texto: "Junto a Marcela queda la fecha, la hora y la dirección IP de la firma.", a: [["look", 1], ["look", 2], ["click", 3]], cu: "cu-16" }
   ] },
-{ id: "h3", titulo: "Patricia firma desde el enlace", perfil: "Externo", res: "PASA EN PARTE",
+{ id: "h3", titulo: "Patricia firma desde el enlace", perfil: "Externo", res: "PASA",
   resumen: "Patricia no tiene usuario: firma desde el enlace que le llega al correo. Escribe su firma en letra manuscrita.",
   ficha: "FIR-2026-0001 · enlace público",
   pasos: [
-  { cap: "h3-01", actor: "Sistema", titulo: "Copiar el enlace", texto: "Si el navegador no deja copiar, el enlace aparece en un aviso para copiarlo a mano. (Captura de antes del arreglo: hoy el aviso es ámbar y el enlace se parte dentro del recuadro.)", a: [["click", 1], ["look", 2]], cu: "cu-29" },
+  { cap: "h3-01", actor: "Sistema", titulo: "Copiar el enlace", texto: "Si el navegador no deja copiar, el enlace aparece en un aviso para copiarlo a mano. Es largo, pero se parte dentro del recuadro.", a: [["click", 1], ["look", 2]], cu: "cu-29" },
   { cap: "h3-02", actor: "Externo", titulo: "Lo que ve Patricia", texto: "Una página de la copropiedad con el documento, quién lo pide, su rol, el método y el mensaje. Nada más de Propia.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["click", 5]], cu: "cu-31" },
   { cap: "h3-03", actor: "Externo", titulo: "Firmar sin usuario", texto: "La misma ventana de firma, sin «Firma guardada» porque no tiene perfil.", a: [["look", 1], ["look", 2], ["click", 3], ["look", 4], ["click", 5], ["click", 6], ["look", 7]], cu: "cu-31" },
   { cap: "h3-04", actor: "Externo", titulo: "Firma escrita", texto: "Patricia escribe su nombre y escoge la letra «manuscrita». El código le llega a su correo.", a: [["fill", 3], ["click", 4], ["look", 5], ["fill", 6], ["click", 7]], cu: "cu-31" },
   { cap: "h3-05", actor: "Sistema", titulo: "Documento firmado", texto: "Firmaron las dos: Patricia ve la evidencia y puede descargar el PDF firmado. Si vuelve a abrir el enlace, ve esta misma página.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4]], cu: "cu-31" }
   ] },
-{ id: "h4", titulo: "La circular de la piscina", perfil: "Administración", res: "PASA EN PARTE",
+{ id: "h4", titulo: "La circular de la piscina", perfil: "Administración", res: "PASA",
   resumen: "La circular la firman en orden: primero Laura, del consejo, y después Marcela. En el camino se suma el revisor fiscal.",
   ficha: "FIR-2026-0002 · Comunicado · secuencial",
   pasos: [
-  { cap: "h4-01", actor: "Administración", titulo: "En orden", texto: "«Secuencial» manda la firma a uno por vez, en el orden de la lista: Laura primero, Marcela después. No hay botones para mover el orden.", a: [["pick", 1], ["look", 2], ["look", 3], ["pick", 4], ["fill", 6]], cu: "cu-13" },
+  { cap: "h4-01", actor: "Administración", titulo: "En orden", texto: "«Secuencial» manda la firma a uno por vez, en el orden de la lista: Laura primero, Marcela después.", a: [["pick", 1], ["look", 2], ["look", 3], ["pick", 4], ["fill", 6]], cu: "cu-13" },
+  { cap: "h4-01b", actor: "Administración", titulo: "Cambiar el orden", texto: "En secuencial cada fila tiene flechas: ↓ baja al firmante y ↑ lo sube. Así se corrige el orden sin volver a escoger a las personas.", a: [["look", 1], ["look", 2]], cu: "cu-13" },
   { cap: "h4-02", actor: "Sistema", titulo: "Repetida", texto: "Marcela agrega por error a Laura otra vez. No deja crear: una persona no puede firmar dos veces. Se quita con la ×.", a: [["look", 1], ["look", 2], ["look", 3], ["click", 4]], cu: "cu-12" },
   { cap: "h4-03", actor: "Sistema", titulo: "Creada", texto: "La solicitud queda en orden secuencial con 5 días. Las flechas pasan a la solicitud anterior o siguiente.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4]], cu: "cu-13" },
   { cap: "h4-04", actor: "Sistema", titulo: "Esperar el turno", texto: "Le toca a Laura. Marcela espera: todavía no puede firmar.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4]], cu: "cu-21" },
   { cap: "h4-05", actor: "Administración", titulo: "Recordar", texto: "«Recordar a pendientes» le avisa de nuevo a quien le toca.", a: [["click", 2], ["look", 1]], cu: "cu-24" },
   { cap: "h4-06", actor: "Administración", titulo: "Sumar al revisor", texto: "Con la solicitud en curso, Marcela agrega al revisor fiscal como externo.", a: [["look", 1], ["click", 2], ["fill", 3], ["fill", 4], ["pick", 5], ["click", 6]], cu: "cu-25" },
-  { cap: "h4-07", actor: "Sistema", titulo: "Firmante 3", texto: "Queda de tercero en la fila. El aviso dice que espera la firma de Laura (la que firma ahora), no la de Marcela.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-25" }
+  { cap: "h4-07", actor: "Sistema", titulo: "Firmante 3", texto: "Queda de tercero en la fila. Espera su turno; el aviso dice quién firma ahora: Laura.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-25" }
   ] },
 { id: "h5", titulo: "La cotización de pintura", perfil: "Administración", res: "PASA",
   resumen: "Para aceptar la cotización de la fachada basta un clic de aceptación: Marcela usa la firma electrónica simple. Intenta la certificada, que aún no está.",
@@ -63,7 +64,8 @@ window.HISTORIAS = [
   { cap: "h6-03", actor: "Sistema", titulo: "Rechazada", texto: "Andrés ve que el rechazo quedó registrado.", a: [["look", 1], ["look", 2], ["look", 3]], cu: "cu-32" },
   { cap: "h6-06", actor: "Sistema", titulo: "La campana", texto: "A Marcela le llega el aviso con el motivo.", a: [["click", 1], ["look", 2]], cu: "cu-32" },
   { cap: "h6-04", actor: "Sistema", titulo: "Estado", texto: "La solicitud queda «Rechazado»: ya nadie más firma.", a: [["look", 1], ["look", 2]], cu: "cu-32" },
-  { cap: "h6-05", actor: "Sistema", titulo: "El motivo", texto: "En Firmantes se lee el motivo del rechazo.", a: [["look", 1]], cu: "cu-32" }
+  { cap: "h6-05", actor: "Sistema", titulo: "El motivo", texto: "En Firmantes se lee el motivo del rechazo.", a: [["look", 1]], cu: "cu-32" },
+  { cap: "h6-07", actor: "Administración", titulo: "Eliminarla", texto: "Una solicitud rechazada se puede eliminar. Para mandar el documento corregido, se crea una solicitud nueva.", a: [["look", 1], ["look", 2]], cu: "cu-32" }
   ] },
 { id: "h7", titulo: "El acuerdo de pago que no fue", perfil: "Administración", res: "PASA",
   resumen: "Marcela empieza a firmar un acuerdo de pago, se arrepiente de rechazarlo y al final cancela la solicitud: el propietario pidió otras fechas.",
@@ -107,12 +109,12 @@ window.HISTORIAS = [
   { cap: "f1-04", actor: "Sistema", titulo: "Sellado", texto: "Era la única firmante: el documento queda firmado y sellado de una vez.", a: [["look", 1], ["look", 2]], cu: "cu-18" },
   { cap: "s10-porfirmar", actor: "Sistema", titulo: "Lo que queda", texto: "En «Por firmar» solo queda la circular, que espera a Laura.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4]], cu: "cu-02" }
   ] },
-{ id: "h11", titulo: "La prórroga de jardinería", perfil: "Administración", res: "PASA EN PARTE",
+{ id: "h11", titulo: "La prórroga de jardinería", perfil: "Administración", res: "PASA",
   resumen: "Desde la ficha del contrato de jardinería, Marcela manda la prórroga a firmar. Al firmar todos, el PDF queda en el expediente del contrato.",
   ficha: "Contrato JV-1188 · FIR-2026-0006",
   pasos: [
   { cap: "f2-01", actor: "Administración", titulo: "Desde el contrato", texto: "En la ficha del contrato, «Enviar a firma».", a: [["click", 1]], cu: "cu-34" },
-  { cap: "f2-02", actor: "Sistema", titulo: "Ya viene lleno", texto: "Título y tipo «Contrato», y el contratista como externo. Falta su correo y trae una fila vacía del equipo que hay que quitar.", a: [["look", 1], ["look", 2], ["look", 3], ["fill", 4]], cu: "cu-34" },
+  { cap: "f2-02", actor: "Sistema", titulo: "Ya viene lleno", texto: "Título y tipo «Contrato», y el contratista como externo. Si no tiene correo en Terceros, el formulario lo avisa: se escribe ahí.", a: [["look", 1], ["look", 2], ["look", 3], ["fill", 4], ["look", 5]], cu: "cu-34" },
   { cap: "f2-03", actor: "Sistema", titulo: "Enviada", texto: "El aviso tiene un atajo a la solicitud.", a: [["look", 1], ["click", 2]], cu: "cu-34" },
   { cap: "f2-04", actor: "Sistema", titulo: "Relacionada", texto: "La solicitud dice de qué contrato es.", a: [["look", 1], ["look", 2]], cu: "cu-34" },
   { cap: "f2-05", actor: "Sistema", titulo: "En el expediente", texto: "Firmaron Marcela y el contratista. En el contrato, la carpeta «Contrato firmado» ya tiene el PDF.", a: [["click", 1], ["look", 2]], cu: "cu-34" },
@@ -124,7 +126,9 @@ window.HISTORIAS = [
   pasos: [
   { cap: "f3-02", actor: "Administración", titulo: "Clic derecho", texto: "Sobre un PDF de Documentos, el menú tiene «Enviar a firma».", a: [["look", 1], ["look", 2], ["click", 3]], cu: "cu-35" },
   { cap: "f3-03", actor: "Sistema", titulo: "Desde Documentos", texto: "El PDF ya viene puesto. Al firmarse, la versión firmada queda en el mismo documento.", a: [["look", 1], ["look", 2]], cu: "cu-35" },
+  { cap: "f3-03b", actor: "Sistema", titulo: "Creada", texto: "Documentos confirma que se creó y se envió, con un atajo a la solicitud.", a: [["look", 1], ["look", 2]], cu: "cu-35" },
   { cap: "f3-04", actor: "Sistema", titulo: "Te toca", texto: "En Documentos el informe muestra «Te toca firmar»; un clic abre la firma.", a: [["click", 1]], cu: "cu-35" },
+  { cap: "f3-04b", actor: "Sistema", titulo: "Código equivocado", texto: "Marcela se equivoca de código. No firma, y queda en la trazabilidad con el número de intento.", a: [["look", 1], ["look", 2]], cu: "cu-17" },
   { cap: "f3-05", actor: "Sistema", titulo: "En firma", texto: "Marcela firmó; falta Laura. El distintivo dice «En firma 1/2».", a: [["look", 1]], cu: "cu-35" },
   { cap: "f3-01", actor: "Sistema", titulo: "Firmados", texto: "Los PDF que no venían de un documento ni de un contrato quedan en «Documentos generales» con el distintivo «Firmado».", a: [["look", 2], ["look", 3]], cu: "cu-35" }
   ] },

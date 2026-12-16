@@ -20,8 +20,10 @@ for f in sorted(glob.glob(os.path.join(src, '*.json'))):
     body = d['body']
     body = re.sub(r'(src|href)="/(img/brand/)', r'\1="../img/', body)
     body = re.sub(r'href="(?!#)[^"]*"', 'href="#"', body)
-    for a, b in cfg.get('reemplazos', {}).get('*', []) + cfg.get('reemplazos', {}).get(name, []):
-        assert a in body or name not in cfg['reemplazos'], (name, a)
+    for a, b in cfg.get('reemplazos', {}).get('*', []):
+        body = body.replace(a, b)
+    for a, b in cfg.get('reemplazos', {}).get(name, []):  # los de una captura deben estar en ella
+        assert a in body, (name, a)
         body = body.replace(a, b)
     ext = ''.join('<link rel="stylesheet" href="%s">\n' % l for l in d['links'] if 'tinymce' in l and 'tox-' in body)
     html = ('<!DOCTYPE html>\n<html lang="es" %s>\n<head>\n<meta charset="utf-8">\n<title>Captura %s</title>\n%s'
@@ -36,6 +38,8 @@ for f in sorted(glob.glob(os.path.join(src, '*.json'))):
     caps[name] = {'w': anchos.get(name, d['cw'] if 'cw' in d else anchos.get('*', d['w'])), 'h': d['h'], 'marks': marks}
     n += 1
 w('capturas.js', 'window.CAPTURAS = %s;\n' % json.dumps(caps))
+for t in cfg.get('quitar_reglas', []):  # reglas viejas que traen capturas de antes de un cambio de CSS
+    assert rules.pop(t, None) is not None, ('regla no encontrada', t)
 css = '\n'.join(t for t, _ in sorted(rules.items(), key=lambda kv: kv[1]))
 css = css.replace('/img/brand/', '../img/')  # logo del tema oscuro
 fonts = set(re.findall(r'uicons-[a-z-]+\.woff2', css))
