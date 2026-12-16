@@ -28,7 +28,7 @@ window.HISTORIAS = [
   resumen: "Patricia no tiene usuario: firma desde el enlace que le llega al correo. Escribe su firma en letra manuscrita.",
   ficha: "FIR-2026-0001 · enlace público",
   pasos: [
-  { cap: "h3-01", actor: "Sistema", titulo: "Copiar el enlace", texto: "Si el navegador no deja copiar, el enlace aparece en un aviso rojo para copiarlo a mano. El enlace largo se sale del recuadro.", a: [["click", 1], ["look", 2]], cu: "cu-29" },
+  { cap: "h3-01", actor: "Sistema", titulo: "Copiar el enlace", texto: "Si el navegador no deja copiar, el enlace aparece en un aviso para copiarlo a mano. (Captura de antes del arreglo: hoy el aviso es ámbar y el enlace se parte dentro del recuadro.)", a: [["click", 1], ["look", 2]], cu: "cu-29" },
   { cap: "h3-02", actor: "Externo", titulo: "Lo que ve Patricia", texto: "Una página de la copropiedad con el documento, quién lo pide, su rol, el método y el mensaje. Nada más de Propia.", a: [["look", 1], ["look", 2], ["look", 3], ["look", 4], ["click", 5]], cu: "cu-31" },
   { cap: "h3-03", actor: "Externo", titulo: "Firmar sin usuario", texto: "La misma ventana de firma, sin «Firma guardada» porque no tiene perfil.", a: [["look", 1], ["look", 2], ["click", 3], ["look", 4], ["click", 5], ["click", 6], ["look", 7]], cu: "cu-31" },
   { cap: "h3-04", actor: "Externo", titulo: "Firma escrita", texto: "Patricia escribe su nombre y escoge la letra «manuscrita». El código le llega a su correo.", a: [["fill", 3], ["click", 4], ["look", 5], ["fill", 6], ["click", 7]], cu: "cu-31" },

@@ -60,6 +60,14 @@
         </div>
     </div>
 
+    @if (_firmaCreada is Guid fc)
+    {
+        <div class="frm-doc-ok" role="status"><i class="fi fi-rr-check-circle"></i> Solicitud de firma creada y enviada. Al firmarse, la versión firmada queda en este documento.
+            <button type="button" class="frm-link" @onclick='() => NavFirmas.NavigateTo($"/firmas?id={fc}")'>Ver en Firmas</button>
+            <button type="button" class="doc-x" aria-label="Cerrar aviso" @onclick="() => _firmaCreada = null"><i class="fi fi-rr-cross-small"></i></button>
+        </div>
+    }
+
     @* Celular: las 3 columnas son pestanas (una a la vez); en escritorio/tablet no se ven. *@
     <div class="xf-mtabs" role="tablist">
         @if (!_plano)
@@ -733,9 +741,11 @@
         var opts = new Propia.Web.Components.Shared.Modals.ModalOptions { Width = "640px" };
         var id = await ModalesFirma.OpenAsync<Propia.Web.Components.Shared.Firmas.FirmaNuevaModal, Guid?>(prm, opts);
         if (id is null) return;
+        _firmaCreada = id;
         await CargarFirmasAsync();
         StateHasChanged();
     }
+    private Guid? _firmaCreada;
 
     private async Task Recargar()
     {

@@ -435,8 +435,8 @@ public partial class FirmasService : IFirmasService
     {
         SolicitudFirma s;
         try { s = await GestionableAsync(id, personaId, gestionar, ct); } catch (KeyNotFoundException) { return false; }
-        if (s.Estado is not (EstadoSolicitudFirma.Borrador or EstadoSolicitudFirma.Cancelada))
-            throw new InvalidOperationException("Solo se eliminan solicitudes en borrador o canceladas; las dem\u00e1s se conservan por trazabilidad.");
+        if (s.Estado is not (EstadoSolicitudFirma.Borrador or EstadoSolicitudFirma.Cancelada or EstadoSolicitudFirma.Rechazada))
+            throw new InvalidOperationException("Solo se eliminan solicitudes en borrador, canceladas o rechazadas; las dem\u00e1s se conservan por trazabilidad.");
         var keys = new List<string> { s.DocumentoKey };
         keys.AddRange(s.Firmantes.Where(f => f.FirmaKey != null).Select(f => f.FirmaKey!));
         _db.SolicitudesFirma.Remove(s);
@@ -564,7 +564,7 @@ public partial class FirmasService : IFirmasService
         if (f.Estado == EstadoFirmante.Firmado) throw new InvalidOperationException("Ya firmaste este documento.");
         if (f.Estado == EstadoFirmante.Rechazado) throw new InvalidOperationException("Ya rechazaste este documento.");
         var t = Turno(s, f);
-        if (!t.Toca) throw new InvalidOperationException($"A\u00fan no es tu turno: espera la firma de {t.EsperaA}.");
+        if (!t.Toca) throw new InvalidOperationException($"A\u00fan no es tu turno: ahora firma {t.EsperaA}.");
     }
 
     public async Task<FirmaDetalleDto> FirmarAsync(Guid id, FirmarDocumentoRequest req, Guid personaId, CancellationToken ct)
@@ -579,7 +579,7 @@ public partial class FirmasService : IFirmasService
     {
         ValidarTurno(s, f);
         if (!req.Leido) throw new InvalidOperationException("Confirma que le\u00edste el documento y est\u00e1s de acuerdo.");
-        if (f.Metodo == MetodoFirma.Otp) ValidarCodigo(s, f, req.Codigo);
+        if (f.Metodo == MetodoFirma.Otp) await ValidarCodigoAsync(s, f, req.Codigo, ct);
 
         byte[] png;
         if (req.Modo == ModoFirma.Guardada)
@@ -634,7 +634,8 @@ public partial class FirmasService : IFirmasService
         _ => "firma guardada",
     };
 
-    private void ValidarCodigo(SolicitudFirma s, FirmanteSolicitud f, string? codigo)
+    // Async: el SaveChanges sincrono no pasa por la auditoria (CreatedAt) ni por la guarda de tenant.
+    private async Task ValidarCodigoAsync(SolicitudFirma s, FirmanteSolicitud f, string? codigo, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(codigo)) throw new InvalidOperationException("Escribe el c\u00f3digo que te enviamos al correo.");
         if (f.OtpHash is null || f.OtpExpira is null || f.OtpExpira < DateTimeOffset.UtcNow)
@@ -646,7 +647,8 @@ public partial class FirmasService : IFirmasService
         if (!ok)
         {
             f.OtpIntentos++;
-            _db.SaveChanges();
+            Evento(s, TipoEventoFirma.CodigoIncorrecto, f.Nombre, $"C\u00f3digo incorrecto (intento {f.OtpIntentos} de {IntentosCodigo}).");
+            await _db.SaveChangesAsync(ct);
             throw new InvalidOperationException("C\u00f3digo incorrecto.");
         }
     }

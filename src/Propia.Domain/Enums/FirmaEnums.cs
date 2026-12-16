@@ -62,5 +62,6 @@ public enum TipoEventoFirma
     Recordatorio = 7,
     Vencido = 8,
     CodigoEnviado = 9,
-    FirmanteAgregado = 10
+    FirmanteAgregado = 10,
+    CodigoIncorrecto = 11
 }

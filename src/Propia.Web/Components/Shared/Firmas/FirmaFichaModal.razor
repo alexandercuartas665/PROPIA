@@ -54,7 +54,7 @@
     <button type="button" class="frm-ftab @(_tab == "doc" ? "on" : "")" @onclick='() => IrTab("doc")'>Documento</button>
 </div>
 <div class="frm-fbody">
-    @if (_msg is not null) { <div class="alert @_msgClass py-2 small">@_msg</div> }
+    @if (_msg is not null) { <div class="alert @_msgClass py-2 small frm-alert">@_msg</div> }
 
     @if (_tab == "resumen")
     {
@@ -88,7 +88,7 @@
                     {
                         <button type="button" class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="() => _cancelando = true">Cancelar solicitud</button>
                     }
-                    @if (_d.PuedeGestionar && r.Estado is EstadoSolicitudFirma.Borrador or EstadoSolicitudFirma.Cancelada)
+                    @if (_d.PuedeGestionar && r.Estado is EstadoSolicitudFirma.Borrador or EstadoSolicitudFirma.Cancelada or EstadoSolicitudFirma.Rechazada)
                     {
                         <button type="button" class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="EliminarAsync"><i class="fi fi-rr-trash"></i> Eliminar</button>
                     }
@@ -315,6 +315,7 @@
     private async Task IrTab(string t)
     {
         _tab = t;
+        if (_msgClass == "alert-success") _msg = null;
         if (t == "doc") await CargarVisorAsync();
     }
 
@@ -338,10 +339,24 @@
         EstadoFirmante.Firmado => $"Firm\u00f3 el {FirmasUi.FechaHora(s.FirmadoAt)}" + (string.IsNullOrWhiteSpace(s.Ip) ? "" : $" \u00b7 IP {s.Ip}"),
         EstadoFirmante.Rechazado => "Rechaz\u00f3: " + s.Motivo,
         EstadoFirmante.Visto => s.Toca ? "Abri\u00f3 el documento, a\u00fan no firma" : "Abri\u00f3 el documento",
-        _ => s.Toca ? "Le toca firmar" : (string.IsNullOrEmpty(s.EsperaA) ? "Pendiente de firma" : $"Espera la firma de {s.EsperaA}"),
+        _ => s.Toca ? "Le toca firmar" : (string.IsNullOrEmpty(s.EsperaA) ? "Pendiente de firma" : $"Espera su turno \u00b7 ahora firma {s.EsperaA}"),
     };
 
-    private void Aviso(string m, bool ok) { _msg = m; _msgClass = ok ? "alert-success" : "alert-danger"; }
+    // Los avisos de exito se borran solos a los 6 s (y al cambiar de pestana); los de error quedan.
+    private int _avisoN;
+    private void Aviso(string m, bool ok)
+    {
+        _msg = m; _msgClass = ok ? "alert-success" : "alert-danger";
+        var n = ++_avisoN;
+        if (ok) _ = BorrarAvisoLuegoAsync(n);
+    }
+    private async Task BorrarAvisoLuegoAsync(int n)
+    {
+        await Task.Delay(6000);
+        if (n != _avisoN) return;
+        _msg = null;
+        try { await InvokeAsync(StateHasChanged); } catch (ObjectDisposedException) { }
+    }
 
     private async Task FirmarAsync()
     {
@@ -439,7 +454,8 @@
             var url = Nav.BaseUri.TrimEnd('/') + e.Ruta;
             var copiado = false;
             try { copiado = await Js.InvokeAsync<bool>("propiaUI.copiarTexto", url); } catch { }
-            Aviso(copiado ? "Enlace de firma copiado. Es personal: comp\u00e1rtelo solo con ese firmante." : "Copia este enlace: " + url, copiado);
+            if (copiado) Aviso("Enlace de firma copiado. Es personal: comp\u00e1rtelo solo con ese firmante.", true);
+            else { _msg = "No se pudo copiar solo. Copia este enlace (es personal): " + url; _msgClass = "alert-warning"; }
         }
         finally { _busy = false; }
     }

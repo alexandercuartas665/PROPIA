@@ -112,11 +112,17 @@
                     <select class="form-select form-select-sm" @bind="fila.Rol">
                         @foreach (var r in FirmasCatalogo.Roles) { <option value="@r">@r</option> }
                     </select>
-                    @if (_filas.Count > 1)
-                    {
-                        <button type="button" class="btn btn-sm btn-outline-secondary" title="Quitar" @onclick="() => _filas.RemoveAt(idx)">&times;</button>
-                    }
-                    else { <span class="frm-nf-sp"></span> }
+                    <span class="frm-nf-acts">
+                        @if (_modalidad == ModalidadFirma.Secuencial && _filas.Count > 1)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-secondary frm-nf-mv" title="Subir en el orden" disabled="@(idx == 0)" @onclick="() => Mover(idx, -1)"><i class="fi fi-rr-angle-small-up"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary frm-nf-mv" title="Bajar en el orden" disabled="@(idx == _filas.Count - 1)" @onclick="() => Mover(idx, 1)"><i class="fi fi-rr-angle-small-down"></i></button>
+                        }
+                        @if (_filas.Count > 1)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Quitar" @onclick="() => _filas.RemoveAt(idx)">&times;</button>
+                        }
+                    </span>
                     @if (cand is not null)
                     {
                         <span></span>
@@ -125,7 +131,14 @@
                     else if (fila.Externo)
                     {
                         <span></span>
-                        <span class="frm-nf-mail">Externo: le llega un enlace de firma al correo (sin usuario en Propia).</span>
+                        @if (string.IsNullOrWhiteSpace(fila.Email))
+                        {
+                            <span class="frm-nf-mail frm-nf-mail--falta">Falta el correo: escríbelo para que le llegue el enlace de firma.</span>
+                        }
+                        else
+                        {
+                            <span class="frm-nf-mail">Externo: le llega un enlace de firma al correo (sin usuario en Propia).</span>
+                        }
                     }
                 </div>
             }
@@ -193,7 +206,7 @@
         public bool Externo { get; set; }
         public string? Nombre { get; set; }
         public string? Email { get; set; }
-        public string Rol { get; set; } = FirmasCatalogo.Roles[0];
+        public string Rol { get; set; } = "Administrador";
         public bool Vacia => Externo ? string.IsNullOrWhiteSpace(Nombre) && string.IsNullOrWhiteSpace(Email) : PersonaId is null;
     }
     private FirmasCliente? _api;
@@ -202,7 +215,7 @@
     private readonly List<Fila> _filas = new() { new Fila() };
     private byte[]? _pdf;
     private string? _pdfNombre, _titulo, _error;
-    private string _tipo = FirmasCatalogo.TiposDocumento[0];
+    private string _tipo = "Otro";
     private string _mensaje = "Por favor revisa y firma el documento adjunto.";
     private ModalidadFirma _modalidad;
     private MetodoFirma _metodo = MetodoFirma.Otp;
@@ -216,8 +229,12 @@
         _titulo = TituloInicial;
         if (!string.IsNullOrWhiteSpace(TipoInicial) && FirmasCatalogo.TiposDocumento.Contains(TipoInicial)) _tipo = TipoInicial;
         if (PdfsOrigen is { Count: > 0 } && DocumentoOrigenId is null) _origenSel = PdfsOrigen[0].DocumentoId.ToString();
+        // Desde un contrato llega el contratista como externo: sin la fila vacia del equipo (se usa Incluirme o + Del equipo).
         if (!string.IsNullOrWhiteSpace(ExternoNombre) || !string.IsNullOrWhiteSpace(ExternoEmail))
+        {
+            _filas.Clear();
             _filas.Add(new Fila { Externo = true, Nombre = ExternoNombre?.Trim(), Email = ExternoEmail?.Trim(), Rol = "Proveedor" });
+        }
         var c = await _api.GetAsync<FirmaConfiguracionDto>("/api/firmas/configuracion");
         _cfg = c.Dato ?? new FirmaConfiguracionDto(true, true, true, 2, 15, ModalidadFirma.Secuencial, MetodoFirma.Otp);
         _modalidad = _cfg.ModalidadPorDefecto;
@@ -228,12 +245,14 @@
         if (!k.Ok) _error = k.Error;
     }
 
-    // Fila nueva con el primer rol que aun no se uso (Presidente, Secretario, ...), para no repetir Presidente.
-    // El externo empieza como "Proveedor" si nadie lo usa.
+    // Fila nueva con el primer rol que aun no se uso. En actas manda Presidente/Secretario; en lo demas, roles de
+    // la administracion (no Presidente). El externo empieza como "Proveedor" si nadie lo usa.
+    private static readonly string[] RolesEquipo = { "Administrador", "Consejero", "Representante legal", "Revisor fiscal", "Testigo" };
     private void AgregarFila(bool externo)
     {
+        var orden = _tipo.StartsWith("Acta", StringComparison.Ordinal) ? FirmasCatalogo.Roles : RolesEquipo;
         var rol = externo && _filas.All(f => f.Rol != "Proveedor") ? "Proveedor"
-            : FirmasCatalogo.Roles.FirstOrDefault(r => _filas.All(f => f.Rol != r)) ?? FirmasCatalogo.Roles[^1];
+            : orden.FirstOrDefault(r => _filas.All(f => f.Rol != r)) ?? "Testigo";
         _filas.Add(new Fila { Externo = externo, Rol = rol });
     }
 
@@ -245,8 +264,23 @@
         _filas.Insert(0, new Fila { PersonaId = Yo.PersonaId, Rol = "Administrador" });
     }
 
+    // Secuencial: el orden de firma es el de la lista; las flechas cambian a una persona de puesto.
+    private void Mover(int idx, int paso)
+    {
+        var j = idx + paso;
+        if (j < 0 || j >= _filas.Count) return;
+        (_filas[idx], _filas[j]) = (_filas[j], _filas[idx]);
+    }
+
+    // Al escoger a alguien del equipo, si su rol en la copropiedad esta en el catalogo, se toma ese (salvo en actas).
     private void ElegirPersona(int idx, ChangeEventArgs e)
-        => _filas[idx].PersonaId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null;
+    {
+        var fila = _filas[idx];
+        fila.PersonaId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null;
+        var rol = _cands.FirstOrDefault(c => c.PersonaId == fila.PersonaId)?.Rol;
+        var cat = FirmasCatalogo.Roles.FirstOrDefault(r => string.Equals(r, rol?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (cat is not null && !_tipo.StartsWith("Acta", StringComparison.Ordinal)) fila.Rol = cat;
+    }
 
     private async Task OnArchivoAsync(InputFileChangeEventArgs e)
     {

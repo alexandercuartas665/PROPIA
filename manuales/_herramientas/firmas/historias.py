@@ -28,7 +28,7 @@ dict(id='h2', titulo='Marcela firma con código', perfil=A, res='PASA',
 dict(id='h3', titulo='Patricia firma desde el enlace', perfil=X, res='PASA EN PARTE',
  resumen='Patricia no tiene usuario: firma desde el enlace que le llega al correo. Escribe su firma en letra manuscrita.',
  ficha='FIR-2026-0001 · enlace público', pasos=[
- ('h3-01', S, 'Copiar el enlace', 'Si el navegador no deja copiar, el enlace aparece en un aviso rojo para copiarlo a mano. El enlace largo se sale del recuadro.', [('click',1,'Copiar enlace.'),('look',2,'El enlace.')], 'cu-29'),
+ ('h3-01', S, 'Copiar el enlace', 'Si el navegador no deja copiar, el enlace aparece en un aviso para copiarlo a mano. (Captura de antes del arreglo: hoy el aviso es ámbar y el enlace se parte dentro del recuadro.)', [('click',1,'Copiar enlace.'),('look',2,'El enlace.')], 'cu-29'),
  ('h3-02', X, 'Lo que ve Patricia', 'Una página de la copropiedad con el documento, quién lo pide, su rol, el método y el mensaje. Nada más de Propia.', [('look',1,'La copropiedad.'),('look',2,'El documento.'),('look',3,'Los datos.'),('look',4,'El mensaje.'),('click',5,'Revisar y firmar.')], 'cu-31'),
  ('h3-03', X, 'Firmar sin usuario', 'La misma ventana de firma, sin «Firma guardada» porque no tiene perfil.', [('look',1,'Enlace externo.'),('look',2,'El documento.'),('click',3,'Lo leí.'),('look',4,'Dibujar.'),('click',5,'Escribir.'),('click',6,'Enviar código.'),('look',7,'Rechazar.')], 'cu-31'),
  ('h3-04', X, 'Firma escrita', 'Patricia escribe su nombre y escoge la letra «manuscrita». El código le llega a su correo.', [('fill',3,'Su nombre.'),('click',4,'Manuscrita.'),('look',5,'Adónde llegó.'),('fill',6,'El código.'),('click',7,'Firmar documento.')], 'cu-31'),

@@ -141,6 +141,12 @@ public class FirmasFlowTests
             Assert.Null(rech.FirmadoHash);
             Assert.Contains(_avisos.Enviados, a => a.PersonaId == ana && a.Asunto.StartsWith("Firma rechazada"));
             await Assert.ThrowsAsync<InvalidOperationException>(() => Build(t, caro).RechazarAsync(id, "otra vez", caro, Ct));
+
+            // El codigo equivocado queda en la trazabilidad.
+            Assert.Contains(rech.Eventos, e => e.Tipo == TipoEventoFirma.CodigoIncorrecto && e.Detalle.Contains("intento 1 de 5")
+                && e.At > DateTimeOffset.UtcNow.AddHours(-1));
+            // Un sobre rechazado se puede eliminar (no ofrece otra salida).
+            Assert.True(await Build(t, ana).EliminarAsync(id, ana, false, Ct));
         }
         finally { await CleanupTenantAsync(t); await CleanupGlobalesAsync(); }
     }

@@ -53,7 +53,7 @@ public static class FirmasUi
         TipoEventoFirma.Enviado or TipoEventoFirma.Recordatorio or TipoEventoFirma.CodigoEnviado => "frm-tl--enviado",
         TipoEventoFirma.Firmado => "frm-tl--firmado",
         TipoEventoFirma.Sellado => "frm-tl--sellado",
-        TipoEventoFirma.Rechazado => "frm-tl--rechazado",
+        TipoEventoFirma.Rechazado or TipoEventoFirma.CodigoIncorrecto => "frm-tl--rechazado",
         TipoEventoFirma.Cancelado => "frm-tl--cancelado",
         TipoEventoFirma.Vencido => "frm-tl--vencido",
         _ => "",
@@ -72,6 +72,7 @@ public static class FirmasUi
         TipoEventoFirma.Vencido => "fi-rr-hourglass-end",
         TipoEventoFirma.CodigoEnviado => "fi-rr-envelope",
         TipoEventoFirma.FirmanteAgregado => "fi-rr-user-add",
+        TipoEventoFirma.CodigoIncorrecto => "fi-rr-shield-exclamation",
         _ => "fi-rr-circle",
     };
 

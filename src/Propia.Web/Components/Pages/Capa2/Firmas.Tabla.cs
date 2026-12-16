@@ -208,7 +208,7 @@ public partial class Firmas
         "firmas" => $"{f.Firmados}/{f.Total}",
         "modalidad" => FirmasCatalogo.ModalidadLabel(f.Modalidad),
         "metodo" => FirmasCatalogo.MetodoLabel(f.Metodo),
-        "accion" => f.MeToca ? "Firmar" : $"Espera la firma de {f.EsperaA}",
+        "accion" => f.MeToca ? "Firmar" : $"Espera tu turno \u00b7 ahora firma {f.EsperaA}",
         _ => "",
     };
 
@@ -451,7 +451,21 @@ public partial class Firmas
         await CargarConfigAsync();
     }
 
-    private void Aviso(string m, bool ok) { _msg = m; _msgClass = ok ? "alert-success" : "alert-danger"; }
+    // Los avisos de exito se borran solos a los 6 s; los de error quedan hasta la siguiente accion.
+    private int _avisoN;
+    private void Aviso(string m, bool ok)
+    {
+        _msg = m; _msgClass = ok ? "alert-success" : "alert-danger";
+        var n = ++_avisoN;
+        if (ok) _ = BorrarAvisoLuegoAsync(n);
+    }
+    private async Task BorrarAvisoLuegoAsync(int n)
+    {
+        await Task.Delay(6000);
+        if (n != _avisoN) return;
+        _msg = null;
+        try { await InvokeAsync(StateHasChanged); } catch (ObjectDisposedException) { }
+    }
 
     // ===== Modales =====
     private async Task AbrirFichaAsync(Guid id, string? tab = null, bool desdeRuta = false)
