@@ -15,6 +15,8 @@ using Microsoft.Extensions.Logging;
 using Propia.Application.Asambleas;
 using Propia.Application.Common;
 using Propia.Application.Comunicaciones;
+using Propia.Application.Documentos;
+using Propia.Application.Firmas;
 using Propia.Application.Documents;
 using Propia.Application.InfraestructuraIa;
 using Propia.Domain.Entities;
@@ -27,20 +29,16 @@ using Propia.Infrastructure.Storage;
 namespace Propia.Infrastructure.Asambleas;
 
 /// <summary>Acta legible de la sesion (ola 3). Ver IAsambleaActaService.</summary>
-public class AsambleaActaService : IAsambleaActaService
+public class AsambleaActaService : IAsambleaActaService, IFirmaSelladaHandler
 {
     private static readonly CultureInfo Es = new("es-CO");
     private static readonly TimeSpan Co = TimeSpan.FromHours(-5);
-    private const int MinutosCodigo = 15, IntentosCodigo = 5;
 
     private readonly PropiaDbContext _db;
     private readonly ITenantContext _tenant;
     private readonly IHttpContextAccessor _http;
     private readonly IAgentesSistema _agentes;
     private readonly IAiInferenceService _ia;
-    private readonly IEmailSender _email;
-    private readonly IMemoryCache _cache;
-    private readonly IHostEnvironment _env;
     private readonly IMembreteDocumentBuilder _builder;
     private readonly IHtmlToPdfService _pdf;
     private readonly IBlobStorage _storage;
@@ -51,11 +49,18 @@ public class AsambleaActaService : IAsambleaActaService
     public AsambleaActaService(PropiaDbContext db, ITenantContext tenant, IHttpContextAccessor http, IAgentesSistema agentes,
         IAiInferenceService ia, IEmailSender email, IMemoryCache cache, IHostEnvironment env, IMembreteDocumentBuilder builder,
         IHtmlToPdfService pdf, IBlobStorage storage, IComunicacionesService comunicaciones, IServiceScopeFactory scopes,
-        ILogger<AsambleaActaService> log)
+        ILogger<AsambleaActaService> log, IFirmasService? firmas = null, IAsambleaExpedienteDocumentos? expediente = null)
     {
-        _db = db; _tenant = tenant; _http = http; _agentes = agentes; _ia = ia; _email = email; _cache = cache; _env = env;
+        // email, cache y env quedaron de la doble firma propia (antes de la Ola 4 de Firmas); se conservan en la firma
+        // del constructor para no romper el registro ni las pruebas.
+        _ = email; _ = cache; _ = env;
+        _db = db; _tenant = tenant; _http = http; _agentes = agentes; _ia = ia;
         _builder = builder; _pdf = pdf; _storage = storage; _comunicaciones = comunicaciones; _scopes = scopes; _log = log;
+        _firmas = firmas; _expediente = expediente;
     }
+
+    private readonly IFirmasService? _firmas;
+    private readonly IAsambleaExpedienteDocumentos? _expediente;
 
     private Guid UsuarioActual() => Guid.TryParse(_http.HttpContext?.User?.FindFirstValue("user_id"), out var id) ? id : Guid.Empty;
     private string? Ip() => _http.HttpContext?.Connection.RemoteIpAddress?.ToString();
@@ -105,7 +110,7 @@ public class AsambleaActaService : IAsambleaActaService
     public async Task RedactarAsync(Guid actaId, CancellationToken ct)
     {
         var a = await _db.Actas.FirstOrDefaultAsync(x => x.Id == actaId, ct);
-        if (a is null || a.Estado == EstadoActa.Firmada || TieneFirma(a)) return;
+        if (a is null || a.Estado == EstadoActa.Firmada || TieneFirma(a) || await SobreActivoAsync(a.Id, ct) is not null) return;
         var editadaAntes = a.Editada;
         string? error = null, html = null;
         try
@@ -138,7 +143,8 @@ public class AsambleaActaService : IAsambleaActaService
         // Releer: si mientras tanto alguien firmo o edito a mano, no se pisa su trabajo.
         _db.ChangeTracker.Clear();
         a = await _db.Actas.FirstOrDefaultAsync(x => x.Id == actaId, ct);
-        if (a is null || a.Estado == EstadoActa.Firmada || TieneFirma(a) || (a.Editada && !editadaAntes)) return;
+        if (a is null || a.Estado == EstadoActa.Firmada || TieneFirma(a) || (a.Editada && !editadaAntes)
+            || await SobreActivoAsync(a.Id, ct) is not null) return;
         if (html is not null)
         {
             a.BorradorHtml = html;
@@ -162,6 +168,7 @@ public class AsambleaActaService : IAsambleaActaService
         var a = await _db.Actas.FirstOrDefaultAsync(x => x.Id == actaId, ct);
         if (a is null) return false;
         NoFirmada(a, "regenerar");
+        await NoEnFirmaAsync(a.Id, "regenerar", ct);
         if (string.IsNullOrEmpty(a.BorradorHtml)) await PrepararAsync(a.SesionId, ct);
         a.EstadoRedaccion = EstadoRedaccionActa.Redactando;
         a.ErrorRedaccion = null;
@@ -175,6 +182,7 @@ public class AsambleaActaService : IAsambleaActaService
         var a = await _db.Actas.FirstOrDefaultAsync(x => x.Id == actaId, ct);
         if (a is null) return false;
         NoFirmada(a, "editar");
+        await NoEnFirmaAsync(a.Id, "editar", ct);
         var limpio = ActaRedaccion.Sanear(ActaRedaccion.SinFirmas(req.Html ?? ""));
         if (string.IsNullOrWhiteSpace(limpio) || limpio.Length < 50) throw new InvalidOperationException("El acta quedó vacía.");
         if (limpio.Length > 400_000) throw new InvalidOperationException("El acta es demasiado larga.");
@@ -187,116 +195,129 @@ public class AsambleaActaService : IAsambleaActaService
         return true;
     }
 
-    // ===================== Firmas (presidente y secretario) =====================
+    // ===================== Firmas (Ola 4: en el modulo Firmas) =====================
 
-    public async Task<CodigoFirmaDto> SolicitarCodigoAsync(Guid actaId, SolicitarCodigoFirmaRequest req, CancellationToken ct)
+    /// <summary>Modulo del sobre en Firmas (SolicitudFirma.RelacionadoModulo) y RelacionadoId = id del acta.</summary>
+    public const string ModuloFirma = "acta";
+    public string Modulo => ModuloFirma;
+
+    public async Task<Guid> EnviarAFirmaAsync(Guid actaId, CancellationToken ct)
     {
+        if (_firmas is null) throw new InvalidOperationException("El m\u00f3dulo Firmas no est\u00e1 disponible.");
         var a = await _db.Actas.FirstOrDefaultAsync(x => x.Id == actaId, ct) ?? throw new InvalidOperationException("Acta no encontrada.");
-        var s = await _db.Sesiones.AsNoTracking().FirstAsync(x => x.Id == a.SesionId, ct);
-        var personaId = PuedeFirmar(a, s, req.Rol);
-        var persona = personaId is Guid pid ? await _db.Personas.AsNoTracking().FirstOrDefaultAsync(p => p.Id == pid, ct) : null;
-        if (string.IsNullOrWhiteSpace(persona?.Email))
-            throw new InvalidOperationException($"El {Rol(req.Rol)} no tiene correo registrado: que firme desde su cuenta o registra su correo en el Directorio.");
+        if (a.Estado == EstadoActa.Firmada) throw new InvalidOperationException("El acta ya est\u00e1 firmada (RN-10 inmutable).");
+        if (string.IsNullOrEmpty(a.BorradorHtml)) throw new InvalidOperationException("El acta a\u00fan no tiene borrador: red\u00e1ctala antes de enviarla a firma.");
+        if (await SobreActivoAsync(a.Id, ct) is { } activo)
+            throw new InvalidOperationException($"El acta ya est\u00e1 en firma ({activo}).");
+        var ctx = await CargarAsync(a.SesionId, ct);
+        var s = ctx.Sesion;
+        if (s.InstaladaEn is null) throw new InvalidOperationException("La sesi\u00f3n no tiene presidente ni secretario designados (no se instal\u00f3).");
 
-        var codigo = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
-        var expira = DateTimeOffset.UtcNow.AddMinutes(MinutosCodigo);
-        _cache.Set(ClaveCodigo(actaId, req.Rol), new CodigoPendiente(HashCodigo(actaId, req.Rol, codigo), expira, 0), expira);
-
-        // En Development no se envia correo (el SMTP de dev es real): el codigo vuelve en la respuesta, como /dev/login.
-        if (_env.IsDevelopment()) return new CodigoFirmaDto(Enmascarar(persona.Email!), expira, codigo);
-
-        var r = await _email.SendAsync(persona.Email!, $"Código para firmar el Acta No. {a.Numero}",
-            $"<p>Hola {WebUtility.HtmlEncode(persona.Nombres)},</p><p>Tu código para firmar como {Rol(req.Rol)} el <b>Acta No. {WebUtility.HtmlEncode(a.Numero ?? "")}</b> " +
-            $"de la sesión «{WebUtility.HtmlEncode(s.Titulo)}» es:</p><p style=\"font-size:24px;font-weight:700;letter-spacing:4px\">{codigo}</p>" +
-            $"<p>Vence en {MinutosCodigo} minutos. Si no solicitaste esta firma, ignora este correo.</p>", ct);
-        if (!r.Success)
+        var uid = UsuarioActual();
+        var autor = (Guid.TryParse(_http.HttpContext?.User?.FindFirstValue("persona_id"), out var pc) ? pc : (Guid?)null)
+            ?? await _db.Users.AsNoTracking().Where(u => u.Id == uid).Select(u => u.PersonaId).FirstOrDefaultAsync(ct)
+            ?? throw new InvalidOperationException("Tu usuario no tiene persona en el Directorio: no puede enviar documentos a firma.");
+        var firmantes = new List<NuevoFirmanteRequest>
         {
-            _cache.Remove(ClaveCodigo(actaId, req.Rol));
-            throw new InvalidOperationException("No se pudo enviar el código por correo: " + (r.Error ?? "error del servidor de correo"));
-        }
-        return new CodigoFirmaDto(Enmascarar(persona.Email!), expira, null);
+            await FirmanteAsync(s.PresidentePersonaId, s.PresidenteNombre, "Presidente", ct),
+            await FirmanteAsync(s.SecretarioPersonaId, s.SecretarioNombre, "Secretario", ct),
+        };
+
+        // El borrador vuelve a llevar el bloque de firmas limpio (nombres y cargos); la firma real va en la hoja de evidencias.
+        a.BorradorHtml = ActaRedaccion.SinFirmas(a.BorradorHtml) + ActaRedaccion.Firmas(ctx, a);
+        var bytes = await RenderPdfAsync(ctx, a, ct);
+        var tipo = EsAsambleaTexto(s);
+        var det = await _firmas.CrearAsync(new CrearSolicitudFirmaRequest(
+            Titulo: Recortar($"Acta No. {a.Numero} - {s.Titulo}", 200),
+            TipoDocumento: "Acta de asamblea",
+            Modalidad: ModalidadFirma.Secuencial,
+            Metodo: MetodoFirma.Otp,
+            VenceDias: null,
+            Mensaje: $"Firma del Acta No. {a.Numero} de la {tipo} \u00ab{s.Titulo}\u00bb como presidente y secretario de la reuni\u00f3n (Ley 675 de 2001, art. 47).",
+            DocumentoNombre: $"Acta No. {a.Numero}.pdf",
+            DocumentoBase64: Convert.ToBase64String(bytes),
+            Firmantes: firmantes,
+            Enviar: true,
+            RelacionadoModulo: ModuloFirma,
+            RelacionadoId: a.Id,
+            RelacionadoEtiqueta: Recortar($"Acta No. {a.Numero} \u00b7 {s.Titulo}", 200)), autor, ct);
+        a.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return det.Resumen.Id;
     }
 
-    public async Task<bool> FirmarAsync(Guid actaId, FirmarActaRolRequest req, CancellationToken ct)
+    /// <summary>Presidente o secretario como firmante: usuario activo de la copropiedad = interno; si no, externo por
+    /// correo (enlace publico de la Ola 2). Sin correo no se puede enviar.</summary>
+    private async Task<NuevoFirmanteRequest> FirmanteAsync(Guid? personaId, string? nombre, string rol, CancellationToken ct)
     {
-        var a = await _db.Actas.FirstOrDefaultAsync(x => x.Id == actaId, ct);
-        if (a is null) return false;
-        var s = await _db.Sesiones.AsNoTracking().FirstAsync(x => x.Id == a.SesionId, ct);
-        var personaId = PuedeFirmar(a, s, req.Rol);
-        if (string.IsNullOrEmpty(a.BorradorHtml)) throw new InvalidOperationException("El acta aún no tiene borrador: redáctala antes de firmar.");
+        var cargo = rol.ToLowerInvariant();
+        if (personaId is not Guid pid) throw new InvalidOperationException($"La sesi\u00f3n no tiene {cargo} designado.");
+        var esUsuario = await _db.UsuariosTenant.AsNoTracking().AnyAsync(u => u.PersonaId == pid && u.Estado == EstadoUsuarioTenant.Activo, ct);
+        var p = await _db.Personas.AsNoTracking().Where(x => x.Id == pid)
+            .Select(x => new { Nombre = (x.Nombres + " " + x.Apellidos).Trim(), x.Email }).FirstOrDefaultAsync(ct);
+        if (string.IsNullOrWhiteSpace(p?.Email))
+            throw new InvalidOperationException($"El {cargo} ({nombre ?? p?.Nombre}) no tiene correo en el Directorio: reg\u00edstralo para enviarle el acta a firma.");
+        return esUsuario
+            ? new NuevoFirmanteRequest(pid, null, null, rol)
+            : new NuevoFirmanteRequest(null, string.IsNullOrWhiteSpace(p.Nombre) ? (nombre ?? rol) : p.Nombre, p.Email, rol);
+    }
 
-        MetodoFirmaActa metodo;
-        if (string.IsNullOrWhiteSpace(req.Codigo))
-        {
-            var usuarioPersona = await _db.Users.AsNoTracking().Where(u => u.Id == UsuarioActual()).Select(u => u.PersonaId).FirstOrDefaultAsync(ct);
-            if (personaId is null || usuarioPersona != personaId)
-                throw new InvalidOperationException($"Solo el {Rol(req.Rol)} designado puede firmar desde su cuenta. Envíale el código a su correo.");
-            metodo = MetodoFirmaActa.Cuenta;
-        }
-        else
-        {
-            var clave = ClaveCodigo(actaId, req.Rol);
-            if (!_cache.TryGetValue(clave, out CodigoPendiente? p) || p is null || p.Expira < DateTimeOffset.UtcNow)
-                throw new InvalidOperationException("El código venció o no existe: solicita uno nuevo.");
-            if (p.Intentos >= IntentosCodigo)
-            {
-                _cache.Remove(clave);
-                throw new InvalidOperationException("Demasiados intentos: solicita un código nuevo.");
-            }
-            var ok = CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(p.Hash),
-                Encoding.UTF8.GetBytes(HashCodigo(actaId, req.Rol, req.Codigo.Trim())));
-            if (!ok)
-            {
-                _cache.Set(clave, p with { Intentos = p.Intentos + 1 }, p.Expira);
-                throw new InvalidOperationException("Código incorrecto.");
-            }
-            _cache.Remove(clave);
-            metodo = MetodoFirmaActa.Codigo;
-        }
+    /// <summary>Codigo del sobre activo (Pendiente o En proceso) del acta, o null.</summary>
+    private Task<string?> SobreActivoAsync(Guid actaId, CancellationToken ct) =>
+        _db.SolicitudesFirma.AsNoTracking()
+            .Where(x => x.RelacionadoModulo == ModuloFirma && x.RelacionadoId == actaId
+                && (x.Estado == EstadoSolicitudFirma.Pendiente || x.Estado == EstadoSolicitudFirma.EnProceso))
+            .Select(x => x.Codigo).FirstOrDefaultAsync(ct);
 
-        var ahora = DateTimeOffset.UtcNow;
-        if (req.Rol == RolFirmaActa.Presidente)
-        { a.FirmaPresidenteEn = ahora; a.FirmaPresidenteUsuarioId = UsuarioActual(); a.FirmaPresidenteMetodo = metodo; a.FirmaPresidenteIp = Ip(); }
-        else
-        { a.FirmaSecretarioEn = ahora; a.FirmaSecretarioUsuarioId = UsuarioActual(); a.FirmaSecretarioMetodo = metodo; a.FirmaSecretarioIp = Ip(); }
+    /// <summary>IFirmaSelladaHandler: el sobre del acta quedo Firmado y sellado. El acta queda Firmada (RN-10 inmutable)
+    /// con la fecha, el metodo y la IP de cada firma; el hash es el del PDF sellado (el que se publica).</summary>
+    public async Task AlSellarAsync(FirmaSelladaInfo info, CancellationToken ct)
+    {
+        var a = await _db.Actas.FirstOrDefaultAsync(x => x.Id == info.RelacionadoId, ct);
+        if (a is null || a.Estado == EstadoActa.Firmada) return;
+        var personas = info.Firmantes.Where(f => f.PersonaId != null).Select(f => f.PersonaId!.Value).ToList();
+        var usuarios = await _db.Users.AsNoTracking().Where(u => u.PersonaId != null && personas.Contains(u.PersonaId.Value))
+            .Select(u => new { u.Id, u.PersonaId }).ToListAsync(ct);
+        Guid? Usuario(FirmanteSelladoInfo f) => f.PersonaId is Guid pid ? usuarios.FirstOrDefault(u => u.PersonaId == pid)?.Id : null;
+        var pre = info.Firmantes.FirstOrDefault(f => f.Rol == "Presidente") ?? info.Firmantes.OrderBy(f => f.Orden).First();
+        var sec = info.Firmantes.FirstOrDefault(f => f.Rol == "Secretario") ?? info.Firmantes.OrderBy(f => f.Orden).Last();
+        a.FirmaPresidenteEn = pre.FirmadoAt ?? info.SelladoAt; a.FirmaPresidenteUsuarioId = Usuario(pre);
+        a.FirmaPresidenteMetodo = MetodoFirmaActa.Codigo; a.FirmaPresidenteIp = Recortar(pre.Ip ?? "", 64);
+        a.FirmaSecretarioEn = sec.FirmadoAt ?? info.SelladoAt; a.FirmaSecretarioUsuarioId = Usuario(sec);
+        a.FirmaSecretarioMetodo = MetodoFirmaActa.Codigo; a.FirmaSecretarioIp = Recortar(sec.Ip ?? "", 64);
 
         var ctx = await CargarAsync(a.SesionId, ct);
-        a.BorradorHtml = ActaRedaccion.SinFirmas(a.BorradorHtml) + ActaRedaccion.Firmas(ctx, a);
+        a.BorradorHtml = ActaRedaccion.SinFirmas(a.BorradorHtml ?? "") + ActaRedaccion.Firmas(ctx, a);
         if (a.EstadoRedaccion == EstadoRedaccionActa.Redactando) a.EstadoRedaccion = EstadoRedaccionActa.Lista;
-        if (a.FirmaPresidenteEn is not null && a.FirmaSecretarioEn is not null)
-        {
-            // RN-10: con las dos firmas el acta queda inmutable; el hash cubre el HTML final y los datos duros.
-            a.Estado = EstadoActa.Firmada;
-            a.TimestampFirma = ahora;
-            a.FirmadoPorUsuarioId = UsuarioActual();
-            a.TipoFirma = TipoFirmaActa.ElectronicaNativa;
-            a.FirmanteIp = Ip();
-            a.HashDocumento = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{a.BorradorHtml}|{a.ContenidoGenerado}"))).ToLowerInvariant();
-        }
-        a.UpdatedAt = ahora;
+        a.Estado = EstadoActa.Firmada;
+        a.TimestampFirma = info.SelladoAt;
+        a.FirmadoPorUsuarioId = Usuario(sec);
+        a.TipoFirma = TipoFirmaActa.ElectronicaNativa;
+        a.FirmanteIp = string.IsNullOrEmpty(sec.Ip) ? null : Recortar(sec.Ip, 64);
+        a.HashDocumento = info.FirmadoHash
+            ?? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{a.BorradorHtml}|{a.ContenidoGenerado}"))).ToLowerInvariant();
+        a.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
-        return true;
     }
 
-    /// <summary>Valida que el rol se pueda firmar y devuelve la persona designada (null = sin persona).</summary>
-    private static Guid? PuedeFirmar(Acta a, Sesion s, RolFirmaActa rol)
-    {
-        if (a.Estado == EstadoActa.Firmada) throw new InvalidOperationException("El acta ya está firmada (RN-10 inmutable).");
-        if (s.InstaladaEn is null) throw new InvalidOperationException("La sesión no tiene presidente ni secretario designados (no se instaló).");
-        if (rol == RolFirmaActa.Presidente && a.FirmaPresidenteEn is not null) throw new InvalidOperationException("El presidente ya firmó.");
-        if (rol == RolFirmaActa.Secretario && a.FirmaSecretarioEn is not null) throw new InvalidOperationException("El secretario ya firmó.");
-        return rol == RolFirmaActa.Presidente ? s.PresidentePersonaId : s.SecretarioPersonaId;
-    }
+    /// <summary>Sobre firmado y sellado del acta (el mas reciente), o null.</summary>
+    private Task<SolicitudFirma?> SobreFirmadoAsync(Guid actaId, CancellationToken ct) =>
+        _db.SolicitudesFirma.AsNoTracking()
+            .Where(x => x.RelacionadoModulo == ModuloFirma && x.RelacionadoId == actaId && x.Estado == EstadoSolicitudFirma.Firmada && x.FirmadoKey != null)
+            .OrderByDescending(x => x.SelladoAt).FirstOrDefaultAsync(ct);
 
-    private sealed record CodigoPendiente(string Hash, DateTimeOffset Expira, int Intentos);
-    private static string ClaveCodigo(Guid actaId, RolFirmaActa rol) => $"asm-acta-codigo:{actaId:N}:{(int)rol}";
-    private static string HashCodigo(Guid actaId, RolFirmaActa rol, string codigo)
-        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{actaId:N}|{(int)rol}|{codigo}")));
-    private static string Rol(RolFirmaActa r) => r == RolFirmaActa.Presidente ? "presidente" : "secretario";
-    private static string Enmascarar(string email)
+    private static string EsAsambleaTexto(Sesion s) => ActaRedaccion.TipoTexto(s.Tipo).ToLowerInvariant();
+
+    /// <summary>PDF del acta con el membrete de la plantilla "Acta de asamblea".</summary>
+    private async Task<byte[]> RenderPdfAsync(ActaContexto ctx, Acta a, CancellationToken ct)
     {
-        var at = email.IndexOf('@');
-        return at <= 1 ? "***" + email[Math.Max(0, at)..] : email[0] + new string('*', Math.Min(6, at - 1)) + email[at..];
+        var s = ctx.Sesion;
+        var plantilla = await PlantillaActaAsync(ctx, ct);
+        var (enc, pie) = await new Plantillas.MembretesService(_db, _tenant).ParaDocumentoAsync(plantilla.Id, null, ct);
+        var html = _builder.Construir(ctx.Tenant, new MembreteDocContenido(
+            TipoBadge: "Acta", RadicadoLabel: "Acta No.", Radicado: a.Numero ?? "",
+            Fecha: s.HoraCierre ?? DateTimeOffset.UtcNow, CuerpoHtml: ActaRedaccion.EstilosPdf + a.BorradorHtml), enc, pie);
+        return await _pdf.RenderAsync(html, ct);
     }
 
     // ===================== Publicar =====================
@@ -308,12 +329,9 @@ public class AsambleaActaService : IAsambleaActaService
         if (a.PublicadaEn is not null) throw new InvalidOperationException("El acta ya fue publicada.");
         var ctx = await CargarAsync(a.SesionId, ct);
         var s = ctx.Sesion;
-        var plantilla = await PlantillaActaAsync(ctx, ct);
-        var (enc, pie) = await new Plantillas.MembretesService(_db, _tenant).ParaDocumentoAsync(plantilla.Id, null, ct);
-        var html = _builder.Construir(ctx.Tenant, new MembreteDocContenido(
-            TipoBadge: "Acta", RadicadoLabel: "Acta No.", Radicado: a.Numero ?? "",
-            Fecha: s.HoraCierre ?? DateTimeOffset.UtcNow, CuerpoHtml: ActaRedaccion.EstilosPdf + a.BorradorHtml), enc, pie);
-        var bytes = await _pdf.RenderAsync(html, ct);
+        // Ola 4: si se firmo en Firmas, se publica el PDF sellado (con la hoja de evidencias), no uno re-generado.
+        var sobre = await SobreFirmadoAsync(a.Id, ct);
+        var bytes = (sobre is not null ? await _storage.DownloadAsync(sobre.FirmadoKey!, ct) : null) ?? await RenderPdfAsync(ctx, a, ct);
         var nombre = $"Acta No. {a.Numero} firmada.pdf";
         using (var ms = new MemoryStream(bytes))
         {
@@ -335,6 +353,12 @@ public class AsambleaActaService : IAsambleaActaService
         a.PublicadaEn = DateTimeOffset.UtcNow;
         a.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
+        // El acta publicada va de una vez al expediente de la asamblea (subcarpeta "Acta firmada").
+        if (_expediente is not null)
+        {
+            try { await _expediente.SincronizarAsync(s.Id, ct); }
+            catch (Exception ex) { _log.LogWarning(ex, "No se pudo reflejar el acta {ActaId} en el expediente", actaId); }
+        }
 
         // Comunicado en BORRADOR (decision de Alex): la administracion lo revisa y lo envia desde Comunicaciones.
         string? aviso = null;
@@ -409,6 +433,11 @@ public class AsambleaActaService : IAsambleaActaService
         return (p.Id, MembreteTokens.Resolver(p.CuerpoHtml, datos));
     }
 
+    private async Task NoEnFirmaAsync(Guid actaId, string accion, CancellationToken ct)
+    {
+        if (await SobreActivoAsync(actaId, ct) is { } cod)
+            throw new InvalidOperationException($"El acta est\u00e1 en firma ({cod}): no se puede {accion}. Cancela la solicitud en Firmas para corregirla.");
+    }
     private static bool TieneFirma(Acta a) => a.FirmaPresidenteEn is not null || a.FirmaSecretarioEn is not null;
     private static void NoFirmada(Acta a, string accion)
     {

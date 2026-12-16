@@ -176,7 +176,7 @@ public partial class AsambleaService : IAsambleaService
                 a.Numero, a.BorradorHtml, a.EstadoRedaccion, a.ErrorRedaccion, a.RedactadaPorIa, a.Editada,
                 a.FirmaPresidenteEn is { } fp ? new FirmaActaDto(fp, a.FirmaPresidenteMetodo ?? MetodoFirmaActa.Cuenta) : null,
                 a.FirmaSecretarioEn is { } fs ? new FirmaActaDto(fs, a.FirmaSecretarioMetodo ?? MetodoFirmaActa.Cuenta) : null,
-                plazo, a.ComunicadoId);
+                plazo, a.ComunicadoId, await SobreFirmaActaAsync(a.Id, ct));
         }
 
         return new SesionDetalleDto(s.Id, s.Tipo, s.Modalidad, s.Estado, s.Titulo, s.FechaSesion,

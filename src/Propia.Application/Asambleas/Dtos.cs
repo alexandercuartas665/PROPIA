@@ -180,17 +180,17 @@ public record ActaDto(
     FirmaActaDto? FirmaSecretario = null,
     /// <summary>Fecha limite para poner el acta a disposicion: 20 dias habiles desde el cierre (Ley 675 art. 47).</summary>
     DateOnly? PlazoPublicacion = null,
-    Guid? ComunicadoId = null);
+    Guid? ComunicadoId = null,
+    /// <summary>Ola 4 de Firmas: ultimo sobre de firma del acta (null si nunca se envio a firma).</summary>
+    ActaSobreFirmaDto? SobreFirma = null);
+
+/// <summary>Sobre de Firmas del acta: estado y avance (presidente y secretario).</summary>
+public record ActaSobreFirmaDto(Guid SolicitudId, string Codigo, EstadoSolicitudFirma Estado, int Firmados, int Total);
 
 public record FirmaActaDto(DateTimeOffset En, MetodoFirmaActa Metodo);
 
 // ----- Acta (ola 3) -----
 public record GuardarBorradorActaRequest(string Html);
-public record SolicitarCodigoFirmaRequest(RolFirmaActa Rol);
-/// <summary>CodigoDev solo en Development (alli no se envia correo); en produccion siempre null.</summary>
-public record CodigoFirmaDto(string CorreoEnmascarado, DateTimeOffset Expira, string? CodigoDev);
-/// <summary>Codigo null = firma desde la cuenta (la persona del usuario es la designada para el rol).</summary>
-public record FirmarActaRolRequest(RolFirmaActa Rol, string? Codigo);
 public record PublicacionActaDto(string DocumentoUrl, Guid? ComunicadoId, string? Aviso);
 
 // ===================== Requests =====================

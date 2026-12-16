@@ -13,10 +13,12 @@ using Propia.Application.Asambleas;
 using Propia.Application.Common;
 using Propia.Application.Comunicaciones;
 using Propia.Application.Documents;
+using Propia.Application.Firmas;
 using Propia.Application.InfraestructuraIa;
 using Propia.Domain.Enums;
 using Propia.Infrastructure.Asambleas;
 using Propia.Infrastructure.Documents;
+using Propia.Infrastructure.Firmas;
 using Propia.Infrastructure.Persistence;
 using Propia.Infrastructure.Storage;
 using Xunit;
@@ -25,9 +27,9 @@ namespace Propia.Integration.Tests;
 
 /// <summary>
 /// Ola 3 del hand-off de Asambleas: acta legible. Borrador base con numero AAAA-NNN al cerrar, redaccion por IA (saneada,
-/// sin bloque de firmas de la IA), edicion a mano, doble firma (cuenta del secretario + codigo al correo del presidente)
-/// con hash SHA-256 e inmutabilidad, y publicacion (PDF en Documentos + comunicado en borrador). IA, PDF, storage,
-/// correo y Comunicaciones son dobles de prueba.
+/// sin bloque de firmas de la IA), edicion a mano, firma en el modulo Firmas (Ola 4: sobre secuencial presidente ->
+/// secretario, aqui los dos externos por enlace) con inmutabilidad, y publicacion del PDF sellado (Documentos +
+/// comunicado en borrador). IA, PDF, storage, correo y Comunicaciones son dobles de prueba.
 /// </summary>
 public partial class AsambleaFlowTests
 {
@@ -85,7 +87,35 @@ public partial class AsambleaFlowTests
         }
     }
 
-    private (IAsambleaActaService Acta, IaFalsa Ia, AgentesFalsos Agentes, CorreoActa Correo, ComunicacionesFalsas Com) BuildActa(Guid tenantId)
+    private sealed class AccesoHttpFijo : IHttpContextAccessor { public HttpContext? HttpContext { get; set; } }
+
+    private sealed class PdfReal : IHtmlToPdfService
+    {
+        public Task<byte[]> RenderAsync(string html, CancellationToken ct) => Task.FromResult(FirmasFlowTests.PdfDePrueba());
+    }
+
+    // Firmas para el acta (Ola 4): mismo storage y mismo protector en todos los servicios (el enlace del externo se
+    // valida con el protector que lo emitio). El handler del acta se resuelve al sellar, como en DI.
+    private readonly Microsoft.AspNetCore.DataProtection.IDataProtectionProvider _proteccionActa = new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
+    private FirmasService BuildFirmasActa(Guid? tenantId, IBlobStorage storage, Func<IFirmaSelladaHandler?> handler)
+    {
+        var tenantCtx = new TenantContext();
+        if (tenantId is Guid t) tenantCtx.SetTenant(t);
+        // HttpContextAccessor guarda el contexto en un AsyncLocal compartido: usar uno propio para no pisar el usuario
+        // de prueba del resto de la clase.
+        var ctxHttp = new DefaultHttpContext();
+        ctxHttp.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("10.0.0.9");
+        var http = new AccesoHttpFijo { HttpContext = ctxHttp };
+        var db = new PropiaDbContext(new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.AppConnectionString)
+            .AddInterceptors(new TenantConnectionInterceptor(tenantCtx)).Options, tenantCtx);
+        var sc = new ServiceCollection();
+        sc.AddSingleton<IFirmaSelladaHandler>(_ => handler()!);
+        return new FirmasService(db, tenantCtx, storage, new FirmasFlowTests.CorreoFalso(), new FirmasFlowTests.AvisosFalsos(), http,
+            new FirmasFlowTests.EntornoDev(), new FirmasFlowTests.LogFalso(), _proteccionActa, servicios: sc.BuildServiceProvider());
+    }
+
+    private (IAsambleaActaService Acta, IaFalsa Ia, AgentesFalsos Agentes, CorreoActa Correo, ComunicacionesFalsas Com) BuildActa(Guid tenantId,
+        IHtmlToPdfService? pdf = null, IBlobStorage? storage = null, IFirmasService? firmas = null)
     {
         var scope = _services.CreateScope();
         var ctx = scope.ServiceProvider.GetRequiredService<ITenantContext>();
@@ -95,8 +125,8 @@ public partial class AsambleaFlowTests
         var ia = new IaFalsa(); var agentes = new AgentesFalsos(); var correo = new CorreoActa();
         var com = DispatchProxy.Create<IComunicacionesService, ComunicacionesFalsas>();
         var acta = new AsambleaActaService(db, ctx, http, agentes, ia, correo, new MemoryCache(new MemoryCacheOptions()),
-            new HostingEnvironment { EnvironmentName = "Production" }, new MembreteDocumentBuilder(), new PdfFalso(), new StorageFalso(),
-            com, scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>(), NullLogger<AsambleaActaService>.Instance);
+            new HostingEnvironment { EnvironmentName = "Production" }, new MembreteDocumentBuilder(), pdf ?? new PdfFalso(), storage ?? new StorageFalso(),
+            com, scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>(), NullLogger<AsambleaActaService>.Instance, firmas);
         return (acta, ia, agentes, correo, (ComunicacionesFalsas)(object)com);
     }
 
@@ -126,7 +156,11 @@ public partial class AsambleaFlowTests
         var tenantId = await SeedTenantAsync("Asam Acta IA");
         await SeedPersonaConApplicationUser(tenantId);
         var (svc, sid, actaId, emailPres) = await SesionCerradaConActaAsync(tenantId);
-        var (acta, ia, _, correo, com) = BuildActa(tenantId);
+        var storage = new FirmasFlowTests.StorageMemoria();
+        IAsambleaActaService? actaRef = null;
+        var firmas = BuildFirmasActa(tenantId, storage, () => actaRef as IFirmaSelladaHandler);
+        var (acta, ia, _, _, com) = BuildActa(tenantId, new PdfReal(), storage, firmas);
+        actaRef = acta;
 
         // Al cerrar: numero AAAA-NNN y borrador base con los datos del sistema + firmas en blanco.
         Assert.Equal(actaId, await acta.PrepararAsync(sid, Ct));
@@ -159,31 +193,62 @@ public partial class AsambleaFlowTests
         Assert.True(d.Editada);
         Assert.Contains("corregido a mano", d.BorradorHtml);
 
-        // Presidente: no puede firmar "desde la cuenta" de la administracion; firma con el codigo de su correo.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.FirmarAsync(actaId, new FirmarActaRolRequest(RolFirmaActa.Presidente, null), Ct));
-        var cod = await acta.SolicitarCodigoAsync(actaId, new SolicitarCodigoFirmaRequest(RolFirmaActa.Presidente), Ct);
-        Assert.Null(cod.CodigoDev);   // fuera de Development no se devuelve el codigo
-        var (to, html) = correo.Enviados.Single();
-        Assert.Equal(emailPres, to);
-        var codigo = Regex.Match(html, @">(\d{6})<").Groups[1].Value;
-        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.FirmarAsync(actaId, new FirmarActaRolRequest(RolFirmaActa.Presidente, codigo == "000000" ? "111111" : "000000"), Ct));
-        Assert.True(await acta.FirmarAsync(actaId, new FirmarActaRolRequest(RolFirmaActa.Presidente, codigo), Ct));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.FirmarAsync(actaId, new FirmarActaRolRequest(RolFirmaActa.Presidente, codigo), Ct));
+        // Ola 4: el acta se envia a firma en el modulo Firmas. Sin sobre no se publica.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.PublicarAsync(actaId, null, Ct));
+        var solId = await acta.EnviarAFirmaAsync(actaId, Ct);
+        d = (await svc.GetSesionAsync(sid, Ct))!.Acta!;
+        Assert.Equal(EstadoActa.Borrador, d.Estado);
+        Assert.Equal(solId, d.SobreFirma!.SolicitudId);
+        Assert.Equal(EstadoSolicitudFirma.Pendiente, d.SobreFirma.Estado);
+        Assert.Equal((0, 2), (d.SobreFirma.Firmados, d.SobreFirma.Total));
 
-        // Con una firma el texto ya no cambia.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.GuardarBorradorAsync(actaId, new GuardarBorradorActaRequest("<p>Intento de cambio despues de la primera firma del acta.</p>"), Ct));
+        // En firma el texto ya no cambia, no se reenvia ni se publica.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.GuardarBorradorAsync(actaId, new GuardarBorradorActaRequest("<p>Intento de cambio con el acta en firma, no debe quedar.</p>"), Ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => acta.RegenerarAsync(actaId, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.EnviarAFirmaAsync(actaId, Ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => acta.PublicarAsync(actaId, null, Ct));
 
-        // Secretario = la administracion: firma desde su cuenta -> acta inmutable con hash.
-        Assert.True(await acta.FirmarAsync(actaId, new FirmarActaRolRequest(RolFirmaActa.Secretario, null), Ct));
+        // Sobre: secuencial, presidente (propietario sin usuario) y luego secretario (la administracion, sin usuario
+        // en esta copropiedad): los dos externos con el correo del Directorio.
+        var autorId = _personaId;
+        var ficha = await firmas.DetalleAsync(solId, autorId, true, true, Ct);
+        Assert.Equal("Acta de asamblea", ficha!.Resumen.TipoDocumento);
+        Assert.Equal(ModalidadFirma.Secuencial, ficha.Resumen.Modalidad);
+        Assert.Equal(new[] { "Presidente", "Secretario" }, ficha.Firmantes.OrderBy(f => f.Orden).Select(f => f.Rol));
+        Assert.All(ficha.Firmantes, f => Assert.True(f.Externo));
+        Assert.Equal(emailPres.ToLowerInvariant(), ficha.Firmantes.Single(f => f.Rol == "Presidente").Email);
+        // Solo firman presidente y secretario: no se agregan firmantes al sobre del acta.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => firmas.AgregarFirmanteAsync(solId,
+            new NuevoFirmanteRequest(null, "Otro Firmante", "otro@example.test", "Revisor"), autorId, true, Ct));
+
+        async Task FirmarExternoAsync(string rol)
+        {
+            var f = (await firmas.DetalleAsync(solId, autorId, true, true, Ct))!.Firmantes.Single(x => x.Rol == rol);
+            var ruta = await firmas.EnlaceFirmanteAsync(solId, f.Id, autorId, true, Ct);
+            var token = ruta![($"/publico/firma/{tenantId}/").Length..];
+            var pub = BuildFirmasActa(null, storage, () => actaRef as IFirmaSelladaHandler);
+            var cod = await pub.PublicoCodigoAsync(tenantId, token, Ct);
+            Assert.NotNull(await BuildFirmasActa(null, storage, () => actaRef as IFirmaSelladaHandler)
+                .PublicoFirmarAsync(tenantId, token, FirmasFlowTests.Firma() with { Codigo = cod!.CodigoDev }, Ct));
+        }
+        await FirmarExternoAsync("Presidente");
+        d = (await svc.GetSesionAsync(sid, Ct))!.Acta!;
+        Assert.Equal(EstadoActa.Borrador, d.Estado);
+        Assert.Equal((1, 2), (d.SobreFirma!.Firmados, d.SobreFirma.Total));
+
+        // Con la segunda firma el sobre se sella y el acta queda Firmada e inmutable, con el hash del PDF sellado.
+        await FirmarExternoAsync("Secretario");
         d = (await svc.GetSesionAsync(sid, Ct))!.Acta!;
         Assert.Equal(EstadoActa.Firmada, d.Estado);
+        Assert.Equal(EstadoSolicitudFirma.Firmada, d.SobreFirma!.Estado);
         Assert.Equal(MetodoFirmaActa.Codigo, d.FirmaPresidente!.Metodo);
-        Assert.Equal(MetodoFirmaActa.Cuenta, d.FirmaSecretario!.Metodo);
+        Assert.Equal(MetodoFirmaActa.Codigo, d.FirmaSecretario!.Metodo);
         Assert.Equal(2, Regex.Matches(d.BorradorHtml!, "Firmado digitalmente").Count);
-        Assert.Equal(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{d.BorradorHtml}|{d.ContenidoGenerado}"))).ToLowerInvariant(), d.HashDocumento);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.FirmarAsync(actaId, new FirmarActaRolRequest(RolFirmaActa.Secretario, null), Ct));
+        var sellado = await BuildFirmasActa(tenantId, storage, () => actaRef as IFirmaSelladaHandler).DetalleAsync(solId, autorId, true, true, Ct);
+        Assert.NotNull(sellado!.FirmadoHash);
+        Assert.Equal(sellado.FirmadoHash, d.HashDocumento);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.EnviarAFirmaAsync(actaId, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.GuardarBorradorAsync(actaId, new GuardarBorradorActaRequest("<p>Intento de cambio despues de firmada, no debe quedar.</p>"), Ct));
 
         // Publicar: PDF en Documentos (tipo Acta) + comunicado en borrador.
         var pub = await acta.PublicarAsync(actaId, "https://app.test", Ct);
@@ -193,6 +258,9 @@ public partial class AsambleaFlowTests
         Assert.DoesNotContain("EnviarAsync", com.Llamadas);
         var fin = (await svc.GetSesionAsync(sid, Ct))!;
         Assert.NotNull(fin.Acta!.PublicadaEn);
+        // Se publica el PDF sellado (con la hoja de evidencias), no uno regenerado.
+        var publicado = await storage.DownloadAsync(pub.DocumentoUrl["/uploads/".Length..], Ct);
+        Assert.Equal(sellado.FirmadoHash, Convert.ToHexString(SHA256.HashData(publicado!)).ToLowerInvariant());
         Assert.Contains(fin.Documentos, x => x.Tipo == TipoDocumentoSesion.Acta && x.UrlStorage == pub.DocumentoUrl);
         await Assert.ThrowsAsync<InvalidOperationException>(() => acta.PublicarAsync(actaId, null, Ct));
 
@@ -236,7 +304,13 @@ public partial class AsambleaFlowTests
     private async Task LimpiarActaAsync(Guid tenantId)
     {
         await using (var ctx = new PropiaDbContext(new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options, new TenantContext()))
+        {
             await ctx.Database.ExecuteSqlAsync($"DELETE FROM plantillas_documento WHERE tenant_id = {tenantId}");
+            await ctx.Database.ExecuteSqlAsync($"DELETE FROM eventos_firma WHERE tenant_id = {tenantId}");
+            await ctx.Database.ExecuteSqlAsync($"DELETE FROM firmantes_solicitud WHERE tenant_id = {tenantId}");
+            await ctx.Database.ExecuteSqlAsync($"DELETE FROM solicitudes_firma WHERE tenant_id = {tenantId}");
+            await ctx.Database.ExecuteSqlAsync($"DELETE FROM firma_configuracion WHERE tenant_id = {tenantId}");
+        }
         await LimpiarPersonasAsync(tenantId);
         await CleanTenant(tenantId);
     }

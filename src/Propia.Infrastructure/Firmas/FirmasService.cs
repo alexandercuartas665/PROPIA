@@ -39,11 +39,11 @@ public partial class FirmasService : IFirmasService
     public FirmasService(PropiaDbContext db, ITenantContext tenant, IBlobStorage storage, IEmailSender email,
         INotificacionDispatcher notificaciones, IHttpContextAccessor http, IHostEnvironment env, ILogger<FirmasService> log,
         IDataProtectionProvider proteccion, IConfiguration? config = null,
-        IFoldersService? folders = null, IContratoExpedienteDocumentos? expContrato = null)
+        IFoldersService? folders = null, IContratoExpedienteDocumentos? expContrato = null, IServiceProvider? servicios = null)
     {
         _db = db; _tenant = tenant; _storage = storage; _email = email; _notificaciones = notificaciones;
         _http = http; _env = env; _log = log; _config = config;
-        _folders = folders; _expContrato = expContrato;
+        _folders = folders; _expContrato = expContrato; _servicios = servicios;
         _enlaces = proteccion.CreateProtector("Propia.Firmas.EnlaceFirmante.v1").ToTimeLimitedDataProtector();
     }
 
@@ -469,6 +469,9 @@ public partial class FirmasService : IFirmasService
         try { s = await GestionableAsync(id, personaId, gestionar, ct); } catch (KeyNotFoundException) { return false; }
         if (s.Estado is not (EstadoSolicitudFirma.Borrador or EstadoSolicitudFirma.Pendiente or EstadoSolicitudFirma.EnProceso))
             throw new InvalidOperationException("Esta solicitud ya est\u00e1 cerrada: no se pueden agregar firmantes.");
+        // El acta de asamblea la firman solo el presidente y el secretario (Ley 675 art. 47).
+        if (s.RelacionadoModulo == Asambleas.AsambleaActaService.ModuloFirma)
+            throw new InvalidOperationException("El acta la firman solo el presidente y el secretario: no se pueden agregar firmantes.");
         if (s.Firmantes.Count >= MaxFirmantes) throw new InvalidOperationException($"M\u00e1ximo {MaxFirmantes} firmantes por solicitud.");
         var cfg = await ConfigEntidadAsync(ct);
         var metodo = req.Metodo ?? s.Metodo;
@@ -612,7 +615,7 @@ public partial class FirmasService : IFirmasService
 
         if (s.Estado == EstadoSolicitudFirma.Firmada) await SellarAsync(s, ct);
         await _db.SaveChangesAsync(ct);
-        if (s.Estado == EstadoSolicitudFirma.Firmada) await ArchivarFirmadoAsync(s, ct);
+        if (s.Estado == EstadoSolicitudFirma.Firmada && !await AvisarModuloAsync(s, ct)) await ArchivarFirmadoAsync(s, ct);
 
         if (s.Estado == EstadoSolicitudFirma.Firmada) await AvisarAutorAsync(s, OrigenFin, $"Documento firmado: {s.Titulo}",
             $"Todos los firmantes firmaron {s.Codigo} \u00ab{s.Titulo}\u00bb. El PDF firmado con sus evidencias est\u00e1 en Firmas.", ct);

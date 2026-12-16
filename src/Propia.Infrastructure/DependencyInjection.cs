@@ -275,6 +275,8 @@ public static class DependencyInjection
         services.AddScoped<Application.Asambleas.IAsambleaEnlacesService, Asambleas.AsambleaEnlacesService>();
         services.AddScoped<Application.Asambleas.IAsambleaConvocatoriaService, Asambleas.AsambleaConvocatoriaService>();
         services.AddScoped<Application.Asambleas.IAsambleaActaService, Asambleas.AsambleaActaService>();
+        // Ola 4 de Firmas: el acta recibe el aviso de sobre sellado (FirmasService resuelve los handlers al momento).
+        services.AddScoped<Application.Firmas.IFirmaSelladaHandler>(sp => (Asambleas.AsambleaActaService)sp.GetRequiredService<Application.Asambleas.IAsambleaActaService>());
         services.AddSingleton<Application.Asambleas.ITranscripcionProvider, Asambleas.NavegadorTranscripcionProvider>();
         services.AddSingleton<Application.Asambleas.IVideoSalaProvider, Asambleas.LiveKitVideoSalaProvider>();
 

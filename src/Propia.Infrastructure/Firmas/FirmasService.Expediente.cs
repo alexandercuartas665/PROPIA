@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Propia.Application.Documentos;
 using Propia.Application.Firmas;
@@ -16,6 +17,33 @@ public partial class FirmasService
 {
     private readonly IFoldersService? _folders;
     private readonly IContratoExpedienteDocumentos? _expContrato;
+    private readonly IServiceProvider? _servicios;
+
+    /// <summary>Ola 4: si el sobre es de un modulo con handler (hoy "acta"), le avisa que quedo sellado y devuelve true
+    /// (ese modulo guarda el PDF donde corresponde). Los handlers se resuelven al momento (evita el ciclo de DI con
+    /// servicios que a su vez usan IFirmasService). Un fallo queda en la trazabilidad; el sobre sigue Firmado.</summary>
+    private async Task<bool> AvisarModuloAsync(SolicitudFirma s, CancellationToken ct)
+    {
+        if (_servicios is null || s.RelacionadoId is not Guid rid || string.IsNullOrEmpty(s.RelacionadoModulo)) return false;
+        var h = _servicios.GetServices<IFirmaSelladaHandler>().FirstOrDefault(x => x.Modulo == s.RelacionadoModulo);
+        if (h is null) return false;
+        var info = new FirmaSelladaInfo(s.Id, s.Codigo, rid, s.FirmadoKey, s.FirmadoHash, s.SelladoAt ?? DateTimeOffset.UtcNow,
+            s.Firmantes.OrderBy(f => f.Orden).Select(f => new FirmanteSelladoInfo(f.Orden, f.Rol, f.PersonaId, f.Nombre, f.Externo,
+                f.Metodo, f.FirmadoAt, f.Ip)).ToList());
+        try
+        {
+            await h.AlSellarAsync(info, ct);
+        }
+        catch (Exception ex)
+        {
+            _log.LogWarning(ex, "Firmas: el modulo {Modulo} no proceso el sobre sellado {Codigo}", s.RelacionadoModulo, s.Codigo);
+            foreach (var e in _db.ChangeTracker.Entries().Where(e => e.Entity is not (SolicitudFirma or FirmanteSolicitud or EventoFirma)).ToList())
+                e.State = e.State == Microsoft.EntityFrameworkCore.EntityState.Added ? Microsoft.EntityFrameworkCore.EntityState.Detached : Microsoft.EntityFrameworkCore.EntityState.Unchanged;
+            Evento(s, TipoEventoFirma.Sellado, "Sistema", "El documento qued\u00f3 firmado, pero no se pudo actualizar el registro relacionado: revisa el m\u00f3dulo de origen.", null);
+            await _db.SaveChangesAsync(ct);
+        }
+        return true;
+    }
 
     private async Task ArchivarFirmadoAsync(SolicitudFirma s, CancellationToken ct)
     {

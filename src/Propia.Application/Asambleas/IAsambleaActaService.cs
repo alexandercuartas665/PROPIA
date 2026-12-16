@@ -4,7 +4,7 @@ namespace Propia.Application.Asambleas;
 /// Acta legible de la sesion (ola 3 del hand-off de Asambleas, PROPUESTAS.md 8.3): al cerrar con quorum se crea el
 /// borrador base con los datos del sistema (numero AAAA-NNN) y el agente "Redactor de actas" lo redacta en segundo
 /// plano con la plantilla "Acta de asamblea" (categoria Asambleas) y la transcripcion. La administracion lo edita o lo
-/// regenera mientras nadie haya firmado; firman presidente y secretario (cuenta o codigo al correo) y con las dos
+/// regenera mientras nadie haya firmado; firman presidente y secretario en el modulo Firmas (sobre secuencial, Ola 4) y con las dos
 /// firmas queda inmutable (hash SHA-256 del HTML final). Publicar = PDF con membrete en Documentos + comunicado en
 /// Borrador para avisar a los propietarios (plazo legal: 20 dias habiles, Ley 675 art. 47).
 /// </summary>
@@ -19,7 +19,9 @@ public interface IAsambleaActaService
     Task RedactarAsync(Guid actaId, CancellationToken ct);
     Task<bool> RegenerarAsync(Guid actaId, CancellationToken ct);
     Task<bool> GuardarBorradorAsync(Guid actaId, GuardarBorradorActaRequest req, CancellationToken ct);
-    Task<CodigoFirmaDto> SolicitarCodigoAsync(Guid actaId, SolicitarCodigoFirmaRequest req, CancellationToken ct);
-    Task<bool> FirmarAsync(Guid actaId, FirmarActaRolRequest req, CancellationToken ct);
+    /// <summary>Ola 4 de Firmas: arma el PDF del acta y crea el sobre en Firmas (secuencial: presidente y luego
+    /// secretario, codigo al correo). Quien no es usuario de la copropiedad firma como externo por enlace. Mientras el
+    /// sobre este activo el acta no se edita; al sellarse queda Firmada (ver IFirmaSelladaHandler). Devuelve el sobre.</summary>
+    Task<Guid> EnviarAFirmaAsync(Guid actaId, CancellationToken ct);
     Task<PublicacionActaDto> PublicarAsync(Guid actaId, string? baseUrl, CancellationToken ct);
 }

@@ -456,9 +456,9 @@ public class FirmasFlowTests
         => new(titulo, "Acta de consejo", mod, metodo, 10, "Por favor firma.", "documento.pdf", Convert.ToBase64String(PdfDePrueba()),
             firmantes.Select((p, i) => new NuevoFirmanteRequest(p, null, null, i == 0 ? "Presidente" : "Secretario")).ToList());
 
-    private static FirmarDocumentoRequest Firma() => new(ModoFirma.Dibujada, Png, null, null, true);
+    internal static FirmarDocumentoRequest Firma() => new(ModoFirma.Dibujada, Png, null, null, true);
 
-    private static byte[] PdfDePrueba()
+    internal static byte[] PdfDePrueba()
     {
         QuestPDF.Settings.License = LicenseType.Community;
         return Document.Create(c => c.Page(p => p.Content().Text("Documento de prueba para firmar."))).GeneratePdf();
@@ -601,7 +601,7 @@ public class FirmasFlowTests
         _roles.Clear();
     }
 
-    private sealed class StorageMemoria : IBlobStorage
+    internal sealed class StorageMemoria : IBlobStorage
     {
         private readonly Dictionary<string, byte[]> _d = new();
         public async Task<string> UploadAsync(string key, Stream content, string contentType, CancellationToken ct)
@@ -612,14 +612,14 @@ public class FirmasFlowTests
         public Task<byte[]?> DownloadAsync(string key, CancellationToken ct) => Task.FromResult(_d.TryGetValue(key, out var b) ? b : null);
     }
 
-    private sealed class CorreoFalso : IEmailSender
+    internal sealed class CorreoFalso : IEmailSender
     {
         public List<string> Enviados { get; } = new();
         public Task<EmailSendResult> SendAsync(string toEmail, string subject, string htmlBody, CancellationToken cancellationToken = default)
         { Enviados.Add(toEmail); return Task.FromResult(new EmailSendResult(true, null)); }
     }
 
-    private sealed class AvisosFalsos : INotificacionDispatcher
+    internal sealed class AvisosFalsos : INotificacionDispatcher
     {
         public List<(Guid PersonaId, string Asunto, string Modulo)> Enviados { get; } = new();
         public Task<ResultadoEnvioNotificacion> EnviarAsync(EnviarNotificacionRequest req, CancellationToken ct) => throw new NotSupportedException();
@@ -629,7 +629,7 @@ public class FirmasFlowTests
         { Enviados.Add((personaId, asunto, moduloOrigen)); return Task.CompletedTask; }
     }
 
-    private sealed class LogFalso : Microsoft.Extensions.Logging.ILogger<FirmasService>
+    internal sealed class LogFalso : Microsoft.Extensions.Logging.ILogger<FirmasService>
     {
         public List<string> Errores { get; } = new();
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
@@ -638,7 +638,7 @@ public class FirmasFlowTests
         { if (logLevel >= Microsoft.Extensions.Logging.LogLevel.Error) Errores.Add(formatter(state, exception) + " :: " + exception); }
     }
 
-    private sealed class EntornoDev : IHostEnvironment
+    internal sealed class EntornoDev : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = Environments.Development;
         public string ApplicationName { get; set; } = "Propia.Tests";

@@ -1,5 +1,14 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **FIRMAS - OLA 4 (2026-12-16): SIN MIGRACION.** El acta de asamblea se firma en el modulo Firmas. CAMBIO DE API en
+> `api/asambleas`: se QUITARON `POST actas/{id}/codigo-firma` y `PUT actas/{id}/firmar` (la doble firma vieja con
+> codigo) y se agrego `POST actas/{id}/enviar-a-firma` (permiso Asambleas Editar). Crea un sobre "Acta de asamblea"
+> secuencial Presidente -> Secretario con OTP; quien no tenga usuario activo en la copropiedad firma por enlace publico
+> (necesita correo en el Directorio). Al sellarse, el acta queda Firmada sola; "Publicar" usa el PDF sellado y lo deja
+> tambien en el expediente de la asamblea (subcarpeta "Acta firmada"). Actas que ya estaban firmadas no cambian.
+> VERIFICAR en prod: asamblea cerrada con acta en borrador > pestana Acta > "Enviar a firma" > firman presidente y
+> secretario > el acta pasa a Firmada > Publicar > el PDF publicado trae la hoja de evidencias.
+
 > **FIRMAS - OLA 3 (2026-12-16): SIN MIGRACION.** Firmas conectado con el resto. Endpoints nuevos en `api/firmas`:
 > `POST desde-documento/{documentoId}` (crea el sobre con un PDF que ya esta en Documentos; exige permiso Firmas Crear +
 > acceso de lectura a ese documento), `POST estado-documentos` (estado de firma de una lista de documentos, para los
