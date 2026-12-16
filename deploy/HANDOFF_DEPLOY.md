@@ -1,5 +1,17 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **FIRMAS - OLA 3 (2026-12-16): SIN MIGRACION.** Firmas conectado con el resto. Endpoints nuevos en `api/firmas`:
+> `POST desde-documento/{documentoId}` (crea el sobre con un PDF que ya esta en Documentos; exige permiso Firmas Crear +
+> acceso de lectura a ese documento), `POST estado-documentos` (estado de firma de una lista de documentos, para los
+> distintivos) y `GET pdfs-contrato/{contratoId}` (PDFs del expediente del contrato). Al quedar Firmado, el PDF sellado
+> se guarda solo en Documentos: como version nueva del documento de origen; si vino de un contrato sin documento, en el
+> expediente del contrato; si no, en "Documentos generales". Si eso falla, el sobre igual queda Firmado (se descarga
+> desde Firmas) y se anota en la trazabilidad. UI: tarjeta "Documentos por firmar" en Inicio, boton "Enviar a firma" en
+> la ficha del contrato y en el visor/menu de Documentos, distintivos "Te toca firmar / En firma n/t / Firmado" en
+> Documentos y Expedientes. firmas.css?v=5. VERIFICAR en prod: abrir un contrato con PDF en su expediente > "Enviar a
+> firma" > Incluirme > Crear y enviar > Inicio muestra la tarjeta > firmar > en Documentos el PDF queda "Firmado" con
+> version 2 (la firmada, con la hoja de evidencias).
+
 > **FIRMAS - OLA 2 (2026-12-16): SIN MIGRACION.** Firmantes EXTERNOS (sin usuario) por enlace publico + job nuevo.
 > API anonima nueva `api/publico/firmas/{tenantId}/{token}` (GET, POST visto, GET documento, POST codigo, POST firmar,
 > POST rechazar; rate limit "auth") y pagina publica `/publico/firma/{tenantId}/{token}` (ya cubierta por el prefijo

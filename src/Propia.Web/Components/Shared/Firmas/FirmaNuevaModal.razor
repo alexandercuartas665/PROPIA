@@ -22,6 +22,26 @@
     else
     {
         <div class="frm-lbl">Documento a firmar</div>
+        @if (PdfsOrigen is { Count: > 0 } && DocumentoOrigenId is null)
+        {
+            <select class="form-select form-select-sm frm-origen-sel" @bind="_origenSel">
+                <option value="">Subir otro PDF...</option>
+                @foreach (var o in PdfsOrigen)
+                {
+                    <option value="@o.DocumentoId">@o.Nombre@(string.IsNullOrWhiteSpace(o.Carpeta) ? "" : " · " + o.Carpeta) (@Tamano(o.Tamano))</option>
+                }
+            </select>
+        }
+        @if (OrigenId is Guid)
+        {
+            <div class="frm-dropzone is-ok frm-origen">
+                <i class="fi fi-rr-file-pdf"></i>
+                <span>@OrigenNombre</span>
+                <small>@(DocumentoOrigenId is null ? "Del expediente del contrato" : "Desde Documentos") · al firmarse, la versión firmada queda en el mismo documento</small>
+            </div>
+        }
+        else
+        {
         <label class="frm-dropzone @(_pdf is null ? "" : "is-ok")">
             <i class="fi @(_pdf is null ? "fi-rr-cloud-upload" : "fi-rr-file-pdf")"></i>
             @if (_pdf is null)
@@ -36,6 +56,7 @@
             }
             <InputFile accept="application/pdf,.pdf" OnChange="OnArchivoAsync" />
         </label>
+        }
         @if (_leyendo) { <div class="frm-metodo-desc">Leyendo el archivo...</div> }
 
         <div class="row g-2">
@@ -152,6 +173,19 @@
     [Parameter] public Guid? RelacionadoId { get; set; }
     [Parameter] public string? RelacionadoEtiqueta { get; set; }
     [Parameter] public string? TituloInicial { get; set; }
+    /// <summary>Ola 3: PDF fijo de Documentos/Expedientes ("Enviar a firma" desde un documento).</summary>
+    [Parameter] public Guid? DocumentoOrigenId { get; set; }
+    [Parameter] public string? DocumentoOrigenNombre { get; set; }
+    /// <summary>Ola 3: PDFs del expediente de un contrato para elegir (o subir otro).</summary>
+    [Parameter] public List<FirmaPdfOrigenDto>? PdfsOrigen { get; set; }
+    [Parameter] public string? TipoInicial { get; set; }
+    [Parameter] public string? ExternoNombre { get; set; }
+    [Parameter] public string? ExternoEmail { get; set; }
+
+    private string? _origenSel;
+    private Guid? OrigenId => DocumentoOrigenId ?? (Guid.TryParse(_origenSel, out var g) ? g : null);
+    private string OrigenNombre => DocumentoOrigenId is not null ? DocumentoOrigenNombre ?? "Documento"
+        : PdfsOrigen?.FirstOrDefault(o => o.DocumentoId == OrigenId)?.ArchivoNombre ?? "Documento";
 
     private sealed class Fila
     {
@@ -180,6 +214,10 @@
     {
         _api = new FirmasCliente(HttpFactory, Js, Nav, Jwt);
         _titulo = TituloInicial;
+        if (!string.IsNullOrWhiteSpace(TipoInicial) && FirmasCatalogo.TiposDocumento.Contains(TipoInicial)) _tipo = TipoInicial;
+        if (PdfsOrigen is { Count: > 0 } && DocumentoOrigenId is null) _origenSel = PdfsOrigen[0].DocumentoId.ToString();
+        if (!string.IsNullOrWhiteSpace(ExternoNombre) || !string.IsNullOrWhiteSpace(ExternoEmail))
+            _filas.Add(new Fila { Externo = true, Nombre = ExternoNombre?.Trim(), Email = ExternoEmail?.Trim(), Rol = "Proveedor" });
         var c = await _api.GetAsync<FirmaConfiguracionDto>("/api/firmas/configuracion");
         _cfg = c.Dato ?? new FirmaConfiguracionDto(true, true, true, 2, 15, ModalidadFirma.Secuencial, MetodoFirma.Otp);
         _modalidad = _cfg.ModalidadPorDefecto;
@@ -236,7 +274,7 @@
     private async Task CrearAsync()
     {
         _error = null;
-        if (_pdf is null) { _error = "Adjunta el documento PDF a firmar."; return; }
+        if (_pdf is null && OrigenId is null) { _error = "Adjunta el documento PDF a firmar."; return; }
         if (string.IsNullOrWhiteSpace(_titulo)) { _error = "Escribe el t\u00edtulo del documento."; return; }
         var incompleto = _filas.FirstOrDefault(f => f.Externo && !f.Vacia && (string.IsNullOrWhiteSpace(f.Nombre) || string.IsNullOrWhiteSpace(f.Email)));
         if (incompleto is not null) { _error = "Completa el nombre y el correo de cada firmante externo."; return; }
@@ -249,10 +287,13 @@
         _busy = true;
         try
         {
+            var desdeDoc = OrigenId;
             var req = new CrearSolicitudFirmaRequest(_titulo!.Trim(), _tipo, _modalidad, _metodo, _vence, _mensaje,
-                _pdfNombre ?? "documento.pdf", Convert.ToBase64String(_pdf), firmantes, true,
+                desdeDoc is null ? _pdfNombre ?? "documento.pdf" : OrigenNombre,
+                desdeDoc is null ? Convert.ToBase64String(_pdf!) : "", firmantes, true,
                 RelacionadoModulo, RelacionadoId, RelacionadoEtiqueta);
-            var (ok, d, err) = await _api.PostAsync<FirmaDetalleDto>("/api/firmas", req);
+            var url = desdeDoc is Guid docId ? $"/api/firmas/desde-documento/{docId}" : "/api/firmas";
+            var (ok, d, err) = await _api.PostAsync<FirmaDetalleDto>(url, req);
             if (!ok || d is null) { _error = err ?? "No se pudo crear la solicitud."; return; }
             Close(d.Resumen.Id);
         }

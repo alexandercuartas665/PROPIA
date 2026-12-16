@@ -31,7 +31,15 @@ public record NuevoFirmanteRequest(Guid? PersonaId, string? Nombre, string? Emai
 public record CrearSolicitudFirmaRequest(
     string Titulo, string TipoDocumento, ModalidadFirma Modalidad, MetodoFirma Metodo, int? VenceDias, string? Mensaje,
     string DocumentoNombre, string DocumentoBase64, IReadOnlyList<NuevoFirmanteRequest> Firmantes, bool Enviar = true,
-    string? RelacionadoModulo = null, Guid? RelacionadoId = null, string? RelacionadoEtiqueta = null);
+    string? RelacionadoModulo = null, Guid? RelacionadoId = null, string? RelacionadoEtiqueta = null,
+    Guid? DocumentoArchivoId = null);
+
+/// <summary>Ola 3: estado de firma de un documento de Documentos/Expedientes (insignia "Te toca firmar / En firma n/t / Firmado").</summary>
+public record FirmaDocumentoEstadoDto(Guid DocumentoId, Guid SolicitudId, string Codigo, EstadoSolicitudFirma Estado,
+    int Firmados, int Total, bool MeToca);
+
+/// <summary>Ola 3: PDF del expediente de un registro (contrato) que se puede enviar a firmar.</summary>
+public record FirmaPdfOrigenDto(Guid DocumentoId, string Nombre, string ArchivoNombre, long Tamano, string Carpeta);
 
 /// <summary>Firmar: modo + imagen PNG (data URI o base64) de la firma; Texto si fue escrita; Codigo si el metodo es OTP.</summary>
 public record FirmarDocumentoRequest(ModoFirma Modo, string? ImagenBase64, string? Texto, string? Codigo, bool Leido);

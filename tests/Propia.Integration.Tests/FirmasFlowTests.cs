@@ -4,10 +4,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 using Propia.Application.Common;
+using Propia.Application.Documentos;
 using Propia.Application.Firmas;
 using Propia.Application.Notificaciones;
 using Propia.Domain.Entities;
 using Propia.Domain.Enums;
+using Propia.Infrastructure.Documentos;
 using Propia.Infrastructure.Firmas;
 using Propia.Infrastructure.Persistence;
 using Propia.Infrastructure.Storage;
@@ -397,6 +399,57 @@ public class FirmasFlowTests
         finally { await CleanupTenantAsync(t); await CleanupGlobalesAsync(); }
     }
 
+    [Fact]
+    public async Task Desde_documento_el_pdf_firmado_vuelve_como_version_y_sin_origen_va_a_documentos_generales()
+    {
+        var t = await SeedTenantAsync("[FIR] documentos");
+        try
+        {
+            var rol = await SeedRolAsync(CategoriaRol.Administrativo);
+            var ana = await SeedUsuarioAsync(t, "Ana", rol, "ana.docs@correo.test");
+
+            // Documento PDF en un folder de Documentos.
+            var fs = BuildFolders(t);
+            var folder = await fs.CrearFolderAsync(new CrearFolderRequest("Contratos 2026"), Ct);
+            var pdf = PdfDePrueba();
+            var doc = await fs.CargarDocumentoAsync(folder.Id, new CargarDocumentoRequest("contrato-aseo.pdf", "application/pdf", pdf.LongLength,
+                Convert.ToBase64String(pdf)), Ct);
+            Assert.Equal(1, doc.NumeroVersiones);
+
+            // Sin servicio de folders (o sin documento) el origen no aplica; desde el documento: el PDF lo lee el servidor.
+            var req = Req("Contrato de aseo", ModalidadFirma.Secuencial, MetodoFirma.Simple, ana) with { DocumentoBase64 = "", DocumentoNombre = "", DocumentoArchivoId = doc.Id };
+            var d = await Build(t, ana, conFolders: true).CrearAsync(req, ana, Ct);
+            Assert.Equal("contrato-aseo.pdf", d.DocumentoNombre);
+            var est = await Build(t, ana, conFolders: true).EstadoDocumentosAsync(new[] { doc.Id, Guid.NewGuid() }, ana, Ct);
+            var e1 = Assert.Single(est);
+            Assert.Equal(doc.Id, e1.DocumentoId);
+            Assert.True(e1.MeToca);
+            Assert.Equal(EstadoSolicitudFirma.Pendiente, e1.Estado);
+
+            var fin = await Build(t, ana, conFolders: true).FirmarAsync(d.Resumen.Id, Firma(), ana, Ct);
+            Assert.Equal(EstadoSolicitudFirma.Firmada, fin.Resumen.Estado);
+            Assert.True(_log.Errores.Count == 0, string.Join(" | ", _log.Errores));
+            Assert.Contains(fin.Eventos, e => e.Detalle.StartsWith("El PDF firmado qued\u00f3 como versi\u00f3n nueva"));
+            var tras = await BuildFolders(t).GetDocumentoAsync(doc.Id, Ct);
+            Assert.Equal(2, tras!.NumeroVersiones);
+            Assert.EndsWith("(firmado).pdf", tras.ArchivoNombre);
+            var est2 = Assert.Single(await Build(t, ana, conFolders: true).EstadoDocumentosAsync(new[] { doc.Id }, ana, Ct));
+            Assert.Equal(EstadoSolicitudFirma.Firmada, est2.Estado);
+            Assert.False(est2.MeToca);
+
+            // PDF subido, sin documento ni registro de origen: va a "Documentos generales" y queda enlazado.
+            var d2 = await Build(t, ana, conFolders: true).CrearAsync(Req("Paz y salvo", ModalidadFirma.Secuencial, MetodoFirma.Simple, ana), ana, Ct);
+            var fin2 = await Build(t, ana, conFolders: true).FirmarAsync(d2.Resumen.Id, Firma(), ana, Ct);
+            Assert.Contains(fin2.Eventos, e => e.Detalle == "El PDF firmado qued\u00f3 en Documentos generales.");
+            await using var db = AppDb(t);
+            var docArchivo = await db.SolicitudesFirma.Where(x => x.Id == d2.Resumen.Id).Select(x => x.DocumentoArchivoId).SingleAsync(Ct);
+            Assert.NotNull(docArchivo);
+            var carpeta = await db.FolderDocumentos.Where(x => x.Id == docArchivo).Select(x => x.Folder!.Nombre).SingleAsync(Ct);
+            Assert.Equal("Documentos generales", carpeta);
+        }
+        finally { await CleanupTenantAsync(t); await CleanupGlobalesAsync(); }
+    }
+
     // ===================== Helpers =====================
 
     private static CrearSolicitudFirmaRequest Req(string titulo, ModalidadFirma mod, MetodoFirma metodo, params Guid[] firmantes)
@@ -417,7 +470,7 @@ public class FirmasFlowTests
         return System.Text.RegularExpressions.Regex.Matches(txt, @"/Type\s*/Page[^s]").Count;
     }
 
-    private FirmasService Build(Guid tenantId, Guid personaId)
+    private FirmasService Build(Guid tenantId, Guid personaId, bool conFolders = false)
     {
         var tenantCtx = new TenantContext();
         tenantCtx.SetTenant(tenantId);
@@ -433,7 +486,16 @@ public class FirmasFlowTests
             },
         };
         http.HttpContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("10.0.0.7");
-        return new FirmasService(AppDb(tenantId, tenantCtx), tenantCtx, _storage, _correo, _avisos, http, new EntornoDev(), _log, _proteccion);
+        var db = AppDb(tenantId, tenantCtx);
+        return new FirmasService(db, tenantCtx, _storage, _correo, _avisos, http, new EntornoDev(), _log, _proteccion,
+            folders: conFolders ? new FoldersService(db, tenantCtx, _storage, http) : null);
+    }
+
+    private FoldersService BuildFolders(Guid tenantId)
+    {
+        var tenantCtx = new TenantContext();
+        tenantCtx.SetTenant(tenantId);
+        return new FoldersService(AppDb(tenantId, tenantCtx), tenantCtx, _storage, new HttpContextAccessor { HttpContext = new DefaultHttpContext() });
     }
 
     /// <summary>Servicio como lo usa la pagina publica: sin usuario y sin copropiedad fijada (la fija el token).</summary>
@@ -518,6 +580,10 @@ public class FirmasFlowTests
         await ctx.Database.OpenConnectionAsync();
         var tid = tenantId.ToString();
         await ctx.Database.ExecuteSqlAsync($"SELECT set_config('app.tenant_id', {tid}, false)");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM folder_documento_versiones WHERE tenant_id = {tenantId}");
+        await ctx.Database.ExecuteSqlAsync($"DELETE FROM folder_documentos WHERE tenant_id = {tenantId}");
+        for (var i = 0; i < 4; i++)
+            await ctx.Database.ExecuteSqlAsync($"DELETE FROM folders f WHERE f.tenant_id = {tenantId} AND NOT EXISTS (SELECT 1 FROM folders h WHERE h.parent_id = f.id)");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM eventos_firma WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM firmantes_solicitud WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM solicitudes_firma WHERE tenant_id = {tenantId}");

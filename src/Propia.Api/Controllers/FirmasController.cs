@@ -80,7 +80,24 @@ public class FirmasController : ControllerBase, IActionFilter
     [RequierePermiso(ModuloCodigo.Firmas, AccionPermiso.Crear)]
     [RequestSizeLimit(30_000_000)]
     public Task<IActionResult> Crear([FromBody] CrearSolicitudFirmaRequest req, CancellationToken ct)
-        => ConPersona(p => Validar(async () => Ok(await _svc.CrearAsync(req, p, ct))));
+        => ConPersona(p => Validar(async () => Ok(await _svc.CrearAsync(req with { DocumentoArchivoId = null }, p, ct))));
+
+    /// <summary>Ola 3: "Enviar a firma" desde un PDF de Documentos/Expedientes (o del expediente de un contrato). El
+    /// filtro de acceso valida que el usuario pueda VER ese documento; el PDF lo lee el servidor (no viaja en el body).</summary>
+    [HttpPost("desde-documento/{documentoId:guid}")]
+    [RequierePermiso(ModuloCodigo.Firmas, AccionPermiso.Crear)]
+    [AccesoFolder(AccionFolder.Ver, "documentoId", OrigenFolder.Documento)]
+    public Task<IActionResult> CrearDesdeDocumento(Guid documentoId, [FromBody] CrearSolicitudFirmaRequest req, CancellationToken ct)
+        => ConPersona(p => Validar(async () => Ok(await _svc.CrearAsync(req with { DocumentoArchivoId = documentoId, DocumentoBase64 = "" }, p, ct))));
+
+    /// <summary>Ola 3: estado de firma de varios documentos (insignias en Documentos/Expedientes).</summary>
+    [HttpPost("estado-documentos")]
+    public Task<IActionResult> EstadoDocumentos([FromBody] List<Guid>? ids, CancellationToken ct)
+        => ConPersona(async p => Ok(await _svc.EstadoDocumentosAsync(ids ?? new(), p, ct)));
+
+    /// <summary>Ola 3: PDFs del expediente de un contrato, para elegir cual enviar a firma.</summary>
+    [HttpGet("pdfs-contrato/{contratoId:guid}")]
+    public async Task<IActionResult> PdfsContrato(Guid contratoId, CancellationToken ct) => Ok(await _svc.PdfsDeContratoAsync(contratoId, ct));
 
     [HttpPost("{id:guid}/enviar")]
     public Task<IActionResult> Enviar(Guid id, CancellationToken ct)

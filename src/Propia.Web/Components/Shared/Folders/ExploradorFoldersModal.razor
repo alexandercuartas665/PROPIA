@@ -24,6 +24,8 @@
 @inject IHttpClientFactory HttpFactory
 @inject IJSRuntime Js
 @inject Propia.Web.Services.ModeloDocumentos ModeloDocs
+@inject NavigationManager NavFirmas
+@inject Propia.Web.Components.Shared.Modals.IModalService ModalesFirma
 
 <div class="doc-ov" @onclick="Cerrar"></div>
 <div class="exp-modal fbrowse xf-modal" role="dialog" aria-modal="true" aria-labelledby="xf-title" @onkeydown="OnKey" tabindex="-1">
@@ -222,7 +224,7 @@
                 <div class="doc-ficon sm"><i class="fi fi-rr-document"></i></div>
                 <div class="xdv-tit">
                     <div class="exp-modal-title" id="xdv-title">@doc.Nombre @if (doc.Archivado) { <span class="exp-cap-type cat-otro">Archivado</span> }</div>
-                    <div class="doc-sub xdv-sub">
+                    <div class="doc-sub xdv-sub">@BadgeFirma(doc)
                         @(doc.ArchivoNombre ?? "Sin archivo") &middot; @det.Nombre@(string.IsNullOrEmpty(det.Radicado) ? "" : $" ({det.Radicado})")
                         @if (_visorVersionNum > 0) { <text> &middot; versión @_visorVersionNum (anterior) &middot; </text><button type="button" class="exp-ver-link" @onclick="() => CargarVisorActual(doc)">volver a la actual</button> }
                         else if (doc.NumeroVersiones > 1) { <text> &middot; versión actual (v@(doc.NumeroVersiones))</text> }
@@ -232,6 +234,7 @@
             <div class="xdv-acts">
                 @if (doc.NumeroVersiones > 0) { <button type="button" class="doc-btn-ghost sm" @onclick="() => VerVersiones(doc)"><i class="fi fi-rr-time-past"></i> Versiones (@doc.NumeroVersiones)</button> }
                 @if (!doc.Archivado && SubirDoc(doc)) { <button type="button" class="doc-btn-soft sm" @onclick="() => AbrirCargarVersion(doc)"><i class="fi fi-rr-cloud-upload"></i> @(doc.Cargado ? "Reemplazar" : "Cargar archivo")</button> }
+                @if (PuedeEnviarAFirma(doc)) { <button type="button" class="doc-btn-soft sm" @onclick="() => EnviarAFirmaAsync(doc)"><i class="fi fi-rr-signature"></i> Enviar a firma</button> }
                 <button type="button" class="doc-btn-primary sm" @onclick="() => Descargar(doc)" disabled="@(!doc.Cargado)"><i class="fi fi-rr-download"></i> Descargar</button>
                 <button type="button" class="doc-x" @onclick="CerrarDocumento" aria-label="Cerrar"><i class="fi fi-rr-cross-small"></i></button>
             </div>
@@ -674,6 +677,64 @@
         var url = _plano ? $"/api/folders/{_sel}/plano" + (ComoSolicitante ? "?comoRol=solicitante" : "") : $"/api/folders/{_sel}";
         try { _detalle = await Auth().GetFromJsonAsync<FolderDetalleDto>(url); }
         catch { _detalle = null; }
+        await CargarFirmasAsync();
+    }
+
+    // ===================== Firmas (Ola 3) =====================
+    // Insignia por documento: "Te toca firmar" (abre el flujo de firma), "En firma n/t" y "Firmado" (abren la ficha del
+    // sobre en /firmas). "Enviar a firma" en el menu y en el visor: PDF cargado y sin una solicitud en curso.
+    private Dictionary<Guid, Propia.Application.Firmas.FirmaDocumentoEstadoDto> _firmas = new();
+
+    private async Task CargarFirmasAsync()
+    {
+        var ids = _detalle?.Documentos.Where(d => d.Cargado).Select(d => d.Id).ToList();
+        if (ids is null || ids.Count == 0) { _firmas = new(); return; }
+        try
+        {
+            var r = await Auth().PostAsJsonAsync("/api/firmas/estado-documentos", ids);
+            var lista = r.IsSuccessStatusCode ? await r.Content.ReadFromJsonAsync<List<Propia.Application.Firmas.FirmaDocumentoEstadoDto>>() : null;
+            _firmas = (lista ?? new()).ToDictionary(x => x.DocumentoId);
+        }
+        catch { _firmas = new(); }
+    }
+
+    private static bool EsPdf(FolderDocumentoDto d)
+        => d.ArchivoMime == "application/pdf" || (d.ArchivoNombre ?? "").EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+
+    private bool PuedeEnviarAFirma(FolderDocumentoDto d)
+        => d.Cargado && !d.Archivado && EsPdf(d) && !ComoSolicitante
+            && !(_firmas.TryGetValue(d.Id, out var f) && f.Estado is EstadoSolicitudFirma.Pendiente or EstadoSolicitudFirma.EnProceso);
+
+    private RenderFragment BadgeFirma(FolderDocumentoDto d) => __builder =>
+    {
+        if (!_firmas.TryGetValue(d.Id, out var f)) return;
+        if (f.Estado is EstadoSolicitudFirma.Pendiente or EstadoSolicitudFirma.EnProceso)
+        {
+            if (f.MeToca)
+            {
+                <button type="button" class="frm-doc-badge frm-doc-badge--toca" title="Te toca firmar @f.Codigo" @onclick:stopPropagation="true" @onclick='() => NavFirmas.NavigateTo($"/firmas?firmar={f.SolicitudId}")'><i class="fi fi-rr-signature"></i> Te toca firmar</button>
+            }
+            else
+            {
+                <button type="button" class="frm-doc-badge frm-doc-badge--enfirma" title="Ver la solicitud @f.Codigo" @onclick:stopPropagation="true" @onclick='() => NavFirmas.NavigateTo($"/firmas?id={f.SolicitudId}")'>En firma @f.Firmados/@f.Total</button>
+            }
+        }
+        else if (f.Estado == EstadoSolicitudFirma.Firmada)
+        {
+            <button type="button" class="frm-doc-badge frm-doc-badge--firmado" title="Ver la solicitud @f.Codigo" @onclick:stopPropagation="true" @onclick='() => NavFirmas.NavigateTo($"/firmas?id={f.SolicitudId}")'><i class="fi fi-rr-badge-check"></i> Firmado</button>
+        }
+    };
+
+    private async Task EnviarAFirmaAsync(FolderDocumentoDto d)
+    {
+        var prm = new Propia.Web.Components.Shared.Modals.ModalParameters()
+            .Set("Jwt", Jwt).Set("DocumentoOrigenId", (Guid?)d.Id).Set("DocumentoOrigenNombre", d.ArchivoNombre)
+            .Set("TituloInicial", d.Nombre).Set("TipoInicial", "Otro");
+        var opts = new Propia.Web.Components.Shared.Modals.ModalOptions { Width = "640px" };
+        var id = await ModalesFirma.OpenAsync<Propia.Web.Components.Shared.Firmas.FirmaNuevaModal, Guid?>(prm, opts);
+        if (id is null) return;
+        await CargarFirmasAsync();
+        StateHasChanged();
     }
 
     private async Task Recargar()
@@ -717,7 +778,7 @@
                     @if (!d.Cargado && d.Obligatorio) { <span class="exp-thumb-oblig">Obligatorio</span> }
                 }
             </div>
-            <div class="exp-thumb-name">@d.Nombre</div>
+            <div class="exp-thumb-name">@d.Nombre @if (!archivado) { @BadgeFirma(d) }</div>
             @if (_plano && EnExpediente) { <div class="exp-thumb-acc">@AccBadge(d.Acceso)</div> }
             <div class="exp-thumb-sub">@(archivado ? "Archivado" + (d.NumeroVersiones > 1 ? " · v" + d.NumeroVersiones : "") : (d.Cargado ? $"{d.CamposPropios.Count + (d.Valores.Count)} metadato(s)" : "Sin archivo"))</div>
         </div>
@@ -781,7 +842,7 @@
                             var creador = d.CreadoPorNombre ?? quien;
                             <tr class="xft-row @(_docSel == d.Id ? "sel" : "") @(archivados ? "xft-row--arch" : "")" tabindex="0" title="Abrir el documento · clic derecho para más acciones"
                                 @onclick="() => SelDoc(dd, true)" @onkeydown="e => OnThumbKey(e, dd)" @oncontextmenu="e => AbrirCtxDoc(e, dd)" @oncontextmenu:preventDefault="true">
-                                <td class="xft-c-doc"><span class="xft-doc"><span class="exp-thumb-ext @extClase">@(d.Cargado ? ext : "VACÍO")</span><span class="xft-2l"><b>@d.Nombre</b>
+                                <td class="xft-c-doc"><span class="xft-doc"><span class="exp-thumb-ext @extClase">@(d.Cargado ? ext : "VACÍO")</span><span class="xft-2l"><b>@d.Nombre</b>@if (!archivados) { @BadgeFirma(d) }
                                     <small title="@d.ArchivoNombre">@(d.Cargado ? d.ArchivoNombre : "Sin archivo cargado")</small></span></span></td>
                                 @if (colAcc) { <td class="xft-c-acc">@AccBadge(d.Acceso)</td> }
                                 @if (colUbi) { <td class="xft-c-opc xft-c-ubi"><span class="doc-sub" title="@d.Ubicacion">@d.Ubicacion</span></td> }
@@ -872,6 +933,7 @@
             }
             items.Add(new($"Ver versiones ({d.NumeroVersiones})", "fi-rr-time-past", OnClick: async () => { await VerVersiones(d); StateHasChanged(); }));
             if (d.Cargado) items.Add(new("Descargar", "fi-rr-download", OnClick: () => Descargar(d)));
+            if (PuedeEnviarAFirma(d)) items.Add(new("Enviar a firma", "fi-rr-signature", OnClick: () => EnviarAFirmaAsync(d)));
             if (d.Cargado ? EditarDoc(d) : EliminarDoc(d))
             {
                 items.Add(new(Sep: true));

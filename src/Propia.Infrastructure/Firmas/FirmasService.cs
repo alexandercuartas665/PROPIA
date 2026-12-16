@@ -9,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Propia.Application.Common;
+using Propia.Application.Documentos;
 using Propia.Application.Firmas;
 using Propia.Application.Notificaciones;
 using Propia.Domain.Entities;
@@ -37,10 +38,12 @@ public partial class FirmasService : IFirmasService
 
     public FirmasService(PropiaDbContext db, ITenantContext tenant, IBlobStorage storage, IEmailSender email,
         INotificacionDispatcher notificaciones, IHttpContextAccessor http, IHostEnvironment env, ILogger<FirmasService> log,
-        IDataProtectionProvider proteccion, IConfiguration? config = null)
+        IDataProtectionProvider proteccion, IConfiguration? config = null,
+        IFoldersService? folders = null, IContratoExpedienteDocumentos? expContrato = null)
     {
         _db = db; _tenant = tenant; _storage = storage; _email = email; _notificaciones = notificaciones;
         _http = http; _env = env; _log = log; _config = config;
+        _folders = folders; _expContrato = expContrato;
         _enlaces = proteccion.CreateProtector("Propia.Firmas.EnlaceFirmante.v1").ToTimeLimitedDataProtector();
     }
 
@@ -212,8 +215,20 @@ public partial class FirmasService : IFirmasService
         if (firmantesReq.Count == 0) throw new InvalidOperationException("Agrega al menos un firmante.");
         if (firmantesReq.Count > MaxFirmantes) throw new InvalidOperationException($"M\u00e1ximo {MaxFirmantes} firmantes por solicitud.");
 
-        var pdf = LeerPdf(req.DocumentoBase64);
-        var nombreArchivo = Corto(string.IsNullOrWhiteSpace(req.DocumentoNombre) ? titulo + ".pdf" : Path.GetFileName(req.DocumentoNombre), 260);
+        // Ola 3: desde un documento de Documentos/Expedientes (el controlador ya valido el acceso a ese documento).
+        byte[] pdf;
+        var nombreDoc = req.DocumentoNombre;
+        Guid? docOrigen = null;
+        if (req.DocumentoArchivoId is Guid docId && string.IsNullOrWhiteSpace(req.DocumentoBase64))
+        {
+            if (_folders is null) throw new InvalidOperationException("No se pudo leer el documento.");
+            var d = await _folders.DescargarDocumentoAsync(docId, ct) ?? throw new InvalidOperationException("No se encontr\u00f3 el documento.");
+            pdf = LeerPdf(d.ContenidoBase64);
+            if (string.IsNullOrWhiteSpace(nombreDoc)) nombreDoc = d.NombreArchivo;
+            docOrigen = docId;
+        }
+        else pdf = LeerPdf(req.DocumentoBase64);
+        var nombreArchivo = Corto(string.IsNullOrWhiteSpace(nombreDoc) ? titulo + ".pdf" : Path.GetFileName(nombreDoc), 260);
         var autor = await _db.Personas.AsNoTracking().Where(p => p.Id == personaId)
             .Select(p => (p.Nombres + " " + p.Apellidos).Trim()).FirstOrDefaultAsync(ct) ?? "";
 
@@ -235,6 +250,7 @@ public partial class FirmasService : IFirmasService
             RelacionadoModulo = string.IsNullOrWhiteSpace(req.RelacionadoModulo) ? null : Corto(req.RelacionadoModulo, 30).ToLowerInvariant(),
             RelacionadoId = req.RelacionadoId,
             RelacionadoEtiqueta = string.IsNullOrWhiteSpace(req.RelacionadoEtiqueta) ? null : Corto(req.RelacionadoEtiqueta, 200),
+            DocumentoArchivoId = docOrigen,
         };
         var dias = Math.Clamp(req.VenceDias ?? cfg.DiasVencimiento, 1, 90);
         s.VenceAt = FinDelDia(DateTimeOffset.UtcNow.AddDays(dias));
@@ -596,6 +612,7 @@ public partial class FirmasService : IFirmasService
 
         if (s.Estado == EstadoSolicitudFirma.Firmada) await SellarAsync(s, ct);
         await _db.SaveChangesAsync(ct);
+        if (s.Estado == EstadoSolicitudFirma.Firmada) await ArchivarFirmadoAsync(s, ct);
 
         if (s.Estado == EstadoSolicitudFirma.Firmada) await AvisarAutorAsync(s, OrigenFin, $"Documento firmado: {s.Titulo}",
             $"Todos los firmantes firmaron {s.Codigo} \u00ab{s.Titulo}\u00bb. El PDF firmado con sus evidencias est\u00e1 en Firmas.", ct);

@@ -58,4 +58,10 @@ public interface IFirmasService
     /// <summary>Job (por copropiedad, con el tenant ya fijado): vence los sobres atrasados (aviso al autor) y manda los
     /// recordatorios automaticos segun la configuracion. Devuelve (vencidos, recordatorios).</summary>
     Task<(int Vencidos, int Recordatorios)> ProcesarPendientesAsync(CancellationToken ct);
+
+    // ===== Ola 3: Documentos/Expedientes y Contratos =====
+    /// <summary>Ultima solicitud (no cancelada ni borrador) de cada documento de Documentos/Expedientes.</summary>
+    Task<IReadOnlyList<FirmaDocumentoEstadoDto>> EstadoDocumentosAsync(IReadOnlyList<Guid> documentoIds, Guid personaId, CancellationToken ct);
+    /// <summary>PDFs cargados en el expediente del contrato (para "Enviar a firma" desde la ficha).</summary>
+    Task<IReadOnlyList<FirmaPdfOrigenDto>> PdfsDeContratoAsync(Guid contratoId, CancellationToken ct);
 }
