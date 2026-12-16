@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Firmas | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css?v=202612161159">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Firmas<small>Manual de usuario</small></span></div>
+  <a class="nav-home" href="../index.html" style="display:block;margin:-4px 0 10px;font-size:12.5px;font-weight:600;color:#6D4FE3;text-decoration:none">&larr; Todos los manuales</a>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+  <h4>A. La pantalla y las bandejas</h4>
+  <a href="#cu-01"><span class="n">01</span>La pantalla</a>
+  <a href="#cu-02"><span class="n">02</span>Por firmar</a>
+  <a href="#cu-03"><span class="n">03</span>Buscar</a>
+  <a href="#cu-04"><span class="n">04</span>Filtrar</a>
+  <a href="#cu-05"><span class="n">05</span>Agrupar</a>
+  <a href="#cu-06"><span class="n">06</span>Ordenar y columnas</a>
+  <a href="#cu-07"><span class="n">07</span>Descargar</a>
+  <h4>B. Crear una solicitud</h4>
+  <a href="#cu-08"><span class="n">08</span>Crear</a>
+  <a href="#cu-09"><span class="n">09</span>Sin PDF</a>
+  <a href="#cu-10"><span class="n">10</span>No es PDF</a>
+  <a href="#cu-11"><span class="n">11</span>Correo malo</a>
+  <a href="#cu-12"><span class="n">12</span>Repetido</a>
+  <a href="#cu-13"><span class="n">13</span>En orden</a>
+  <a href="#cu-14"><span class="n">14</span>Electrónica simple</a>
+  <a href="#cu-15"><span class="n">15</span>Certificada</a>
+  <h4>C. Firmar</h4>
+  <a href="#cu-16"><span class="n">16</span>Firmar con código</a>
+  <a href="#cu-17"><span class="n">17</span>Código malo</a>
+  <a href="#cu-18"><span class="n">18</span>Sin código</a>
+  <a href="#cu-19"><span class="n">19</span>Firma guardada</a>
+  <a href="#cu-20"><span class="n">20</span>Rechazar</a>
+  <a href="#cu-21"><span class="n">21</span>Esperar el turno</a>
+  <h4>D. Seguimiento</h4>
+  <a href="#cu-22"><span class="n">22</span>Resumen</a>
+  <a href="#cu-23"><span class="n">23</span>Firmantes</a>
+  <a href="#cu-24"><span class="n">24</span>Recordar</a>
+  <a href="#cu-25"><span class="n">25</span>Agregar firmante</a>
+  <a href="#cu-26"><span class="n">26</span>Cancelar</a>
+  <a href="#cu-27"><span class="n">27</span>Trazabilidad</a>
+  <a href="#cu-28"><span class="n">28</span>Documento firmado</a>
+  <h4>E. Firmantes externos</h4>
+  <a href="#cu-29"><span class="n">29</span>Copiar enlace</a>
+  <a href="#cu-30"><span class="n">30</span>Reenviar correo</a>
+  <a href="#cu-31"><span class="n">31</span>Firmar por enlace</a>
+  <a href="#cu-32"><span class="n">32</span>Rechazo externo</a>
+  <h4>F. Conexiones con otros módulos</h4>
+  <a href="#cu-33"><span class="n">33</span>Inicio y campana</a>
+  <a href="#cu-34"><span class="n">34</span>Desde un contrato</a>
+  <a href="#cu-35"><span class="n">35</span>Desde Documentos</a>
+  <a href="#cu-36"><span class="n">36</span>Acta de asamblea</a>
+  <h4>G. Configuración y permisos</h4>
+  <a href="#cu-37"><span class="n">37</span>Configuración</a>
+  <a href="#cu-38"><span class="n">38</span>Al menos un método</a>
+  <a href="#cu-39"><span class="n">39</span>Vencer y recordar</a>
+  <a href="#cu-40"><span class="n">40</span>Permisos</a>
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Firmas: documentos firmados sin papel, con prueba de todo</h1>
+    <p>Aquí la administración manda un PDF a firmar a personas del equipo y a externos (un contratista, un propietario, el revisor fiscal). Cada quien firma desde Propia o desde un enlace que le llega al correo: dibuja o escribe su firma y confirma con un código. Al firmar todos, el sistema sella el documento: un PDF nuevo con la hoja de firmas y evidencias, que queda en Documentos o en el expediente del contrato. También se mandan a firmar los contratos, los documentos ya cargados y las actas de asamblea.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres y datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: 14 historias, 77 pasos</a><a class="sec" href="#cu-08">Ir a crear una solicitud</a><a class="sec" href="#cu-31">Ir a firmar como externo</a></div>
+    <div class="stats">
+      <div class="stat"><b>40</b><span>casos probados</span></div>
+      <div class="stat ok"><b>37</b><span>pasan</span></div>
+      <div class="stat warn"><b>3</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>0</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>Solicitud de firma</h3><p>Un PDF + la lista de firmantes. Cada solicitud tiene un código (FIR-2026-0001) y un estado: <b>Pendiente</b>, <b>En proceso</b>, <b>Firmado</b>, <b>Rechazado</b>, <b>Vencido</b> o <b>Cancelado</b>.</p></div>
+    <div class="card"><h3>Paralelo o secuencial</h3>
+      <ul>
+        <li><b>Paralelo</b>: todos firman a la vez, en cualquier orden.</li>
+        <li><b>Secuencial</b>: uno tras otro, en el orden de la lista. El siguiente recibe el aviso cuando el anterior firma.</li>
+      </ul></div>
+    <div class="card"><h3>Métodos</h3>
+      <ul>
+        <li><b>Código por correo</b>: además de la firma, un código de 6 dígitos que llega al correo del firmante.</li>
+        <li><b>Electrónica simple</b>: basta marcar que leyó y firmar.</li>
+        <li><b>Certificada</b>: con certificado digital. Próximamente.</li>
+      </ul></div>
+    <div class="card"><h3>Externos</h3><p>Quien no tiene usuario en Propia firma desde un <b>enlace personal</b> que le llega al correo. Solo ve ese documento. Al terminar puede descargar el PDF firmado.</p></div>
+    <div class="card"><h3>El sello</h3><p>Al firmar el último, el sistema crea el PDF firmado: el original más una <b>hoja de firmas y evidencias</b> (quién, cuándo, desde qué IP y con qué método) y las huellas (hash) de los archivos.</p></div>
+    <div class="card"><h3>Adónde va el firmado</h3><p>Si vino de un contrato, a su expediente («Contrato firmado»); si vino de Documentos, al mismo documento; si es un acta, al acta publicada; si no, a «Documentos generales».</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Documentos &rarr; Firmas</b>.</p>
+  <figure class="cap" data-cap="s03-lista">
+    <ul class="leg">
+      <li data-n="1">Los indicadores.</li>
+      <li data-n="2">Buscar.</li>
+      <li data-n="3">Filtros, agrupar, ordenar, columnas y descargar.</li>
+      <li data-n="4">Abrir una solicitud.</li>
+      <li data-n="5">El estado.</li>
+      <li data-n="6">Cuántos han firmado.</li>
+      <li data-n="7">Quién la creó y cuándo vence.</li>
+      <li data-n="8">Cuántas hay.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">14 historias con 77 pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<a class="card hist" href="simulador.html#h1/1"><span class="pill ok">PASA</span><h3>El otrosí del contrato de aseo</h3><p>Marcela sube el otrosí del aseo y lo manda a firmar a ella misma y a Patricia, la representante de la empresa, que no tiene usuario en Propia.</p></a><a class="card hist" href="simulador.html#h2/1"><span class="pill ok">PASA</span><h3>Marcela firma con código</h3><p>Marcela lee el otrosí, dibuja su firma, pide el código al correo y firma. La primera vez escribe mal el código.</p></a><a class="card hist" href="simulador.html#h3/1"><span class="pill warn">PASA EN PARTE</span><h3>Patricia firma desde el enlace</h3><p>Patricia no tiene usuario: firma desde el enlace que le llega al correo. Escribe su firma en letra manuscrita.</p></a><a class="card hist" href="simulador.html#h4/1"><span class="pill warn">PASA EN PARTE</span><h3>La circular de la piscina</h3><p>La circular la firman en orden: primero Laura, del consejo, y después Marcela. En el camino se suma el revisor fiscal.</p></a><a class="card hist" href="simulador.html#h5/1"><span class="pill ok">PASA</span><h3>La cotización de pintura</h3><p>Para aceptar la cotización de la fachada basta un clic de aceptación: Marcela usa la firma electrónica simple. Intenta la certificada, que aún no está.</p></a><a class="card hist" href="simulador.html#h6/1"><span class="pill ok">PASA</span><h3>Andrés rechaza la cotización</h3><p>Andrés abre el enlace y rechaza: el anticipo no es el que acordaron. Marcela se entera por la campana.</p></a><a class="card hist" href="simulador.html#h7/1"><span class="pill ok">PASA</span><h3>El acuerdo de pago que no fue</h3><p>Marcela empieza a firmar un acuerdo de pago, se arrepiente de rechazarlo y al final cancela la solicitud: el propietario pidió otras fechas.</p></a><a class="card hist" href="simulador.html#h8/1"><span class="pill ok">PASA</span><h3>El otrosí quedó sellado</h3><p>Con las dos firmas, el sistema sella el documento: un PDF nuevo con la hoja de firmas y evidencias.</p></a><a class="card hist" href="simulador.html#h9/1"><span class="pill ok">PASA</span><h3>Encontrar una solicitud</h3><p>Con varias solicitudes, Marcela busca, filtra, agrupa, ordena y descarga la lista.</p></a><a class="card hist" href="simulador.html#h10/1"><span class="pill ok">PASA</span><h3>Lo que me toca firmar hoy</h3><p>Al entrar, Marcela ve en Inicio el paz y salvo que le toca firmar. Un clic y firma con la firma electrónica simple.</p></a><a class="card hist" href="simulador.html#h11/1"><span class="pill warn">PASA EN PARTE</span><h3>La prórroga de jardinería</h3><p>Desde la ficha del contrato de jardinería, Marcela manda la prórroga a firmar. Al firmar todos, el PDF queda en el expediente del contrato.</p></a><a class="card hist" href="simulador.html#h12/1"><span class="pill ok">PASA</span><h3>El informe de ascensores</h3><p>Desde Documentos, Marcela manda a firmar un informe que ya estaba cargado. Los distintivos muestran cómo va.</p></a><a class="card hist" href="simulador.html#h13/1"><span class="pill ok">PASA</span><h3>El acta del consejo</h3><p>Al cerrar la sesión del consejo, el acta se manda a firmar en Firmas: primero la presidenta, después el secretario.</p></a><a class="card hist" href="simulador.html#h14/1"><span class="pill ok">PASA</span><h3>Ajustar el módulo</h3><p>Marcela revisa la configuración de firmas y los permisos del rol Consejero.</p></a>
+  </div>
+</section>
+
+<section class="block">
+  <h2>A. La pantalla y las bandejas</h2>
+
+  <article class="cu" id="cu-01" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-01</span><div><h3>Conocer la pantalla de Firmas</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> sabes dónde está lo que te toca firmar y dónde siguen todas las solicitudes.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/1">H1, paso 1</a></div>
+    <div class="cu-antes">Documentos → Firmas.</div>
+    <ol class="steps">
+      <li><p><b>La pantalla.</b> Documentos → Firmas. Dos pestañas: lo que te toca firmar y todas las solicitudes. Arriba, los indicadores.</p>
+        <figure class="cap" data-cap="s01-vacio" data-marks="1,2,3,4,5,7"><ul class="leg"><li data-n="1">Por firmar.</li><li data-n="2">Solicitudes.</li><li data-n="3">Indicadores.</li><li data-n="4">Configuración.</li><li data-n="5">Nueva solicitud.</li><li data-n="7">Aún no hay nada.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los indicadores cuentan las solicitudes: pendientes, en proceso, firmadas y vencidas o rechazadas.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-02" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-02</span><div><h3>Ver lo que te toca firmar</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> tienes a la mano los documentos que esperan tu firma.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/2">H1, paso 2</a><a href="simulador.html#h10/5">H10, paso 5</a></div>
+    <div class="cu-antes">Pestaña <b>«Por firmar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Nada por firmar.</b> La pestaña <b>«Por firmar»</b> muestra solo los documentos que esperan tu firma. Todavía está vacía.</p>
+        <figure class="cap" data-cap="s02-porfirmar-vacio" data-marks="1,2"><ul class="leg"><li data-n="1">Por firmar.</li><li data-n="2">Vacía.</li></ul></figure></li>
+      <li><p><b>Lo que queda.</b> En <b>«Por firmar»</b> solo queda la circular, que espera a Laura.</p>
+        <figure class="cap" data-cap="s10-porfirmar" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Por firmar.</li><li data-n="2">Esperan tu firma.</li><li data-n="3">Quién lo pide.</li><li data-n="4">Días.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>También salen los que esperan a otro antes que a ti (orden secuencial), con el aviso de a quién se espera.</li><li>Los 3 más urgentes salen además en Inicio (caso 33).</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-03" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-03</span><div><h3>Buscar una solicitud</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> encuentras una solicitud por el documento, el código o un firmante.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/1">H9, pasos 1 a 2</a></div>
+    <div class="cu-antes">Pestaña <b>«Solicitudes»</b> → escribe en <b>«Buscar por documento, código o firmante...»</b>.</div>
+    <ol class="steps">
+      <li><p><b>La lista.</b> Cada solicitud con su tipo, estado, avance de firmas, orden, método, quién la creó y cuándo vence.</p>
+        <figure class="cap" data-cap="s03-lista" data-marks="1,2,3,4,5,6,8"><ul class="leg"><li data-n="1">Indicadores.</li><li data-n="2">Buscar.</li><li data-n="3">Filtros.</li><li data-n="4">Abrir una.</li><li data-n="5">Estado.</li><li data-n="6">Firmas.</li><li data-n="8">Cuántas hay.</li></ul></figure></li>
+      <li><p><b>Buscar.</b> Se busca por documento, código o firmante. <b>«Patricia»</b> trae el otrosí.</p>
+        <figure class="cap" data-cap="s04-buscar" data-marks="1,2"><ul class="leg"><li data-n="1">Patricia.</li><li data-n="2">El resultado.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-04" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-04</span><div><h3>Filtrar las solicitudes</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves solo las que cumplen una condición (estado, tipo, método, firmante...).</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/3">H9, paso 3</a></div>
+    <div class="cu-antes"><b>«Filtros»</b> → <b>«Agregar filtro»</b> → campo, condición y valor.</div>
+    <ol class="steps">
+      <li><p><b>Filtrar.</b> Filtros por cualquier columna. Aquí: Estado es <b>«Pendiente de firma»</b>.</p>
+        <figure class="cap" data-cap="s05-filtros" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Filtros.</li><li data-n="2">Estado.</li><li data-n="3">es.</li><li data-n="4">Pendiente de firma.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-05" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-05</span><div><h3>Agrupar las solicitudes</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves cuántas hay de cada estado, tipo o método.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/4">H9, paso 4</a></div>
+    <div class="cu-antes"><b>«Agrupar»</b> → <b>«Agregar agrupación»</b> → campo.</div>
+    <ol class="steps">
+      <li><p><b>Agrupar.</b> Agrupar por estado muestra cuántas hay de cada una.</p>
+        <figure class="cap" data-cap="s06-agrupar" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Agrupar.</li><li data-n="2">Estado.</li><li data-n="3">Pendientes.</li><li data-n="4">Firmados.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-06" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-06</span><div><h3>Ordenar y escoger columnas</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la lista queda en el orden y con las columnas que necesitas.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/5">H9, pasos 5 a 6</a></div>
+    <div class="cu-antes"><b>«Ordenar»</b> → <b>«Agregar orden»</b>. <b>«Columnas»</b> para ocultar o mover.</div>
+    <ol class="steps">
+      <li><p><b>Ordenar.</b> Por fecha de vencimiento, la más próxima primero.</p>
+        <figure class="cap" data-cap="s08-ordenar" data-marks="1,2"><ul class="leg"><li data-n="1">Ordenar.</li><li data-n="2">Vence.</li></ul></figure></li>
+      <li><p><b>Columnas.</b> Se ocultan o se cambian de orden las columnas.</p>
+        <figure class="cap" data-cap="s07-columnas" data-marks="1,2"><ul class="leg"><li data-n="1">Columnas.</li><li data-n="2">Las columnas.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-07" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-07</span><div><h3>Descargar la lista</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> te llevas la lista en Excel o CSV.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/7">H9, paso 7</a></div>
+    <div class="cu-antes">Botón de descarga al final de la barra → Excel o CSV.</div>
+    <ol class="steps">
+      <li><p><b>Descargar.</b> La vista sale en Excel o CSV, tal como se ve.</p>
+        <figure class="cap" data-cap="s09-descargar" data-marks="1,2"><ul class="leg"><li data-n="1">Descargar.</li><li data-n="2">Excel o CSV.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Sale tal como se ve: con los filtros, el orden y las columnas que tengas.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>B. Crear una solicitud</h2>
+
+  <article class="cu" id="cu-08" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-08</span><div><h3>Crear una solicitud con un firmante del equipo y uno externo</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el documento sale a firmar y cada firmante recibe el aviso.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/3">H1, pasos 3 a 7</a></div>
+    <div class="cu-antes"><b>«Nueva solicitud»</b> → sube el PDF → título y tipo → firmantes → orden, método, días y mensaje → <b>«Crear y enviar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El formulario.</b> Documento, título, tipo, firmantes, orden, método, cuántos días tienen para firmar y un mensaje.</p>
+        <figure class="cap" data-cap="h1-01" data-marks="1,2,3,4,5,6,9,10,11,12,13"><ul class="leg"><li data-n="1">El PDF.</li><li data-n="2">Título.</li><li data-n="3">Tipo.</li><li data-n="4">Incluirme.</li><li data-n="5">Alguien del equipo.</li><li data-n="6">Un externo.</li><li data-n="9">Orden.</li><li data-n="10">Método.</li><li data-n="11">Vence en.</li><li data-n="12">Mensaje.</li><li data-n="13">Crear y enviar.</li></ul></figure></li>
+      <li><p><b>Todo listo.</b> El otrosí subido; Marcela y Patricia como firmantes, en paralelo (a la vez), con código por correo y 10 días para firmar.</p>
+        <figure class="cap" data-cap="h1-04" data-marks="1,2,3,4,5,6,7,8,9,10,11"><ul class="leg"><li data-n="1">El PDF.</li><li data-n="2">Título.</li><li data-n="3">Contrato.</li><li data-n="4">Marcela.</li><li data-n="5">Patricia, externa.</li><li data-n="6">Su rol.</li><li data-n="7">En paralelo.</li><li data-n="8">Código por correo.</li><li data-n="9">10 días.</li><li data-n="10">Mensaje.</li><li data-n="11">Crear y enviar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El título se llena con el nombre del archivo; cámbialo por uno claro.</li><li><b>«Incluirme»</b> te pone como firmante; <b>«+ Del equipo»</b> agrega a alguien con usuario; <b>«+ Externo»</b> a alguien sin usuario, que firma por un enlace que le llega al correo.</li><li>Paralelo: todos firman a la vez. Secuencial: uno tras otro, en el orden de la lista.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-09" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-09</span><div><h3>Intentar crear sin documento</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no sale una solicitud sin documento.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/4">H1, paso 4</a></div>
+    <div class="cu-antes"><b>«Crear y enviar»</b> sin subir el PDF.</div>
+    <ol class="steps">
+      <li><p><b>Sin documento.</b> Si no hay PDF, no deja crear.</p>
+        <figure class="cap" data-cap="h1-02" data-marks="1"><ul class="leg"><li data-n="1">El aviso.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-10" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-10</span><div><h3>Subir un archivo que no es PDF</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> solo se firman PDF (hasta 20 MB).</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/5">H1, paso 5</a></div>
+    <div class="cu-antes">Arrastra un Word u otro archivo.</div>
+    <ol class="steps">
+      <li><p><b>Un Word no sirve.</b> Marcela arrastra por error un archivo de Word. Solo se aceptan PDF de hasta 20 MB.</p>
+        <figure class="cap" data-cap="h1-03" data-marks="1,2"><ul class="leg"><li data-n="1">El archivo.</li><li data-n="2">El aviso.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Convierte el archivo a PDF antes de subirlo.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-11" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-11</span><div><h3>Externo con el correo mal escrito</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el enlace de firma no se pierde en un correo que no existe.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/6">H1, paso 6</a></div>
+    <div class="cu-antes">Escribe un correo sin @ o sin dominio y <b>«Crear y enviar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El correo de Patricia.</b> Al externo le llega el enlace por correo. Si el correo está mal escrito, no deja crear.</p>
+        <figure class="cap" data-cap="h1-05" data-marks="1,2"><ul class="leg"><li data-n="1">Correo.</li><li data-n="2">El aviso.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-12" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-12</span><div><h3>Poner dos veces a la misma persona</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> nadie firma dos veces el mismo documento.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/2">H4, paso 2</a></div>
+    <div class="cu-antes">Agrega a una persona que ya está en la lista.</div>
+    <ol class="steps">
+      <li><p><b>Repetida.</b> Marcela agrega por error a Laura otra vez. No deja crear: una persona no puede firmar dos veces. Se quita con la ×.</p>
+        <figure class="cap" data-cap="h4-02" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Laura.</li><li data-n="2">Laura otra vez.</li><li data-n="3">El aviso.</li><li data-n="4">Quitar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Quita la fila repetida con la ×.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-13" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-13</span><div><h3>Mandar a firmar en orden (secuencial)</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cada firmante recibe el documento cuando el anterior ya firmó.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/1">H4, pasos 1 a 3</a></div>
+    <div class="cu-antes">Orden de firma → <b>«Secuencial (uno tras otro)»</b>.</div>
+    <ol class="steps">
+      <li><p><b>En orden.</b> <b>«Secuencial»</b> manda la firma a uno por vez, en el orden de la lista: Laura primero, Marcela después. No hay botones para mover el orden.</p>
+        <figure class="cap" data-cap="h4-01" data-marks="1,2,3,4,6"><ul class="leg"><li data-n="1">Comunicado oficial.</li><li data-n="2">1. Laura.</li><li data-n="3">2. Marcela.</li><li data-n="4">Secuencial.</li><li data-n="6">5 días.</li></ul></figure></li>
+      <li><p><b>Creada.</b> La solicitud queda en orden secuencial con 5 días. Las flechas pasan a la solicitud anterior o siguiente.</p>
+        <figure class="cap" data-cap="h4-03" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Anterior / siguiente.</li><li data-n="2">Secuencial.</li><li data-n="3">Vence.</li><li data-n="4">Recordar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El orden es el de la lista, de arriba abajo.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> No hay forma de mover a un firmante en la lista. <b>«Incluirme»</b> te pone de primero: si debías ir de último, hay que escoger las personas en cada fila en el orden correcto.</div>
+  </article>
+
+  <article class="cu" id="cu-14" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-14</span><div><h3>Escoger la firma electrónica simple</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el firmante acepta con un clic, sin código, y queda el registro de IP, fecha y dispositivo.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/1">H5, paso 1</a></div>
+    <div class="cu-antes">Método → <b>«Electrónica simple»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Electrónica simple.</b> Sin código: el firmante acepta con un clic y queda el registro de IP, fecha y dispositivo.</p>
+        <figure class="cap" data-cap="h5-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">Andrés, el proveedor.</li><li data-n="2">Electrónica simple.</li><li data-n="3">Qué hace.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Para documentos de más peso (contratos, actas) usa el código por correo.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-15" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-15</span><div><h3>Intentar la firma certificada</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no se crea una solicitud con un método que todavía no existe.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/2">H5, pasos 2 a 3</a></div>
+    <div class="cu-antes">Método → <b>«Certificada (próximamente)»</b> → <b>«Crear y enviar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Certificada.</b> La firma con certificado digital aparece como <b>«próximamente»</b>.</p>
+        <figure class="cap" data-cap="h5-02" data-marks="1,2"><ul class="leg"><li data-n="1">Certificada.</li><li data-n="2">Próximamente.</li></ul></figure></li>
+      <li><p><b>Todavía no.</b> Si se intenta crear con firma certificada, el sistema no deja.</p>
+        <figure class="cap" data-cap="h5-03" data-marks="1,2"><ul class="leg"><li data-n="1">Certificada.</li><li data-n="2">El aviso.</li></ul></figure></li>
+    </ol>
+  </article>
+</section>
+
+<section class="block">
+  <h2>C. Firmar</h2>
+
+  <article class="cu" id="cu-16" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-16</span><div><h3>Firmar dibujando la firma y con código por correo</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el documento queda firmado por ti, con fecha, hora e IP.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/1">H2, pasos 1 a 5</a></div>
+    <div class="cu-antes">Ficha de la solicitud → <b>«Firmar documento»</b> (o <b>«Firmar»</b> en Firmantes).</div>
+    <ol class="steps">
+      <li><p><b>La ventana de firma.</b> A la izquierda el documento; a la derecha los datos, la casilla de lectura, la firma y el código.</p>
+        <figure class="cap" data-cap="h2-01" data-marks="1,2,3,4,5,6,7,8,9,10"><ul class="leg"><li data-n="1">El documento.</li><li data-n="2">Los datos.</li><li data-n="3">Lo leí.</li><li data-n="4">Dibujar.</li><li data-n="5">Escribir.</li><li data-n="6">Firma guardada.</li><li data-n="7">Dibujar aquí.</li><li data-n="8">Enviar código.</li><li data-n="9">Rechazar.</li><li data-n="10">Firmar.</li></ul></figure></li>
+      <li><p><b>Firmar.</b> Con la casilla marcada, la firma dibujada y el código bueno, <b>«Firmar documento»</b> se habilita.</p>
+        <figure class="cap" data-cap="h2-02" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Lo leyó.</li><li data-n="2">Su firma.</li><li data-n="3">Adónde llegó el código.</li><li data-n="4">El código.</li><li data-n="5">Firmar documento.</li></ul></figure></li>
+      <li><p><b>Firmó.</b> La solicitud pasa a <b>«En proceso»</b>, 1 de 2. Falta Patricia.</p>
+        <figure class="cap" data-cap="h2-04" data-marks="1,2,3,4,6"><ul class="leg"><li data-n="1">Firmaste.</li><li data-n="2">En proceso.</li><li data-n="3">1 de 2.</li><li data-n="4">Recordar.</li><li data-n="6">Firmantes.</li></ul></figure></li>
+      <li><p><b>Quedó registrado.</b> Junto a Marcela queda la fecha, la hora y la dirección IP de la firma.</p>
+        <figure class="cap" data-cap="h2-05" data-marks="1,2,3"><ul class="leg"><li data-n="1">Marcela firmó.</li><li data-n="2">Patricia, pendiente.</li><li data-n="3">Copiar enlace.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Marca <b>«He leído el documento...»</b>: sin eso no se firma.</li><li>El código es de 6 dígitos y llega al correo que se muestra (enmascarado).</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-17" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-17</span><div><h3>Escribir un código equivocado</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> nadie firma sin el código correcto.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/2">H2, paso 2</a></div>
+    <div class="cu-antes">Escribe otro código y <b>«Firmar documento»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Código equivocado.</b> Marcela escribe un código que no es. El sistema no firma y dice <b>«Código incorrecto»</b>. Puede pedir otro con <b>«Reenviar»</b>.</p>
+        <figure class="cap" data-cap="h2-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">El código.</li><li data-n="2">El aviso.</li><li data-n="3">Reenviar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li><b>«Reenviar»</b> manda un código nuevo.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-18" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-18</span><div><h3>Firmar una solicitud de firma electrónica simple</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> firmas con la casilla y tu firma, sin código.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h10/3">H10, pasos 3 a 4</a></div>
+    <div class="cu-antes">Desde Inicio o desde <b>«Por firmar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Sin código.</b> Con electrónica simple no hay código: se marca la casilla, se firma y listo.</p>
+        <figure class="cap" data-cap="f1-03" data-marks="2,3,4"><ul class="leg"><li data-n="2">Lo leí.</li><li data-n="3">Su firma.</li><li data-n="4">Firmar documento.</li></ul></figure></li>
+      <li><p><b>Sellado.</b> Era la única firmante: el documento queda firmado y sellado de una vez.</p>
+        <figure class="cap" data-cap="f1-04" data-marks="1,2"><ul class="leg"><li data-n="1">Firmado y sellado.</li><li data-n="2">Por firmar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si eras el último firmante, el documento queda sellado en ese momento.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-19" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-19</span><div><h3>Usar la firma guardada</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> firmas con la imagen que tienes en Mi Perfil.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/1">H7, paso 1</a></div>
+    <div class="cu-antes">Ventana de firma → <b>«Firma guardada»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Firma guardada.</b> Marcela no tiene una firma guardada en Mi Perfil. El sistema lo dice y ofrece dibujar o escribir.</p>
+        <figure class="cap" data-cap="h7-01" data-marks="1,2"><ul class="leg"><li data-n="1">Firma guardada.</li><li data-n="2">No hay.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si no tienes una, el sistema lo dice y puedes dibujar o escribir.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-20" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-20</span><div><h3>Rechazar un documento (o arrepentirse)</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el solicitante sabe por qué no firmaste.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/2">H7, paso 2</a></div>
+    <div class="cu-antes">Ventana de firma → <b>«Rechazar»</b> → motivo → <b>«Confirmar rechazo»</b>. <b>«Volver»</b> deja todo como estaba.</div>
+    <ol class="steps">
+      <li><p><b>Rechazar o volver.</b> Marcela empieza a rechazar, pero se devuelve: no quiere rechazar, quiere cancelar todo.</p>
+        <figure class="cap" data-cap="h7-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">Motivo.</li><li data-n="2">Volver.</li><li data-n="3">Confirmar rechazo.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El motivo es obligatorio.</li><li>Al rechazar, la solicitud se cierra para todos.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-21" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-21</span><div><h3>Ver un documento que todavía no te toca</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> sabes a quién se está esperando.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/4">H4, paso 4</a></div>
+    <div class="cu-antes">Solicitud secuencial donde vas después de otro.</div>
+    <ol class="steps">
+      <li><p><b>Esperar el turno.</b> Le toca a Laura. Marcela espera: todavía no puede firmar.</p>
+        <figure class="cap" data-cap="h4-04" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Orden secuencial.</li><li data-n="2">Le toca a Laura.</li><li data-n="3">Marcela espera.</li><li data-n="4">Agregar firmante.</li></ul></figure></li>
+    </ol>
+  </article>
+</section>
+
+<section class="block">
+  <h2>D. Seguimiento</h2>
+
+  <article class="cu" id="cu-22" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-22</span><div><h3>Ver el resumen y el avance</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> sabes en qué va la solicitud sin abrir nada más.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/8">H1, paso 8</a></div>
+    <div class="cu-antes">Clic en la flecha de una fila de <b>«Solicitudes»</b>.</div>
+    <ol class="steps">
+      <li><p><b>La solicitud.</b> Queda creada con su código FIR. El resumen muestra el avance, los datos y el mensaje.</p>
+        <figure class="cap" data-cap="h1-06" data-marks="1,2,3,4,5,9,10,12"><ul class="leg"><li data-n="1">El código.</li><li data-n="2">Resumen.</li><li data-n="3">Firmantes.</li><li data-n="4">Trazabilidad.</li><li data-n="5">Documento.</li><li data-n="9">Avance.</li><li data-n="10">Estado.</li><li data-n="12">Mensaje.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Las flechas de arriba pasan a la solicitud anterior o siguiente de la lista.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-23" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-23</span><div><h3>Ver los firmantes y su estado</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> ves quién firmó, cuándo, desde qué IP, y a quién le toca.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/9">H1, paso 9</a></div>
+    <div class="cu-antes">Ficha → pestaña <b>«Firmantes»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Los firmantes.</b> Cada firmante con su rol, método y correo. Al externo se le puede copiar o reenviar el enlace.</p>
+        <figure class="cap" data-cap="h1-07" data-marks="1,2,3,4,5,6,7"><ul class="leg"><li data-n="1">Marcela.</li><li data-n="2">Firmar.</li><li data-n="3">Patricia.</li><li data-n="4">Externa.</li><li data-n="5">Copiar enlace.</li><li data-n="6">Reenviar el correo.</li><li data-n="7">Agregar firmante.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-24" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-24</span><div><h3>Recordar a los que faltan</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el firmante pendiente recibe otro aviso.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/5">H4, paso 5</a></div>
+    <div class="cu-antes">Ficha → <b>«Recordar a pendientes»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Recordar.</b> <b>«Recordar a pendientes»</b> le avisa de nuevo a quien le toca.</p>
+        <figure class="cap" data-cap="h4-05" data-marks="1,2"><ul class="leg"><li data-n="1">Aviso enviado.</li><li data-n="2">Recordar a pendientes.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Solo se le recuerda a quien le toca firmar ahora.</li><li>Además, el sistema recuerda solo cada cierto número de días (caso 37).</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-25" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-25</span><div><h3>Agregar un firmante con la solicitud en curso</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> se suma a alguien que faltaba sin empezar de nuevo.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/6">H4, pasos 6 a 7</a></div>
+    <div class="cu-antes">Ficha → Firmantes → <b>«Agregar firmante»</b> → del equipo o externo → <b>«Agregar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Sumar al revisor.</b> Con la solicitud en curso, Marcela agrega al revisor fiscal como externo.</p>
+        <figure class="cap" data-cap="h4-06" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Del equipo.</li><li data-n="2">Externo.</li><li data-n="3">Nombre.</li><li data-n="4">Correo.</li><li data-n="5">Revisor fiscal.</li><li data-n="6">Agregar.</li></ul></figure></li>
+      <li><p><b>Firmante 3.</b> Queda de tercero en la fila. El aviso dice que espera la firma de Laura (la que firma ahora), no la de Marcela.</p>
+        <figure class="cap" data-cap="h4-07" data-marks="1,2,3"><ul class="leg"><li data-n="1">Agregado.</li><li data-n="2">El revisor, de 3.</li><li data-n="3">Ahora son 3.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>En secuencial queda de último.</li><li>En las actas de asamblea no se puede (caso 36).</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-26" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-26</span><div><h3>Cancelar una solicitud</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la solicitud se detiene y nadie más puede firmar.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/3">H7, pasos 3 a 5</a></div>
+    <div class="cu-antes">Ficha → <b>«Cancelar solicitud»</b> → motivo (opcional) → <b>«Cancelar solicitud»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Cancelar.</b> Desde el resumen, <b>«Cancelar solicitud»</b> pide un motivo (opcional).</p>
+        <figure class="cap" data-cap="h7-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">Motivo.</li><li data-n="2">Volver.</li><li data-n="3">Cancelar solicitud.</li></ul></figure></li>
+      <li><p><b>Cancelada.</b> Queda <b>«Cancelado»</b>. Una solicitud cancelada se puede eliminar.</p>
+        <figure class="cap" data-cap="h7-04" data-marks="1,2,3"><ul class="leg"><li data-n="1">Cancelada.</li><li data-n="2">Estado.</li><li data-n="3">Eliminar.</li></ul></figure></li>
+      <li><p><b>Queda la huella.</b> La trazabilidad guarda quién canceló, cuándo y por qué.</p>
+        <figure class="cap" data-cap="h7-05" data-marks="1"><ul class="leg"><li data-n="1">El motivo.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Una solicitud cancelada se puede eliminar.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-27" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-27</span><div><h3>Revisar la trazabilidad y el sello</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> queda la prueba de todo lo que pasó con el documento.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/2">H8, pasos 2 a 3</a></div>
+    <div class="cu-antes">Ficha → pestaña <b>«Trazabilidad»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Trazabilidad.</b> Todo lo que pasó, con fecha y hora: creación, envío, quién abrió el documento, los códigos y las firmas.</p>
+        <figure class="cap" data-cap="h8-02" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Creación.</li><li data-n="2">Abrió el documento.</li><li data-n="3">Código enviado.</li><li data-n="4">Firmó.</li></ul></figure></li>
+      <li><p><b>El sello.</b> Al final: el sellado, adónde fue el PDF firmado y las huellas (hash) del original y del firmado.</p>
+        <figure class="cap" data-cap="h8-03" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Sellado.</li><li data-n="2">En Documentos.</li><li data-n="3">Sello de evidencias.</li><li data-n="4">Hash del firmado.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El hash (SHA-256) es la huella del archivo: si alguien cambia una coma, el hash cambia.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-28" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-28</span><div><h3>Ver y descargar el PDF firmado</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> tienes el PDF firmado con la hoja de firmas y evidencias al final.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/1">H8, pasos 1 a 4</a></div>
+    <div class="cu-antes">Ficha → <b>«Descargar PDF firmado»</b>, o pestaña <b>«Documento»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Firmado.</b> 2 de 2 firmas. Aparece el botón para descargar el PDF firmado.</p>
+        <figure class="cap" data-cap="h8-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">Firmado.</li><li data-n="2">2 de 2.</li><li data-n="3">Descargar PDF firmado.</li></ul></figure></li>
+      <li><p><b>El documento.</b> La pestaña Documento muestra el PDF firmado: al final va la hoja de firmas y evidencias. Se puede bajar el firmado o el original.</p>
+        <figure class="cap" data-cap="h8-04" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">PDF firmado.</li><li data-n="2">Hoja de evidencias.</li><li data-n="3">Descargar firmado.</li><li data-n="4">Descargar original.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El PDF firmado del otrosí se abrió: 2 páginas, la segunda es la hoja de firmas y evidencias.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>E. Firmantes externos</h2>
+
+  <article class="cu" id="cu-29" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-29</span><div><h3>Copiar el enlace de un externo</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> puedes mandarle el enlace por otro medio (WhatsApp, por ejemplo).</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/1">H3, paso 1</a></div>
+    <div class="cu-antes">Ficha → Firmantes → ícono de copiar junto al externo.</div>
+    <ol class="steps">
+      <li><p><b>Copiar el enlace.</b> Si el navegador no deja copiar, el enlace aparece en un aviso rojo para copiarlo a mano. El enlace largo se sale del recuadro.</p>
+        <figure class="cap" data-cap="h3-01" data-marks="1,2"><ul class="leg"><li data-n="1">Copiar enlace.</li><li data-n="2">El enlace.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El enlace es personal: no lo compartas con nadie más.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> Cuando el navegador no deja copiar, el enlace sale en un aviso rojo, pero es tan largo que se sale del recuadro.</div>
+  </article>
+
+  <article class="cu" id="cu-30" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-30</span><div><h3>Reenviar el enlace por correo</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> al externo le llega otra vez el correo con el enlace.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/4">H5, paso 4</a></div>
+    <div class="cu-antes">Ficha → Firmantes → ícono del sobre junto al externo.</div>
+    <ol class="steps">
+      <li><p><b>Reenviar el enlace.</b> Andrés dice que no le llegó el correo. Marcela lo reenvía desde la lista de firmantes.</p>
+        <figure class="cap" data-cap="h6-01" data-marks="1,2"><ul class="leg"><li data-n="1">Reenviar.</li><li data-n="2">Reenviado.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-31" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-31</span><div><h3>Firmar como externo, sin usuario</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> alguien de afuera firma sin entrar a Propia.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/2">H3, pasos 2 a 5</a></div>
+    <div class="cu-antes">El externo abre el enlace del correo → <b>«Revisar y firmar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Lo que ve Patricia.</b> Una página de la copropiedad con el documento, quién lo pide, su rol, el método y el mensaje. Nada más de Propia.</p>
+        <figure class="cap" data-cap="h3-02" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">La copropiedad.</li><li data-n="2">El documento.</li><li data-n="3">Los datos.</li><li data-n="4">El mensaje.</li><li data-n="5">Revisar y firmar.</li></ul></figure></li>
+      <li><p><b>Firmar sin usuario.</b> La misma ventana de firma, sin <b>«Firma guardada»</b> porque no tiene perfil.</p>
+        <figure class="cap" data-cap="h3-03" data-marks="1,2,3,4,5,6,7"><ul class="leg"><li data-n="1">Enlace externo.</li><li data-n="2">El documento.</li><li data-n="3">Lo leí.</li><li data-n="4">Dibujar.</li><li data-n="5">Escribir.</li><li data-n="6">Enviar código.</li><li data-n="7">Rechazar.</li></ul></figure></li>
+      <li><p><b>Firma escrita.</b> Patricia escribe su nombre y escoge la letra <b>«manuscrita»</b>. El código le llega a su correo.</p>
+        <figure class="cap" data-cap="h3-04" data-marks="3,4,5,6,7"><ul class="leg"><li data-n="3">Su nombre.</li><li data-n="4">Manuscrita.</li><li data-n="5">Adónde llegó.</li><li data-n="6">El código.</li><li data-n="7">Firmar documento.</li></ul></figure></li>
+      <li><p><b>Documento firmado.</b> Firmaron las dos: Patricia ve la evidencia y puede descargar el PDF firmado. Si vuelve a abrir el enlace, ve esta misma página.</p>
+        <figure class="cap" data-cap="h3-05" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Firmado.</li><li data-n="2">Todos firmaron.</li><li data-n="3">Evidencia.</li><li data-n="4">Descargar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El externo solo ve ese documento.</li><li>Si vuelve a abrir el enlace después de firmar, ve la evidencia y puede descargar el firmado.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-32" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-32</span><div><h3>Rechazar como externo</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el solicitante se entera del rechazo y del motivo.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/1">H6, pasos 1 a 5</a></div>
+    <div class="cu-antes">Enlace → <b>«Revisar y firmar»</b> → <b>«Rechazar»</b> → motivo → <b>«Confirmar rechazo»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El motivo.</b> Para rechazar hay que escribir el motivo; sin motivo el botón no se habilita.</p>
+        <figure class="cap" data-cap="h6-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">Motivo.</li><li data-n="2">Volver.</li><li data-n="3">Confirmar rechazo.</li></ul></figure></li>
+      <li><p><b>Rechazada.</b> Andrés ve que el rechazo quedó registrado.</p>
+        <figure class="cap" data-cap="h6-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">Rechazada.</li><li data-n="2">Se avisó.</li><li data-n="3">Evidencia.</li></ul></figure></li>
+      <li><p><b>La campana.</b> A Marcela le llega el aviso con el motivo.</p>
+        <figure class="cap" data-cap="h6-06" data-marks="1,2"><ul class="leg"><li data-n="1">Notificaciones.</li><li data-n="2">El rechazo.</li></ul></figure></li>
+      <li><p><b>Estado.</b> La solicitud queda <b>«Rechazado»</b>: ya nadie más firma.</p>
+        <figure class="cap" data-cap="h6-04" data-marks="1,2"><ul class="leg"><li data-n="1">Rechazado.</li><li data-n="2">0 de 1.</li></ul></figure></li>
+      <li><p><b>El motivo.</b> En Firmantes se lee el motivo del rechazo.</p>
+        <figure class="cap" data-cap="h6-05" data-marks="1"><ul class="leg"><li data-n="1">Andrés y su motivo.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Para seguir, crea una solicitud nueva con el documento corregido.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>F. Conexiones con otros módulos</h2>
+
+  <article class="cu" id="cu-33" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-33</span><div><h3>Enterarse desde Inicio y la campana</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no se te pasa un documento por firmar.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h10/1">H10, pasos 1 a 2</a></div>
+    <div class="cu-antes">Inicio: tarjeta <b>«Documentos por firmar»</b>. Campana: documentos firmados y rechazados.</div>
+    <ol class="steps">
+      <li><p><b>En Inicio.</b> La tarjeta <b>«Documentos por firmar»</b> muestra los 3 más urgentes y cuántos días quedan.</p>
+        <figure class="cap" data-cap="f1-01" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">La tarjeta.</li><li data-n="2">El paz y salvo.</li><li data-n="3">Vence en 2 días.</li><li data-n="4">Ver todos.</li></ul></figure></li>
+      <li><p><b>La campana.</b> La campana avisa cuando un documento queda firmado o rechazado.</p>
+        <figure class="cap" data-cap="f1-02" data-marks="1,2"><ul class="leg"><li data-n="1">Notificaciones.</li><li data-n="2">Documento firmado.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La tarjeta solo aparece si tienes algo que firmar.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-34" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-34</span><div><h3>Mandar a firma desde un contrato</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el contratista firma por enlace y el PDF firmado queda en el expediente del contrato.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h11/1">H11, pasos 1 a 6</a></div>
+    <div class="cu-antes">Contratos → ficha → <b>«Enviar a firma»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Desde el contrato.</b> En la ficha del contrato, <b>«Enviar a firma»</b>.</p>
+        <figure class="cap" data-cap="f2-01" data-marks="1"><ul class="leg"><li data-n="1">Enviar a firma.</li></ul></figure></li>
+      <li><p><b>Ya viene lleno.</b> Título y tipo <b>«Contrato»</b>, y el contratista como externo. Falta su correo y trae una fila vacía del equipo que hay que quitar.</p>
+        <figure class="cap" data-cap="f2-02" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Título.</li><li data-n="2">Contrato.</li><li data-n="3">El contratista.</li><li data-n="4">Su correo.</li></ul></figure></li>
+      <li><p><b>Enviada.</b> El aviso tiene un atajo a la solicitud.</p>
+        <figure class="cap" data-cap="f2-03" data-marks="1,2"><ul class="leg"><li data-n="1">Creada.</li><li data-n="2">Ver en Firmas.</li></ul></figure></li>
+      <li><p><b>Relacionada.</b> La solicitud dice de qué contrato es.</p>
+        <figure class="cap" data-cap="f2-04" data-marks="1,2"><ul class="leg"><li data-n="1">El contrato.</li><li data-n="2">En proceso.</li></ul></figure></li>
+      <li><p><b>En el expediente.</b> Firmaron Marcela y el contratista. En el contrato, la carpeta <b>«Contrato firmado»</b> ya tiene el PDF.</p>
+        <figure class="cap" data-cap="f2-05" data-marks="1,2"><ul class="leg"><li data-n="1">Documentos.</li><li data-n="2">Contrato firmado.</li></ul></figure></li>
+      <li><p><b>El firmado.</b> El documento lleva el distintivo <b>«Firmado»</b>.</p>
+        <figure class="cap" data-cap="f2-06" data-marks="1,2"><ul class="leg"><li data-n="1">La prórroga firmada.</li><li data-n="2">Firmado.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si el expediente del contrato tiene PDF, se pueden escoger de ahí.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> El formulario trae una fila vacía del equipo (con rol <b>«Presidente»</b>) que hay que quitar, y si el contratista no tiene correo en Terceros llega sin correo.</div>
+  </article>
+
+  <article class="cu" id="cu-35" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-35</span><div><h3>Mandar a firma un documento de Documentos</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> un PDF ya cargado se firma y la versión firmada vuelve al mismo documento.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h12/1">H12, pasos 1 a 5</a></div>
+    <div class="cu-antes">Documentos → clic derecho sobre el PDF (o en el visor) → <b>«Enviar a firma»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Clic derecho.</b> Sobre un PDF de Documentos, el menú tiene <b>«Enviar a firma»</b>.</p>
+        <figure class="cap" data-cap="f3-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">El informe.</li><li data-n="2">El menú.</li><li data-n="3">Enviar a firma.</li></ul></figure></li>
+      <li><p><b>Desde Documentos.</b> El PDF ya viene puesto. Al firmarse, la versión firmada queda en el mismo documento.</p>
+        <figure class="cap" data-cap="f3-03" data-marks="1,2"><ul class="leg"><li data-n="1">De dónde viene.</li><li data-n="2">Título.</li></ul></figure></li>
+      <li><p><b>Te toca.</b> En Documentos el informe muestra <b>«Te toca firmar»</b>; un clic abre la firma.</p>
+        <figure class="cap" data-cap="f3-04" data-marks="1"><ul class="leg"><li data-n="1">Te toca firmar.</li></ul></figure></li>
+      <li><p><b>En firma.</b> Marcela firmó; falta Laura. El distintivo dice <b>«En firma 1/2»</b>.</p>
+        <figure class="cap" data-cap="f3-05" data-marks="1"><ul class="leg"><li data-n="1">En firma 1/2.</li></ul></figure></li>
+      <li><p><b>Firmados.</b> Los PDF que no venían de un documento ni de un contrato quedan en <b>«Documentos generales»</b> con el distintivo <b>«Firmado»</b>.</p>
+        <figure class="cap" data-cap="f3-01" data-marks="2,3"><ul class="leg"><li data-n="2">Firmado.</li><li data-n="3">Firmado.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Los distintivos dicen cómo va: <b>«Te toca firmar»</b>, <b>«En firma n/t»</b>, <b>«Firmado»</b>. Un clic abre la solicitud.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-36" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-36</span><div><h3>Firmar el acta de una asamblea o consejo</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el acta la firman el presidente y el secretario, y al publicarse sale el PDF firmado.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h13/1">H13, pasos 1 a 5</a></div>
+    <div class="cu-antes">Asambleas → sesión cerrada → pestaña Acta → <b>«Enviar a firma»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El acta.</b> En la sesión cerrada, la pestaña Acta tiene <b>«Enviar a firma»</b>.</p>
+        <figure class="cap" data-cap="f4-01" data-marks="1,2,3"><ul class="leg"><li data-n="1">Acta.</li><li data-n="2">El borrador.</li><li data-n="3">Enviar a firma.</li></ul></figure></li>
+      <li><p><b>Confirmar.</b> El sistema explica quién firma y en qué orden. Mientras está en firma, el texto no se puede cambiar.</p>
+        <figure class="cap" data-cap="f4-02" data-marks="1,2"><ul class="leg"><li data-n="1">Qué va a pasar.</li><li data-n="2">Enviar a firma.</li></ul></figure></li>
+      <li><p><b>En firma.</b> El acta muestra el código de la solicitud y cuántas firmas lleva.</p>
+        <figure class="cap" data-cap="f4-03" data-marks="1,2,3"><ul class="leg"><li data-n="1">Enviada.</li><li data-n="2">0 de 2.</li><li data-n="3">Ver en Firmas.</li></ul></figure></li>
+      <li><p><b>En Firmas.</b> Tipo <b>«Acta de asamblea»</b>, relacionada con el acta.</p>
+        <figure class="cap" data-cap="f4-04" data-marks="1,2,3"><ul class="leg"><li data-n="1">El código.</li><li data-n="2">El acta.</li><li data-n="3">Firmantes.</li></ul></figure></li>
+      <li><p><b>Presidente y secretario.</b> Firma primero la presidenta y después el secretario. En las actas no se pueden agregar firmantes.</p>
+        <figure class="cap" data-cap="f4-05" data-marks="1,2"><ul class="leg"><li data-n="1">Presidenta.</li><li data-n="2">Secretario.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Mientras el acta está en firma no se puede editar ni regenerar.</li><li>Firman en orden: primero el presidente, después el secretario.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>G. Configuración y permisos</h2>
+
+  <article class="cu" id="cu-37" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-37</span><div><h3>Ajustar la configuración de firmas</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> las solicitudes nuevas salen con los valores de la copropiedad.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h14/1">H14, pasos 1 a 3</a></div>
+    <div class="cu-antes"><b>«Configuración»</b> → métodos, recordatorios, días, orden y método por defecto → <b>«Guardar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Configuración.</b> Qué métodos se permiten y los valores por defecto: días para firmar, cada cuánto recordar, orden y método.</p>
+        <figure class="cap" data-cap="g1-01" data-marks="1,2,3,4,5,6,7,8,9"><ul class="leg"><li data-n="1">Electrónica simple.</li><li data-n="2">Código por correo.</li><li data-n="3">Certificada (próximamente).</li><li data-n="4">Recordatorios.</li><li data-n="5">Días para firmar.</li><li data-n="6">Recordar cada.</li><li data-n="7">Orden.</li><li data-n="8">Método.</li><li data-n="9">Guardar.</li></ul></figure></li>
+      <li><p><b>Se aplica.</b> Con 10 días y orden paralelo, la solicitud nueva ya viene así.</p>
+        <figure class="cap" data-cap="g1-03" data-marks="1,2"><ul class="leg"><li data-n="1">Paralelo.</li><li data-n="2">10 días.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-38" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-38</span><div><h3>Quitar todos los métodos</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> siempre queda una forma de firmar.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h14/2">H14, paso 2</a></div>
+    <div class="cu-antes">Desmarca todos los métodos y <b>«Guardar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Al menos uno.</b> Si se desmarcan todos los métodos, no deja guardar.</p>
+        <figure class="cap" data-cap="g1-02" data-marks="1,2,3"><ul class="leg"><li data-n="1">Sin electrónica simple.</li><li data-n="2">Sin código.</li><li data-n="3">El aviso.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-39" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-39</span><div><h3>Vencimiento y recordatorios automáticos</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> las solicitudes atrasadas pasan a «Vencido» y los pendientes reciben recordatorios solos.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/8">H9, paso 8</a></div>
+    <div class="cu-antes">Lo hace el sistema cada día, según la configuración.</div>
+    <ol class="steps">
+      <li><p><b>Todos los estados.</b> Los indicadores cuentan pendientes, en proceso, firmadas y vencidas o rechazadas.</p>
+        <figure class="cap" data-cap="s11-lista-llena" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Indicadores.</li><li data-n="2">Rechazada.</li><li data-n="3">Cancelada.</li><li data-n="4">Firmada.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Las vencidas y las rechazadas se cuentan juntas en el indicador.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-40" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-40</span><div><h3>Permisos por rol</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cada rol ve y hace en Firmas lo que le corresponde.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h14/4">H14, paso 4</a></div>
+    <div class="cu-antes">Configuración → Roles y permisos → ficha del rol → fila Firmas.</div>
+    <ol class="steps">
+      <li><p><b>Permisos.</b> En Roles y permisos, Firmas tiene su fila como los demás módulos.</p>
+        <figure class="cap" data-cap="g2-01" data-marks="1"><ul class="leg"><li data-n="1">Firmas.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Cualquier persona puede firmar lo que le toca; crear, cancelar y configurar dependen del permiso.</li></ul></div>
+  </article>
+</section>
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del 16 de diciembre de 2026, versión v0.0.281, en una copia de la base con datos de prueba.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#cu-01">01</a></td><td>Conocer la pantalla de Firmas</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-02">02</a></td><td>Ver lo que te toca firmar</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-03">03</a></td><td>Buscar una solicitud</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-04">04</a></td><td>Filtrar las solicitudes</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-05">05</a></td><td>Agrupar las solicitudes</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-06">06</a></td><td>Ordenar y escoger columnas</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-07">07</a></td><td>Descargar la lista</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-08">08</a></td><td>Crear una solicitud con un firmante del equipo y uno externo</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-09">09</a></td><td>Intentar crear sin documento</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-10">10</a></td><td>Subir un archivo que no es PDF</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-11">11</a></td><td>Externo con el correo mal escrito</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-12">12</a></td><td>Poner dos veces a la misma persona</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-13">13</a></td><td>Mandar a firmar en orden (secuencial)</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-14">14</a></td><td>Escoger la firma electrónica simple</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-15">15</a></td><td>Intentar la firma certificada</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-16">16</a></td><td>Firmar dibujando la firma y con código por correo</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-17">17</a></td><td>Escribir un código equivocado</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-18">18</a></td><td>Firmar una solicitud de firma electrónica simple</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-19">19</a></td><td>Usar la firma guardada</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-20">20</a></td><td>Rechazar un documento (o arrepentirse)</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-21">21</a></td><td>Ver un documento que todavía no te toca</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-22">22</a></td><td>Ver el resumen y el avance</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-23">23</a></td><td>Ver los firmantes y su estado</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-24">24</a></td><td>Recordar a los que faltan</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-25">25</a></td><td>Agregar un firmante con la solicitud en curso</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-26">26</a></td><td>Cancelar una solicitud</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-27">27</a></td><td>Revisar la trazabilidad y el sello</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-28">28</a></td><td>Ver y descargar el PDF firmado</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-29">29</a></td><td>Copiar el enlace de un externo</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-30">30</a></td><td>Reenviar el enlace por correo</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-31">31</a></td><td>Firmar como externo, sin usuario</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-32">32</a></td><td>Rechazar como externo</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-33">33</a></td><td>Enterarse desde Inicio y la campana</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-34">34</a></td><td>Mandar a firma desde un contrato</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-35">35</a></td><td>Mandar a firma un documento de Documentos</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-36">36</a></td><td>Firmar el acta de una asamblea o consejo</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-37">37</a></td><td>Ajustar la configuración de firmas</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-38">38</a></td><td>Quitar todos los métodos</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-39">39</a></td><td>Vencimiento y recordatorios automáticos</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-40">40</a></td><td>Permisos por rol</td><td><span class="pill ok">PASA</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Los que dicen «Arreglado» ya quedaron corregidos en esta versión; los demás siguen pendientes.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<tr><td><span class="pill warn">Media</span></td><td>Cuando el navegador no deja copiar el enlace del externo, el enlace sale en un aviso rojo pero se sale del recuadro (es muy largo).</td><td><a href="#cu-29">29</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>En orden secuencial no se pueden mover los firmantes. <b>«Incluirme»</b> te pone de primero; para cambiar el orden hay que reescoger las personas fila por fila.</td><td><a href="#cu-13">13</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Desde un contrato, el formulario trae una fila vacía del equipo con rol <b>«Presidente»</b> que hay que quitar; y si el contratista no tiene correo en Terceros llega vacío.</td><td><a href="#cu-34">34</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Al mandar a firma desde Documentos no sale ningún aviso de que se creó; solo aparece el distintivo.</td><td><a href="#cu-35">35</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Los avisos verdes de la página se acumulan: <b>«Solicitud creada y enviada a firmar»</b> sigue visible al recordar, agregar o cambiar de pestaña.</td><td><a href="#cu-24">24</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Un código equivocado no queda en la trazabilidad (solo los códigos enviados y las firmas).</td><td><a href="#cu-17">17</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>En una solicitud nueva el tipo por defecto es <b>«Acta de asamblea»</b> y el rol <b>«Presidente»</b>, aunque las actas ya se mandan desde Asambleas.</td><td><a href="#cu-08">08</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Al agregar un tercer firmante en secuencial, dice <b>«Espera la firma de Laura»</b> (la que firma ahora) en vez de la del firmante anterior.</td><td><a href="#cu-25">25</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Una solicitud rechazada no ofrece nada (ni eliminarla ni mandar una corregida); hay que crear otra desde cero.</td><td><a href="#cu-32">32</a></td></tr>
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><li>Correos reales: la base de prueba no manda correos; el enlace del externo se copió desde la ficha.</li><li>El contenido del Excel y el CSV descargados (se vio el menú; el archivo no se abrió).</li><li>Vencimiento y recordatorios automáticos en pantalla: las tareas automáticas están apagadas en la base de prueba. Están cubiertos por una prueba automática.</li><li>Las firmas del acta en esta base (la presidenta tiene usuario y aquí solo se entra como administración). El acta firmada, sellada y publicada se probó el mismo día en la base de desarrollo y en una prueba automática.</li><li>Firmar con una firma guardada en Mi Perfil (la usuaria de prueba no tiene una).</li><li>Permisos recorridos con un usuario sin permiso (cubiertos por pruebas automáticas).</li><li>La pantalla en celular.</li></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Firmas &middot; 16 de diciembre de 2026</div>
+</main>
+</div>
+<script src="capturas.js?v=202612161159"></script>
+<script src="js/manual.js?v=202612161159"></script>
+</body>
+</html>
