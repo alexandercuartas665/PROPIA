@@ -46,6 +46,7 @@ public static class CatalogoListasRegistro
         new("zona.estado",          "Zonas comunes · Estado",               false),
         new("persona.sexo",         "Personas · Sexo",                      false),
         new("directorio.etiqueta",  "Directorio · Etiquetas",               false),
+        new("tercero.servicio",     "Terceros \u00b7 Servicio que presta",    false),
         new("usuario.cargo",        "Usuarios · Cargo (descriptivo)",       false),
         // Ola 4b-2: listas libres (enum-universo) nuevas, editables por A&D sin deploy.
         new("comunicacion.tipocomunicado", "Comunicaciones · Tipo de comunicado", false),

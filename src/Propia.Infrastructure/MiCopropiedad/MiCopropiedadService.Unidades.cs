@@ -631,7 +631,7 @@ public partial class MiCopropiedadService
         {
             // Camino viejo: busca o crea Persona por documento (tambien deja el vinculo).
             personaId = await VincularPersonaPorDocumentoAsync(
-                new VincularPersonaPorDocumentoRequest(req.Documento, req.Nombres, req.Apellidos, req.Email, req.Telefono), ct);
+                new VincularPersonaPorDocumentoRequest(req.Documento, req.Nombres, req.Apellidos, req.Email, req.Telefono, req.TipoDocumento), ct);
         }
 
         // Evita duplicar mismo (unidad + persona + rol)

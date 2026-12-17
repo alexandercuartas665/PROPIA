@@ -121,7 +121,9 @@ public record AgregarPersonaUnidadRequest(
     // El selector resuelve la identidad, asi que por esta via Documento/Nombres/Apellidos van vacios.
     EntidadDirectorio EntidadTipo = EntidadDirectorio.Persona,
     Guid? EmpresaId = null,
-    bool Activo = true);
+    bool Activo = true,
+    // Tipo de documento al CREAR la persona (la carga masiva lo trae en TIPO ID). Null = CC.
+    TipoDocumento? TipoDocumento = null);
 
 // ----- Campos personalizados de unidad: la DEFINICION es por copropiedad (catalogo compartido,
 //       aplica a todas las unidades) y el VALOR es por unidad. -----
@@ -292,7 +294,8 @@ public record AgregarMiembroEquipoRequest(
     DateOnly FechaVinculacion, string? Telefono, string? Email, string? Observaciones);
 
 // Para crear o buscar Persona on-the-fly al vincular un miembro de equipo
-public record VincularPersonaPorDocumentoRequest(string Documento, string Nombres, string Apellidos, string? Email, string? Telefono);
+public record VincularPersonaPorDocumentoRequest(string Documento, string Nombres, string Apellidos, string? Email, string? Telefono,
+    TipoDocumento? TipoDocumento = null);
 
 // ----- Gobierno consolidado por persona (para tags en el modulo Usuarios 2.5) -----
 public record GobiernoConsejoTag(Guid MiembroId, CargoConsejo Cargo);

@@ -242,7 +242,7 @@ public partial class MiCopropiedadService
 
         var nueva = new Persona
         {
-            TipoDocumento = TipoDocumento.CC,
+            TipoDocumento = req.TipoDocumento ?? TipoDocumento.CC,
             Documento = doc,
             Nombres = req.Nombres.Trim(),
             Apellidos = req.Apellidos.Trim(),

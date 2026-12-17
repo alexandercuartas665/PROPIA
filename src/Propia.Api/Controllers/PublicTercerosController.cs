@@ -114,11 +114,14 @@ public class PublicTercerosController : ControllerBase
     /// <summary>Crea (o completa) el tercero con lo leido y le asocia el documento.</summary>
     [HttpPost("{tenantId:guid}/registrar")]
     [RequestSizeLimit(25 * 1024 * 1024)]
-    public async Task<IActionResult> Registrar(Guid tenantId, [FromForm] IFormFile? file, [FromForm] string? datos, [FromForm] string? website, CancellationToken ct)
+    public async Task<IActionResult> Registrar(Guid tenantId, [FromForm] IFormFile? file, [FromForm] string? datos, [FromForm] string? website,
+        [FromForm] bool acepta, CancellationToken ct)
     {
         // Honeypot: un bot que llena el campo oculto se descarta sin pistas.
         if (!string.IsNullOrWhiteSpace(website)) return BadRequest(new { error = "No se pudo procesar la solicitud." });
         if (file is null || file.Length == 0) return BadRequest(new { error = "Falta el archivo." });
+        // T10: sin la autorizacion de tratamiento de datos no se registra (y con ella queda evidencia).
+        if (!acepta) return BadRequest(new { error = "Debes autorizar el tratamiento de tus datos para registrarte." });
         var ct0 = (file.ContentType ?? "").ToLowerInvariant();
         if (!ct0.Contains("pdf") && !ct0.StartsWith("image/")) return BadRequest(new { error = "Sube el documento en PDF o como foto (JPG o PNG)." });
         if (await ValidarAsync(tenantId, contar: false, ct) is { } error) return error;
@@ -133,7 +136,8 @@ public class PublicTercerosController : ControllerBase
         try
         {
             await using var s = file.OpenReadStream();
-            var r = await _terceros.CrearDesdeDocumentoAsync(req, file.FileName, file.ContentType, file.Length, s, ct);
+            var r = await _terceros.CrearDesdeDocumentoAsync(req, file.FileName, file.ContentType, file.Length, s, ct,
+                new ConsentimientoDatos(ClienteIp()));
             // clave: firmada y con vencimiento; solo quien registro el tercero puede anotarle contactos (no expone el id).
             // grupo: agrupa en el resumen los documentos que cayeron en el mismo tercero.
             var clave = _clave.Protect($"{tenantId:N}|{(int)r.Tipo}|{r.Id:N}", VigenciaClave);

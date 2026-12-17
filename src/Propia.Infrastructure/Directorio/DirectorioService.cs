@@ -112,6 +112,7 @@ public class DirectorioService : IDirectorioService
         if (string.IsNullOrWhiteSpace(req.Nombres) || string.IsNullOrWhiteSpace(req.Apellidos))
             throw new InvalidOperationException("Nombres y apellidos obligatorios.");
         var doc = req.Documento.Trim();
+        ContactoValidacion.Validar(req.Email, req.Telefono);   // T9
 
         var existente = await _db.Personas.IgnoreQueryFilters()
             .FirstOrDefaultAsync(p => p.TipoDocumento == req.TipoDocumento && p.Documento == doc, ct);
@@ -152,6 +153,10 @@ public class DirectorioService : IDirectorioService
         if (!await TieneVinculoEnTenantAsync(EntidadDirectorio.Persona, id, ct)) return null;
         if (string.IsNullOrWhiteSpace(req.Nombres) || string.IsNullOrWhiteSpace(req.Apellidos))
             throw new InvalidOperationException("Nombres y apellidos obligatorios.");
+        // T9: se valida solo lo que cambia (un dato viejo mal escrito no bloquea editar otra cosa).
+        ContactoValidacion.Validar(
+            string.Equals(req.Email?.Trim(), p.Email, StringComparison.OrdinalIgnoreCase) ? null : req.Email,
+            string.Equals(req.Telefono?.Trim(), p.Telefono?.Trim(), StringComparison.Ordinal) ? null : req.Telefono);
         p.Nombres = req.Nombres.Trim();
         p.Apellidos = req.Apellidos.Trim();
         // S-02 / S-02b: el email de una persona es su identidad. No se permite cambiarlo si (a) ya tiene
@@ -403,6 +408,7 @@ public class DirectorioService : IDirectorioService
         var nitNorm = Application.Documentos.NormalizadorDocumental.Nit(req.Nit) ?? "";
         var nitN = NitSinDv(nitNorm);
         if (nitN.Length == 0 || !nitN.All(char.IsDigit)) throw new InvalidOperationException("NIT debe contener solo digitos.");
+        ContactoValidacion.Validar(req.Email, req.Telefono);   // T9
 
         var existente = await _db.Empresas.IgnoreQueryFilters()
             .FirstOrDefaultAsync(e => e.Nit == nitN, ct);
@@ -450,6 +456,9 @@ public class DirectorioService : IDirectorioService
         if (!await TieneVinculoEnTenantAsync(EntidadDirectorio.Empresa, id, ct)) return null;  // S-08b
         if (string.IsNullOrWhiteSpace(req.RazonSocial) || req.RazonSocial.Trim().Length < 3)
             throw new InvalidOperationException("Razon social minimo 3 caracteres.");
+        ContactoValidacion.Validar(   // T9: solo lo que cambia
+            string.Equals(req.Email?.Trim(), e.Email?.Trim(), StringComparison.OrdinalIgnoreCase) ? null : req.Email,
+            string.Equals(req.Telefono?.Trim(), e.Telefono?.Trim(), StringComparison.Ordinal) ? null : req.Telefono);
 
         e.RazonSocial = req.RazonSocial.Trim();
         e.NombreComercial = req.NombreComercial;

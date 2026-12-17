@@ -23,6 +23,7 @@ namespace Propia.Integration.Tests;
 /// - T12: la carga de Terceros por Excel no borra datos con celdas vacias y reporta las filas saltadas.
 /// - T5/T18: la lista de Terceros trae todo (sin tope de 200) y muestra Inactivo a quien se quito.
 /// - R13: la carga del hub de Residentes en modo Agregar no borra lo que ya habia; el conteo previo cuadra.
+/// Ola 2: R14 (TIPO ID de la carga), T9 (correo y telefono con formato) y R15 (campo Numero no acepta texto).
 /// </summary>
 [Collection(nameof(PostgresCollection))]
 public class TercerosResidentesOla1HttpTests : IAsyncLifetime
@@ -230,6 +231,83 @@ public class TercerosResidentesOla1HttpTests : IAsyncLifetime
         Assert.Equal(("Ana Valeria", "Mesa Ruiz"), (nueva.Nombres, nueva.Apellidos));
     }
 
+    [Fact]
+    public async Task R14_la_carga_de_residentes_respeta_el_tipo_de_documento()
+    {
+        var (admin, _, _, _) = await PrepararAsync("R14");
+        await CrearUnidadAsync(admin, "1-0101");
+        string Doc() => Random.Shared.Next(10_000_000, 99_999_999).ToString();
+        var (dCe, dPa, dMal) = (Doc(), Doc(), Doc());
+        var xlsx = PlantillaResidentesTipo(
+            ("1-0101", "CE", "Carlos Extranjero", dCe), ("1-0101", "Pasaporte", "Paula Pasaporte", dPa), ("1-0101", "XYZ", "Tito Raro", dMal));
+        var carga = await admin.PostAsync("/api/mi-copropiedad/distribucion/importar-carga?reemplazar=false", Archivo(xlsx));
+        var body = await carga.Content.ReadAsStringAsync();
+        Assert.True(carga.IsSuccessStatusCode, body);
+        Assert.Contains("XYZ", body);   // aviso por el tipo desconocido
+
+        await using var fresh = Owner();
+        var tipos = await fresh.Personas.IgnoreQueryFilters().Where(p => p.Documento == dCe || p.Documento == dPa || p.Documento == dMal)
+            .ToDictionaryAsync(p => p.Documento, p => p.TipoDocumento);
+        Assert.Equal(TipoDocumento.CE, tipos[dCe]);
+        Assert.Equal(TipoDocumento.PA, tipos[dPa]);
+        Assert.Equal(TipoDocumento.CC, tipos[dMal]);
+    }
+
+    [Fact]
+    public async Task T9_correo_y_telefono_con_formato_en_el_directorio()
+    {
+        var (admin, tenant, _, db) = await PrepararAsync("T9");
+        string Doc() => Random.Shared.Next(10_000_000, 99_999_999).ToString();
+        Propia.Application.Directorio.CrearPersonaRequest Req(string? email, string? tel)
+            => new(TipoDocumento.CC, Doc(), "Prueba", "Formato", email, tel, null, null);
+
+        var malCorreo = await admin.PostAsJsonAsync("/api/directorio/personas", Req("sin-arroba", null));
+        Assert.Equal(HttpStatusCode.BadRequest, malCorreo.StatusCode);
+        Assert.Contains("correo", await malCorreo.Content.ReadAsStringAsync());
+        var malTel = await admin.PostAsJsonAsync("/api/directorio/personas", Req(null, "12"));
+        Assert.Equal(HttpStatusCode.BadRequest, malTel.StatusCode);
+        var ok = await admin.PostAsJsonAsync("/api/directorio/personas", Req("prueba.formato@ejemplo.test", "604 444 5566 ext 12"));
+        Assert.True(ok.IsSuccessStatusCode, await ok.Content.ReadAsStringAsync());
+
+        var nit = Random.Shared.Next(800_000_000, 899_999_999).ToString();
+        var empMal = await admin.PostAsJsonAsync("/api/directorio/empresas",
+            new Propia.Application.Directorio.CrearEmpresaRequest(nit, null, "Cerrajeria Prueba", null, "sin-arroba", "12", null, null, null, null, null));
+        Assert.Equal(HttpStatusCode.BadRequest, empMal.StatusCode);
+
+        // Un dato viejo mal escrito no bloquea editar otra cosa (solo se valida lo que cambia).
+        var vieja = await CrearPersonaAsync(db, "Dato", "Viejo", email: "viejo-sin-arroba", telefono: "12");
+        await VincularAsync(db, tenant, vieja.Id);
+        var edit = await admin.PutAsJsonAsync($"/api/directorio/personas/{vieja.Id}",
+            new Propia.Application.Directorio.ActualizarPersonaRequest("Dato", "Viejo Editado", "viejo-sin-arroba", "12", null, null, null));
+        Assert.True(edit.IsSuccessStatusCode, await edit.Content.ReadAsStringAsync());
+        var editMal = await admin.PutAsJsonAsync($"/api/directorio/personas/{vieja.Id}",
+            new Propia.Application.Directorio.ActualizarPersonaRequest("Dato", "Viejo Editado", "viejo-sin-arroba", "34", null, null, null));
+        Assert.Equal(HttpStatusCode.BadRequest, editMal.StatusCode);
+    }
+
+    [Fact]
+    public async Task R15_campo_numero_de_residente_no_acepta_texto_en_la_celda()
+    {
+        var (admin, tenant, _, db) = await PrepararAsync("R15");
+        var unidad = await CrearUnidadAsync(admin, "1-0101");
+        var per = await CrearPersonaAsync(db, "Rita", "Seguro");
+        await VincularAsync(db, tenant, per.Id);
+        var up = await admin.PostAsJsonAsync($"/api/mi-copropiedad/unidades/{unidad}/personas",
+            new AgregarPersonaUnidadRequest("", "", "", null, null, RolUnidadPersona.Residente, PersonaId: per.Id));
+        Assert.True(up.IsSuccessStatusCode, await up.Content.ReadAsStringAsync());
+        var upId = (await up.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var def = await admin.PostAsJsonAsync("/api/mi-copropiedad/personas-campos",
+            new CrearCampoDefinicionRequest("SEGURO", TipoCampoTablero.Numero));
+        Assert.True(def.IsSuccessStatusCode, await def.Content.ReadAsStringAsync());
+        var defId = (await def.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var texto = await admin.PutAsJsonAsync($"/api/mi-copropiedad/personas-campos-valores/{upId}/{defId}", new SetCampoValorRequest("Sura hogar 456"));
+        Assert.Equal(HttpStatusCode.BadRequest, texto.StatusCode);
+        Assert.Contains("no es un n", await texto.Content.ReadAsStringAsync());
+        var numero = await admin.PutAsJsonAsync($"/api/mi-copropiedad/personas-campos-valores/{upId}/{defId}", new SetCampoValorRequest("456"));
+        Assert.True(numero.IsSuccessStatusCode, await numero.Content.ReadAsStringAsync());
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private async Task<(HttpClient admin, Guid tenant, Guid otro, PropiaDbContext db)> PrepararAsync(string sufijo)
@@ -288,6 +366,13 @@ public class TercerosResidentesOla1HttpTests : IAsyncLifetime
 
     // Plantilla del hub de Residentes: fila 1 banner, fila 2 encabezados, fila 3 ayuda, datos desde la 4.
     private static byte[] PlantillaResidentes(params (string Unidad, string Tipo, string Nombre, string Doc)[] filas)
+        => PlantillaCore(filas.Select(f => (f.Unidad, f.Tipo, "CC", f.Nombre, f.Doc)).ToArray());
+
+    // Filas con TIPO ID propio (rol Residente).
+    private static byte[] PlantillaResidentesTipo(params (string Unidad, string TipoId, string Nombre, string Doc)[] filas)
+        => PlantillaCore(filas.Select(f => (f.Unidad, "Residente", f.TipoId, f.Nombre, f.Doc)).ToArray());
+
+    private static byte[] PlantillaCore((string Unidad, string Tipo, string TipoId, string Nombre, string Doc)[] filas)
     {
         using var wb = new XLWorkbook();
         var ws = wb.AddWorksheet("PERSONAS");
@@ -298,7 +383,7 @@ public class TercerosResidentesOla1HttpTests : IAsyncLifetime
         var r = 4;
         foreach (var f in filas)
         {
-            ws.Cell(r, 1).Value = f.Unidad; ws.Cell(r, 2).Value = f.Tipo; ws.Cell(r, 3).Value = "CC";
+            ws.Cell(r, 1).Value = f.Unidad; ws.Cell(r, 2).Value = f.Tipo; ws.Cell(r, 3).Value = f.TipoId;
             ws.Cell(r, 4).Value = f.Nombre; ws.Cell(r, 5).Value = f.Doc;
             r++;
         }

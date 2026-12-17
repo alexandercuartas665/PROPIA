@@ -1,5 +1,16 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **TERCEROS Y RESIDENTES - OLA 2 (2026-12-17): SIN MIGRACION, sin config nueva.** CAMBIO DE API: el registro publico
+> de terceros (`POST api/publico/terceros/{tenantId}/registrar`) exige el campo de formulario `acepta=true` (la casilla de
+> autorizacion); sin el responde 400. Con el, la persona natural (el tercero o el representante legal de la empresa) queda
+> con la evidencia: acepto_tratamiento_datos, fecha, canal FormularioWeb e IP. Web y API van juntos, no hay ventana rota.
+> Otros cambios: correo y telefono del Directorio se validan (crear y al cambiarlos; lo leido por IA mal escrito se
+> descarta); los campos propios Numero/Moneda/etc. de personas, vehiculos, mascotas, unidades y Tareas rechazan valores
+> que no son de su tipo; la carga de Residentes respeta TIPO ID (CE/Pasaporte/TI/NIT); "Servicio que presta" usa la lista
+> propia `tercero.servicio` (Configuracion > listas) y se pueden agregar servicios nuevos desde la ficha; el DV de
+> "Nueva empresa" se calcula bien si el NIT trae "-DV". VERIFICAR en prod: link publico de terceros > subir un RUT con la
+> casilla marcada > se registra; Directorio > ficha de un tercero > "Otro servicio" > Agregar > queda asignado.
+
 > **MIGRACION `SincronizarVehiculosPlacas` (2026-12-17, Terceros y Residentes - Ola 1): SOLO DATOS, sin tablas nuevas.**
 > Une las dos listas de vehiculos: `unidad_placas` (ficha del inmueble) y `vehiculos_autorizados` (Porteria/Residentes).
 > SQL: NO FORCE RLS en ambas; normaliza `unidad_placas.placa` (A-Z0-9, solo si queda de 3 a 10 caracteres); inserta un

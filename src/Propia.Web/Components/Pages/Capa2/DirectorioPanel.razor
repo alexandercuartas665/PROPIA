@@ -2154,7 +2154,7 @@
             {
                 var req = new ActualizarPersonaRequest(_edNombres.Trim(), _edApellidos.Trim(), _edEmail, _edTel, _p360.Persona.FotoUrl, _edFechaNac, _edGenero);
                 var resp = await http.PutAsJsonAsync($"/api/directorio/personas/{_detalleId}", req);
-                if (!resp.IsSuccessStatusCode) { _detalleError = await resp.Content.ReadAsStringAsync(); return; }
+                if (!resp.IsSuccessStatusCode) { _detalleError = await LeerErrorAsync(resp); return; }
                 await AbrirPersona(_detalleId);
             }
             else if (_e360 is not null)
@@ -2163,7 +2163,7 @@
                 var req = new ActualizarEmpresaRequest(_edRazon.Trim(), _edNombreComercial, _edEmail, _edTel, _edDireccion,
                     _edTipoEmpresa, _edSector, _edRegimen, _edSitioWeb, e.LogoUrl, e.RepresentanteLegalPersonaId);
                 var resp = await http.PutAsJsonAsync($"/api/directorio/empresas/{_detalleId}", req);
-                if (!resp.IsSuccessStatusCode) { _detalleError = await resp.Content.ReadAsStringAsync(); return; }
+                if (!resp.IsSuccessStatusCode) { _detalleError = await LeerErrorAsync(resp); return; }
                 await AbrirEmpresa(_detalleId);
             }
             _detalleEdit = false;
@@ -2221,7 +2221,7 @@
                 new CrearVinculoRequest(EntidadDirectorio.Persona, _personaEncontrada.Id,
                     DateOnly.FromDateTime(DateTime.UtcNow), EtiquetasPersonaSel()));
             if (resp.IsSuccessStatusCode) { _showCrear = false; await CargarAsync(); }
-            else { _msgPersona = await resp.Content.ReadAsStringAsync(); _msgPersonaClass = "alert-danger"; }
+            else { _msgPersona = await LeerErrorAsync(resp); _msgPersonaClass = "alert-danger"; }
         }
         finally { _busy = false; }
     }
@@ -2400,7 +2400,7 @@
                 new CrearPersonaRequest(_persona.TipoDocumento, _persona.Documento.Trim(),
                     _persona.Nombres.Trim(), _persona.Apellidos.Trim(), _persona.Email, _persona.Telefono,
                     _persona.FechaNacimiento, _persona.Genero));
-            if (!crear.IsSuccessStatusCode) { _msgPersona = await crear.Content.ReadAsStringAsync(); _msgPersonaClass = "alert-danger"; return; }
+            if (!crear.IsSuccessStatusCode) { _msgPersona = await LeerErrorAsync(crear); _msgPersonaClass = "alert-danger"; return; }
             var nueva = await crear.Content.ReadFromJsonAsync<PersonaDetalleDto>();
             if (nueva is null) return;
 
@@ -2417,13 +2417,25 @@
 
     private async Task CalcularDvNit()
     {
-        var nit = (_empresa.Nit ?? "").Replace(".", "").Replace("-", "");
+        // T8: "901888777-5" = NIT + DV escrito. Antes se quitaba el guion y el DV salia calculado sobre 10 digitos.
+        var crudo = (_empresa.Nit ?? "").Replace(".", "").Replace(" ", "").Trim();
+        string? dvEscrito = null;
+        var guion = crudo.LastIndexOf('-');
+        if (guion > 0 && guion == crudo.Length - 2) { dvEscrito = crudo[(guion + 1)..]; crudo = crudo[..guion]; }
+        var nit = crudo.Replace("-", "");
         if (string.IsNullOrEmpty(nit)) { _empresa.DigitoVerificacion = ""; return; }
         var resp = await Auth().GetAsync($"/api/directorio/nit/dv?nit={nit}");
         if (resp.IsSuccessStatusCode)
         {
             var body = await resp.Content.ReadFromJsonAsync<DvResponse>();
             _empresa.DigitoVerificacion = body?.Dv ?? "";
+            _empresa.Nit = nit;
+            if (dvEscrito is not null && !string.IsNullOrEmpty(body?.Dv) && dvEscrito != body.Dv)
+            {
+                _msgEmpresa = $"El DV escrito ({dvEscrito}) no corresponde al NIT {nit}: el correcto es {body.Dv}. Revisa el NIT.";
+                _msgEmpresaClass = "alert-warning";
+            }
+            else if (_msgEmpresaClass == "alert-warning") _msgEmpresa = null;
         }
     }
 
@@ -2439,7 +2451,7 @@
                     _empresa.Email, _empresa.Telefono, _empresa.Direccion,
                     _empresa.TipoEmpresa, _empresa.SectorEconomico, _empresa.RegimenTributario,
                     _empresa.SitioWeb));
-            if (!crear.IsSuccessStatusCode) { _msgEmpresa = await crear.Content.ReadAsStringAsync(); _msgEmpresaClass = "alert-danger"; return; }
+            if (!crear.IsSuccessStatusCode) { _msgEmpresa = await LeerErrorAsync(crear); _msgEmpresaClass = "alert-danger"; return; }
             var nueva = await crear.Content.ReadFromJsonAsync<EmpresaDetalleDto>();
             if (nueva is null) return;
 

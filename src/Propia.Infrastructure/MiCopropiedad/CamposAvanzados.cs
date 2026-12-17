@@ -28,6 +28,13 @@ public static class CamposAvanzados
             throw new InvalidOperationException("Un campo Formula es calculado y de solo lectura; no admite valor.");
         if (string.IsNullOrWhiteSpace(valor)) return;
 
+        // R15: el valor de la celda/ficha debe ser del tipo del campo (antes un campo Numero aceptaba
+        // "Sura hogar 456" en la celda aunque la carga por Excel si lo rechazaba). Si/No queda fuera:
+        // cada superficie usa su propia convencion (Si/No, true/false, on).
+        if (tipo != TipoCampoTablero.Booleano
+            && Propia.Application.MiCopropiedad.CampoValorTipado.ErrorValor(tipo, valor) is string err)
+            throw new InvalidOperationException(err);
+
         if (tipo == TipoCampoTablero.Usuario)
         {
             if (!Guid.TryParse(valor, out var personaId))

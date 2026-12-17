@@ -605,7 +605,7 @@ else
         try
         {
             var resp = await Auth().PutAsJsonAsync($"/api/mi-copropiedad/personas-campos-valores/{registroId}/{defId}", new SetCampoValorRequest(valor));
-            if (!resp.IsSuccessStatusCode) { _msg = "No se pudo guardar el campo: " + await resp.Content.ReadAsStringAsync(); _msgError = true; return; }
+            if (!resp.IsSuccessStatusCode) { _msg = "No se pudo guardar el campo: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; return; }
             if (!_valores.TryGetValue(registroId, out var d)) _valores[registroId] = d = new();
             d[defId] = valor;
         }

@@ -549,7 +549,7 @@ else if (_tab == "comentarios")
                 if (c is not null) { _comentarios.Add(c); _dirty = true; }
                 _nuevoComentario = "";
             }
-            else { _msg = "No se pudo publicar el comentario: " + await resp.Content.ReadAsStringAsync(); _msgError = true; }
+            else { _msg = "No se pudo publicar el comentario: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; }
         }
         catch (Exception ex) { _msg = ex.Message; _msgError = true; }
         finally { _publicando = false; }
@@ -634,7 +634,7 @@ else if (_tab == "comentarios")
                 string.IsNullOrWhiteSpace(_telefono) ? null : _telefono!.Trim(),
                 _fotoUrl, _fechaNac, _genero);
             var resp = await Auth().PutAsJsonAsync($"/api/directorio/personas/{PersonaId}", req);
-            if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgError = true; return; }
+            if (!resp.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; return; }
             _dirty = true;
             // Acceso al sistema: invitar como usuario (si no lo es) o actualizar sus roles.
             var (rolesOk, nota) = await GuardarRolesAsync();
@@ -653,13 +653,13 @@ else if (_tab == "comentarios")
             if (_usuarioTenantId is Guid utid)
             {
                 var r = await Auth().PutAsJsonAsync($"/api/usuarios/{utid}/roles", new ActualizarRolesUsuarioRequest(_rolIdsAsignados));
-                if (!r.IsSuccessStatusCode) return (false, " No se pudo actualizar el rol: " + await r.Content.ReadAsStringAsync());
+                if (!r.IsSuccessStatusCode) return (false, " No se pudo actualizar el rol: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r));
                 return (true, " Rol actualizado.");
             }
             if (_rolIdsAsignados.Count > 0)
             {
                 var r = await Auth().PostAsJsonAsync("/api/usuarios/alta", new CrearUsuarioAltaRequest(PersonaId, _rolIdsAsignados, new List<string>()));
-                if (!r.IsSuccessStatusCode) return (false, " No se pudo asignar el rol: " + await r.Content.ReadAsStringAsync());
+                if (!r.IsSuccessStatusCode) return (false, " No se pudo asignar el rol: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r));
                 var creado = await r.Content.ReadFromJsonAsync<AltaResp>();
                 if (creado is not null) _usuarioTenantId = creado.id;
                 return (true, " Invitado como usuario con el rol.");
@@ -689,7 +689,7 @@ else if (_tab == "comentarios")
                 var dto = await resp.Content.ReadFromJsonAsync<UrlResp>();
                 _fotoUrl = dto?.url; _dirty = true; _msg = "Foto actualizada."; _msgError = false;
             }
-            else { _msg = await resp.Content.ReadAsStringAsync(); _msgError = true; }
+            else { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; }
         }
         catch (Exception ex) { _msg = ex.Message; _msgError = true; }
         finally { _subiendoFoto = false; }

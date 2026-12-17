@@ -371,6 +371,7 @@ else
             content.Add(archivo, "file", it.FileName);
             content.Add(new StringContent(System.Text.Json.JsonSerializer.Serialize(datos, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))), "datos");
             content.Add(new StringContent(_website ?? ""), "website");
+            content.Add(new StringContent(_acepta ? "true" : "false"), "acepta");   // T10: evidencia de la autorizacion
             var resp = await Http().PostAsync($"/api/publico/terceros/{TenantId}/registrar", content);
             if (!resp.IsSuccessStatusCode) { it.Resultado = await ErrorAsync(resp); it.Ok = false; return; }
             var r = await resp.Content.ReadFromJsonAsync<Registrado>();

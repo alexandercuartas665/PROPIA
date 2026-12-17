@@ -240,6 +240,32 @@ public class PublicTercerosHttpTests : IAsyncLifetime
         Assert.Equal((HttpStatusCode)429, reg.StatusCode);
     }
 
+    [Fact]
+    public async Task Registrar_exige_y_guarda_la_autorizacion_de_datos()
+    {
+        // T10: la casilla de autorizacion era obligatoria en la pagina pero no quedaba evidencia en ningun lado.
+        var tenant = await SeedTenantAsync("Ter Pub Autoriza", EstadoCopropiedad.Activa);
+        var http = Cliente(out var ip);
+        var doc = Random.Shared.Next(70_000_000, 79_999_999).ToString();
+        var datos = new TerceroLeidoRequest("rut", "natural", TipoIdentificacion: "CC", NumeroIdentificacion: doc,
+            Nombres: "Pedro", Apellidos: "Prueba Autoriza", Email: "pedro.autoriza@ejemplo.test");
+        AnotarLectura(tenant, ip, datos);
+
+        var sin = await http.PostAsync($"/api/publico/terceros/{tenant}/registrar", Form(datos, "rut.pdf", "application/pdf", acepta: false));
+        Assert.Equal(HttpStatusCode.BadRequest, sin.StatusCode);
+        await using (var db0 = Owner())
+            Assert.False(await db0.Personas.IgnoreQueryFilters().AnyAsync(p => p.Documento == doc));
+
+        var con = await http.PostAsync($"/api/publico/terceros/{tenant}/registrar", Form(datos, "rut.pdf", "application/pdf"));
+        Assert.True(con.IsSuccessStatusCode, await con.Content.ReadAsStringAsync());
+        await using var db = Owner();
+        var per = await db.Personas.IgnoreQueryFilters().SingleAsync(p => p.Documento == doc);
+        Assert.True(per.AceptoTratamientoDatos);
+        Assert.NotNull(per.FechaAceptacionDatos);
+        Assert.Equal(CanalAceptacionDatos.FormularioWeb, per.CanalAceptacion);
+        Assert.Equal(ip, per.IpAceptacion);
+    }
+
     // ---- helpers ----
 
     /// <summary>Cliente con una IP propia (X-Forwarded-For) para que la lectura anotada y el limite sean suyos.</summary>
@@ -264,7 +290,7 @@ public class PublicTercerosHttpTests : IAsyncLifetime
     private static TerceroLeidoRequest Datos(string nit)
         => new("rut", "juridica", nit, "PROVEEDOR PUBLICO S.A.S.", Ciudad: "Bogota", Email: "proveedor@publico.test");
 
-    private static MultipartFormDataContent Form(TerceroLeidoRequest datos, string archivo, string mime, string? website = null)
+    private static MultipartFormDataContent Form(TerceroLeidoRequest datos, string archivo, string mime, string? website = null, bool acepta = true)
     {
         var content = new MultipartFormDataContent();
         var file = new ByteArrayContent(new byte[] { 0x25, 0x50, 0x44, 0x46, 1, 2, 3 });
@@ -272,6 +298,7 @@ public class PublicTercerosHttpTests : IAsyncLifetime
         content.Add(file, "file", archivo);
         content.Add(new StringContent(JsonSerializer.Serialize(datos, new JsonSerializerOptions(JsonSerializerDefaults.Web))), "datos");
         if (website is not null) content.Add(new StringContent(website), "website");
+        content.Add(new StringContent(acepta ? "true" : "false"), "acepta");
         return content;
     }
 

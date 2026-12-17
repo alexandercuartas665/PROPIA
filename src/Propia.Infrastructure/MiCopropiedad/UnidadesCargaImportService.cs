@@ -364,9 +364,15 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                     var doc = Val(row, "IDENTIFICACION").Trim();
                     if (doc.Length == 0) { errores.Add(new("PERSONAS", fila, "Falta IDENTIFICACION")); continue; }
                     var (nombres, apellidos) = SplitNombre(Val(row, "NOMBRE"));
+                    // R14: TIPO ID se respeta al crear la persona (antes quedaba siempre CC).
+                    var tipoIdTxt = Val(row, "TIPO ID").Trim();
+                    TipoDocumento? tipoDocPer = tipoIdTxt.Length == 0 ? null : ParseTipoDocumentoONull(tipoIdTxt);
+                    if (tipoIdTxt.Length > 0 && tipoDocPer is null)
+                        errores.Add(new("PERSONAS", fila, $"Aviso: TIPO ID '{tipoIdTxt}' no es v\u00e1lido; se tom\u00f3 CC."));
                     var req = new AgregarPersonaUnidadRequest(
                         doc, nombres, apellidos, NullIfEmpty(Val(row, "EMAIL")), NullIfEmpty(Val(row, "TELEFONO")),
-                        ParseEnum(Val(row, "TIPO RESIDENTE"), RolUnidadPersona.Propietario));
+                        ParseEnum(Val(row, "TIPO RESIDENTE"), RolUnidadPersona.Propietario),
+                        TipoDocumento: tipoDocPer);
                     // El id de la persona-unidad es la clave de sus campos dinamicos: antes se
                     // descartaba el DTO devuelto.
                     var creadaPer = await _mi.AgregarPersonaUnidadAsync(uid, req, ct);
@@ -1046,6 +1052,17 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
         // Dos apellidos al final (convencion colombiana): "Ana Valeria Mesa Ruiz" -> "Ana Valeria" / "Mesa Ruiz".
         return NombrePersona.Partir(nombre);
     }
+
+    // Como ParseTipoDocumento pero null si el texto no es un tipo conocido ("Otro" = CC).
+    private static TipoDocumento? ParseTipoDocumentoONull(string s) => (s ?? "").Trim().ToUpperInvariant() switch
+    {
+        "CC" or "OTRO" => TipoDocumento.CC,
+        "CE" => TipoDocumento.CE,
+        "PASAPORTE" or "PA" => TipoDocumento.PA,
+        "TI" => TipoDocumento.TI,
+        "NIT" => TipoDocumento.NIT,
+        _ => null
+    };
 
     // Mapea el TIPO ID de la plantilla de terceros (CC/CE/Pasaporte/NIT/Otro) al enum TipoDocumento.
     private static TipoDocumento ParseTipoDocumento(string s) => (s ?? "").Trim().ToUpperInvariant() switch

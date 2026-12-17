@@ -103,15 +103,25 @@ else
                             }
                         }
                     </div>
-                    @if (_editando && _vinculoId is not null && ServiciosDisponibles() is { Count: > 0 } disp)
+                    @if (_editando && _vinculoId is not null)
                     {
-                        <div class="fr-roles-disp">
-                            <span class="fr-disp-lbl">Clic para asignar:</span>
-                            @foreach (var op in disp)
-                            {
-                                var o = op;
-                                <button type="button" class="fr-rolchip-add" @onclick="() => AgregarServicio(o)">+ @o</button>
-                            }
+                        @if (ServiciosDisponibles() is { Count: > 0 } disp)
+                        {
+                            <div class="fr-roles-disp">
+                                <span class="fr-disp-lbl">Clic para asignar:</span>
+                                @foreach (var op in disp)
+                                {
+                                    var o = op;
+                                    <button type="button" class="fr-rolchip-add" @onclick="() => AgregarServicio(o)">+ @o</button>
+                                }
+                            </div>
+                        }
+                        @* T15: lista propia de la copropiedad: un servicio que no esta se agrega aqui. *@
+                        <div class="fr-serv-nuevo">
+                            <input class="fr-in" placeholder="@("Otro servicio (p. ej. Fumigaci\u00f3n)")" maxlength="60"
+                                   @bind="_nuevoServicio" @bind:event="oninput"
+                                   @onkeydown="@(async e => { if (e.Key == "Enter") await AgregarServicioNuevo(); })" />
+                            <button type="button" class="fr-rolchip-add" @onclick="AgregarServicioNuevo" disabled="@string.IsNullOrWhiteSpace(_nuevoServicio)">+ Agregar</button>
                         </div>
                     }
                 </div>
@@ -391,6 +401,9 @@ else
     .fr-disp-lbl { font-size: 11px; font-weight: 700; color: var(--propia-text-faint); }
     .fr-rolchip-add { display: inline-flex; align-items: center; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--propia-bg-card); color: var(--propia-text-secondary); border: 1px dashed var(--propia-border-card-2); cursor: pointer; }
     .fr-rolchip-add:hover { border-color: var(--propia-brand); color: var(--propia-brand); border-style: solid; }
+    .fr-rolchip-add:disabled { opacity: .5; cursor: default; }
+    .fr-serv-nuevo { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
+    .fr-serv-nuevo .fr-in { flex: 1; min-width: 0; }
     .fr-roles-hint { font-size: 11.5px; color: var(--propia-text-muted); margin: 2px 0 10px; line-height: 1.5; }
 
     .fr-com-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
@@ -483,7 +496,11 @@ else
     // ----- Servicio que presta (etiquetas del vinculo + opciones de catalogo tercero.servicio) -----
     private Guid? _vinculoId;
     private readonly List<EtiquetaAsignadaDto> _servicios = new();
-    private List<string> _servOpciones = new();
+    // T15: todas las etiquetas del vinculo; "servicio" = las que estan en la lista de servicios de la copropiedad.
+    private readonly List<EtiquetaAsignadaDto> _etqVinculo = new();
+    private List<string> _servOpciones = new();          // activas (chips para asignar)
+    private List<OpcionEfectivaDto> _servLista = new();  // todas, incluidas las ocultas
+    private string _nuevoServicio = "";
 
 
     // ----- Comentarios (solo persona) -----
@@ -610,18 +627,59 @@ else
         var v = vinculos.FirstOrDefault(x => x.Estado == EstadoVinculo.Activo) ?? vinculos.FirstOrDefault();
         if (v is null) return;
         _vinculoId = v.Id;
+        _etqVinculo.Clear();
+        _etqVinculo.AddRange(v.Etiquetas.Select(e => new EtiquetaAsignadaDto(e.Id, e.Valor)));
+        FiltrarServicios();
+    }
+
+    private static string ClaveServ(string? s)
+    {
+        var d = (s ?? "").Trim().ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+        return new string(d.Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray());
+    }
+
+    // T15: antes TODAS las etiquetas (Propietario, Proveedor...) salian como servicio.
+    private void FiltrarServicios()
+    {
+        var claves = _servLista.Select(o => ClaveServ(o.Label)).ToHashSet();
         _servicios.Clear();
-        _servicios.AddRange(v.Etiquetas.Select(e => new EtiquetaAsignadaDto(e.Id, e.Valor)));
+        _servicios.AddRange(_etqVinculo.Where(e => claves.Contains(ClaveServ(e.Valor))));
     }
 
     private async Task CargarServOpcionesAsync()
     {
         try
         {
-            var ops = await Auth().GetFromJsonAsync<List<CatalogoOpcionDto>>("/api/catalogos?lista=tercero.servicio") ?? new();
-            _servOpciones = ops.Where(o => o.Activo).Select(o => o.Label).ToList();
+            // Lista PROPIA de la copropiedad (nace de la base de A&D y cada copropiedad la amplia).
+            _servLista = await Auth().GetFromJsonAsync<List<OpcionEfectivaDto>>("/api/campos/opciones?lista=tercero.servicio&incluirOcultas=true") ?? new();
+            _servOpciones = _servLista.Where(o => o.Activo).Select(o => o.Label).ToList();
         }
-        catch { _servOpciones = new(); }
+        catch { _servLista = new(); _servOpciones = new(); }
+        FiltrarServicios();
+    }
+
+    // Agrega un servicio nuevo a la lista de la copropiedad (si no existe) y se lo asigna a este tercero.
+    private async Task AgregarServicioNuevo()
+    {
+        var label = (_nuevoServicio ?? "").Trim();
+        if (label.Length == 0) return;
+        if (label.Length > 60) { _msg = "El nombre del servicio admite hasta 60 caracteres."; _msgError = true; return; }
+        try
+        {
+            var existe = _servLista.FirstOrDefault(o => ClaveServ(o.Label) == ClaveServ(label));
+            if (existe is null)
+            {
+                var lista = _servLista.Select(o => new OpcionGuardarDto(o.Label, o.Color, !o.Activo)).ToList();
+                lista.Add(new OpcionGuardarDto(label, null, false));
+                var resp = await Auth().PostAsJsonAsync("/api/campos/opciones?lista=tercero.servicio", lista);
+                if (!resp.IsSuccessStatusCode) { _msg = "No se pudo agregar el servicio a la lista: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; return; }
+                await CargarServOpcionesAsync();
+            }
+            else label = existe.Label;
+            _nuevoServicio = "";
+            await AgregarServicio(label);
+        }
+        catch (Exception ex) { _msg = ex.Message; _msgError = true; }
     }
 
     private List<string> ServiciosDisponibles()
@@ -637,11 +695,12 @@ else
             {
                 // El endpoint devuelve el VinculoDto con las etiquetas actualizadas (con sus ids reales).
                 var v = await resp.Content.ReadFromJsonAsync<VinculoDto>();
-                if (v is not null) { _servicios.Clear(); _servicios.AddRange(v.Etiquetas.Select(e => new EtiquetaAsignadaDto(e.Id, e.Valor))); }
-                else { _servicios.Add(new EtiquetaAsignadaDto(Guid.Empty, valor)); }
+                if (v is not null) { _etqVinculo.Clear(); _etqVinculo.AddRange(v.Etiquetas.Select(e => new EtiquetaAsignadaDto(e.Id, e.Valor))); }
+                else { _etqVinculo.Add(new EtiquetaAsignadaDto(Guid.Empty, valor)); }
+                FiltrarServicios();
                 _dirty = true;
             }
-            else { _msg = "No se pudo agregar el servicio: " + await resp.Content.ReadAsStringAsync(); _msgError = true; }
+            else { _msg = "No se pudo agregar el servicio: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; }
         }
         catch (Exception ex) { _msg = ex.Message; _msgError = true; }
     }
@@ -653,9 +712,10 @@ else
             if (s.Id != Guid.Empty)
             {
                 var resp = await Auth().DeleteAsync($"/api/directorio/vinculos/etiquetas/{s.Id}");
-                if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgError = true; return; }
+                if (!resp.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; return; }
             }
-            _servicios.RemoveAll(x => x.Id == s.Id && x.Valor == s.Valor);
+            _etqVinculo.RemoveAll(x => x.Id == s.Id && x.Valor == s.Valor);
+            FiltrarServicios();
             _dirty = true;
         }
         catch (Exception ex) { _msg = ex.Message; _msgError = true; }
@@ -698,7 +758,7 @@ else
         try
         {
             var resp = await Auth().PutAsync($"/api/directorio/vinculos/{_vinculoId.Value}/inactivar", null);
-            if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgError = true; return; }
+            if (!resp.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; return; }
             _confirmEliminar = false;
             Close(new Resultado(true, null)); // _dirty=true para que la lista recargue
         }
@@ -743,7 +803,7 @@ else
                     _imagenUrl, _fechaNacOrig, _generoOrig);
                 resp = await Auth().PutAsJsonAsync($"/api/directorio/personas/{EntidadId}", req);
             }
-            if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgError = true; return; }
+            if (!resp.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; return; }
             _dirty = true; _editando = false; _msg = "Datos guardados."; _msgError = false;
         }
         catch (Exception ex) { _msg = ex.Message; _msgError = true; }
@@ -764,7 +824,7 @@ else
                 if (c is not null) { _comentarios.Add(c); _dirty = true; }
                 _nuevoComentario = "";
             }
-            else { _msg = "No se pudo publicar: " + await resp.Content.ReadAsStringAsync(); _msgError = true; }
+            else { _msg = "No se pudo publicar: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; }
         }
         catch (Exception ex) { _msg = ex.Message; _msgError = true; }
         finally { _publicando = false; }
@@ -807,13 +867,13 @@ else
             if (_usuarioTenantId is Guid utid)
             {
                 var r = await Auth().PutAsJsonAsync($"/api/usuarios/{utid}/roles", new ActualizarRolesUsuarioRequest(_rolIdsAsignados));
-                if (!r.IsSuccessStatusCode) { _msg = "No se pudo actualizar el rol: " + await r.Content.ReadAsStringAsync(); _msgError = true; return; }
+                if (!r.IsSuccessStatusCode) { _msg = "No se pudo actualizar el rol: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r); _msgError = true; return; }
                 _msg = "Rol actualizado."; _msgError = false; _dirty = true;
             }
             else if (_rolIdsAsignados.Count > 0)
             {
                 var r = await Auth().PostAsJsonAsync("/api/usuarios/alta", new CrearUsuarioAltaRequest(_accesoPersonaId.Value, _rolIdsAsignados, new List<string>()));
-                if (!r.IsSuccessStatusCode) { _msg = "No se pudo invitar: " + await r.Content.ReadAsStringAsync(); _msgError = true; return; }
+                if (!r.IsSuccessStatusCode) { _msg = "No se pudo invitar: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r); _msgError = true; return; }
                 var creado = await r.Content.ReadFromJsonAsync<AltaResp>();
                 if (creado is not null) _usuarioTenantId = creado.id;
                 _msg = "Invitado al sistema con el rol."; _msgError = false; _dirty = true;
@@ -858,7 +918,7 @@ else
                     var dto = await resp.Content.ReadFromJsonAsync<UrlResp>();
                     _imagenUrl = dto?.url; _dirty = true; _msg = "Foto actualizada."; _msgError = false;
                 }
-                else { _msg = await resp.Content.ReadAsStringAsync(); _msgError = true; }
+                else { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; }
             }
             else { _msg = "La carga de logo de empresa se gestiona desde el Directorio."; _msgError = true; }
         }
