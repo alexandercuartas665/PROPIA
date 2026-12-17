@@ -275,6 +275,8 @@ public static class DependencyInjection
         services.AddScoped<Application.Asambleas.IAsambleaEnlacesService, Asambleas.AsambleaEnlacesService>();
         services.AddScoped<Application.Asambleas.IAsambleaConvocatoriaService, Asambleas.AsambleaConvocatoriaService>();
         services.AddScoped<Application.Asambleas.IAsambleaActaService, Asambleas.AsambleaActaService>();
+        // Ola 4 de Firmas: el acta recibe el aviso de sobre sellado (FirmasService resuelve los handlers al momento).
+        services.AddScoped<Application.Firmas.IFirmaSelladaHandler>(sp => (Asambleas.AsambleaActaService)sp.GetRequiredService<Application.Asambleas.IAsambleaActaService>());
         services.AddSingleton<Application.Asambleas.ITranscripcionProvider, Asambleas.NavegadorTranscripcionProvider>();
         services.AddSingleton<Application.Asambleas.IVideoSalaProvider, Asambleas.LiveKitVideoSalaProvider>();
 
@@ -292,6 +294,7 @@ public static class DependencyInjection
 
         // Modulo Canales (2026-12-05)
         services.AddScoped<Application.Canales.ICanalesService, Canales.CanalesService>();
+        services.AddScoped<Application.Firmas.IFirmasService, Firmas.FirmasService>();
         services.AddScoped<Application.Canales.ICanalAccionesService, Canales.CanalAccionesService>();
         services.AddScoped<Application.Canales.ICanalAsistenteService, Canales.CanalAsistenteService>();
         services.AddScoped<Application.Canales.ICanalesResumenService, Canales.CanalesService>();
@@ -372,6 +375,7 @@ public static class DependencyInjection
         services.AddScoped<Jobs.IBackgroundJob, Jobs.AutomacionesJob>();
         services.AddScoped<Jobs.IBackgroundJob, Jobs.ReactivacionAgenteJob>();  // Ola G: seguimiento de inactivos
         services.AddScoped<Jobs.IBackgroundJob, Jobs.ContratosVencimientoJob>();
+        services.AddScoped<Jobs.IBackgroundJob, Jobs.FirmasPendientesJob>();
         services.AddScoped<Jobs.IBackgroundJob, Jobs.PurgaRegistrosNoConfirmadosJob>();  // S-04b
         services.AddScoped<Jobs.IBackgroundJob, Jobs.MantenimientoPreventivoJob>();  // M-01: preventivo 2.11
         services.AddScoped<Jobs.IBackgroundJob, Jobs.PlantillasWhatsAppSyncJob>();  // plantillas WA: caen solas cada 30 min

@@ -1,0 +1,336 @@
+@* FirmaNuevaModal - "Nueva solicitud de firma" (replica RP.firmaNuevaModal, 640px). PDF a firmar, titulo, tipo,
+   firmantes (personas del equipo, o externos con nombre + correo que firman por enlace - Ola 2), orden,
+   metodo (por defecto el de la configuracion; Certificada = Proximamente), vence en dias y mensaje.
+   "Crear y enviar" crea el sobre y lo envia. Devuelve el Id de la solicitud creada (o null si se cancela). *@
+@inherits ModalBase<Guid?>
+@using Microsoft.AspNetCore.Components.Forms
+@using Propia.Application.Firmas
+@using Propia.Domain.Enums
+@inject IHttpClientFactory HttpFactory
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+<div class="frm-dlg-head">
+    <h5><i class="fi fi-rr-signature"></i> Nueva solicitud de firma</h5>
+    <button type="button" class="frm-x" title="Cerrar" @onclick="Cancel"><i class="fi fi-rr-cross-small"></i></button>
+</div>
+<div class="frm-dlg-body">
+    @if (_cfg is null)
+    {
+        <div class="text-center py-4"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
+    }
+    else
+    {
+        <div class="frm-lbl">Documento a firmar</div>
+        @if (PdfsOrigen is { Count: > 0 } && DocumentoOrigenId is null)
+        {
+            <select class="form-select form-select-sm frm-origen-sel" @bind="_origenSel">
+                <option value="">Subir otro PDF...</option>
+                @foreach (var o in PdfsOrigen)
+                {
+                    <option value="@o.DocumentoId">@o.Nombre@(string.IsNullOrWhiteSpace(o.Carpeta) ? "" : " · " + o.Carpeta) (@Tamano(o.Tamano))</option>
+                }
+            </select>
+        }
+        @if (OrigenId is Guid)
+        {
+            <div class="frm-dropzone is-ok frm-origen">
+                <i class="fi fi-rr-file-pdf"></i>
+                <span>@OrigenNombre</span>
+                <small>@(DocumentoOrigenId is null ? "Del expediente del contrato" : "Desde Documentos") · al firmarse, la versión firmada queda en el mismo documento</small>
+            </div>
+        }
+        else
+        {
+        <label class="frm-dropzone @(_pdf is null ? "" : "is-ok")">
+            <i class="fi @(_pdf is null ? "fi-rr-cloud-upload" : "fi-rr-file-pdf")"></i>
+            @if (_pdf is null)
+            {
+                <span>Arrastra el PDF o haz clic para elegirlo</span>
+                <small>Solo PDF, hasta 20 MB</small>
+            }
+            else
+            {
+                <span>@_pdfNombre</span>
+                <small>@Tamano(_pdf.Length) · haz clic para cambiarlo</small>
+            }
+            <InputFile accept="application/pdf,.pdf" OnChange="OnArchivoAsync" />
+        </label>
+        }
+        @if (_leyendo) { <div class="frm-metodo-desc">Leyendo el archivo...</div> }
+
+        <div class="row g-2">
+            <div class="col-7">
+                <div class="frm-lbl">Título</div>
+                <input class="form-control form-control-sm" placeholder="Ej. Acta de consejo No. 10" maxlength="200" @bind="_titulo" @bind:event="oninput" />
+            </div>
+            <div class="col-5">
+                <div class="frm-lbl">Tipo</div>
+                <select class="form-select form-select-sm" @bind="_tipo">
+                    @foreach (var t in FirmasCatalogo.TiposDocumento) { <option value="@t">@t</option> }
+                </select>
+            </div>
+        </div>
+
+        <div class="frm-lbl">
+            <span>Firmantes</span>
+            <span class="frm-lbl-acts">
+                @if (Yo is not null && !_filas.Any(f => f.PersonaId == Yo.PersonaId))
+                {
+                    <button type="button" class="frm-link" @onclick="Incluirme"><i class="fi fi-rr-user-add"></i> Incluirme</button>
+                }
+                <button type="button" class="frm-link" @onclick="() => AgregarFila(false)">+ Del equipo</button>
+                <button type="button" class="frm-link" @onclick="() => AgregarFila(true)">+ Externo</button>
+            </span>
+        </div>
+        <div class="frm-nf-list">
+            @for (int i = 0; i < _filas.Count; i++)
+            {
+                var idx = i;
+                var fila = _filas[idx];
+                var cand = _cands.FirstOrDefault(c => c.PersonaId == fila.PersonaId);
+                <div class="frm-nf-row @(cand?.SoyYo == true ? "frm-nf-row--yo" : "")">
+                    <span class="frm-nf-ord">@(idx + 1)</span>
+                    @if (fila.Externo)
+                    {
+                        <div class="frm-nf-ext">
+                            <input class="form-control form-control-sm" placeholder="Nombre del externo" maxlength="160" @bind="fila.Nombre" @bind:event="oninput" />
+                            <input class="form-control form-control-sm" type="email" placeholder="correo@ejemplo.com" maxlength="200" @bind="fila.Email" @bind:event="oninput" />
+                        </div>
+                    }
+                    else
+                    {
+                        <select class="form-select form-select-sm" value="@(fila.PersonaId?.ToString() ?? "")" @onchange="e => ElegirPersona(idx, e)">
+                            <option value="">Elige a la persona...</option>
+                            @foreach (var c in _cands)
+                            {
+                                var usada = c.PersonaId != fila.PersonaId && _filas.Any(f => f.PersonaId == c.PersonaId);
+                                <option value="@c.PersonaId" disabled="@usada">@(c.SoyYo ? c.Nombre + " (tú)" : c.Nombre)@(string.IsNullOrWhiteSpace(c.Rol) ? "" : " · " + c.Rol)</option>
+                            }
+                        </select>
+                    }
+                    <select class="form-select form-select-sm" @bind="fila.Rol">
+                        @foreach (var r in FirmasCatalogo.Roles) { <option value="@r">@r</option> }
+                    </select>
+                    <span class="frm-nf-acts">
+                        @if (_modalidad == ModalidadFirma.Secuencial && _filas.Count > 1)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-secondary frm-nf-mv" title="Subir en el orden" disabled="@(idx == 0)" @onclick="() => Mover(idx, -1)"><i class="fi fi-rr-angle-small-up"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary frm-nf-mv" title="Bajar en el orden" disabled="@(idx == _filas.Count - 1)" @onclick="() => Mover(idx, 1)"><i class="fi fi-rr-angle-small-down"></i></button>
+                        }
+                        @if (_filas.Count > 1)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Quitar" @onclick="() => _filas.RemoveAt(idx)">&times;</button>
+                        }
+                    </span>
+                    @if (cand is not null)
+                    {
+                        <span></span>
+                        <span class="frm-nf-mail">@(string.IsNullOrWhiteSpace(cand.Email) ? "Sin correo registrado" : cand.Email)</span>
+                    }
+                    else if (fila.Externo)
+                    {
+                        <span></span>
+                        @if (string.IsNullOrWhiteSpace(fila.Email))
+                        {
+                            <span class="frm-nf-mail frm-nf-mail--falta">Falta el correo: escríbelo para que le llegue el enlace de firma.</span>
+                        }
+                        else
+                        {
+                            <span class="frm-nf-mail">Externo: le llega un enlace de firma al correo (sin usuario en Propia).</span>
+                        }
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="row g-2 mt-1">
+            <div class="col-6">
+                <div class="frm-lbl">Orden de firma</div>
+                <select class="form-select form-select-sm" @bind="_modalidad">
+                    <option value="@ModalidadFirma.Secuencial">Secuencial (uno tras otro)</option>
+                    <option value="@ModalidadFirma.Paralelo">Paralelo (a la vez)</option>
+                </select>
+            </div>
+            <div class="col-6">
+                <div class="frm-lbl">Método</div>
+                <select class="form-select form-select-sm" @bind="_metodo">
+                    <option value="@MetodoFirma.Simple" disabled="@(!_cfg.PermiteSimple)">@FirmasCatalogo.MetodoLabel(MetodoFirma.Simple)</option>
+                    <option value="@MetodoFirma.Otp" disabled="@(!_cfg.PermiteOtp)">@FirmasCatalogo.MetodoLabel(MetodoFirma.Otp)</option>
+                    <option value="@MetodoFirma.Certificada" disabled>@FirmasCatalogo.MetodoLabel(MetodoFirma.Certificada) (próximamente)</option>
+                </select>
+            </div>
+        </div>
+        <div class="frm-metodo-desc">@FirmasCatalogo.MetodoDescripcion(_metodo)</div>
+        <div class="row g-2 mt-1">
+            <div class="col-5">
+                <div class="frm-lbl">Vence en (días)</div>
+                <input type="number" min="1" max="90" class="form-control form-control-sm" @bind="_vence" />
+            </div>
+        </div>
+        <div class="frm-lbl">Mensaje</div>
+        <textarea class="form-control form-control-sm" rows="2" maxlength="2000" @bind="_mensaje" @bind:event="oninput"></textarea>
+        @if (_error is not null) { <div class="frm-err">@_error</div> }
+    }
+</div>
+<div class="frm-dlg-foot">
+    <button type="button" class="btn btn-sm btn-outline-dark" @onclick="Cancel">Cancelar</button>
+    <button type="button" class="propia-btn-brand" disabled="@(_busy || _cfg is null || _leyendo)" @onclick="CrearAsync">
+        @if (_busy) { <span class="spinner-border spinner-border-sm"></span> } else { <i class="fi fi-rr-paper-plane"></i> } Crear y enviar
+    </button>
+</div>
+
+@code {
+    [Parameter] public string? Jwt { get; set; }
+    [Parameter] public string? RelacionadoModulo { get; set; }
+    [Parameter] public Guid? RelacionadoId { get; set; }
+    [Parameter] public string? RelacionadoEtiqueta { get; set; }
+    [Parameter] public string? TituloInicial { get; set; }
+    /// <summary>Ola 3: PDF fijo de Documentos/Expedientes ("Enviar a firma" desde un documento).</summary>
+    [Parameter] public Guid? DocumentoOrigenId { get; set; }
+    [Parameter] public string? DocumentoOrigenNombre { get; set; }
+    /// <summary>Ola 3: PDFs del expediente de un contrato para elegir (o subir otro).</summary>
+    [Parameter] public List<FirmaPdfOrigenDto>? PdfsOrigen { get; set; }
+    [Parameter] public string? TipoInicial { get; set; }
+    [Parameter] public string? ExternoNombre { get; set; }
+    [Parameter] public string? ExternoEmail { get; set; }
+
+    private string? _origenSel;
+    private Guid? OrigenId => DocumentoOrigenId ?? (Guid.TryParse(_origenSel, out var g) ? g : null);
+    private string OrigenNombre => DocumentoOrigenId is not null ? DocumentoOrigenNombre ?? "Documento"
+        : PdfsOrigen?.FirstOrDefault(o => o.DocumentoId == OrigenId)?.ArchivoNombre ?? "Documento";
+
+    private sealed class Fila
+    {
+        public Guid? PersonaId { get; set; }
+        public bool Externo { get; set; }
+        public string? Nombre { get; set; }
+        public string? Email { get; set; }
+        public string Rol { get; set; } = "Administrador";
+        public bool Vacia => Externo ? string.IsNullOrWhiteSpace(Nombre) && string.IsNullOrWhiteSpace(Email) : PersonaId is null;
+    }
+    private FirmasCliente? _api;
+    private FirmaConfiguracionDto? _cfg;
+    private List<FirmaCandidatoDto> _cands = new();
+    private readonly List<Fila> _filas = new() { new Fila() };
+    private byte[]? _pdf;
+    private string? _pdfNombre, _titulo, _error;
+    private string _tipo = "Otro";
+    private string _mensaje = "Por favor revisa y firma el documento adjunto.";
+    private ModalidadFirma _modalidad;
+    private MetodoFirma _metodo = MetodoFirma.Otp;
+    private int _vence = 15;
+    private bool _busy, _leyendo;
+    private FirmaCandidatoDto? Yo => _cands.FirstOrDefault(c => c.SoyYo);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _api = new FirmasCliente(HttpFactory, Js, Nav, Jwt);
+        _titulo = TituloInicial;
+        if (!string.IsNullOrWhiteSpace(TipoInicial) && FirmasCatalogo.TiposDocumento.Contains(TipoInicial)) _tipo = TipoInicial;
+        if (PdfsOrigen is { Count: > 0 } && DocumentoOrigenId is null) _origenSel = PdfsOrigen[0].DocumentoId.ToString();
+        // Desde un contrato llega el contratista como externo: sin la fila vacia del equipo (se usa Incluirme o + Del equipo).
+        if (!string.IsNullOrWhiteSpace(ExternoNombre) || !string.IsNullOrWhiteSpace(ExternoEmail))
+        {
+            _filas.Clear();
+            _filas.Add(new Fila { Externo = true, Nombre = ExternoNombre?.Trim(), Email = ExternoEmail?.Trim(), Rol = "Proveedor" });
+        }
+        var c = await _api.GetAsync<FirmaConfiguracionDto>("/api/firmas/configuracion");
+        _cfg = c.Dato ?? new FirmaConfiguracionDto(true, true, true, 2, 15, ModalidadFirma.Secuencial, MetodoFirma.Otp);
+        _modalidad = _cfg.ModalidadPorDefecto;
+        _metodo = _cfg.MetodoPorDefecto;
+        _vence = _cfg.DiasVencimiento;
+        var k = await _api.GetAsync<List<FirmaCandidatoDto>>("/api/firmas/candidatos");
+        _cands = k.Dato ?? new();
+        if (!k.Ok) _error = k.Error;
+    }
+
+    // Fila nueva con el primer rol que aun no se uso. En actas manda Presidente/Secretario; en lo demas, roles de
+    // la administracion (no Presidente). El externo empieza como "Proveedor" si nadie lo usa.
+    private static readonly string[] RolesEquipo = { "Administrador", "Consejero", "Representante legal", "Revisor fiscal", "Testigo" };
+    private void AgregarFila(bool externo)
+    {
+        var orden = _tipo.StartsWith("Acta", StringComparison.Ordinal) ? FirmasCatalogo.Roles : RolesEquipo;
+        var rol = externo && _filas.All(f => f.Rol != "Proveedor") ? "Proveedor"
+            : orden.FirstOrDefault(r => _filas.All(f => f.Rol != r)) ?? "Testigo";
+        _filas.Add(new Fila { Externo = externo, Rol = rol });
+    }
+
+    private void Incluirme()
+    {
+        if (Yo is null) return;
+        var vacia = _filas.FirstOrDefault(f => !f.Externo && f.PersonaId is null);
+        if (vacia is not null) _filas.Remove(vacia);
+        _filas.Insert(0, new Fila { PersonaId = Yo.PersonaId, Rol = "Administrador" });
+    }
+
+    // Secuencial: el orden de firma es el de la lista; las flechas cambian a una persona de puesto.
+    private void Mover(int idx, int paso)
+    {
+        var j = idx + paso;
+        if (j < 0 || j >= _filas.Count) return;
+        (_filas[idx], _filas[j]) = (_filas[j], _filas[idx]);
+    }
+
+    // Al escoger a alguien del equipo, si su rol en la copropiedad esta en el catalogo, se toma ese (salvo en actas).
+    private void ElegirPersona(int idx, ChangeEventArgs e)
+    {
+        var fila = _filas[idx];
+        fila.PersonaId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null;
+        var rol = _cands.FirstOrDefault(c => c.PersonaId == fila.PersonaId)?.Rol;
+        var cat = FirmasCatalogo.Roles.FirstOrDefault(r => string.Equals(r, rol?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (cat is not null && !_tipo.StartsWith("Acta", StringComparison.Ordinal)) fila.Rol = cat;
+    }
+
+    private async Task OnArchivoAsync(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        var f = e.File;
+        if (!f.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) && f.ContentType != "application/pdf")
+        { _error = "El documento debe ser un PDF."; return; }
+        if (f.Size > 20L * 1024 * 1024) { _error = "El PDF supera los 20 MB."; return; }
+        _leyendo = true;
+        try
+        {
+            // Bufferizar al seleccionar: si el InputFile se desmonta antes de leer, el stream revienta.
+            using var ms = new MemoryStream();
+            await f.OpenReadStream(20L * 1024 * 1024).CopyToAsync(ms);
+            _pdf = ms.ToArray();
+            _pdfNombre = f.Name;
+            if (string.IsNullOrWhiteSpace(_titulo)) _titulo = Path.GetFileNameWithoutExtension(f.Name);
+        }
+        catch (Exception ex) { _error = "No se pudo leer el archivo: " + ex.Message; _pdf = null; }
+        finally { _leyendo = false; }
+    }
+
+    private static string Tamano(long b) => b < 1024 * 1024 ? $"{b / 1024.0:0} KB" : $"{b / 1024.0 / 1024.0:0.0} MB";
+
+    private async Task CrearAsync()
+    {
+        _error = null;
+        if (_pdf is null && OrigenId is null) { _error = "Adjunta el documento PDF a firmar."; return; }
+        if (string.IsNullOrWhiteSpace(_titulo)) { _error = "Escribe el t\u00edtulo del documento."; return; }
+        var incompleto = _filas.FirstOrDefault(f => f.Externo && !f.Vacia && (string.IsNullOrWhiteSpace(f.Nombre) || string.IsNullOrWhiteSpace(f.Email)));
+        if (incompleto is not null) { _error = "Completa el nombre y el correo de cada firmante externo."; return; }
+        var firmantes = _filas.Where(f => !f.Vacia)
+            .Select(f => f.Externo
+                ? new NuevoFirmanteRequest(null, f.Nombre!.Trim(), f.Email!.Trim(), f.Rol)
+                : new NuevoFirmanteRequest(f.PersonaId, null, null, f.Rol)).ToList();
+        if (firmantes.Count == 0) { _error = "Agrega al menos un firmante."; return; }
+        if (_api is null) return;
+        _busy = true;
+        try
+        {
+            var desdeDoc = OrigenId;
+            var req = new CrearSolicitudFirmaRequest(_titulo!.Trim(), _tipo, _modalidad, _metodo, _vence, _mensaje,
+                desdeDoc is null ? _pdfNombre ?? "documento.pdf" : OrigenNombre,
+                desdeDoc is null ? Convert.ToBase64String(_pdf!) : "", firmantes, true,
+                RelacionadoModulo, RelacionadoId, RelacionadoEtiqueta);
+            var url = desdeDoc is Guid docId ? $"/api/firmas/desde-documento/{docId}" : "/api/firmas";
+            var (ok, d, err) = await _api.PostAsync<FirmaDetalleDto>(url, req);
+            if (!ok || d is null) { _error = err ?? "No se pudo crear la solicitud."; return; }
+            Close(d.Resumen.Id);
+        }
+        finally { _busy = false; }
+    }
+}

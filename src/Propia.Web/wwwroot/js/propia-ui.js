@@ -1514,3 +1514,56 @@ window.propiaUI.explorerSplits = function (rootSelector, storageKey) {
         } catch (e) { }
     };
 })();
+
+// ===== Firmas (2026-12-16): lienzo para dibujar la firma y firma escrita -> PNG =====
+// propiaFirma.iniciar(canvas): activa el dibujo (mouse/dedo) en un <canvas class="frm-canvas">.
+// propiaFirma.imagen(canvas): PNG en base64 (data URI) o null si el lienzo esta vacio.
+// propiaFirma.limpiar(canvas). propiaFirma.texto(texto, fuente): PNG de la firma escrita (fondo transparente).
+(function () {
+    'use strict';
+    var tinta = '#1D2433';
+    function ajustar(cv) {
+        var r = cv.getBoundingClientRect();
+        if (r.width > 0 && Math.abs(cv.width - Math.round(r.width)) > 1) { cv.width = Math.round(r.width); cv.height = Math.round(r.height || 150); }
+    }
+    window.propiaFirma = {
+        iniciar: function (cv) {
+            if (!cv || cv._frmOk) return;
+            cv._frmOk = true; cv._frmVacio = true;
+            ajustar(cv);
+            var ctx = cv.getContext('2d');
+            function pen() { ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = tinta; }
+            pen();
+            var dib = false, last = null;
+            function pos(e) { var r = cv.getBoundingClientRect(); var t = e.touches ? e.touches[0] : e; return { x: (t.clientX - r.left) * (cv.width / r.width), y: (t.clientY - r.top) * (cv.height / r.height) }; }
+            function down(e) { dib = true; last = pos(e); pen(); e.preventDefault(); }
+            function move(e) { if (!dib) return; var p = pos(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; cv._frmVacio = false; e.preventDefault(); }
+            function up() { if (dib) { dib = false; cv.dispatchEvent(new Event('frmcambio', { bubbles: true })); } }
+            cv.addEventListener('mousedown', down); cv.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+            cv.addEventListener('touchstart', down, { passive: false }); cv.addEventListener('touchmove', move, { passive: false }); cv.addEventListener('touchend', up);
+        },
+        limpiar: function (cv) {
+            if (!cv) return;
+            cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+            cv._frmVacio = true;
+        },
+        vacio: function (cv) { return !cv || cv._frmVacio !== false; },
+        imagen: function (cv) {
+            if (!cv || cv._frmVacio !== false) return null;
+            return cv.toDataURL('image/png');
+        },
+        texto: function (texto, fuente) {
+            texto = (texto || '').trim();
+            if (!texto) return null;
+            var cv = document.createElement('canvas');
+            cv.width = 880; cv.height = 300;
+            var ctx = cv.getContext('2d');
+            var size = 120;
+            ctx.font = size + "px '" + fuente + "', cursive";
+            while (ctx.measureText(texto).width > cv.width - 60 && size > 30) { size -= 6; ctx.font = size + "px '" + fuente + "', cursive"; }
+            ctx.fillStyle = tinta; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(texto, cv.width / 2, cv.height / 2);
+            return cv.toDataURL('image/png');
+        }
+    };
+})();

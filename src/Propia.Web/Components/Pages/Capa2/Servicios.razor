@@ -843,6 +843,7 @@ else
             @if (_editId is Guid canalContratoId)
             {
                 <button type="button" class="cnx-abrir-btn" title="Conversar sobre este contrato en Canales (abre su canal de caso o lo crea)" @onclick='() => Nav.NavigateTo($"/canales?ancla=contrato&id={canalContratoId}")'><i class="fi fi-rr-comments"></i> Canal</button>
+                <button type="button" class="cnx-abrir-btn" title="Enviar el contrato a firmar (módulo Firmas)" @onclick="() => EnviarContratoAFirmaAsync(canalContratoId)"><i class="fi fi-rr-signature"></i> Enviar a firma</button>
             }
             <ModalHeaderActions EnEdicion="true" MostrarEditar="false" MostrarEliminar="false"
                                 MostrarCancelar="false" Guardando="_busy"
@@ -850,6 +851,10 @@ else
                                 TituloGuardar="@(MultiC ? (HayPendienteDespuesC ? "Guardar y siguiente" : "Guardar y finalizar") : (_editId is null ? "Crear contrato" : "Guardar contrato"))"
                                 OnGuardar="GuardarModalContratoAsync" OnCerrar="CerrarModalAsync" />
         </div>
+        @if (_firmaAviso is { } fav)
+        {
+            <div class="alert alert-success py-2 px-3 small mx-3 mt-2 mb-0">Solicitud de firma creada y enviada. <a href="/firmas?id=@fav">Ver en Firmas</a></div>
+        }
         <div class="srv-modal-body @(_editId is not null && _modalTab == "detalle" ? "srv-modal-body--2col" : "")">
             @if (_editId is not null)
             {
@@ -3293,6 +3298,7 @@ else
 
     private async Task AbrirModal(ContratoServicioDto? c)
     {
+        _firmaAviso = null;
         _modalError = null;
         _ocrDocC = null; _ocrDudosasC = null;
         LimpiarDraftsC();
@@ -3381,6 +3387,27 @@ else
     {
         _modalTab = "archivos";
         await CargarExpedienteDocsAsync();
+    }
+
+    // Firmas (Ola 3): "Enviar a firma" desde la ficha. Ofrece los PDFs del expediente del contrato (o subir otro),
+    // deja al contratista como firmante externo y relaciona el sobre con el contrato: al sellarse, el PDF firmado
+    // vuelve al expediente del contrato.
+    private Guid? _firmaAviso;
+    private async Task EnviarContratoAFirmaAsync(Guid contratoId)
+    {
+        _firmaAviso = null;
+        List<Propia.Application.Firmas.FirmaPdfOrigenDto> pdfs = new();
+        try { pdfs = await Auth().GetFromJsonAsync<List<Propia.Application.Firmas.FirmaPdfOrigenDto>>($"/api/firmas/pdfs-contrato/{contratoId}") ?? new(); }
+        catch { }
+        var proveedor = (_f.Proveedor ?? "").Trim();
+        var num = (_f.NumeroContrato ?? "").Trim();
+        var etiqueta = (num.Length > 0 ? $"Contrato {num}" : "Contrato") + (proveedor.Length > 0 ? " \u00b7 " + proveedor : "");
+        var prm = new ModalParameters().Set("Jwt", _jwt)
+            .Set("RelacionadoModulo", "contrato").Set("RelacionadoId", (Guid?)contratoId).Set("RelacionadoEtiqueta", etiqueta)
+            .Set("TituloInicial", string.IsNullOrWhiteSpace(proveedor) ? "Contrato" : $"Contrato {proveedor}").Set("TipoInicial", "Contrato")
+            .Set("PdfsOrigen", pdfs).Set("ExternoNombre", proveedor).Set("ExternoEmail", (_f.CorreoContratista ?? "").Trim());
+        var id = await Modals.OpenAsync<Propia.Web.Components.Shared.Firmas.FirmaNuevaModal, Guid?>(prm, new ModalOptions { Width = "640px" });
+        if (id is Guid nuevo) _firmaAviso = nuevo;
     }
 
     private async Task CargarExpedienteDocsAsync()

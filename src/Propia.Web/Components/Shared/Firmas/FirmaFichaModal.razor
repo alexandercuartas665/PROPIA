@@ -1,0 +1,490 @@
+@* FirmaFichaModal - ficha de una solicitud de firma (replica RP.firmaFichaModal). Frame estandar 1056 x 86vh
+   (is-fixedh frm-modal) con navegacion < n/total > entre las solicitudes de la bandeja y 4 pestanas:
+   Resumen (avance + datos + acciones segun estado) | Firmantes n/t | Trazabilidad (+ sello de evidencias) |
+   Documento (visor + descargas). Las acciones de gestion (enviar, recordar, cancelar, agregar firmante, eliminar)
+   solo se muestran a quien puede gestionar (autor o FIRMAS Editar); el API vuelve a validar.
+   Devuelve true si hubo cambios (la bandeja recarga). *@
+@inherits ModalBase<bool>
+@using Propia.Application.Firmas
+@using Propia.Domain.Enums
+@inject IHttpClientFactory HttpFactory
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+<div class="frm-head">
+    @if (Lista is { Count: > 1 } && Idx >= 0)
+    {
+        <div class="frm-nav">
+            <button type="button" class="frm-nav-btn" title="Anterior" disabled="@(Idx <= 0)" @onclick="() => IrAsync(-1)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+            </button>
+            <span class="frm-nav-pos">@(Idx + 1) / @Lista.Count</span>
+            <button type="button" class="frm-nav-btn" title="Siguiente" disabled="@(Idx >= Lista.Count - 1)" @onclick="() => IrAsync(1)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+            </button>
+        </div>
+    }
+    <div class="frm-head-ic" title="Solicitud de firma"><i class="fi fi-rr-signature"></i></div>
+    <div class="frm-head-tt">
+        <div class="frm-head-h" title="@_d?.Resumen.Titulo">@(_d?.Resumen.Titulo ?? "Solicitud de firma")</div>
+        @if (_d is not null)
+        {
+            <div class="frm-head-s">@_d.Resumen.Codigo · @_d.Resumen.TipoDocumento · @FirmasCatalogo.EstadoLabel(_d.Resumen.Estado)</div>
+        }
+    </div>
+    <button type="button" class="frm-x" title="Cerrar" @onclick="Cerrar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+</div>
+
+@if (_d is null)
+{
+    <div class="frm-fbody">
+        @if (_error is not null) { <div class="frm-err">@_error</div> }
+        else { <div class="text-center py-5"><div class="spinner-border" style="color: var(--propia-brand);"></div></div> }
+    </div>
+    return;
+}
+
+@{ var r = _d.Resumen; var yo = MiFirmante; }
+<div class="frm-ftabs">
+    <button type="button" class="frm-ftab @(_tab == "resumen" ? "on" : "")" @onclick='() => IrTab("resumen")'>Resumen</button>
+    <button type="button" class="frm-ftab @(_tab == "firmantes" ? "on" : "")" @onclick='() => IrTab("firmantes")'>Firmantes <span class="frm-tabn">@r.Firmados/@r.Total</span></button>
+    <button type="button" class="frm-ftab @(_tab == "traza" ? "on" : "")" @onclick='() => IrTab("traza")'>Trazabilidad</button>
+    <button type="button" class="frm-ftab @(_tab == "doc" ? "on" : "")" @onclick='() => IrTab("doc")'>Documento</button>
+</div>
+<div class="frm-fbody">
+    @if (_msg is not null) { <div class="alert @_msgClass py-2 small frm-alert">@_msg</div> }
+
+    @if (_tab == "resumen")
+    {
+        var pct = r.Total == 0 ? 0 : (int)Math.Round(100.0 * r.Firmados / r.Total);
+        <div class="frm-res">
+            <div>
+                <div class="frm-sectlbl">Documento</div>
+                <div class="frm-docprev" title="Ver el documento" @onclick='() => IrTab("doc")'>
+                    <i class="fi fi-rr-file-signature"></i>
+                    <span>@_d.DocumentoNombre</span>
+                    <small>@Tamano(_d.DocumentoBytes) · clic para verlo</small>
+                </div>
+                <div class="frm-actions">
+                    @if (yo is { Toca: true })
+                    {
+                        <button type="button" class="propia-btn-brand" @onclick="FirmarAsync"><i class="fi fi-rr-signature"></i> Firmar documento</button>
+                    }
+                    else if (r.Estado == EstadoSolicitudFirma.Borrador && _d.PuedeGestionar)
+                    {
+                        <button type="button" class="propia-btn-brand" disabled="@_busy" @onclick="EnviarAsync"><i class="fi fi-rr-paper-plane"></i> Enviar a firmar</button>
+                    }
+                    else if (Activa(r.Estado) && _d.PuedeGestionar)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-primary" disabled="@_busy" @onclick="RecordarAsync"><i class="fi fi-rr-bell"></i> Recordar a pendientes</button>
+                    }
+                    @if (r.Estado == EstadoSolicitudFirma.Firmada && _d.FirmadoHash is not null)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-success" disabled="@_busy" @onclick="() => DescargarAsync(true)"><i class="fi fi-rr-download"></i> Descargar PDF firmado</button>
+                    }
+                    @if (_d.PuedeGestionar && (r.Estado == EstadoSolicitudFirma.Borrador || Activa(r.Estado)) && !_cancelando)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="() => _cancelando = true">Cancelar solicitud</button>
+                    }
+                    @if (_d.PuedeGestionar && r.Estado is EstadoSolicitudFirma.Borrador or EstadoSolicitudFirma.Cancelada or EstadoSolicitudFirma.Rechazada && !_eliminando)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="() => _eliminando = true"><i class="fi fi-rr-trash"></i> Eliminar</button>
+                    }
+                </div>
+                @if (_cancelando)
+                {
+                    <div class="frm-cancelbox">
+                        <textarea class="form-control form-control-sm" rows="2" placeholder="Motivo de la cancelación (opcional)" maxlength="500" @bind="_motivoCancelar" @bind:event="oninput"></textarea>
+                        <div class="frm-cancelbox-acts">
+                            <button type="button" class="btn btn-sm btn-outline-dark" @onclick="() => _cancelando = false">Volver</button>
+                            <button type="button" class="btn btn-sm btn-danger" disabled="@_busy" @onclick="CancelarAsync">Cancelar solicitud</button>
+                        </div>
+                    </div>
+                }
+                @if (_eliminando)
+                {
+                    @* Confirmacion dentro de la ficha (como Cancelar): el confirm() nativo no se ve en todos los navegadores. *@
+                    <div class="frm-cancelbox">
+                        <div class="small">@("\u00bfEliminar esta solicitud de firma? No se puede deshacer.")</div>
+                        <div class="frm-cancelbox-acts">
+                            <button type="button" class="btn btn-sm btn-outline-dark" @onclick="() => _eliminando = false">Volver</button>
+                            <button type="button" class="btn btn-sm btn-danger" disabled="@_busy" @onclick="EliminarAsync"><i class="fi fi-rr-trash"></i> Eliminar</button>
+                        </div>
+                    </div>
+                }
+            </div>
+            <div>
+                <div class="frm-sectlbl">Avance de firmas</div>
+                <div class="frm-prog frm-prog--lg" title="@r.Firmados de @r.Total">
+                    <div class="frm-prog-bar"><span style="width:@(pct)%;background:@FirmasUi.EstadoTono(r.Estado)"></span></div>
+                    <span class="frm-prog-txt">@r.Firmados / @r.Total firmantes</span>
+                </div>
+                <div class="frm-grid">
+                    <div class="frm-fld"><label>Estado</label><div class="frm-fv"><span class="frm-st @FirmasUi.EstadoCss(r.Estado)">@FirmasCatalogo.EstadoLabel(r.Estado)</span></div></div>
+                    <div class="frm-fld"><label>Tipo de documento</label><div class="frm-fv">@r.TipoDocumento</div></div>
+                    <div class="frm-fld"><label>Orden de firma</label><div class="frm-fv">@FirmasCatalogo.ModalidadLabel(r.Modalidad)</div></div>
+                    <div class="frm-fld"><label>Método de firma</label><div class="frm-fv">@FirmasCatalogo.MetodoLabel(r.Metodo)</div></div>
+                    <div class="frm-fld"><label>Creado por</label><div class="frm-fv">@r.CreadoPorNombre</div></div>
+                    <div class="frm-fld"><label>Creado</label><div class="frm-fv">@FirmasUi.Fecha(r.CreadoAt)</div></div>
+                    <div class="frm-fld"><label>Enviado</label><div class="frm-fv">@if (r.EnviadoAt is null) { <span class="frm-mut">Sin enviar</span> } else { @FirmasUi.Fecha(r.EnviadoAt) }</div></div>
+                    <div class="frm-fld"><label>Fecha límite</label><div class="frm-fv @(r.Estado == EstadoSolicitudFirma.Vencida ? "frm-vencida" : "")">@FirmasUi.Fecha(r.VenceAt)</div></div>
+                    <div class="frm-fld"><label>Relacionado con</label><div class="frm-fv">@FirmasUi.Relacionado(r.RelacionadoModulo, r.RelacionadoEtiqueta)</div></div>
+                    @if (r.Estado == EstadoSolicitudFirma.Cancelada)
+                    {
+                        <div class="frm-fld"><label>Cancelada</label><div class="frm-fv">@FirmasUi.Fecha(_d.CanceladoAt)@(string.IsNullOrWhiteSpace(_d.MotivoCancelacion) ? "" : " · " + _d.MotivoCancelacion)</div></div>
+                    }
+                </div>
+                <div class="frm-sectlbl" style="margin-top:14px">Mensaje a los firmantes</div>
+                <div class="frm-msg">@(string.IsNullOrWhiteSpace(_d.Mensaje) ? "—" : _d.Mensaje)</div>
+            </div>
+        </div>
+    }
+    else if (_tab == "firmantes")
+    {
+        <div class="frm-sectlbl">Firmantes (@_d.Firmantes.Count) · @(r.Modalidad == ModalidadFirma.Secuencial ? "orden secuencial" : "en paralelo")</div>
+        <div class="frm-signers">
+            @foreach (var s in _d.Firmantes)
+            {
+                var meta = string.Join(" · ", new[] { s.Rol, FirmasCatalogo.MetodoLabel(s.Metodo), s.Email }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                <div class="frm-signer">
+                    <span class="frm-signer-ord">@s.Orden</span>
+                    <span class="frm-signer-ava">@FirmasUi.Iniciales(s.Nombre)</span>
+                    <span class="frm-signer-main">
+                        <span class="frm-signer-name">@s.Nombre @if (s.SoyYo) { <span class="frm-yo">Tú</span> } else if (s.Externo) { <span class="frm-ext">Externo</span> }</span>
+                        <span class="frm-signer-meta">@meta</span>
+                        <span class="frm-signer-sub">@SubFirmante(s)</span>
+                    </span>
+                    <span class="frm-signer-st"><span class="frm-st @FirmasUi.FirmanteCss(s.Estado)"><i class="fi @FirmasUi.FirmanteIcono(s.Estado)"></i> @FirmasCatalogo.FirmanteLabel(s.Estado)</span></span>
+                    <span class="frm-signer-acts">
+                        @if (s.SoyYo && s.Toca)
+                        {
+                            <button type="button" class="propia-btn-brand" title="Firmar" @onclick="FirmarAsync"><i class="fi fi-rr-signature"></i> Firmar</button>
+                        }
+                        else if (s.Externo && _d.PuedeGestionar && Activa(r.Estado) && s.Estado is EstadoFirmante.Pendiente or EstadoFirmante.Visto)
+                        {
+                            var fid = s.Id;
+                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Copiar enlace de firma" disabled="@_busy" @onclick="() => CopiarEnlaceAsync(fid)"><i class="fi fi-rr-link"></i></button>
+                            @if (s.Toca)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-secondary" title="Reenviar el enlace por correo" disabled="@_busy" @onclick="() => ReenviarAsync(fid)"><i class="fi fi-rr-envelope"></i></button>
+                            }
+                        }
+                        else if (s.Toca && _d.PuedeGestionar)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-secondary" title="Recordar" disabled="@_busy" @onclick="RecordarAsync"><i class="fi fi-rr-bell"></i></button>
+                        }
+                    </span>
+                </div>
+            }
+        </div>
+        @if (_d.PuedeGestionar && (r.Estado == EstadoSolicitudFirma.Borrador || Activa(r.Estado)) && r.RelacionadoModulo != "acta")
+        {
+            @if (!_agregando)
+            {
+                <button type="button" class="btn btn-sm btn-outline-primary mt-2" @onclick="AbrirAgregarAsync"><i class="fi fi-rr-user-add"></i> Agregar firmante</button>
+            }
+            else
+            {
+                <div class="frm-add-tipo">
+                    <button type="button" class="frm-sigtab @(_nuevoExterno ? "" : "on")" @onclick="() => _nuevoExterno = false">Del equipo</button>
+                    <button type="button" class="frm-sigtab @(_nuevoExterno ? "on" : "")" @onclick="() => _nuevoExterno = true">Externo</button>
+                </div>
+                <div class="frm-add">
+                    @if (_nuevoExterno)
+                    {
+                        <div class="frm-nf-ext">
+                            <input class="form-control form-control-sm" placeholder="Nombre del externo" maxlength="160" @bind="_nuevoNombre" @bind:event="oninput" />
+                            <input class="form-control form-control-sm" type="email" placeholder="correo@ejemplo.com" maxlength="200" @bind="_nuevoEmail" @bind:event="oninput" />
+                        </div>
+                    }
+                    else
+                    {
+                        <select class="form-select form-select-sm" @bind="_nuevoPersona">
+                            <option value="">Elige a la persona...</option>
+                            @foreach (var c in _cands.Where(c => !_d.Firmantes.Any(f => f.SoyYo && c.SoyYo) && !_d.Firmantes.Any(f => f.Nombre == c.Nombre && f.Email == c.Email)))
+                            {
+                                <option value="@c.PersonaId">@(c.SoyYo ? c.Nombre + " (tú)" : c.Nombre)@(string.IsNullOrWhiteSpace(c.Rol) ? "" : " · " + c.Rol)</option>
+                            }
+                        </select>
+                    }
+                    <select class="form-select form-select-sm" @bind="_nuevoRol">
+                        @foreach (var rol in FirmasCatalogo.Roles) { <option value="@rol">@rol</option> }
+                    </select>
+                    <button type="button" class="btn btn-sm btn-outline-dark" @onclick="() => _agregando = false">Cancelar</button>
+                    <button type="button" class="propia-btn-brand" disabled="@(_busy || !PuedeAgregar)" @onclick="AgregarAsync">Agregar</button>
+                </div>
+            }
+        }
+    }
+    else if (_tab == "traza")
+    {
+        <div class="frm-sectlbl">Trazabilidad</div>
+        <div class="frm-tl">
+            @foreach (var ev in _d.Eventos)
+            {
+                <div class="frm-tl-item @FirmasUi.EventoCss(ev.Tipo)">
+                    <span class="frm-tl-dot"><i class="fi @FirmasUi.EventoIcono(ev.Tipo)"></i></span>
+                    <div class="frm-tl-main">
+                        <div class="frm-tl-top"><strong>@ev.Quien</strong><span class="frm-tl-t">@FirmasUi.FechaHora(ev.At)</span></div>
+                        <div class="frm-tl-d">@ev.Detalle</div>
+                    </div>
+                </div>
+            }
+        </div>
+        <div class="frm-seal">
+            <div class="frm-seal-t"><i class="fi fi-rr-shield-check"></i> Sello de evidencias</div>
+            <div class="frm-seal-row"><span>Identificador</span><code>@r.Codigo</code></div>
+            <div class="frm-seal-row"><span>Hash del documento original (SHA-256)</span><code>@_d.DocumentoHash</code></div>
+            @if (_d.FirmadoHash is not null)
+            {
+                <div class="frm-seal-row"><span>Hash del PDF firmado (SHA-256)</span><code>@_d.FirmadoHash</code></div>
+                <div class="frm-seal-row"><span>Sellado</span><span>@FirmasUi.FechaHora(_d.SelladoAt)</span></div>
+            }
+            <div class="frm-seal-row"><span>Método</span><span>@FirmasCatalogo.MetodoLabel(r.Metodo)</span></div>
+            <div class="frm-seal-row"><span>Estado</span><span class="frm-st @FirmasUi.EstadoCss(r.Estado)">@FirmasCatalogo.EstadoLabel(r.Estado)</span></div>
+        </div>
+    }
+    else
+    {
+        var firmado = r.Estado == EstadoSolicitudFirma.Firmada && _d.FirmadoHash is not null;
+        <div class="frm-sectlbl">Documento</div>
+        <div class="frm-docbig">
+            <i class="fi fi-rr-file-signature"></i>
+            <div><strong>@(firmado ? "PDF firmado con la hoja de evidencias" : _d.DocumentoNombre)</strong><div class="frm-mut">@r.Codigo · @r.TipoDocumento</div></div>
+        </div>
+        @if (_visor is not null)
+        {
+            <iframe class="frm-docframe" src="@_visor" title="Documento"></iframe>
+        }
+        else
+        {
+            <div class="frm-docph">@(_visorError ?? "Cargando el documento...")</div>
+        }
+        <div class="frm-actions">
+            @if (firmado)
+            {
+                <button type="button" class="btn btn-sm btn-outline-success" disabled="@_busy" @onclick="() => DescargarAsync(true)"><i class="fi fi-rr-download"></i> Descargar PDF firmado</button>
+            }
+            <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@_busy" @onclick="() => DescargarAsync(false)"><i class="fi fi-rr-download"></i> Descargar original</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Jwt { get; set; }
+    [Parameter] public Guid SolicitudId { get; set; }
+    [Parameter] public List<Guid>? Lista { get; set; }
+    [Parameter] public string? Tab { get; set; }
+
+    private FirmasCliente? _api;
+    private FirmaDetalleDto? _d;
+    private Guid _id;
+    private string _tab = "resumen";
+    private string? _error, _msg, _msgClass, _visor, _visorError, _visorDe, _motivoCancelar, _nuevoPersona;
+    private string _nuevoRol = FirmasCatalogo.Roles[0];
+    private bool _busy, _cambio, _cancelando, _eliminando, _agregando, _nuevoExterno;
+    private string? _nuevoNombre, _nuevoEmail;
+    private bool PuedeAgregar => _nuevoExterno
+        ? !string.IsNullOrWhiteSpace(_nuevoNombre) && !string.IsNullOrWhiteSpace(_nuevoEmail)
+        : !string.IsNullOrEmpty(_nuevoPersona);
+    private List<FirmaCandidatoDto> _cands = new();
+
+    private int Idx => Lista?.IndexOf(_id) ?? -1;
+    private FirmanteDto? MiFirmante => _d?.Firmantes.FirstOrDefault(f => f.SoyYo && f.Toca) ?? _d?.Firmantes.FirstOrDefault(f => f.SoyYo);
+    private static bool Activa(EstadoSolicitudFirma e) => e is EstadoSolicitudFirma.Pendiente or EstadoSolicitudFirma.EnProceso;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _api = new FirmasCliente(HttpFactory, Js, Nav, Jwt);
+        _id = SolicitudId;
+        if (Tab is "firmantes" or "traza" or "doc") _tab = Tab;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        if (_api is null) return;
+        var (ok, d, err) = await _api.GetAsync<FirmaDetalleDto>($"/api/firmas/{_id}");
+        if (!ok || d is null) { _error = err ?? "No se encontr\u00f3 la solicitud."; _d = null; return; }
+        _d = d; _error = null;
+        if (_tab == "doc") await CargarVisorAsync();
+    }
+
+    private async Task IrAsync(int delta)
+    {
+        if (Lista is null) return;
+        var i = Idx + delta;
+        if (i < 0 || i >= Lista.Count) return;
+        _id = Lista[i];
+        _tab = "resumen"; _msg = null; _visor = null; _visorDe = null; _visorError = null; _cancelando = false; _eliminando = false; _agregando = false;
+        _d = null;
+        await CargarAsync();
+    }
+
+    private async Task IrTab(string t)
+    {
+        _tab = t;
+        if (_msgClass == "alert-success") _msg = null;
+        if (t == "doc") await CargarVisorAsync();
+    }
+
+    private async Task CargarVisorAsync()
+    {
+        if (_api is null || _d is null) return;
+        var firmado = _d.Resumen.Estado == EstadoSolicitudFirma.Firmada && _d.FirmadoHash is not null;
+        var clave = $"{_id}:{firmado}";
+        if (_visorDe == clave && _visor is not null) return;
+        _visor = null; _visorError = null;
+        var (ok, doc, err) = await _api.GetAsync<DocumentoFirmaDto>($"/api/firmas/{_id}/documento?firmado={(firmado ? "true" : "false")}");
+        if (!ok || doc is null) { _visorError = err ?? "No se pudo cargar el documento."; return; }
+        try { _visor = await Js.InvokeAsync<string?>("propiaUI.visorBlobUrl", doc.DataUri); _visorDe = clave; }
+        catch { _visorError = "No se pudo mostrar el documento."; }
+    }
+
+    private static string Tamano(long b) => b < 1024 * 1024 ? $"{b / 1024.0:0} KB" : $"{b / 1024.0 / 1024.0:0.0} MB";
+
+    private static string SubFirmante(FirmanteDto s) => s.Estado switch
+    {
+        EstadoFirmante.Firmado => $"Firm\u00f3 el {FirmasUi.FechaHora(s.FirmadoAt)}" + (string.IsNullOrWhiteSpace(s.Ip) ? "" : $" \u00b7 IP {s.Ip}"),
+        EstadoFirmante.Rechazado => "Rechaz\u00f3: " + s.Motivo,
+        EstadoFirmante.Visto => s.Toca ? "Abri\u00f3 el documento, a\u00fan no firma" : "Abri\u00f3 el documento",
+        _ => s.Toca ? "Le toca firmar" : (string.IsNullOrEmpty(s.EsperaA) ? "Pendiente de firma" : $"Espera su turno \u00b7 ahora firma {s.EsperaA}"),
+    };
+
+    // Los avisos de exito se borran solos a los 6 s (y al cambiar de pestana); los de error quedan.
+    private int _avisoN;
+    private void Aviso(string m, bool ok)
+    {
+        _msg = m; _msgClass = ok ? "alert-success" : "alert-danger";
+        var n = ++_avisoN;
+        if (ok) _ = BorrarAvisoLuegoAsync(n);
+    }
+    private async Task BorrarAvisoLuegoAsync(int n)
+    {
+        await Task.Delay(6000);
+        if (n != _avisoN) return;
+        _msg = null;
+        try { await InvokeAsync(StateHasChanged); } catch (ObjectDisposedException) { }
+    }
+
+    private async Task FirmarAsync()
+    {
+        var p = new ModalParameters().Set("Jwt", _api?.Jwt ?? Jwt).Set("SolicitudId", _id);
+        var opts = new ModalOptions { Width = "1056px", Height = "86vh", CssClass = "is-fixedh frm-modal" };
+        var res = await Modals.OpenAsync<FirmarDocumentoModal, string>(p, opts);
+        if (res is null) return;
+        _cambio = true;
+        await CargarAsync();
+        if (res == "firmado") Aviso(_d?.Resumen.Estado == EstadoSolicitudFirma.Firmada
+            ? "Firmaste. El documento qued\u00f3 completamente firmado y sellado." : "Firmaste el documento.", true);
+        else if (res == "rechazado") Aviso("Rechazaste la firma del documento.", true);
+    }
+
+    private async Task Accion(Func<FirmasCliente, Task<(bool Ok, string? Error)>> f, string okMsg)
+    {
+        if (_api is null) return;
+        _busy = true; _msg = null;
+        try
+        {
+            var (ok, err) = await f(_api);
+            if (!ok) { Aviso(err ?? "No se pudo completar la acci\u00f3n.", false); return; }
+            _cambio = true;
+            await CargarAsync();
+            Aviso(okMsg, true);
+        }
+        finally { _busy = false; }
+    }
+
+    private Task EnviarAsync() => Accion(a => a.EnviarSinDatoAsync(HttpMethod.Post, $"/api/firmas/{_id}/enviar"), "Solicitud enviada a firmar.");
+
+    private async Task RecordarAsync()
+    {
+        if (_api is null) return;
+        _busy = true; _msg = null;
+        try
+        {
+            var (ok, dato, err) = await _api.PostAsync<System.Text.Json.JsonElement>($"/api/firmas/{_id}/recordar", null);
+            if (!ok) { Aviso(err ?? "No se pudo enviar el recordatorio.", false); return; }
+            var n = dato.ValueKind == System.Text.Json.JsonValueKind.Object && dato.TryGetProperty("avisados", out var av) ? av.GetInt32() : 0;
+            _cambio = true;
+            await CargarAsync();
+            Aviso(n == 0 ? "No hay firmantes a quienes recordar." : $"Recordatorio enviado a {n} firmante(s).", true);
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task CancelarAsync()
+    {
+        await Accion(a => a.EnviarSinDatoAsync(HttpMethod.Post, $"/api/firmas/{_id}/cancelar", new CancelarFirmaRequest(_motivoCancelar)), "Solicitud cancelada.");
+        _cancelando = false;
+    }
+
+    private async Task EliminarAsync()
+    {
+        if (_api is null) return;
+        _busy = true;
+        try
+        {
+            var (bien, err) = await _api.EnviarSinDatoAsync(HttpMethod.Delete, $"/api/firmas/{_id}");
+            if (!bien) { Aviso(err ?? "No se pudo eliminar.", false); return; }
+            Close(true);
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task AbrirAgregarAsync()
+    {
+        _agregando = true;
+        if (_cands.Count == 0 && _api is not null)
+            _cands = (await _api.GetAsync<List<FirmaCandidatoDto>>("/api/firmas/candidatos")).Dato ?? new();
+    }
+
+    private async Task AgregarAsync()
+    {
+        NuevoFirmanteRequest req;
+        if (_nuevoExterno) req = new NuevoFirmanteRequest(null, _nuevoNombre?.Trim(), _nuevoEmail?.Trim(), _nuevoRol);
+        else if (Guid.TryParse(_nuevoPersona, out var pid)) req = new NuevoFirmanteRequest(pid, null, null, _nuevoRol);
+        else return;
+        await Accion(a => a.EnviarSinDatoAsync(HttpMethod.Post, $"/api/firmas/{_id}/firmantes", req), "Firmante agregado.");
+        if (_msgClass == "alert-success") { _agregando = false; _nuevoPersona = null; _nuevoNombre = null; _nuevoEmail = null; }
+    }
+
+    // Externos (Ola 2): el enlace es personal; la ruta llega relativa y aqui se le pone el origen de la app.
+    private async Task CopiarEnlaceAsync(Guid firmanteId)
+    {
+        if (_api is null) return;
+        _busy = true; _msg = null;
+        try
+        {
+            var (ok, e, err) = await _api.GetAsync<EnlaceFirmaDto>($"/api/firmas/{_id}/firmantes/{firmanteId}/enlace");
+            if (!ok || e is null) { Aviso(err ?? "No se pudo generar el enlace.", false); return; }
+            var url = Nav.BaseUri.TrimEnd('/') + e.Ruta;
+            var copiado = false;
+            try { copiado = await Js.InvokeAsync<bool>("propiaUI.copiarTexto", url); } catch { }
+            if (copiado) Aviso("Enlace de firma copiado. Es personal: comp\u00e1rtelo solo con ese firmante.", true);
+            else { _msg = "No se pudo copiar solo. Copia este enlace (es personal): " + url; _msgClass = "alert-warning"; }
+        }
+        finally { _busy = false; }
+    }
+
+    private Task ReenviarAsync(Guid firmanteId)
+        => Accion(a => a.EnviarSinDatoAsync(HttpMethod.Post, $"/api/firmas/{_id}/firmantes/{firmanteId}/reenviar"), "Enlace de firma reenviado por correo.");
+
+    private async Task DescargarAsync(bool firmado)
+    {
+        if (_api is null) return;
+        _busy = true;
+        try
+        {
+            var (ok, doc, err) = await _api.GetAsync<DocumentoFirmaDto>($"/api/firmas/{_id}/documento?firmado={(firmado ? "true" : "false")}");
+            if (!ok || doc is null) { Aviso(err ?? "No se pudo descargar.", false); return; }
+            var coma = doc.DataUri.IndexOf(',');
+            await Js.InvokeVoidAsync("propiaUI.downloadBase64", doc.Nombre, "application/pdf", doc.DataUri[(coma + 1)..]);
+        }
+        finally { _busy = false; }
+    }
+
+    private void Cerrar() { if (_cambio) Close(true); else Cancel(); }
+}

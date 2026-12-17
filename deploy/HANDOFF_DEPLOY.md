@@ -1,5 +1,54 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.367 (2026-12-17): Firmas, modulo nuevo - Olas 1 a 4 + arreglos (commits 78f7bf11..c1f0ba7e). 1 MIGRACION nueva: `20261216092737_AddFirmas` (4 tablas con RLS, permiso FIRMAS, com-firmas en el menu). Sin config nueva (usa App:PublicBaseUrl, ya en appsettings.Production.json). Job nuevo FirmasPendientes (60 min). CAMBIO DE API en Asambleas: se quitan `POST actas/{id}/codigo-firma` y `PUT actas/{id}/firmar`; entra `POST actas/{id}/enviar-a-firma`. Detalle y verificacion en los bloques FIRMAS de abajo. API y Web.**
+
+> **FIRMAS - OLA 4 (2026-12-16): SIN MIGRACION.** El acta de asamblea se firma en el modulo Firmas. CAMBIO DE API en
+> `api/asambleas`: se QUITARON `POST actas/{id}/codigo-firma` y `PUT actas/{id}/firmar` (la doble firma vieja con
+> codigo) y se agrego `POST actas/{id}/enviar-a-firma` (permiso Asambleas Editar). Crea un sobre "Acta de asamblea"
+> secuencial Presidente -> Secretario con OTP; quien no tenga usuario activo en la copropiedad firma por enlace publico
+> (necesita correo en el Directorio). Al sellarse, el acta queda Firmada sola; "Publicar" usa el PDF sellado y lo deja
+> tambien en el expediente de la asamblea (subcarpeta "Acta firmada"). Actas que ya estaban firmadas no cambian.
+> VERIFICAR en prod: asamblea cerrada con acta en borrador > pestana Acta > "Enviar a firma" > firman presidente y
+> secretario > el acta pasa a Firmada > Publicar > el PDF publicado trae la hoja de evidencias.
+
+> **FIRMAS - OLA 3 (2026-12-16): SIN MIGRACION.** Firmas conectado con el resto. Endpoints nuevos en `api/firmas`:
+> `POST desde-documento/{documentoId}` (crea el sobre con un PDF que ya esta en Documentos; exige permiso Firmas Crear +
+> acceso de lectura a ese documento), `POST estado-documentos` (estado de firma de una lista de documentos, para los
+> distintivos) y `GET pdfs-contrato/{contratoId}` (PDFs del expediente del contrato). Al quedar Firmado, el PDF sellado
+> se guarda solo en Documentos: como version nueva del documento de origen; si vino de un contrato sin documento, en el
+> expediente del contrato; si no, en "Documentos generales". Si eso falla, el sobre igual queda Firmado (se descarga
+> desde Firmas) y se anota en la trazabilidad. UI: tarjeta "Documentos por firmar" en Inicio, boton "Enviar a firma" en
+> la ficha del contrato y en el visor/menu de Documentos, distintivos "Te toca firmar / En firma n/t / Firmado" en
+> Documentos y Expedientes. firmas.css?v=5. VERIFICAR en prod: abrir un contrato con PDF en su expediente > "Enviar a
+> firma" > Incluirme > Crear y enviar > Inicio muestra la tarjeta > firmar > en Documentos el PDF queda "Firmado" con
+> version 2 (la firmada, con la hoja de evidencias).
+
+> **FIRMAS - OLA 2 (2026-12-16): SIN MIGRACION.** Firmantes EXTERNOS (sin usuario) por enlace publico + job nuevo.
+> API anonima nueva `api/publico/firmas/{tenantId}/{token}` (GET, POST visto, GET documento, POST codigo, POST firmar,
+> POST rechazar; rate limit "auth") y pagina publica `/publico/firma/{tenantId}/{token}` (ya cubierta por el prefijo
+> /publico/ anonimo). El token es DataProtection con limite de tiempo (vence 30 dias despues de la fecha limite del sobre)
+> y se revoca al cambiar `firmantes_solicitud.token_hash`. Endpoints internos nuevos: `GET api/firmas/{id}/firmantes/
+> {fid}/enlace` y `POST api/firmas/{id}/firmantes/{fid}/reenviar`. Job nuevo `FirmasPendientes` (cada 60 min, solo en la
+> instancia con Jobs habilitado): vence sobres atrasados (avisa al autor) y manda recordatorios automaticos segun
+> Configuracion. El correo al externo usa `App:PublicBaseUrl` (la misma llave de restablecer contrasena; si falta, no se
+> envia y queda un warning en el log). firmas.css?v=3. VERIFICAR en prod: Nueva solicitud > "+ Externo" con un correo
+> propio > Crear y enviar > llega el correo "Revisar y firmar" > abrir en ventana privada > firmar con el codigo que
+> llega al correo > el sobre queda Firmado y el PDF trae la hoja de evidencias con el externo.
+
+> **MIGRACION `AddFirmas` (2026-12-16, modulo nuevo Firmas - Ola 1): 4 TABLAS NUEVAS + PERMISOS + MENU.**
+> Crea `solicitudes_firma`, `firmantes_solicitud`, `eventos_firma` y `firma_configuracion` (ENABLE + FORCE RLS, policy
+> tenant_isolation, GRANT a propia_app). Siembra el permiso FIRMAS: Administrador copia sus acciones de DOCUMENTOS; los
+> roles globales Administrativo/Personal Operativo (menos Administrador) quedan con Ver + Exportar (nivel 2). Si una
+> copropiedad tiene `menu_overrides` de Documentos, inserta 'com-firmas' a continuacion. Down borra overrides y permisos
+> FIRMAS. Sin config nueva. API nueva `api/firmas` (listar, crear con PDF base64 hasta 20 MB, enviar/cancelar/recordar/
+> eliminar, firmar/rechazar/codigo OTP). En PRODUCCION el codigo OTP sale por correo (IEmailSender); solo en Development
+> vuelve en la respuesta. El PDF sellado (original + hoja de evidencias) se arma con QuestPDF (ya en uso) y se guarda
+> en el storage (R2) bajo `tenants/{tid}/firmas/{id}/`. La evidencia (IP y navegador) llega de la Web por las cabeceras
+> internas `X-Propia-Cliente-Ip` / `X-Propia-Cliente-Agente` (ClienteIpHandler). firmas.css?v=2, propia-ui.js?v=60.
+> VERIFICAR en prod: menu Documentos > Firmas; Nueva solicitud con un PDF, "Incluirme", metodo OTP > Firmar: llega el
+> codigo al correo, dibujar firma, Firmar -> "Firmado"; pestana Documento muestra el PDF de 2 paginas (hoja de evidencias
+> con la IP real del navegador, no la del servidor). Roles y Permisos > un rol > fila "Firmas" en la matriz.
+
 > **v0.0.366 (2026-12-15): Canales - asistente @Propia + @menciones + menu "Mas opciones" (commits d944f099, aa31283e). 2 MIGRACIONES nuevas, aditivas, sin tocar datos: `20261215130729_AddCanalSilenciado` (canal_miembros.silenciado) y `20261215174459_AddCanalPropuestaAsistente` (canal_mensajes.propuesta_json / propuesta_estado). Sin config nueva. Incluye ademas los manuales (Olas 4-6) y dos tildes en Unidades. Al arrancar se siembra la plantilla de agente "Propia" (clave asistente-canal). Detalle y verificacion en las dos entradas de abajo. API y Web.**
 
 > **MIGRACION `AddCanalPropuestaAsistente` (2026-12-15, asistente @Propia en Canales): 2 COLUMNAS NUEVAS, sin tocar datos.**

@@ -268,33 +268,6 @@
         </div></div>
     </div>
 }
-@if (_dlg == Dlg.Firmar && _s.Instalacion is { } instF)
-{
-    var nombreF = _firmaRol == RolFirmaActa.Presidente ? instF.PresidenteNombre : instF.SecretarioNombre;
-    <div class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
-            <div class="modal-header"><h5 class="modal-title">Firmar como @(_firmaRol == RolFirmaActa.Presidente ? "presidente" : "secretario")</h5><button type="button" class="btn-close" @onclick="() => _dlg = Dlg.Ninguno"></button></div>
-            <div class="modal-body small">
-                <p>Firma <b>@nombreF</b>. Con las dos firmas (presidente y secretario) el acta queda <b>inmutable</b> con su hash SHA-256 (RN-10).</p>
-                <div class="d-flex flex-wrap gap-2 mb-2">
-                    <button class="btn btn-sm btn-success" @onclick="() => FirmarRolAsync(null)" disabled="@_busy">Firmar con mi cuenta</button>
-                    <button class="btn btn-sm btn-outline-primary" @onclick="PedirCodigoAsync" disabled="@_busy">@(_codigo is null ? "Enviar código a su correo" : "Enviar otro código")</button>
-                </div>
-                <div class="text-muted mb-2">"Firmar con mi cuenta" solo sirve si entraste con la cuenta de quien firma. Si no, envíale el código a su correo y escríbelo aquí.</div>
-                @if (_codigo is not null)
-                {
-                    <div class="alert alert-info py-2 mb-2">Código enviado a <b>@_codigo.CorreoEnmascarado</b> (vence a las @Local(_codigo.Expira).ToString("HH:mm")).@if (_codigo.CodigoDev is { } dev) { <div class="mt-1">Solo en desarrollo (no se envía correo): <b>@dev</b></div> }</div>
-                    <div class="d-flex gap-2">
-                        <input class="form-control form-control-sm" style="max-width:160px" inputmode="numeric" maxlength="6" placeholder="Código de 6 dígitos" @bind="_codigoTxt" @bind:event="oninput" />
-                        <button class="btn btn-sm btn-success" @onclick="() => FirmarRolAsync(_codigoTxt)" disabled="@(_busy || (_codigoTxt?.Trim().Length ?? 0) != 6)">Firmar con el código</button>
-                    </div>
-                }
-                @if (_firmaError is not null) { <div class="alert alert-danger py-2 mt-2 mb-0">@_firmaError</div> }
-            </div>
-            <div class="modal-footer"><button class="btn btn-sm btn-outline-dark" @onclick="() => _dlg = Dlg.Ninguno">Cerrar</button></div>
-        </div></div>
-    </div>
-}
 @if (_dlg == Dlg.Votar)
 {
     <div class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,0.5);">
@@ -380,7 +353,7 @@
         if (AlCambiar is { } f) _ = InvokeAsync(async () => { try { await f(); } catch { } });
     }
 
-    private enum Dlg { Ninguno, Cerrar, Enlaces, Firmar, Votar, Cancelar, Bloque, Fecha }
+    private enum Dlg { Ninguno, Cerrar, Enlaces, Votar, Cancelar, Bloque, Fecha }
 
     private Guid _id;
     private SesionDetalleDto? _s;
@@ -662,9 +635,6 @@
     }
 
     // ===================== Acta (ola 3) =====================
-    private RolFirmaActa _firmaRol;
-    private CodigoFirmaDto? _codigo;
-    private string? _codigoTxt, _firmaError;
     private bool _actaEdit;
     // El papel del acta es contenteditable: al guardar/cancelar/cambiar el texto se RECREA (clave nueva) para que no queden
     // nodos escritos a mano que Blazor no conoce (se duplicaban al volver a pintar).
@@ -672,34 +642,38 @@
     private string ClavePapel(ActaDto a) => $"{_actaRev}|{a.BorradorHtml?.GetHashCode()}";
     private System.Threading.Timer? _poll;
 
-    private void AbrirFirma(RolFirmaActa rol) { _firmaRol = rol; _codigo = null; _codigoTxt = null; _firmaError = null; _dlg = Dlg.Firmar; }
-    private async Task PedirCodigoAsync()
+    // Ola 4 de Firmas: el acta se firma en el modulo Firmas (sobre secuencial presidente -> secretario).
+    private async Task EnviarActaAFirmaAsync()
     {
-        _busy = true; _firmaError = null;
+        var inst = _s!.Instalacion;
+        if (!await Modals.ConfirmAsync($"Se arma el PDF del acta y se crea una solicitud en Firmas: firma primero el presidente ({inst?.PresidenteNombre}) y luego el secretario ({inst?.SecretarioNombre}), con un c\u00f3digo que les llega al correo. Quien no tiene usuario en Propia firma por un enlace. Mientras est\u00e9 en firma, el texto no se puede cambiar.",
+                titulo: "Enviar el acta a firma", confirmar: "Enviar a firma", peligro: false))
+            return;
+        _busy = true; _msg = null;
         try
         {
-            var resp = await EnviarAsync(h => h.PostAsJsonAsync($"/api/asambleas/actas/{_s!.Acta!.Id}/codigo-firma", new SolicitarCodigoFirmaRequest(_firmaRol)));
-            if (resp.IsSuccessStatusCode) _codigo = await resp.Content.ReadFromJsonAsync<CodigoFirmaDto>();
-            else _firmaError = resp.StatusCode == System.Net.HttpStatusCode.Forbidden ? "No tienes permiso para esta acción." : await LeerErrorAsync(resp);
-        }
-        catch (Exception ex) { _firmaError = ex.Message; }
-        finally { _busy = false; }
-    }
-    private async Task FirmarRolAsync(string? codigo)
-    {
-        _busy = true; _firmaError = null;
-        try
-        {
-            var resp = await EnviarAsync(h => h.PutAsJsonAsync($"/api/asambleas/actas/{_s!.Acta!.Id}/firmar", new FirmarActaRolRequest(_firmaRol, codigo?.Trim())));
-            if (!resp.IsSuccessStatusCode) { _firmaError = await LeerErrorAsync(resp); return; }
-            MarcarCambio(); _dlg = Dlg.Ninguno;
+            var resp = await EnviarAsync(h => h.PostAsync($"/api/asambleas/actas/{_s!.Acta!.Id}/enviar-a-firma", null));
+            if (!resp.IsSuccessStatusCode)
+            {
+                _msg = resp.StatusCode == System.Net.HttpStatusCode.Forbidden ? "No tienes permiso para esta acci\u00f3n." : await LeerErrorAsync(resp);
+                _msgClass = "alert-danger"; return;
+            }
+            MarcarCambio();
             await CargarAsync();
-            _msg = _s?.Acta?.Estado == EstadoActa.Firmada ? "Acta firmada por el presidente y el secretario: quedó inmutable." : "Firma registrada.";
+            _msg = $"Acta enviada a firma ({_s?.Acta?.SobreFirma?.Codigo}). Sigue el avance en Firmas; al firmar los dos, el acta queda firmada e inmutable.";
             _msgClass = "alert-success";
         }
-        catch (Exception ex) { _firmaError = ex.Message; }
+        catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
         finally { _busy = false; }
     }
+    private static string EstadoSobreTexto(EstadoSolicitudFirma e) => e switch
+    {
+        EstadoSolicitudFirma.Rechazada => "rechazada",
+        EstadoSolicitudFirma.Vencida => "vencida",
+        EstadoSolicitudFirma.Cancelada => "cancelada",
+        EstadoSolicitudFirma.Firmada => "firmada",
+        _ => "en firma"
+    };
     private Task RedactarActaAsync() => EjecutarAsync(h => h.PostAsync($"/api/asambleas/{_id}/acta", null), "La IA está redactando el acta.");
     private async Task RegenerarActaAsync()
     {
@@ -1725,7 +1699,9 @@
                 <div class="asm-empty-s">@(_s.Estado == EstadoSesion.QuorumFallido ? "La sesión se cerró sin quórum: no se genera acta. Convoca la segunda convocatoria." : $"Al cerrar la sesión con quórum, la IA redacta el borrador del acta con la transcripción ({IntervencionesVoz} intervenciones hasta ahora) y los datos de la sesión.")</div></div>;
         }
         var firmaP = a.FirmaPresidente; var firmaS = a.FirmaSecretario;
-        var algunaFirma = firmaP is not null || firmaS is not null;
+        var sobre = a.SobreFirma;
+        var enFirma = sobre is { Estado: EstadoSolicitudFirma.Pendiente or EstadoSolicitudFirma.EnProceso };
+        var algunaFirma = firmaP is not null || firmaS is not null || enFirma;
         var borrador = a.Estado == EstadoActa.Borrador;
         var redactando = a.EstadoRedaccion == EstadoRedaccionActa.Redactando;
         if (string.IsNullOrEmpty(a.BorradorHtml))
@@ -1748,7 +1724,12 @@
                         else { <span>@(a.RedactadaPorIa ? $"Borrador redactado por la IA con {IntervencionesVoz} intervenciones transcritas y los datos de la sesión" : "Borrador con los datos de la sesión")@(a.Editada ? " y editado a mano" : "")@(borrador ? ". Revísalo antes de firmar." : ".")</span> }
                     </div></div></div>
                 <div class="asm-acta-acts">
-                    @if (borrador && algunaFirma) { <span class="small text-muted align-self-center">Ya tiene una firma: el texto no se puede cambiar.</span> }
+                    @if (borrador && enFirma)
+                    {
+                        <span class="small text-muted align-self-center">En firma @sobre!.Codigo &middot; @sobre.Firmados/@sobre.Total firmas. El texto no se puede cambiar.</span>
+                        <button class="btn btn-sm btn-outline-dark" @onclick='() => Nav.NavigateTo($"/firmas?id={sobre.SolicitudId}")'><i class="fi fi-rr-signature"></i> Ver en Firmas</button>
+                    }
+                    else if (borrador && algunaFirma) { <span class="small text-muted align-self-center">Ya tiene una firma: el texto no se puede cambiar.</span> }
                     @if (borrador && !algunaFirma)
                     {
                         if (_actaEdit)
@@ -1764,8 +1745,10 @@
                     }
                     @if (borrador && !_actaEdit && _s.Instalacion is not null)
                     {
-                        <button class="btn btn-sm btn-success" @onclick="() => AbrirFirma(RolFirmaActa.Presidente)" disabled="@(_busy || firmaP is not null || redactando)">@(firmaP is not null ? "✓ Presidente" : "Firmar como presidente")</button>
-                        <button class="btn btn-sm btn-success" @onclick="() => AbrirFirma(RolFirmaActa.Secretario)" disabled="@(_busy || firmaS is not null || redactando)">@(firmaS is not null ? "✓ Secretario" : "Firmar como secretario")</button>
+                        @if (!enFirma)
+                        {
+                            <button class="btn btn-sm btn-success" @onclick="EnviarActaAFirmaAsync" disabled="@(_busy || redactando)"><i class="fi fi-rr-signature"></i> Enviar a firma</button>
+                        }
                     }
                     @if (a.Estado == EstadoActa.Firmada && a.PublicadaEn is null)
                     {
@@ -1773,11 +1756,15 @@
                     }
                 </div>
             </div>
+            @if (borrador && sobre is { Estado: EstadoSolicitudFirma.Rechazada or EstadoSolicitudFirma.Vencida or EstadoSolicitudFirma.Cancelada })
+            {
+                <div class="alert alert-warning py-2 small">La solicitud de firma @sobre.Codigo quedó @EstadoSobreTexto(sobre.Estado). Corrige el acta si hace falta y envíala de nuevo. <a href="/firmas?id=@sobre.SolicitudId">Ver en Firmas</a></div>
+            }
             @if (!string.IsNullOrEmpty(_s.JustificacionQuorum)) { <div class="alert alert-warning py-2 small">Quórum corregido al cerrar: @_s.JustificacionQuorum</div> }
             @if (a.Estado == EstadoActa.Firmada)
             {
                 <div class="small text-muted mb-2">
-                    Firmada @a.TimestampFirma?.ToOffset(Colombia).ToString("yyyy-MM-dd HH:mm") por presidente y secretario &middot; Hash: <code class="small">@(a.HashDocumento is null ? "" : a.HashDocumento[..Math.Min(16, a.HashDocumento.Length)])</code>...
+                    Firmada @a.TimestampFirma?.ToOffset(Colombia).ToString("yyyy-MM-dd HH:mm") por presidente y secretario<text>@(sobre is { Estado: EstadoSolicitudFirma.Firmada } ? " en Firmas (" : "")</text>@if (sobre is { Estado: EstadoSolicitudFirma.Firmada }) { <a href="/firmas?id=@(sobre!.SolicitudId)">@(sobre!.Codigo)</a><text>)</text> } &middot; Hash: <code class="small">@(a.HashDocumento is null ? "" : a.HashDocumento[..Math.Min(16, a.HashDocumento.Length)])</code>...
                     @if (a.PublicadaEn.HasValue)
                     {
                         <text> &middot; <span class="badge bg-success">Publicada @Local(a.PublicadaEn.Value).ToString("yyyy-MM-dd")</span></text>

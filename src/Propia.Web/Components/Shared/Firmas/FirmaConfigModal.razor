@@ -1,0 +1,120 @@
+@* FirmaConfigModal - "Configuracion de firmas" (replica RP.firmaConfigModal, 560px). Metodos permitidos (simple,
+   codigo por correo; certificada = Proximamente), recordatorios automaticos (los envia la Ola 2), caducidad y orden
+   por defecto. Guardar exige FIRMAS Editar (el API responde 403 con mensaje claro). Devuelve true si guardo. *@
+@inherits ModalBase<bool>
+@using Propia.Application.Firmas
+@using Propia.Domain.Enums
+@inject IHttpClientFactory HttpFactory
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+<div class="frm-dlg-head">
+    <h5><i class="fi fi-rr-settings"></i> Configuración de firmas</h5>
+    <button type="button" class="frm-x" title="Cerrar" @onclick="Cancel"><i class="fi fi-rr-cross-small"></i></button>
+</div>
+<div class="frm-dlg-body">
+    @if (_c is null)
+    {
+        <div class="text-center py-4"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
+    }
+    else
+    {
+        <div class="frm-sectlbl">Métodos permitidos</div>
+        <div class="frm-cfg-row">
+            <div><div class="t">Electrónica simple</div><div class="h">Clic de aceptación con registro de auditoría.</div></div>
+            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" @bind="_c.PermiteSimple" /></div>
+        </div>
+        <div class="frm-cfg-row">
+            <div><div class="t">Código por correo (OTP)</div><div class="h">Código de un solo uso antes de firmar. Por WhatsApp, próximamente.</div></div>
+            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" @bind="_c.PermiteOtp" /></div>
+        </div>
+        <div class="frm-cfg-row">
+            <div><div class="t">Firma certificada <span class="frm-prox">Próximamente</span></div><div class="h">Certificado digital + sello de tiempo.</div></div>
+            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" disabled /></div>
+        </div>
+        <div class="frm-sectlbl mt-3">Reglas</div>
+        <div class="frm-cfg-row">
+            <div><div class="t">Recordatorios automáticos</div><div class="h">Avisa a los pendientes cada @_c.DiasRecordatorio días.</div></div>
+            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" @bind="_c.RecordatoriosAutomaticos" /></div>
+        </div>
+        <div class="row g-2 mt-1">
+            <div class="col-6">
+                <div class="frm-lbl">Caducidad por defecto (días)</div>
+                <input type="number" min="1" max="90" class="form-control form-control-sm" @bind="_c.DiasVencimiento" />
+            </div>
+            <div class="col-6">
+                <div class="frm-lbl">Recordar cada (días)</div>
+                <input type="number" min="1" max="30" class="form-control form-control-sm" @bind="_c.DiasRecordatorio" />
+            </div>
+            <div class="col-6">
+                <div class="frm-lbl">Orden por defecto</div>
+                <select class="form-select form-select-sm" @bind="_c.ModalidadPorDefecto">
+                    <option value="@ModalidadFirma.Secuencial">Secuencial</option>
+                    <option value="@ModalidadFirma.Paralelo">Paralelo</option>
+                </select>
+            </div>
+            <div class="col-6">
+                <div class="frm-lbl">Método por defecto</div>
+                <select class="form-select form-select-sm" @bind="_c.MetodoPorDefecto">
+                    <option value="@MetodoFirma.Simple">@FirmasCatalogo.MetodoLabel(MetodoFirma.Simple)</option>
+                    <option value="@MetodoFirma.Otp">@FirmasCatalogo.MetodoLabel(MetodoFirma.Otp)</option>
+                </select>
+            </div>
+        </div>
+        @if (_error is not null) { <div class="frm-err">@_error</div> }
+    }
+</div>
+<div class="frm-dlg-foot">
+    <button type="button" class="btn btn-sm btn-outline-dark" @onclick="Cancel">Cancelar</button>
+    <button type="button" class="propia-btn-brand" disabled="@(_busy || _c is null)" @onclick="GuardarAsync">
+        @if (_busy) { <span class="spinner-border spinner-border-sm"></span> } Guardar
+    </button>
+</div>
+
+@code {
+    [Parameter] public string? Jwt { get; set; }
+
+    private sealed class Editable
+    {
+        public bool PermiteSimple { get; set; }
+        public bool PermiteOtp { get; set; }
+        public bool RecordatoriosAutomaticos { get; set; }
+        public int DiasRecordatorio { get; set; }
+        public int DiasVencimiento { get; set; }
+        public ModalidadFirma ModalidadPorDefecto { get; set; }
+        public MetodoFirma MetodoPorDefecto { get; set; }
+    }
+    private FirmasCliente? _api;
+    private Editable? _c;
+    private string? _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _api = new FirmasCliente(HttpFactory, Js, Nav, Jwt);
+        var (ok, d, err) = await _api.GetAsync<FirmaConfiguracionDto>("/api/firmas/configuracion");
+        d ??= new FirmaConfiguracionDto(true, true, true, 2, 15, ModalidadFirma.Secuencial, MetodoFirma.Otp);
+        if (!ok) _error = err;
+        _c = new Editable
+        {
+            PermiteSimple = d.PermiteSimple, PermiteOtp = d.PermiteOtp, RecordatoriosAutomaticos = d.RecordatoriosAutomaticos,
+            DiasRecordatorio = d.DiasRecordatorio, DiasVencimiento = d.DiasVencimiento,
+            ModalidadPorDefecto = d.ModalidadPorDefecto, MetodoPorDefecto = d.MetodoPorDefecto,
+        };
+    }
+
+    private async Task GuardarAsync()
+    {
+        if (_api is null || _c is null) return;
+        _busy = true; _error = null;
+        try
+        {
+            var req = new FirmaConfiguracionDto(_c.PermiteSimple, _c.PermiteOtp, _c.RecordatoriosAutomaticos, _c.DiasRecordatorio,
+                _c.DiasVencimiento, _c.ModalidadPorDefecto, _c.MetodoPorDefecto);
+            var (ok, _, err) = await _api.PutAsync<FirmaConfiguracionDto>("/api/firmas/configuracion", req);
+            if (!ok) { _error = err; return; }
+            Close(true);
+        }
+        finally { _busy = false; }
+    }
+}

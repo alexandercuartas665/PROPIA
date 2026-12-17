@@ -1,0 +1,253 @@
+@page "/firmas"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using Propia.Application.Firmas
+@using Propia.Domain.Enums
+@using Propia.Web.Components.Shared
+@using Propia.Web.Components.Shared.Firmas
+@using Propia.Web.Components.Shared.Modals
+@inject IHttpClientFactory HttpFactory
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+@inject IModalService Modals
+@inject Propia.Web.Services.MisPermisos Permisos
+@implements IDisposable
+
+<PageTitle>Firmas de documentos - PROPIA</PageTitle>
+
+@* Modulo Firmas (2026-12-16, replica RP.modFirmas). Dos pestanas de texto: "Por firmar" (lado del FIRMANTE: lo que
+   le toca firmar al usuario) y "Solicitudes" (lado del SOLICITANTE: KPIs + bandeja de todas las que puede ver).
+   Ambas usan la vista tabla canonica (molde Correos/Unidades) con su propio catalogo de columnas (config por
+   copropiedad: entidades 'firma_porfirmar' y 'firma'). Ficha, nueva solicitud, configuracion y flujo de firma son
+   modales en Shared/Firmas. Deep links: ?tab=por-firmar|solicitudes, ?id=<sobre> (ficha), ?firmar=<sobre>.
+   Backend: api/firmas. Estilos frm-* en css/modules/firmas.css. *@
+
+<div class="dst-pagehead">
+    <div>
+        <h1 class="dst-pagetitle">Firmas de documentos</h1>
+        <p class="dst-pagesub">Firma lo que te toca y controla el avance de todas las solicitudes.</p>
+    </div>
+    @if (_authChecked && !string.IsNullOrEmpty(_jwt))
+    {
+        <div class="dst-head-actions">
+            <button class="propia-btn-ghost" type="button" @onclick="AbrirConfigAsync"><i class="fi fi-rr-settings"></i> Configuración</button>
+            @if (_puedeCrear)
+            {
+                <button class="propia-btn-brand" type="button" @onclick="AbrirNuevaAsync"><i class="fi fi-rr-signature"></i> Nueva solicitud</button>
+            }
+        </div>
+    }
+</div>
+
+@if (!_authChecked)
+{
+    <div class="text-center py-5"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
+    return;
+}
+@if (string.IsNullOrEmpty(_jwt))
+{
+    <AuthMessage />
+    return;
+}
+
+@if (!string.IsNullOrEmpty(_msg)) { <div class="alert @_msgClass py-2 small">@_msg</div> }
+
+@if (_items is null)
+{
+    <div class="text-center py-5"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
+}
+else
+{
+    <div class="frm-tabs" role="tablist">
+        <button type="button" class="frm-ptab @(_tab == TabPorFirmar ? "on" : "")" @onclick="() => CambiarTabAsync(TabPorFirmar)">
+            Por firmar @if (CuentaPorFirmar > 0) { <span class="frm-ptab-n">@CuentaPorFirmar</span> }
+        </button>
+        <button type="button" class="frm-ptab @(_tab == TabSolicitudes ? "on" : "")" @onclick="() => CambiarTabAsync(TabSolicitudes)">Solicitudes</button>
+    </div>
+
+    @if (_tab == TabPorFirmar && MisSobres.Count == 0)
+    {
+        <div class="frm-inbox-empty">
+            <i class="fi fi-rr-badge-check"></i>
+            <div><strong>No tienes documentos por firmar</strong><p>Cuando alguien te envíe un documento, aparecerá aquí.</p></div>
+        </div>
+    }
+    else
+    {
+        @if (_tab == TabPorFirmar)
+        {
+            <div class="frm-inbox-head"><i class="fi fi-rr-pen-field"></i> Documentos que esperan tu firma</div>
+        }
+        else
+        {
+            <div class="frm-kpis">
+                <div class="frm-kpi frm-kpi--info"><span class="frm-kpi-ic"><i class="fi fi-rr-clock"></i></span><span class="frm-kpi-b"><span class="frm-kpi-n">@Kpi(EstadoSolicitudFirma.Pendiente)</span><span class="frm-kpi-l">Pendientes de firma</span></span></div>
+                <div class="frm-kpi frm-kpi--warn"><span class="frm-kpi-ic"><i class="fi fi-rr-hourglass-end"></i></span><span class="frm-kpi-b"><span class="frm-kpi-n">@Kpi(EstadoSolicitudFirma.EnProceso)</span><span class="frm-kpi-l">En proceso</span></span></div>
+                <div class="frm-kpi frm-kpi--ok"><span class="frm-kpi-ic"><i class="fi fi-rr-badge-check"></i></span><span class="frm-kpi-b"><span class="frm-kpi-n">@Kpi(EstadoSolicitudFirma.Firmada)</span><span class="frm-kpi-l">Firmados</span></span></div>
+                <div class="frm-kpi frm-kpi--danger"><span class="frm-kpi-ic"><i class="fi fi-rr-ban"></i></span><span class="frm-kpi-b"><span class="frm-kpi-n">@(Kpi(EstadoSolicitudFirma.Vencida) + Kpi(EstadoSolicitudFirma.Rechazada))</span><span class="frm-kpi-l">Vencidos / rechazados</span></span></div>
+            </div>
+        }
+
+        @* === Barra canonica: Filtros, Buscar ... Ordenar, Agrupar, Columnas, Descargar === *@
+        <div class="dst-filtros">
+            <FiltroDinamico @key="_tab" @ref="_fd" Campos="CamposFiltro" OnChanged="@(() => { _pagina = 1; StateHasChanged(); })" />
+            <div class="dst-search">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                <input class="dst-search-inp" placeholder="@(_tab == TabPorFirmar ? "Buscar por documento, código o quién lo pide..." : "Buscar por documento, código o firmante...")" @bind="_query" @bind:event="oninput" @bind:after="() => _pagina = 1" />
+            </div>
+            <div class="dst-filtros-spacer"></div>
+            <TablaOrdenarMenu Columnas="ColsOrdenables()" Sorts="_sorts" SortsChanged="() => { _pagina = 1; GuardarVista(); StateHasChanged(); }" />
+            <TablaAgruparMenu Columnas="ColsAgrupables()" Grupos="_grupos" GruposChanged="OnGruposChanged" />
+            <div class="dst-menu-wrap">
+                <button type="button" class="dst-fbtn @(_showCampos ? "on" : "")" @onclick="() => _showCampos = !_showCampos" title="Columnas: orden y visibilidad">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+                    <span>Columnas</span>
+                </button>
+                @if (_showCampos)
+                {
+                    <div class="dst-menu-bd" @onclick="() => _showCampos = false"></div>
+                    <div class="dst-menu dst-colmenu">
+                        <div class="dst-col-search">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                            <input placeholder="Buscar campo..." @bind="_colQ" @bind:event="oninput" />
+                        </div>
+                        <div class="dst-col-list">
+                            @for (int i = 0; i < _colOrder.Count; i++)
+                            {
+                                var idx = i;
+                                var col = Catalogo.First(c => c.Key == _colOrder[idx]);
+                                var key = col.Key;
+                                if (!string.IsNullOrWhiteSpace(_colQ) && !col.Label.Contains(_colQ, StringComparison.OrdinalIgnoreCase)) { continue; }
+                                var visible = !_colHidden.Contains(key);
+                                <div class="dst-col-it">
+                                    <button class="dst-col-mv" disabled="@(idx == 0)" @onclick="() => MoverCol(idx, -1)">▲</button>
+                                    <button class="dst-col-mv" disabled="@(idx == _colOrder.Count - 1)" @onclick="() => MoverCol(idx, 1)">▼</button>
+                                    <span class="dst-col-name">@col.Label</span>
+                                    @if (!col.Hideable) { <span class="dst-col-fija">fija</span> }
+                                    else
+                                    {
+                                        <button class="dst-col-eye @(visible ? "on" : "")" title="@(visible ? "Ocultar" : "Mostrar")" @onclick="() => SetColVisible(key, !visible)"><i class="fi @(visible ? "fi-rr-eye" : "fi-rr-eye-crossed")"></i></button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <div class="dst-col-massacts">
+                            <button type="button" class="dst-col-mass" @onclick="OcultarTodo"><i class="fi fi-rr-eye-crossed"></i> Ocultar todos</button>
+                            <button type="button" class="dst-col-mass" @onclick="MostrarTodo"><i class="fi fi-rr-eye"></i> Mostrar todo</button>
+                            <button type="button" class="dst-col-reset" @onclick="RestablecerCol">Restablecer</button>
+                        </div>
+                    </div>
+                }
+            </div>
+            <TablaExportar Modulo="@ModuloCodigo.Firmas" Vista="VistaExport" />
+        </div>
+
+        var cols = ColsVisibles.ToList();
+        var niveles = Niveles;
+        <div class="dst-table">
+            <div class="tblwrap">
+                <div class="dst-scroll tblscroll">
+                    <table class="tbl">
+                        <colgroup>
+                            <col style="width:34px" />
+                            @foreach (var key in cols) { <col style="@ColStyle(key)" /> }
+                            <col style="width:76px" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th class="tbl-exp"></th>
+                                @foreach (var key in cols)
+                                {
+                                    var k = key;
+                                    <th class="tbl-th--menu" data-clave="@k" title="Clic: ordenar | arrastra: mover columna" @onmousedown="e => IniciarReorder(e, k)" @onclick="() => OrdenarPorClic(k)">
+                                        <span class="tbl-th-lbl">@ColLabel(k)</span>
+                                        @SortInd(k)
+                                        @ChevCol(k)
+                                        <span class="tbl-col-rz" title="Arrastra para ajustar el ancho | doble clic para autoajustar" @onmousedown="e => IniciarResize(e, k)" @onmousedown:stopPropagation="true" @onmousedown:preventDefault="true" @onclick:stopPropagation="true" @ondblclick="() => OnColResize(k, 0)" @ondblclick:stopPropagation="true"></span>
+                                    </th>
+                                }
+                                <th class="tbl-addcol"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Filtrados.Count == 0)
+                            {
+                                <tr><td colspan="@(cols.Count + 2)" class="cor-empty">
+                                    <strong>@(Fuente.Count == 0 ? "Aún no hay solicitudes de firma." : "Ninguna solicitud coincide con el filtro.")</strong>
+                                    @(Fuente.Count == 0 ? (_puedeCrear ? "Crea la primera con el botón Nueva solicitud." : "") : "Ajusta la búsqueda o los filtros.")
+                                </td></tr>
+                            }
+                            else if (niveles.Count > 0)
+                            {
+                                <TablaGruposRenderTr T="FirmaResumenDto" Nodos="@ArbolGrupos(niveles)" FilaTemplate="FilaTpl" Colspan="@(cols.Count + 2)" />
+                            }
+                            else
+                            {
+                                @foreach (var f in Pagina) { @FilaTpl(f) }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            @if (niveles.Count == 0)
+            {
+                <TablaPager Total="Filtrados.Count" Pagina="_pagina" PorPagina="_porPagina" Entidad="@(_tab == TabPorFirmar ? "documentos" : "solicitudes")"
+                            PaginaChanged="p => { _pagina = p; }"
+                            PorPaginaChanged="n => { _porPagina = n; _pagina = 1; }" />
+            }
+        </div>
+    }
+}
+
+<TablaColMenu @ref="_colMenu" OnAccion="OnColAccion" />
+<ModalHost />
+
+@code {
+    // Fila canonica: expander (abre la ficha) + celdas de solo lectura (clic = abrir la ficha) + columna final.
+    // En "Por firmar" la fila que espera a otro firmante se ve atenuada; el boton Firmar abre el flujo de firma.
+    private RenderFragment<FirmaResumenDto> FilaTpl => f => @<tr class="frm-row @(_tab == TabPorFirmar && !f.MeToca ? "frm-row--wait" : "")">
+        <td class="tbl-exp">
+            <button type="button" class="tbl-exp-btn" title="@(_tab == TabPorFirmar ? "Abrir el documento" : "Abrir la solicitud")" @onclick="() => AbrirFichaAsync(f.Id)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            </button>
+        </td>
+        @foreach (var key in ColsVisibles)
+        {
+            var k = key;
+            <td class="@(k == "accion" ? "frm-iact" : "")" @onclick="() => AbrirFichaAsync(f.Id)">@Celda(f, k)</td>
+        }
+        <td class="tbl-addcol"></td>
+    </tr>;
+
+    private RenderFragment Celda(FirmaResumenDto f, string k) => k switch
+    {
+        "titulo" => _tab == TabPorFirmar
+            ? @<div class="frm-idoc"><span class="frm-idoc-ic"><i class="fi fi-rr-file-signature"></i></span><span><div class="frm-tit" title="@f.Titulo">@f.Titulo</div><div class="frm-cod">@f.Codigo</div></span></div>
+            : @<div><div class="frm-tit" title="@f.Titulo">@f.Titulo</div><div class="frm-cod">@f.Codigo</div></div>,
+        "tipo" => @<span class="frm-tipo">@f.TipoDocumento</span>,
+        "creadoPor" => @<span class="frm-own"><span class="frm-own-ava">@FirmasUi.Iniciales(f.CreadoPorNombre)</span><span>@f.CreadoPorNombre</span></span>,
+        "vence" => _tab == TabPorFirmar
+            ? VenceChip(f)
+            : @<span class="@(f.Estado == EstadoSolicitudFirma.Vencida ? "frm-vencida" : "")">@FirmasUi.Fecha(f.VenceAt)</span>,
+        "relacionado" => @<span class="frm-mut">@FirmasUi.Relacionado(f.RelacionadoModulo, f.RelacionadoEtiqueta)</span>,
+        "estado" => @<span class="frm-st @FirmasUi.EstadoCss(f.Estado)">@FirmasCatalogo.EstadoLabel(f.Estado)</span>,
+        "firmas" => Progreso(f),
+        "modalidad" => @<span>@FirmasCatalogo.ModalidadLabel(f.Modalidad)</span>,
+        "metodo" => @<span>@FirmasCatalogo.MetodoLabel(f.Metodo)</span>,
+        "accion" => f.MeToca
+            ? @<button type="button" class="frm-firmar-btn" @onclick="() => AbrirFirmaAsync(f.Id)" @onclick:stopPropagation="true"><i class="fi fi-rr-signature"></i> Firmar</button>
+            : @<span class="frm-wait-txt" title="Espera tu turno: ahora firma @f.EsperaA"><i class="fi fi-rr-clock"></i> Espera tu turno &middot; ahora firma @f.EsperaA</span>,
+        _ => @<span>@TextoCelda(f, k)</span>,
+    };
+
+    private RenderFragment VenceChip(FirmaResumenDto f)
+    {
+        var (css, txt) = FirmasUi.Vence(f.VenceAt);
+        return @<span class="frm-due @css"><span class="frm-due-dot"></span>@txt</span>;
+    }
+
+    private RenderFragment Progreso(FirmaResumenDto f)
+    {
+        var pct = f.Total == 0 ? 0 : (int)Math.Round(100.0 * f.Firmados / f.Total);
+        return @<div class="frm-prog" title="@f.Firmados de @f.Total firmantes"><div class="frm-prog-bar"><span style="width:@(pct)%"></span></div><span class="frm-prog-txt">@f.Firmados/@f.Total</span></div>;
+    }
+}

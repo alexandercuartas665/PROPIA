@@ -153,6 +153,9 @@ public static class ModuloCodigo
     /// <summary>Inicio > Canales (modulo nuevo 2026-12-05): crear canales e invitar. Leer y escribir en un
     /// canal depende de ser miembro, no de este permiso.</summary>
     public const string Canales = "CANALES";
+    /// <summary>Comunicacion > Firmas (modulo nuevo 2026-12-16): ver todas las solicitudes, crear, cancelar/recordar
+    /// y eliminar borradores. Firmar NO depende del permiso: depende de ser firmante del sobre.</summary>
+    public const string Firmas = "FIRMAS";
     /// <summary>Gestion Operativa > Seguros (permiso propio desde la Ola C, 2026-12-09): polizas, campos,
     /// reclamaciones, chat y documentos de la poliza. Antes las escrituras exigian el rol Administrador.</summary>
     public const string Seguros = "SEGUROS";
@@ -161,7 +164,7 @@ public static class ModuloCodigo
     {
         Dashboard, MiCopropiedad, Directorio, UsuariosAccesos,
         Presupuesto, Cartera, Asambleas, Pqrs, Tareas, Mantenimiento,
-        Porteria, Reservas, Comunicaciones, Documentos, Reportes, Plantillas, Siniestros, Canales, Seguros
+        Porteria, Reservas, Comunicaciones, Documentos, Firmas, Reportes, Plantillas, Siniestros, Canales, Seguros
     };
 
     /// <summary>Nombre visible del modulo (mensajes al usuario, p.ej. "sin permiso"). Mismo texto que la matriz
@@ -186,6 +189,7 @@ public static class ModuloCodigo
         Plantillas => "Plantillas de documentos",
         Siniestros => "Siniestros",
         Canales => "Canales",
+        Firmas => "Firmas",
         Seguros => "Seguros",
         _ => codigo ?? ""
     };

@@ -105,6 +105,32 @@
         </a>
     </div>
 
+    @* ===== Firmas (Ola 3): "Documentos por firmar" del usuario, los 3 mas urgentes. Solo si le toca alguno. ===== *@
+    @if (_porFirmar.Count > 0)
+    {
+        <div class="dsh-card dsh-card--firmas">
+            <div class="dsh-card-head">
+                <div class="dsh-card-t dsh-t-firmas"><i class="fi fi-rr-signature"></i> Documentos por firmar (@_porFirmar.Count)</div>
+                <a class="dsh-link" href="/firmas?tab=por-firmar">Ver todos</a>
+            </div>
+            <div class="dsh-list">
+                @foreach (var f in _porFirmar.Take(3))
+                {
+                    var dias = DiasFirma(f.VenceAt);
+                    <a class="dsh-item" href="/firmas?firmar=@f.Id">
+                        <span class="dsh-mini-tag dsh-mini-tag--firma">Firmar</span>
+                        <span class="dsh-num">@f.Codigo</span>
+                        <span class="dsh-item-t">@f.Titulo</span>
+                        @if (dias is int d)
+                        {
+                            <span class="dsh-due @(d < 0 ? "dsh-due--r" : d <= 3 ? "dsh-due--a" : "")">@(d < 0 ? "Vencido" : d == 0 ? "Hoy" : $"{d} d")</span>
+                        }
+                    </a>
+                }
+            </div>
+        </div>
+    }
+
     @* ===== Graficas: actividad mensual (linea/area) + PQRSD por tipo (dona) ===== *@
     @if (_d.SerieMensual is { Count: > 0 } serie)
     {
@@ -416,6 +442,7 @@
     private bool _authChecked;
     private string? _msg; private string _msgClass = "alert-info";
     private DashboardResumenDto? _d;
+    private List<Propia.Application.Firmas.FirmaResumenDto> _porFirmar = new();
     private bool _alertasExp;   // banda de alertas: colapsada (3 visibles) por defecto
 
     // Etiqueta de la alerta (antes se pintaba el nombre del enum: "PqrsdSinAtender", "Otro").
@@ -495,6 +522,25 @@
     {
         try { _d = await Auth().GetFromJsonAsync<DashboardResumenDto>("/api/dashboard"); }
         catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
+        await CargarPorFirmarAsync();
+    }
+
+    // Firmas (Ola 3): lo que le toca firmar AHORA al usuario, lo que vence primero arriba. Si falla, la tarjeta no sale.
+    private async Task CargarPorFirmarAsync()
+    {
+        try
+        {
+            var todas = await Auth().GetFromJsonAsync<List<Propia.Application.Firmas.FirmaResumenDto>>("/api/firmas") ?? new();
+            _porFirmar = todas.Where(f => f.MeToca).OrderBy(f => f.VenceAt ?? DateTimeOffset.MaxValue).ToList();
+        }
+        catch { _porFirmar = new(); }
+    }
+
+    private static int? DiasFirma(DateTimeOffset? vence)
+    {
+        if (vence is not { } v) return null;
+        var co = TimeSpan.FromHours(-5);
+        return (v.ToOffset(co).Date - DateTimeOffset.UtcNow.ToOffset(co).Date).Days;
     }
 
     private async Task Resolver(Guid alertaId)
@@ -694,6 +740,9 @@
     .dsh-dot--a { background: #EAB308; }
     .dsh-dot--r { background: #E23A3A; }
     .dsh-mini-tag { flex: 0 0 auto; font-size: .64rem; font-weight: 800; color: var(--propia-brand); background: var(--propia-brand-soft); border-radius: 6px; padding: 1px 7px; }
+    .dsh-card--firmas { border-color: var(--propia-brand-border); }
+    .dsh-t-firmas { color: var(--propia-brand); display: inline-flex; align-items: center; gap: 7px; }
+    .dsh-mini-tag--firma { color: var(--propia-brand); background: var(--propia-brand-soft); }
     .dsh-mini-tag--pol { color: #1D63D8; background: #E7F0FE; }
 
     /* Feeds (porteria + actividad) */

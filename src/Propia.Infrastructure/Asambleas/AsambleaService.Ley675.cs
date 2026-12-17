@@ -215,6 +215,17 @@ public partial class AsambleaService
     }
 
     /// <summary>Suma N dias habiles (sin sabados, domingos ni festivos de festivos_colombianos) a una fecha.</summary>
+    /// <summary>Ola 4 de Firmas: ultimo sobre (no borrador) del acta en el modulo Firmas, con su avance.</summary>
+    private async Task<ActaSobreFirmaDto?> SobreFirmaActaAsync(Guid actaId, CancellationToken ct)
+    {
+        var x = await _db.SolicitudesFirma.AsNoTracking()
+            .Where(s => s.RelacionadoModulo == AsambleaActaService.ModuloFirma && s.RelacionadoId == actaId && s.Estado != EstadoSolicitudFirma.Borrador)
+            .OrderByDescending(s => s.CreatedAt)
+            .Select(s => new { s.Id, s.Codigo, s.Estado, Firmados = s.Firmantes.Count(f => f.Estado == EstadoFirmante.Firmado), Total = s.Firmantes.Count })
+            .FirstOrDefaultAsync(ct);
+        return x is null ? null : new ActaSobreFirmaDto(x.Id, x.Codigo, x.Estado, x.Firmados, x.Total);
+    }
+
     private async Task<DateOnly> SumarDiasHabilesAsync(DateOnly desde, int dias, CancellationToken ct)
     {
         var hasta = desde.AddDays(dias * 2 + 20);

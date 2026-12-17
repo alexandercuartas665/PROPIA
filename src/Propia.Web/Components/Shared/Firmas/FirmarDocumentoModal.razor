@@ -1,0 +1,318 @@
+@* FirmarDocumentoModal - flujo de firma del FIRMANTE (replica F.abrirFlujoFirma de mod-firmas-data.js).
+   Izquierda: visor del PDF original. Derecha: datos, aviso de turno, "He leido", firma (Dibujar / Escribir /
+   Firma guardada de Mi Perfil), codigo OTP por correo (si el metodo lo pide) y Rechazar con motivo.
+   La firma escrita se convierte a PNG en el navegador (propiaFirma.texto): el servidor siempre recibe una imagen.
+   Cabecera propia frm-sh-* para reusar el modal en la pagina publica (Ola 2): con TenantId + Token habla con
+   api/publico/firmas/{tenant}/{token} (sin sesion) y no ofrece "Firma guardada". Devuelve "firmado", "rechazado",
+   "visto" (solo lo abrio) o null. *@
+@inherits ModalBase<string>
+@using Propia.Application.Firmas
+@using Propia.Domain.Enums
+@inject IHttpClientFactory HttpFactory
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+<div class="frm-sh-head">
+    <div class="frm-sh-ic" title="Firmar documento"><i class="fi fi-rr-signature"></i></div>
+    <div class="frm-sh-tt">
+        <div class="frm-sh-h">@(_d?.Resumen.Titulo ?? "Firmar documento")</div>
+        @if (_d is not null)
+        {
+            <div class="frm-sh-s">@_d.Resumen.Codigo · @_d.Resumen.TipoDocumento · Firmar@(Publico ? " (enlace externo)" : "")</div>
+        }
+    </div>
+    <button type="button" class="frm-sh-close" title="Cerrar" @onclick="Cerrar"><i class="fi fi-rr-cross-small"></i></button>
+</div>
+
+@if (_d is null || _yo is null)
+{
+    <div class="frm-sign-body">
+        <div class="frm-reject">
+            @if (_error is not null) { <div class="frm-err">@_error</div> }
+            else { <div class="text-center py-5"><div class="spinner-border" style="color: var(--propia-brand);"></div></div> }
+        </div>
+    </div>
+}
+else if (_rechazando)
+{
+    <div class="frm-sign-body">
+        <div class="frm-reject">
+            <div class="frm-sectlbl">Rechazar la firma</div>
+            <p class="text-muted" style="font-size:13px">Indica por qué no firmas. El solicitante verá tu motivo en la trazabilidad.</p>
+            <textarea class="form-control" rows="4" placeholder="Motivo del rechazo..." @bind="_motivo" @bind:event="oninput"></textarea>
+            @if (_error is not null) { <div class="frm-err">@_error</div> }
+            <div class="frm-actions" style="margin-top:14px">
+                <button type="button" class="btn btn-sm btn-outline-dark" disabled="@_busy" @onclick="() => { _rechazando = false; _error = null; }">Volver</button>
+                <button type="button" class="btn btn-sm btn-danger" disabled="@(_busy || string.IsNullOrWhiteSpace(_motivo))" @onclick="RechazarAsync">
+                    @if (_busy) { <span class="spinner-border spinner-border-sm"></span> } Confirmar rechazo
+                </button>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    var r = _d.Resumen;
+    <div class="frm-sign-body">
+        <div class="frm-sign-grid">
+            <div class="frm-sign-left">
+                <div class="frm-viewer">
+                    <div class="frm-viewer-bar">
+                        <span class="frm-viewer-tt"><i class="fi fi-rr-file-signature"></i> @_d.DocumentoNombre</span>
+                    </div>
+                    @if (_visor is not null)
+                    {
+                        <iframe class="frm-viewer-frame" src="@_visor" title="Documento a firmar"></iframe>
+                    }
+                    else
+                    {
+                        <div class="frm-viewer-load">@(_visorError ?? "Cargando el documento...")</div>
+                    }
+                </div>
+            </div>
+            <div class="frm-sign-right">
+                <div class="frm-sectlbl">Documento</div>
+                <div class="frm-sign-meta">
+                    <div><span>Solicitado por</span><b>@r.CreadoPorNombre</b></div>
+                    <div><span>Tu rol</span><b>@_yo.Rol</b></div>
+                    <div><span>Método</span><b>@FirmasCatalogo.MetodoLabel(_yo.Metodo)</b></div>
+                    <div><span>Vence</span><b>@FirmasUi.Fecha(r.VenceAt)</b></div>
+                </div>
+                @if (!_yo.Toca)
+                {
+                    <div class="frm-wait"><i class="fi fi-rr-clock"></i>
+                        @if (!string.IsNullOrEmpty(_yo.EsperaA)) { <span>Aún no es tu turno: ahora firma <b>@_yo.EsperaA</b>.</span> }
+                        else { <span>@TextoNoDisponible()</span> }
+                    </div>
+                }
+                <label class="frm-check"><input type="checkbox" @bind="_leido" disabled="@(!_yo.Toca)" /> <span>He leído el documento y estoy de acuerdo con su contenido.</span></label>
+
+                <div class="frm-sectlbl" style="margin-top:12px">Tu firma</div>
+                <div class="frm-sigtabs">
+                    <button type="button" class="frm-sigtab @(_tab == ModoFirma.Dibujada ? "on" : "")" @onclick="() => CambiarTab(ModoFirma.Dibujada)">Dibujar</button>
+                    <button type="button" class="frm-sigtab @(_tab == ModoFirma.Escrita ? "on" : "")" @onclick="() => CambiarTab(ModoFirma.Escrita)">Escribir</button>
+                    @if (!Publico)
+                    {
+                        <button type="button" class="frm-sigtab @(_tab == ModoFirma.Guardada ? "on" : "")" @onclick="() => CambiarTab(ModoFirma.Guardada)">Firma guardada</button>
+                    }
+                </div>
+                @if (_tab == ModoFirma.Dibujada)
+                {
+                    <div class="frm-sig-area">
+                        <canvas @ref="_canvas" class="frm-canvas" width="440" height="150" @onpointerup="RevisarTrazoAsync" @onpointerleave="RevisarTrazoAsync"></canvas>
+                        <div class="frm-sig-hint">Dibuja tu firma con el mouse o el dedo.<button type="button" class="frm-link" @onclick="LimpiarAsync">Limpiar</button></div>
+                    </div>
+                }
+                else if (_tab == ModoFirma.Escrita)
+                {
+                    <div class="frm-sig-area">
+                        <input class="frm-sig-text" placeholder="Escribe tu nombre" style="font-family:'@_fuente',cursive" @bind="_texto" @bind:event="oninput" maxlength="80" />
+                        <div class="frm-sig-fonts">
+                            @foreach (var fu in Fuentes)
+                            {
+                                var f = fu;
+                                <button type="button" class="frm-font @(_fuente == f.Familia ? "on" : "")" style="font-family:'@f.Familia',cursive" @onclick="() => _fuente = f.Familia">@f.Nombre</button>
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="frm-sig-area frm-sig-saved">
+                        <div class="frm-sig-saved-img">
+                            @if (!string.IsNullOrEmpty(_firmaGuardada)) { <img src="@_firmaGuardada" alt="Tu firma guardada" /> }
+                            else { <span class="text-muted" style="font-size:13px">No tienes una firma guardada. Súbela en Mi Perfil o usa Dibujar / Escribir.</span> }
+                        </div>
+                        <div class="frm-sig-hint">@(string.IsNullOrEmpty(_firmaGuardada) ? "" : "Usarás tu firma guardada en Mi Perfil.")</div>
+                    </div>
+                }
+
+                @if (_yo.Metodo == MetodoFirma.Otp && _yo.Toca)
+                {
+                    <div class="frm-otp">
+                        <div class="frm-sectlbl">Código de verificación</div>
+                        <p class="frm-otp-hint">
+                            @if (_otp is not null) { <span>Enviamos un código de 6 dígitos a @_otp.CorreoEnmascarado. </span> }
+                            else { <span>Te enviaremos un código de 6 dígitos a tu correo. </span> }
+                            <button type="button" class="frm-link" disabled="@_enviandoCodigo" @onclick="() => PedirCodigoAsync(true)">@(_otp is null ? "Enviar código" : "Reenviar")</button>
+                        </p>
+                        <input class="frm-otp-in" inputmode="numeric" maxlength="6" placeholder="______" value="@_codigo" @oninput="OnCodigo" />
+                        @if (!string.IsNullOrEmpty(_otp?.CodigoDev)) { <span class="frm-otp-demo">Código de prueba (solo en desarrollo): @_otp.CodigoDev</span> }
+                    </div>
+                }
+                @if (_error is not null) { <div class="frm-err">@_error</div> }
+                <div class="frm-sign-foot">
+                    <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(_busy || !PuedeResponder)" @onclick="() => { _rechazando = true; _error = null; }">Rechazar</button>
+                    <button type="button" class="propia-btn-brand" disabled="@(_busy || !PuedeFirmar)" @onclick="FirmarAsync">
+                        @if (_busy) { <span class="spinner-border spinner-border-sm"></span> } else { <i class="fi fi-rr-signature"></i> } Firmar documento
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Jwt { get; set; }
+    [Parameter] public Guid SolicitudId { get; set; }
+    /// <summary>Pagina publica (Ola 2): copropiedad y token del enlace del firmante externo.</summary>
+    [Parameter] public Guid? TenantId { get; set; }
+    [Parameter] public string? Token { get; set; }
+
+    private bool Publico => TenantId is not null && !string.IsNullOrEmpty(Token);
+    private string Base => Publico ? $"/api/publico/firmas/{TenantId}/{Uri.EscapeDataString(Token!)}" : $"/api/firmas/{SolicitudId}";
+
+    private FirmasCliente? _api;
+    private FirmaDetalleDto? _d;
+    private FirmanteDto? _yo;
+    private string? _error, _visor, _visorError, _firmaGuardada, _texto, _motivo, _codigo;
+    private bool _leido, _busy, _rechazando, _hayTrazo, _enviandoCodigo, _canvasListo, _cambio, _inicioListo;
+    private ModoFirma _tab = ModoFirma.Dibujada;
+    private string _fuente = "Caveat";
+    private CodigoOtpFirmaDto? _otp;
+    private ElementReference _canvas;
+    private sealed record Fuente(string Familia, string Nombre);
+    private static readonly Fuente[] Fuentes = { new("Caveat", "cursiva"), new("Segoe Script", "manuscrita"), new("Georgia", "formal") };
+
+    private bool PuedeResponder => _yo is { Toca: true };
+    private bool PuedeFirmar
+    {
+        get
+        {
+            if (_yo is null || !_yo.Toca || !_leido) return false;
+            if (_yo.Metodo == MetodoFirma.Otp && (_codigo?.Length ?? 0) != 6) return false;
+            return _tab switch
+            {
+                ModoFirma.Dibujada => _hayTrazo,
+                ModoFirma.Escrita => !string.IsNullOrWhiteSpace(_texto),
+                _ => !string.IsNullOrEmpty(_firmaGuardada),
+            };
+        }
+    }
+
+    private string TextoNoDisponible() => _yo?.Estado switch
+    {
+        EstadoFirmante.Firmado => "Ya firmaste este documento.",
+        EstadoFirmante.Rechazado => "Rechazaste este documento.",
+        _ => "Este documento ya no est\u00e1 disponible para firma.",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _api = new FirmasCliente(HttpFactory, Js, Nav, Publico ? null : Jwt);
+        FirmaDetalleDto? d;
+        bool ok; string? err;
+        if (Publico) { var p = await _api.GetAsync<FirmaPublicaDto>(Base); ok = p.Ok; d = p.Dato?.Detalle; err = p.Error; }
+        else (ok, d, err) = await _api.GetAsync<FirmaDetalleDto>(Base);
+        if (!ok || d is null) { _error = err ?? "No se encontr\u00f3 la solicitud de firma."; return; }
+        _d = d;
+        _yo = d.Firmantes.FirstOrDefault(f => f.SoyYo && f.Estado is not (EstadoFirmante.Firmado or EstadoFirmante.Rechazado))
+              ?? d.Firmantes.FirstOrDefault(f => f.SoyYo);
+        if (_yo is null) _error = "No eres firmante de este documento.";
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // No se usa firstRender: _d llega con await en OnInitializedAsync y el primer render ocurre antes,
+        // asi que con firstRender este bloque (visto, firma guardada, visor, OTP) nunca corria.
+        if (!_inicioListo && _d is not null && _yo is not null && _api is not null)
+        {
+            _inicioListo = true;
+            if (_yo.Toca)
+            {
+                var v = await _api.EnviarSinDatoAsync(HttpMethod.Post, $"{Base}/visto");
+                if (v.Ok) _cambio = true;
+            }
+            if (!Publico)
+            {
+                var mi = await _api.GetAsync<MiFirmaGuardadaDto>("/api/firmas/mi-firma");
+                _firmaGuardada = mi.Dato?.Url;
+            }
+            var doc = await _api.GetAsync<DocumentoFirmaDto>($"{Base}/documento");
+            if (doc.Ok && doc.Dato is not null)
+            {
+                try { _visor = await Js.InvokeAsync<string?>("propiaUI.visorBlobUrl", doc.Dato.DataUri); } catch { _visorError = "No se pudo mostrar el documento."; }
+            }
+            else _visorError = doc.Error ?? "No se pudo cargar el documento.";
+            if (_yo.Toca && _yo.Metodo == MetodoFirma.Otp) await PedirCodigoAsync(false);
+            StateHasChanged();
+        }
+        if (_tab == ModoFirma.Dibujada && !_canvasListo && _yo is { Toca: true } && !_rechazando && _d is not null)
+        {
+            try { await Js.InvokeVoidAsync("propiaFirma.iniciar", _canvas); _canvasListo = true; } catch { }
+        }
+    }
+
+    private void CambiarTab(ModoFirma t)
+    {
+        if (_tab == t) return;
+        _tab = t;
+        _canvasListo = false;
+        _hayTrazo = false;
+    }
+
+    private async Task RevisarTrazoAsync()
+    {
+        try { _hayTrazo = !await Js.InvokeAsync<bool>("propiaFirma.vacio", _canvas); } catch { }
+    }
+
+    private async Task LimpiarAsync()
+    {
+        try { await Js.InvokeVoidAsync("propiaFirma.limpiar", _canvas); } catch { }
+        _hayTrazo = false;
+    }
+
+    private void OnCodigo(ChangeEventArgs e)
+    {
+        var s = new string((e.Value?.ToString() ?? "").Where(char.IsDigit).ToArray());
+        _codigo = s.Length > 6 ? s[..6] : s;
+        _error = null;
+    }
+
+    private async Task PedirCodigoAsync(bool manual)
+    {
+        if (_api is null) return;
+        _enviandoCodigo = true;
+        try
+        {
+            var (ok, dto, err) = await _api.PostAsync<CodigoOtpFirmaDto>($"{Base}/codigo", null);
+            if (ok && dto is not null) { _otp = dto; _error = null; _cambio = true; }
+            else if (manual) _error = err;
+        }
+        finally { _enviandoCodigo = false; }
+    }
+
+    private async Task FirmarAsync()
+    {
+        if (_api is null || !PuedeFirmar) return;
+        _busy = true; _error = null;
+        try
+        {
+            string? img = null;
+            if (_tab == ModoFirma.Dibujada) img = await Js.InvokeAsync<string?>("propiaFirma.imagen", _canvas);
+            else if (_tab == ModoFirma.Escrita) img = await Js.InvokeAsync<string?>("propiaFirma.texto", _texto, _fuente);
+            if (_tab != ModoFirma.Guardada && string.IsNullOrEmpty(img)) { _error = "Dibuja o escribe tu firma."; return; }
+            var req = new FirmarDocumentoRequest(_tab, img, _tab == ModoFirma.Escrita ? _texto?.Trim() : null, _codigo, _leido);
+            var (ok, _, err) = await _api.PostAsync<System.Text.Json.JsonElement>($"{Base}/firmar", req);
+            if (!ok) { _error = err; return; }
+            Close("firmado");
+        }
+        catch (Exception ex) { _error = "No se pudo firmar: " + ex.Message; }
+        finally { _busy = false; }
+    }
+
+    private async Task RechazarAsync()
+    {
+        if (_api is null || string.IsNullOrWhiteSpace(_motivo)) return;
+        _busy = true; _error = null;
+        try
+        {
+            var (ok, _, err) = await _api.PostAsync<System.Text.Json.JsonElement>($"{Base}/rechazar", new RechazarFirmaRequest(_motivo.Trim()));
+            if (!ok) { _error = err; return; }
+            Close("rechazado");
+        }
+        finally { _busy = false; }
+    }
+
+    private void Cerrar() { if (_cambio) Close("visto"); else Cancel(); }
+}

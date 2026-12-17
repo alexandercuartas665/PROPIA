@@ -19,6 +19,7 @@ public static class LimiteIntentos
     public const string Politica = "auth";
     public const string HeaderIp = "X-Propia-Cliente-Ip";
     public const string HeaderClave = "X-Propia-Interno";
+    public const string HeaderAgente = "X-Propia-Cliente-Agente";
 
     /// <summary>Clave al azar de este proceso: solo la conoce el codigo que corre aqui mismo.</summary>
     public static readonly string ClaveProceso = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -50,6 +51,24 @@ public static class LimiteIntentos
     {
         if (!EsInterna(ctx)) return "ip:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "desconocida");
         return IPAddress.TryParse(ctx.Request.Headers[HeaderIp].ToString(), out var ip) ? "cliente:" + ip : null;
+    }
+
+    /// <summary>
+    /// Direccion y navegador de la PERSONA (no del servidor Web que llama a la API): se confia en las cabeceras
+    /// del Web solo si la llamada es interna; si no, los de la conexion. Lo usa Firmas como evidencia.
+    /// </summary>
+    public static (string? Ip, string? Agente) Cliente(HttpContext ctx)
+    {
+        var ip = ctx.Connection.RemoteIpAddress;
+        string? ua = ctx.Request.Headers.UserAgent.ToString();
+        if (EsInterna(ctx))
+        {
+            if (IPAddress.TryParse(ctx.Request.Headers[HeaderIp].ToString(), out var c)) ip = c;
+            var h = ctx.Request.Headers[HeaderAgente].ToString();
+            if (!string.IsNullOrWhiteSpace(h)) ua = h;
+        }
+        if (ip is { IsIPv4MappedToIPv6: true }) ip = ip.MapToIPv4();
+        return (ip?.ToString(), string.IsNullOrWhiteSpace(ua) ? null : ua);
     }
 
     private static bool EsInterna(HttpContext ctx)

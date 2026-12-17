@@ -48,9 +48,26 @@ public partial class Documentos
                 if (page * pg.PageSize >= pg.Total || pg.Items.Count == 0) break;
             }
             _ac = res.OrderByDescending(f => f.Fecha).ToList();
+            await CargarFirmasAcAsync(http);
         }
         catch (Exception ex) { _ac ??= new(); Toast(ex.Message, true); }
         finally { _acCargando = false; }
+    }
+
+    // Firmas (Ola 3): estado de firma de los documentos de folders (badge en la columna DOCUMENTO).
+    private Dictionary<Guid, Propia.Application.Firmas.FirmaDocumentoEstadoDto> _acFirmas = new();
+    private async Task CargarFirmasAcAsync(HttpClient http)
+    {
+        try
+        {
+            var ids = (_ac ?? new()).Where(f => f.EsFolder).Select(f => f.Id).Distinct().ToList();
+            if (ids.Count == 0) { _acFirmas = new(); return; }
+            var r = await http.PostAsJsonAsync("/api/firmas/estado-documentos", ids);
+            if (!r.IsSuccessStatusCode) return;
+            var lista = await r.Content.ReadFromJsonAsync<List<Propia.Application.Firmas.FirmaDocumentoEstadoDto>>() ?? new();
+            _acFirmas = lista.ToDictionary(x => x.DocumentoId);
+        }
+        catch { }
     }
 
     // ===== Columnas. DOCUMENTO es la fija. =====

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Firmas | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css">
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Firmas<small>Manual de usuario</small></span></div>
+  <a class="nav-home" href="../index.html" style="display:block;margin:-4px 0 10px;font-size:12.5px;font-weight:600;color:#6D4FE3;text-decoration:none">&larr; Todos los manuales</a>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim" href="simulador.html">&#9654; Abrir el simulador</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La pantalla</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias del simulador</a>
+<!--NAV-->
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Firmas: documentos firmados sin papel, con prueba de todo</h1>
+    <p>Aquí la administración manda un PDF a firmar a personas del equipo y a externos (un contratista, un propietario, el revisor fiscal). Cada quien firma desde Propia o desde un enlace que le llega al correo: dibuja o escribe su firma y confirma con un código. Al firmar todos, el sistema sella el documento: un PDF nuevo con la hoja de firmas y evidencias, que queda en Documentos o en el expediente del contrato. También se mandan a firmar los contratos, los documentos ya cargados y las actas de asamblea.</p>
+    <p>Las pantallas son las de la aplicación. Los números rojos muestran dónde hacer clic; pulsa una pantalla para verla en grande. Los nombres y datos son inventados.</p>
+    <div class="hero-acts"><a href="simulador.html">&#9654; Abrir el simulador: {{NH}} historias, {{NP}} pasos</a><a class="sec" href="#cu-08">Ir a crear una solicitud</a><a class="sec" href="#cu-31">Ir a firmar como externo</a></div>
+    <div class="stats">
+      <div class="stat"><b>{{N}}</b><span>casos probados</span></div>
+      <div class="stat ok"><b>{{OK}}</b><span>pasan</span></div>
+      <div class="stat warn"><b>{{PARTE}}</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>{{FALLA}}</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>Solicitud de firma</h3><p>Un PDF + la lista de firmantes. Cada solicitud tiene un código (FIR-2026-0001) y un estado: <b>Pendiente</b>, <b>En proceso</b>, <b>Firmado</b>, <b>Rechazado</b>, <b>Vencido</b> o <b>Cancelado</b>.</p></div>
+    <div class="card"><h3>Paralelo o secuencial</h3>
+      <ul>
+        <li><b>Paralelo</b>: todos firman a la vez, en cualquier orden.</li>
+        <li><b>Secuencial</b>: uno tras otro, en el orden de la lista. El siguiente recibe el aviso cuando el anterior firma.</li>
+      </ul></div>
+    <div class="card"><h3>Métodos</h3>
+      <ul>
+        <li><b>Código por correo</b>: además de la firma, un código de 6 dígitos que llega al correo del firmante.</li>
+        <li><b>Electrónica simple</b>: basta marcar que leyó y firmar.</li>
+        <li><b>Certificada</b>: con certificado digital. Próximamente.</li>
+      </ul></div>
+    <div class="card"><h3>Externos</h3><p>Quien no tiene usuario en Propia firma desde un <b>enlace personal</b> que le llega al correo. Solo ve ese documento. Al terminar puede descargar el PDF firmado.</p></div>
+    <div class="card"><h3>El sello</h3><p>Al firmar el último, el sistema crea el PDF firmado: el original más una <b>hoja de firmas y evidencias</b> (quién, cuándo, desde qué IP y con qué método) y las huellas (hash) de los archivos.</p></div>
+    <div class="card"><h3>Adónde va el firmado</h3><p>Si vino de un contrato, a su expediente («Contrato firmado»); si vino de Documentos, al mismo documento; si es un acta, al acta publicada; si no, a «Documentos generales».</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La pantalla</h2>
+  <p class="lead">Se llega por el menú <b>Documentos &rarr; Firmas</b>.</p>
+  <figure class="cap" data-cap="s03-lista">
+    <ul class="leg">
+      <li data-n="1">Los indicadores.</li>
+      <li data-n="2">Buscar.</li>
+      <li data-n="3">Filtros, agrupar, ordenar, columnas y descargar.</li>
+      <li data-n="4">Abrir una solicitud.</li>
+      <li data-n="5">El estado.</li>
+      <li data-n="6">Cuántos han firmado.</li>
+      <li data-n="7">Quién la creó y cuándo vence.</li>
+      <li data-n="8">Cuántas hay.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias del simulador</h2>
+  <p class="lead">{{NH}} historias con {{NP}} pasos. Cada una pone a prueba una parte del módulo. Puedes verlas solas o practicar haciendo los clics.</p>
+  <div class="grid2">
+<!--HISTORIAS-->
+  </div>
+</section>
+
+<!--CUERPO-->
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del {{FECHA}}, versión {{VERSION}}, en una copia de la base con datos de prueba.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+<!--MATRIZ-->
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Los que dicen «Arreglado» ya quedaron corregidos en esta versión; los demás siguen pendientes.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<!--HALLAZGOS-->
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><!--SINPROBAR--></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Firmas &middot; {{FECHA}}</div>
+</main>
+</div>
+<script src="capturas.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

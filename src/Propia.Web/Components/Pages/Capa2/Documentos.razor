@@ -849,7 +849,7 @@ else
         {
             case "nombre":
                 var (ext, extClase) = Propia.Web.Components.Shared.Folders.FolderUi.ExtBadge(f.Archivo);
-                return @<td class="tbl-ro"><button type="button" class="ac-doc" title="Abrir @f.Nombre" @onclick="() => AbrirAc(f)"><span class="exp-thumb-ext @extClase ac-ext">@ext</span><span class="ac-doc-n">@f.Nombre</span></button></td>;
+                return @<td class="tbl-ro"><button type="button" class="ac-doc" title="Abrir @f.Nombre" @onclick="() => AbrirAc(f)"><span class="exp-thumb-ext @extClase ac-ext">@ext</span><span class="ac-doc-n">@f.Nombre</span></button>@BadgeFirmaAc(f)</td>;
             case "radicado":
                 return string.IsNullOrEmpty(f.Radicado) ? @<td class="tbl-ro">-</td> : @<td class="tbl-ro"><span class="exp-rad exp-rad--tbl"><i class="fi fi-rr-hastag"></i>@f.Radicado</span></td>;
             case "estado":
@@ -859,6 +859,18 @@ else
             default:
                 return @<td class="tbl-ro @(AcNumericas.Contains(k) ? "ac-num" : "")">@AcTexto(f, k)</td>;
         }
+    }
+
+    private RenderFragment BadgeFirmaAc(FilaAc f)
+    {
+        if (!f.EsFolder || !_acFirmas.TryGetValue(f.Id, out var e)) return __b => { };
+        if (e.Estado is not (EstadoSolicitudFirma.Pendiente or EstadoSolicitudFirma.EnProceso or EstadoSolicitudFirma.Firmada)) return __b => { };
+        var firmado = e.Estado == EstadoSolicitudFirma.Firmada;
+        var (cls, txt, ico) = firmado ? ("frm-doc-badge--firmado", "Firmado", "fi-rr-badge-check")
+            : e.MeToca ? ("frm-doc-badge--toca", "Te toca firmar", "fi-rr-signature")
+            : ("frm-doc-badge--enfirma", $"En firma {e.Firmados}/{e.Total}", "");
+        var url = !firmado && e.MeToca ? $"/firmas?firmar={e.SolicitudId}" : $"/firmas?id={e.SolicitudId}";
+        return @<button type="button" class="frm-doc-badge @cls" title="Ver la solicitud @e.Codigo" @onclick="() => Nav.NavigateTo(url)">@if (ico.Length > 0) { <i class="fi @ico"></i> } @txt</button>;
     }
 
     private RenderFragment AcSortInd(string k)

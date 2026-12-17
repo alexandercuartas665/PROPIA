@@ -425,21 +425,13 @@ public class AsambleaController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
-    /// <summary>Envia al presidente o al secretario el codigo para firmar (en Development vuelve en la respuesta).</summary>
+    /// <summary>Ola 4 de Firmas: envia el acta a firma (sobre secuencial presidente -> secretario en el modulo Firmas).
+    /// Al sellarse el sobre, el acta queda Firmada e inmutable. Devuelve el id de la solicitud de firma.</summary>
     [RequierePermiso(ModuloCodigo.Asambleas, AccionPermiso.Editar)]
-    [HttpPost("actas/{id:guid}/codigo-firma")]
-    public async Task<IActionResult> CodigoFirma(Guid id, [FromBody] SolicitarCodigoFirmaRequest req, CancellationToken ct)
+    [HttpPost("actas/{id:guid}/enviar-a-firma")]
+    public async Task<IActionResult> EnviarActaAFirma(Guid id, CancellationToken ct)
     {
-        try { return Ok(await _acta.SolicitarCodigoAsync(id, req, ct)); }
-        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
-    }
-
-    /// <summary>Firma del presidente o del secretario: desde su cuenta (la persona del usuario es la designada; no requiere
-    /// permiso del modulo) o con el codigo de su correo. Con las dos firmas el acta queda inmutable.</summary>
-    [HttpPut("actas/{id:guid}/firmar")]
-    public async Task<IActionResult> FirmarActa(Guid id, [FromBody] FirmarActaRolRequest req, CancellationToken ct)
-    {
-        try { return await _acta.FirmarAsync(id, req, ct) ? NoContent() : NotFound(); }
+        try { return Ok(new { solicitudId = await _acta.EnviarAFirmaAsync(id, ct) }); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
