@@ -1,5 +1,19 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `SincronizarVehiculosPlacas` (2026-12-17, Terceros y Residentes - Ola 1): SOLO DATOS, sin tablas nuevas.**
+> Une las dos listas de vehiculos: `unidad_placas` (ficha del inmueble) y `vehiculos_autorizados` (Porteria/Residentes).
+> SQL: NO FORCE RLS en ambas; normaliza `unidad_placas.placa` (A-Z0-9, solo si queda de 3 a 10 caracteres); inserta un
+> vehiculo por cada placa que no lo tenga y una placa por cada vehiculo activo que no la tenga (DISTINCT ON tenant+placa);
+> FORCE RLS de nuevo. Down vacio. En dev: placas 266 / vehiculos 266 tras aplicarla. Desde aqui, crear/editar/borrar en
+> cualquiera de las dos pantallas actualiza la otra; la placa se valida (letras, numeros, espacio o guion; 3 a 10) y no se
+> repite en la copropiedad ("La placa X ya esta registrada en la unidad N."). Sin config nueva. Otros cambios de la ola
+> (sin migracion): carga de Residentes pregunta Agregar (por defecto) o Reemplazar con conteos (`POST api/mi-copropiedad/
+> distribucion/importar-carga/conteo`, permiso Crear); Directorio lista todo (sin tope de 200), muestra Inactivo a quien
+> se quito y conserva a usuarios con etiqueta; plantilla de Directorio sin fila de ejemplo y con listas; registro publico
+> de terceros exige que los datos vengan de la lectura de la IA + limite por IP; vincular persona/empresa a una unidad
+> exige que este en el Directorio de la copropiedad. VERIFICAR en prod: Residentes > Vehiculos > agregar placa "abc-123"
+> > queda ABC123 y aparece en la ficha del inmueble > Placas; repetirla en otra unidad -> mensaje de placa repetida.
+
 > **FIRMAS - OLA 4 (2026-12-16): SIN MIGRACION.** El acta de asamblea se firma en el modulo Firmas. CAMBIO DE API en
 > `api/asambleas`: se QUITARON `POST actas/{id}/codigo-firma` y `PUT actas/{id}/firmar` (la doble firma vieja con
 > codigo) y se agrego `POST actas/{id}/enviar-a-firma` (permiso Asambleas Editar). Crea un sobre "Acta de asamblea"

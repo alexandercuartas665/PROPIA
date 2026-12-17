@@ -86,11 +86,11 @@
     @if (_impResult is not null)
     {
         <div class="dir-impres">
-            <b>Carga completa:</b> @_impResult.Creados creadas, @_impResult.Actualizados actualizadas.
+            <b>@(_impResult.FilasConError > 0 ? "Carga con avisos:" : "Carga completa:")</b> @_impResult.Creados creadas, @_impResult.Actualizados actualizadas.
             @if (_impResult.FilasConError > 0)
             {
-                <span class="dir-impres-err"> · @_impResult.FilasConError con error</span>
-                <ul class="dir-impres-list">@foreach (var er in _impResult.Errores.Take(10)) { <li>Fila @er.Fila: @er.Mensaje</li> }</ul>
+                <span class="dir-impres-err"> · @_impResult.FilasConError fila(s) sin cargar</span>
+                <ul class="dir-impres-list">@foreach (var er in _impResult.Errores.Take(50)) { <li>@(er.Fila > 0 ? $"Fila {er.Fila}: " : "")@er.Mensaje</li> }</ul>
             }
         </div>
     }
@@ -1513,21 +1513,28 @@
         var vinculos = _tab == "empresas"
             ? (_empresas ?? new()).Where(e => _sel.Contains(e.Id)).Select(e => e.VinculoId)
             : (_personas ?? new()).Where(p => _sel.Contains(p.Id)).Select(p => p.VinculoId);
+        int ok = 0, total = 0;
         foreach (var vid in vinculos.Where(v => v != Guid.Empty).Distinct().ToList())
         {
-            try { await Auth().PutAsync($"/api/directorio/vinculos/{vid}/inactivar", null); } catch { }
+            total++;
+            try { if ((await Auth().PutAsync($"/api/directorio/vinculos/{vid}/inactivar", null)).IsSuccessStatusCode) ok++; } catch { }
         }
         _sel.Clear();
         await CargarAsync();
+        DirToast(ok == total
+            ? $"{ok} registro(s) quitado(s) del directorio. Quedan como Inactivo."
+            : $"{ok} de {total} registro(s) quitado(s). Los dem\u00e1s no se pudieron quitar.");
         StateHasChanged();
     }
 
     private async Task QuitarVinculoDir(Guid vinculoId)
     {
         if (vinculoId == Guid.Empty) return;
-        try { await Auth().PutAsync($"/api/directorio/vinculos/{vinculoId}/inactivar", null); } catch { }
+        var ok = false;
+        try { ok = (await Auth().PutAsync($"/api/directorio/vinculos/{vinculoId}/inactivar", null)).IsSuccessStatusCode; } catch { }
         _sel.Clear();
         await CargarAsync();
+        DirToast(ok ? "Quitado del directorio. Queda como Inactivo." : "No se pudo quitar del directorio.");
         StateHasChanged();
     }
 
@@ -2622,11 +2629,22 @@
                 _impResult = await resp.Content.ReadFromJsonAsync<ImportarPlantillaResultado>();
                 await CargarAsync();
             }
-            else await Js.InvokeVoidAsync("alert", "Error al cargar: " + await resp.Content.ReadAsStringAsync());
+            else
+            {
+                // Mensaje legible (antes salia el JSON tecnico en una ventana del navegador).
+                var txt = await resp.Content.ReadAsStringAsync();
+                var motivo = txt.Contains("archivo_vacio") ? "El archivo est\u00e1 vac\u00edo. Usa la plantilla descargada con al menos una fila."
+                    : txt.Contains("archivo_invalido") ? "No se pudo leer el archivo. Verifica que sea la plantilla de Excel descargada (.xlsx)."
+                    : $"No se pudo cargar el archivo (error {(int)resp.StatusCode}).";
+                _impResult = ResultadoSoloError(motivo);
+            }
         }
-        catch (Exception ex) { await Js.InvokeVoidAsync("alert", "Error al cargar: " + ex.Message); }
+        catch (Exception) { _impResult = ResultadoSoloError("No se pudo cargar el archivo. Revisa tu conexi\u00f3n e int\u00e9ntalo de nuevo."); }
         finally { _impBusy = false; StateHasChanged(); }
     }
+
+    private static ImportarPlantillaResultado ResultadoSoloError(string motivo)
+        => new(0, 0, 0, 1, new[] { new ImportarErrorFila("Personas", 0, motivo) });
 
     private static string Iniciales(string nombres, string apellidos)
         => $"{(nombres.Length > 0 ? nombres[0] : ' ')}{(apellidos.Length > 0 ? apellidos[0] : ' ')}".ToUpperInvariant();

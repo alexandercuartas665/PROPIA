@@ -575,6 +575,8 @@ else
                 {
                     var p = dto.Persona;
                     _titulo = $"{p.Nombres} {p.Apellidos}".Trim();
+                    _nombresOrig = p.Nombres; _apellidosOrig = p.Apellidos;
+                    _fechaNacOrig = p.FechaNacimiento; _generoOrig = p.Genero;
                     _tipoDoc = p.TipoDocumento; _documento = p.Documento;
                     _email = p.Email; _telefono = p.Telefono; _imagenUrl = p.FotoUrl; _estado = p.Estado;
                     _accesoPersonaId = p.Id;
@@ -598,6 +600,10 @@ else
     }
 
     private string _razonSocial = "";
+    // Datos de la persona que esta ficha no edita, para reenviarlos tal cual al guardar.
+    private string? _nombresOrig, _apellidosOrig;
+    private DateOnly? _fechaNacOrig;
+    private GeneroPersona? _generoOrig;
 
     private void TomarServicios(IReadOnlyList<VinculoDto> vinculos)
     {
@@ -728,13 +734,13 @@ else
             }
             else
             {
-                var parts = _titulo.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-                var nombres = parts.Length > 0 ? parts[0] : "";
-                var apellidos = parts.Length > 1 ? parts[1] : "";
+                // Respeta la division nombres/apellidos que ya tenia la persona (no parte en el 1er espacio)
+                // y conserva fecha de nacimiento y genero: esta ficha no los edita, antes los borraba.
+                var (nombres, apellidos) = Propia.Application.Directorio.NombrePersona.Partir(_titulo, _nombresOrig, _apellidosOrig);
                 var req = new ActualizarPersonaRequest(nombres, apellidos,
                     string.IsNullOrWhiteSpace(_email) ? null : _email!.Trim(),
                     string.IsNullOrWhiteSpace(_telefono) ? null : _telefono!.Trim(),
-                    _imagenUrl, null, null);
+                    _imagenUrl, _fechaNacOrig, _generoOrig);
                 resp = await Auth().PutAsJsonAsync($"/api/directorio/personas/{EntidadId}", req);
             }
             if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgError = true; return; }

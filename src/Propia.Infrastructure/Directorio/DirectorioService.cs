@@ -213,7 +213,13 @@ public class DirectorioService : IDirectorioService
                 var conUnidad = await _db.UnidadPersonas
                     .Where(up => up.Activo && up.PersonaId != null && usuarios.Contains(up.PersonaId!.Value))
                     .Select(up => up.PersonaId!.Value).Distinct().ToListAsync(ct);
-                var ocultos = usuarios.Except(conUnidad).ToHashSet();
+                // Un usuario que ademas es tercero de la copropiedad (tiene etiqueta en el directorio:
+                // proveedor, contratista, apoderado...) se sigue listando aunque no tenga unidad.
+                var conEtiqueta = await (from de in _db.DirectorioEtiquetas
+                                         join v in _db.DirectorioVinculos on de.VinculoId equals v.Id
+                                         where v.EntidadTipo == EntidadDirectorio.Persona && usuarios.Contains(v.EntidadId)
+                                         select v.EntidadId).Distinct().ToListAsync(ct);
+                var ocultos = usuarios.Except(conUnidad).Except(conEtiqueta).ToHashSet();
                 personasIds = personasIds.Where(id => !ocultos.Contains(id)).ToList();
             }
         }
@@ -229,17 +235,18 @@ public class DirectorioService : IDirectorioService
                 (p.Email != null && p.Email.ToLower().Contains(q)));
         }
 
-        var rows = await personasQuery
-            .OrderBy(p => p.Apellidos).ThenBy(p => p.Nombres)
-            .Select(p => new { p.Id, p.TipoDocumento, p.Documento, p.Nombres, p.Apellidos, p.Email, p.Telefono, p.FotoUrl, p.PerfilIncompleto, p.EstadoDirectorio })
-            .Take(200)
-            .ToListAsync(ct);
+        // Sin texto de busqueda se trae la lista COMPLETA de la copropiedad (antes se cortaba en 200 en
+        // silencio); con texto, se limita a los 200 primeros (selectores y buscadores).
+        var ordenadas = personasQuery.OrderBy(p => p.Apellidos).ThenBy(p => p.Nombres)
+            .Select(p => new { p.Id, p.TipoDocumento, p.Documento, p.Nombres, p.Apellidos, p.Email, p.Telefono, p.FotoUrl, p.PerfilIncompleto, p.EstadoDirectorio });
+        var rows = await (string.IsNullOrEmpty(q) ? ordenadas : ordenadas.Take(200)).ToListAsync(ct);
         var chips = await CargarChipsPorEntidadAsync(EntidadDirectorio.Persona, rows.Select(r => r.Id).ToList(), ct);
         var vinculoPorEntidad = await VinculoRepresentativoPorEntidadAsync(EntidadDirectorio.Persona, rows.Select(r => r.Id).ToList(), ct);
         var registroPorEntidad = await RegistroCamposUnidadPersonaAsync(EntidadDirectorio.Persona, rows.Select(r => r.Id).ToList(), ct);
+        var activosP = await EntidadesConVinculoActivoAsync(EntidadDirectorio.Persona, rows.Select(r => r.Id).ToList(), ct);
         return rows.Select(p => new PersonaResumenDto(
             p.Id, p.TipoDocumento, p.Documento, p.Nombres, p.Apellidos, p.Email, p.Telefono,
-            _blob.ResolveUrl(p.FotoUrl), p.PerfilIncompleto, p.EstadoDirectorio,
+            _blob.ResolveUrl(p.FotoUrl), p.PerfilIncompleto, activosP.Contains(p.Id) ? p.EstadoDirectorio : EstadoDirectorio.Inactivo,
             vinculoPorEntidad.GetValueOrDefault(p.Id),
             registroPorEntidad.TryGetValue(p.Id, out var rp) ? rp : (Guid?)null,
             chips.GetValueOrDefault(p.Id))).ToList();
@@ -270,6 +277,18 @@ public class DirectorioService : IDirectorioService
     /// <summary>Vinculo representativo (activo principal) por entidad para la copropiedad ACTUAL: el
     /// activo mas reciente por FechaDesde; si ninguno esta activo, el mas reciente. Alimenta VinculoId
     /// del resumen (lo que se inactiva al "quitar del directorio"). Filtrado al tenant por RLS.</summary>
+    /// <summary>Entidades con al menos un vinculo ACTIVO en la copropiedad actual. La columna Estado de
+    /// la lista muestra "Inactivo" a quien se quito del directorio de ESTA copropiedad (su estado global
+    /// puede seguir activo por otras copropiedades).</summary>
+    private async Task<HashSet<Guid>> EntidadesConVinculoActivoAsync(EntidadDirectorio tipo, List<Guid> entidadIds, CancellationToken ct)
+    {
+        if (entidadIds.Count == 0) return new();
+        var ids = await _db.DirectorioVinculos
+            .Where(v => v.EntidadTipo == tipo && v.Estado == EstadoVinculo.Activo && entidadIds.Contains(v.EntidadId))
+            .Select(v => v.EntidadId).Distinct().ToListAsync(ct);
+        return ids.ToHashSet();
+    }
+
     private async Task<Dictionary<Guid, Guid>> VinculoRepresentativoPorEntidadAsync(
         EntidadDirectorio tipo, List<Guid> entidadIds, CancellationToken ct)
     {
@@ -478,17 +497,17 @@ public class DirectorioService : IDirectorioService
                 (e.Email != null && e.Email.ToLower().Contains(q)));
         }
 
-        var rows = await empresasQuery
-            .OrderBy(e => e.RazonSocial)
-            .Select(e => new { e.Id, e.Nit, e.DigitoVerificacion, e.RazonSocial, e.NombreComercial, e.Email, e.Telefono, e.LogoUrl, e.PerfilIncompleto, e.EstadoDirectorio })
-            .Take(200)
-            .ToListAsync(ct);
+        // Igual que personas: sin busqueda, la lista completa; con busqueda, los 200 primeros.
+        var ordenadasE = empresasQuery.OrderBy(e => e.RazonSocial)
+            .Select(e => new { e.Id, e.Nit, e.DigitoVerificacion, e.RazonSocial, e.NombreComercial, e.Email, e.Telefono, e.LogoUrl, e.PerfilIncompleto, e.EstadoDirectorio });
+        var rows = await (string.IsNullOrEmpty(q) ? ordenadasE : ordenadasE.Take(200)).ToListAsync(ct);
         var chips = await CargarChipsPorEntidadAsync(EntidadDirectorio.Empresa, rows.Select(r => r.Id).ToList(), ct);
         var vinculoPorEntidad = await VinculoRepresentativoPorEntidadAsync(EntidadDirectorio.Empresa, rows.Select(r => r.Id).ToList(), ct);
         var registroPorEntidad = await RegistroCamposUnidadPersonaAsync(EntidadDirectorio.Empresa, rows.Select(r => r.Id).ToList(), ct);
+        var activosE = await EntidadesConVinculoActivoAsync(EntidadDirectorio.Empresa, rows.Select(r => r.Id).ToList(), ct);
         return rows.Select(e => new EmpresaResumenDto(
             e.Id, e.Nit, e.DigitoVerificacion, e.RazonSocial, e.NombreComercial, e.Email, e.Telefono,
-            _blob.ResolveUrl(e.LogoUrl), e.PerfilIncompleto, e.EstadoDirectorio,
+            _blob.ResolveUrl(e.LogoUrl), e.PerfilIncompleto, activosE.Contains(e.Id) ? e.EstadoDirectorio : EstadoDirectorio.Inactivo,
             vinculoPorEntidad.GetValueOrDefault(e.Id),
             registroPorEntidad.TryGetValue(e.Id, out var rp) ? rp : (Guid?)null,
             chips.GetValueOrDefault(e.Id))).ToList();

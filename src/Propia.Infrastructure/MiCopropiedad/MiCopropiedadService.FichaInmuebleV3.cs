@@ -26,12 +26,15 @@ public partial class MiCopropiedadService
     {
         if (_tenant.CurrentTenantId is not Guid tid) return null;
         if (!await _db.UnidadesPrivadas.AnyAsync(u => u.Id == unidadId, ct)) return null;
-        var placa = (req.Placa ?? "").Trim().ToUpperInvariant();
-        if (string.IsNullOrWhiteSpace(placa)) throw new InvalidOperationException("La placa es obligatoria.");
-        if (placa.Length > 15) placa = placa[..15];
+        // Placa con formato valido y unica en la copropiedad (en Residentes y en Porteria).
+        var placa = VehiculosSync.Validar(req.Placa);
+        await VehiculosSync.ExigirLibreAsync(_db, placa, null, null, ct);
         var e = new UnidadPlaca { TenantId = tid, UnidadId = unidadId, Placa = placa, TipoVehiculo = req.TipoVehiculo,
             PropietarioPersonaId = await ValidarPropietarioAsync(req.PropietarioPersonaId, ct) };
         _db.UnidadPlacas.Add(e);
+        // Espejo en Porteria: el portero debe reconocer el vehiculo.
+        if (await VehiculosSync.VehiculoDeAsync(_db, unidadId, placa, ct) is null)
+            VehiculosSync.AgregarVehiculo(_db, tid, unidadId, placa, req.TipoVehiculo);
         await _db.SaveChangesAsync(ct);
         await RegistrarBitacoraAsync("Unidad", $"Placa '{placa}' habilitada en la unidad.", ct, unidadId);
         return new UnidadPlacaDto(e.Id, e.Placa, e.TipoVehiculo);
@@ -66,13 +69,17 @@ public partial class MiCopropiedadService
     {
         var e = await _db.UnidadPlacas.FirstOrDefaultAsync(x => x.Id == placaId, ct);
         if (e is null) return null;
+        var veh = await VehiculosSync.VehiculoDeAsync(_db, e.UnidadId, e.Placa, ct);
         if (req.Placa is not null)
         {
-            var placa = req.Placa.Trim().ToUpperInvariant();
-            if (placa.Length == 0) throw new InvalidOperationException("La placa es obligatoria.");
-            e.Placa = placa.Length > 15 ? placa[..15] : placa;
+            var placa = VehiculosSync.Validar(req.Placa);
+            if (placa != e.Placa) await VehiculosSync.ExigirLibreAsync(_db, placa, e.Id, veh?.Id, ct);
+            e.Placa = placa;
         }
         if (req.TipoVehiculo is { } tv) e.TipoVehiculo = tv;
+        // Espejo en Porteria (si no existia, se crea).
+        if (veh is not null) { veh.Placa = e.Placa; veh.Tipo = e.TipoVehiculo; veh.UpdatedAt = DateTimeOffset.UtcNow; }
+        else if (_tenant.CurrentTenantId is Guid tid) VehiculosSync.AgregarVehiculo(_db, tid, e.UnidadId, e.Placa, e.TipoVehiculo);
         await _db.SaveChangesAsync(ct);
         await RegistrarBitacoraAsync("Unidad", $"Placa '{e.Placa}' actualizada.", ct, e.UnidadId);
         return new UnidadPlacaDto(e.Id, e.Placa, e.TipoVehiculo);
@@ -82,8 +89,11 @@ public partial class MiCopropiedadService
     {
         var e = await _db.UnidadPlacas.FirstOrDefaultAsync(x => x.Id == placaId, ct);
         if (e is null) return false;
+        // Espejo en Porteria: se DESACTIVA (no se borra) para conservar su historial de ingresos (RN-10).
+        if (await VehiculosSync.VehiculoDeAsync(_db, e.UnidadId, e.Placa, ct) is { } veh) { veh.Activo = false; veh.UpdatedAt = DateTimeOffset.UtcNow; }
         _db.UnidadPlacas.Remove(e);
         await _db.SaveChangesAsync(ct);
+        await RegistrarBitacoraAsync("Unidad", $"Placa '{e.Placa}' retirada de la unidad.", ct, e.UnidadId);
         return true;
     }
 

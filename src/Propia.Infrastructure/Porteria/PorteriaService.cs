@@ -687,13 +687,13 @@ public class PorteriaService : IPorteriaService
 
     public async Task<VehiculoAutorizadoDto> CrearVehiculoAutorizadoAsync(CrearVehiculoRequest req, CancellationToken ct)
     {
-        var placa = NormalizarPlaca(req.Placa);
-        if (string.IsNullOrWhiteSpace(placa)) throw new InvalidOperationException("Placa obligatoria.");
+        var placa = MiCopropiedad.VehiculosSync.Validar(req.Placa);
         var tenantId = RequireTenantId();
         var existeUnidad = await _db.UnidadesPrivadas.AnyAsync(u => u.Id == req.UnidadPrivadaId, ct);
         if (!existeUnidad) throw new InvalidOperationException("Unidad no encontrada.");
-        var dup = await _db.VehiculosAutorizados.AnyAsync(v => v.Placa == placa && v.Activo, ct);
-        if (dup) throw new InvalidOperationException("Ya existe un vehiculo activo con esa placa en la copropiedad.");
+        // La misma placa en la placa habilitada de ESTA unidad es su espejo, no un duplicado.
+        var espejo = await MiCopropiedad.VehiculosSync.PlacaDeAsync(_db, req.UnidadPrivadaId, placa, ct);
+        await MiCopropiedad.VehiculosSync.ExigirLibreAsync(_db, placa, espejo?.Id, null, ct);
 
         var v = new VehiculoAutorizado
         {
@@ -708,6 +708,8 @@ public class PorteriaService : IPorteriaService
             Activo = true
         };
         _db.VehiculosAutorizados.Add(v);
+        // Espejo en la unidad (pestana Vehiculos de Residentes y ficha de la unidad).
+        if (espejo is null) MiCopropiedad.VehiculosSync.AgregarPlaca(_db, tenantId, v.UnidadPrivadaId, placa, req.Tipo);
         await _db.SaveChangesAsync(ct);
         var unidad = await _db.UnidadesPrivadas.AsNoTracking()
             .Where(u => u.Id == v.UnidadPrivadaId).Select(u => u.Numero).FirstOrDefaultAsync(ct) ?? "";
@@ -719,14 +721,16 @@ public class PorteriaService : IPorteriaService
     {
         var v = await _db.VehiculosAutorizados.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (v is null) return false;
-        var placa = NormalizarPlaca(req.Placa);
+        var placa = MiCopropiedad.VehiculosSync.Validar(req.Placa);
+        var espejo = await MiCopropiedad.VehiculosSync.PlacaDeAsync(_db, v.UnidadPrivadaId, v.Placa, ct);
         if (placa != v.Placa)
         {
-            var dup = await _db.VehiculosAutorizados.AnyAsync(x => x.Id != id && x.Placa == placa && x.Activo, ct);
-            if (dup) throw new InvalidOperationException("Otro vehiculo activo ya usa esa placa.");
+            await MiCopropiedad.VehiculosSync.ExigirLibreAsync(_db, placa, espejo?.Id, id, ct);
             v.Placa = placa;
         }
         v.Tipo = req.Tipo;
+        if (espejo is not null) { espejo.Placa = v.Placa; espejo.TipoVehiculo = v.Tipo; }
+        else if (v.Activo) MiCopropiedad.VehiculosSync.AgregarPlaca(_db, v.TenantId, v.UnidadPrivadaId, v.Placa, v.Tipo);
         v.Marca = req.Marca?.Trim();
         v.Modelo = req.Modelo?.Trim();
         v.Color = req.Color?.Trim();
@@ -742,6 +746,9 @@ public class PorteriaService : IPorteriaService
         if (v is null) return false;
         v.Activo = false;
         v.UpdatedAt = DateTimeOffset.UtcNow;
+        // Espejo: la placa deja de estar habilitada en la unidad.
+        if (await MiCopropiedad.VehiculosSync.PlacaDeAsync(_db, v.UnidadPrivadaId, v.Placa, ct) is { } espejo)
+            _db.UnidadPlacas.Remove(espejo);
         await _db.SaveChangesAsync(ct);
         return true;
     }

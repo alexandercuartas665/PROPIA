@@ -576,6 +576,10 @@ public partial class MiCopropiedadService
                 throw new InvalidOperationException("Debes elegir la empresa.");
             var empresa = await _db.Empresas.IgnoreQueryFilters().FirstOrDefaultAsync(e => e.Id == empId, ct)
                 ?? throw new InvalidOperationException("La empresa seleccionada no existe.");
+            // R16: la empresa (global) debe estar ya en el directorio de ESTA copropiedad (el selector la
+            // vincula antes); un id de otra copropiedad no se acepta (expondria sus datos).
+            if (!await _db.DirectorioVinculos.AnyAsync(v => v.EntidadTipo == EntidadDirectorio.Empresa && v.EntidadId == empId, ct))
+                throw new InvalidOperationException("La empresa seleccionada no pertenece a esta copropiedad.");
             await Directorio.VinculoDirectorio.AsegurarEmpresaAsync(_db, _tenant, empId, ct);
 
             if (await _db.UnidadPersonas.AnyAsync(x => x.UnidadId == unidadId && x.EmpresaId == empId && x.Rol == req.Rol, ct))
@@ -615,8 +619,12 @@ public partial class MiCopropiedadService
         {
             if (!await _db.Personas.IgnoreQueryFilters().AnyAsync(p => p.Id == elegida, ct))
                 throw new InvalidOperationException("La persona seleccionada no existe.");
+            // R16: la persona (global) debe estar ya en el directorio de ESTA copropiedad (el selector la
+            // vincula antes); un id de otra copropiedad no se acepta (expondria nombre, correo y telefono).
+            if (!await _db.DirectorioVinculos.AnyAsync(v => v.EntidadTipo == EntidadDirectorio.Persona && v.EntidadId == elegida, ct))
+                throw new InvalidOperationException("La persona seleccionada no pertenece a esta copropiedad.");
             personaId = elegida;
-            // El selector ya la vincula, pero se asegura por si llega por otra via (API, MCP).
+            // Reactiva el vinculo si estaba inactivo (quitada del directorio y vuelta a agregar).
             await Directorio.VinculoDirectorio.AsegurarPersonaAsync(_db, _tenant, personaId, ct);
         }
         else

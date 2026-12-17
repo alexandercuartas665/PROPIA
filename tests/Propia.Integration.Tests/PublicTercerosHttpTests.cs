@@ -89,12 +89,13 @@ public class PublicTercerosHttpTests : IAsyncLifetime
     {
         var tenant = await SeedTenantAsync("Ter Pub Feliz", EstadoCopropiedad.Activa);
         var otro = await SeedTenantAsync("Ter Pub Otro", EstadoCopropiedad.Activa);
-        var http = _factory.CreateClient();
+        var http = Cliente(out var ip);
 
         var cfg = await http.GetFromJsonAsync<JsonElement>($"/api/publico/terceros/{tenant}/config");
         Assert.Equal("Ter Pub Feliz", cfg.GetProperty("nombre").GetString());
 
         var nit = Random.Shared.Next(800_000_000, 899_999_999).ToString();
+        AnotarLectura(tenant, ip, Datos(nit + "-" + Dv(nit)));
         var resp = await http.PostAsync($"/api/publico/terceros/{tenant}/registrar", Form(Datos(nit + "-" + Dv(nit)), "rut-proveedor.pdf", "application/pdf"));
         Assert.True(resp.IsSuccessStatusCode, $"{(int)resp.StatusCode}: {await resp.Content.ReadAsStringAsync()}");
         var r = await resp.Content.ReadFromJsonAsync<JsonElement>();
@@ -115,10 +116,12 @@ public class PublicTercerosHttpTests : IAsyncLifetime
     {
         // Caso real de prod (2026-11-14): el RUT trae la actividad completa (>100) y el INSERT fallaba con 22001.
         var tenant = await SeedTenantAsync("Ter Pub Largo", EstadoCopropiedad.Activa);
-        var http = _factory.CreateClient();
+        var http = Cliente(out var ip);
         var nit = Random.Shared.Next(800_000_000, 899_999_999).ToString();
         var actividad = "6201 - Actividades de desarrollo de sistemas informaticos (planificacion, analisis, diseno, programacion, pruebas) y otras conexas";
         var datos = Datos(nit + "-" + Dv(nit)) with { ActividadEconomica = actividad, RegimenTributario = new string('R', 140) };
+
+        AnotarLectura(tenant, ip, datos);
 
         var resp = await http.PostAsync($"/api/publico/terceros/{tenant}/registrar", Form(datos, "rut-largo.pdf", "application/pdf"));
         Assert.True(resp.IsSuccessStatusCode, $"{(int)resp.StatusCode}: {await resp.Content.ReadAsStringAsync()}");
@@ -135,8 +138,9 @@ public class PublicTercerosHttpTests : IAsyncLifetime
     public async Task Contactos_con_la_clave_del_registro_se_guardan_sin_repetir()
     {
         var tenant = await SeedTenantAsync("Ter Pub Contactos", EstadoCopropiedad.Activa);
-        var http = _factory.CreateClient();
+        var http = Cliente(out var ip);
         var nit = Random.Shared.Next(800_000_000, 899_999_999).ToString();
+        AnotarLectura(tenant, ip, Datos(nit + "-" + Dv(nit)));
         var reg = await http.PostAsync($"/api/publico/terceros/{tenant}/registrar", Form(Datos(nit + "-" + Dv(nit)), "rut.pdf", "application/pdf"));
         Assert.True(reg.IsSuccessStatusCode, await reg.Content.ReadAsStringAsync());
         var r = await reg.Content.ReadFromJsonAsync<JsonElement>();
@@ -172,8 +176,9 @@ public class PublicTercerosHttpTests : IAsyncLifetime
     {
         var tenant = await SeedTenantAsync("Ter Pub Clave", EstadoCopropiedad.Activa);
         var otro = await SeedTenantAsync("Ter Pub Clave Otro", EstadoCopropiedad.Activa);
-        var http = _factory.CreateClient();
+        var http = Cliente(out var ip);
         var nit = Random.Shared.Next(800_000_000, 899_999_999).ToString();
+        AnotarLectura(tenant, ip, Datos(nit + "-" + Dv(nit)));
         var reg = await http.PostAsync($"/api/publico/terceros/{tenant}/registrar", Form(Datos(nit + "-" + Dv(nit)), "rut.pdf", "application/pdf"));
         var clave = (await reg.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("clave").GetString();
         var fact = new[] { "facturas@proveedor.test" };
@@ -190,7 +195,71 @@ public class PublicTercerosHttpTests : IAsyncLifetime
         Assert.False(await db.DirectorioContactos.IgnoreQueryFilters().AnyAsync(c => c.EntidadId == emp.Id));
     }
 
+    [Fact]
+    public async Task Registrar_sin_lectura_de_la_IA_o_con_datos_cambiados_se_rechaza()
+    {
+        // T11: antes el registro aceptaba cualquier dato que mandara el cliente (curl con una empresa inventada).
+        var tenant = await SeedTenantAsync("Ter Pub Sin Lectura", EstadoCopropiedad.Activa);
+        var http = Cliente(out var ip);
+        var nit = Random.Shared.Next(800_000_000, 899_999_999).ToString();
+        var datos = Datos(nit + "-" + Dv(nit));
+
+        var sinLectura = await http.PostAsync($"/api/publico/terceros/{tenant}/registrar", Form(datos, "rut.pdf", "application/pdf"));
+        Assert.Equal(HttpStatusCode.BadRequest, sinLectura.StatusCode);
+
+        AnotarLectura(tenant, ip, datos);
+        var cambiada = await http.PostAsync($"/api/publico/terceros/{tenant}/registrar",
+            Form(datos with { RazonSocial = "EMPRESA INVENTADA S.A.S." }, "rut.pdf", "application/pdf"));
+        Assert.Equal(HttpStatusCode.BadRequest, cambiada.StatusCode);
+
+        // La lectura de OTRA IP no sirve.
+        var otraIp = _factory.CreateClient();
+        otraIp.DefaultRequestHeaders.Add("X-Forwarded-For", "10.99.1.2");
+        var ajena = await otraIp.PostAsync($"/api/publico/terceros/{tenant}/registrar", Form(datos, "rut.pdf", "application/pdf"));
+        Assert.Equal(HttpStatusCode.BadRequest, ajena.StatusCode);
+
+        await using var db = Owner();
+        Assert.False(await db.Empresas.AnyAsync(e => e.Nit == nit));
+
+        // Con la lectura anotada y los mismos datos, si registra.
+        var ok = await http.PostAsync($"/api/publico/terceros/{tenant}/registrar", Form(datos, "rut.pdf", "application/pdf"));
+        Assert.True(ok.IsSuccessStatusCode, await ok.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Limite_de_registros_por_ip_da_429()
+    {
+        var tenant = await SeedTenantAsync("Ter Pub Limite Reg", EstadoCopropiedad.Activa);
+        var http = Cliente(out var ip);
+        var nit = Random.Shared.Next(800_000_000, 899_999_999).ToString();
+        var datos = Datos(nit + "-" + Dv(nit));
+        AnotarLectura(tenant, ip, datos);
+        _factory.Services.GetRequiredService<IMemoryCache>()
+            .Set($"terpub-reg:{tenant:N}:{ip}", PublicTercerosController.MaxDocumentosPorHora, TimeSpan.FromMinutes(5));
+        var reg = await http.PostAsync($"/api/publico/terceros/{tenant}/registrar", Form(datos, "rut.pdf", "application/pdf"));
+        Assert.Equal((HttpStatusCode)429, reg.StatusCode);
+    }
+
     // ---- helpers ----
+
+    /// <summary>Cliente con una IP propia (X-Forwarded-For) para que la lectura anotada y el limite sean suyos.</summary>
+    private HttpClient Cliente(out string ip)
+    {
+        ip = $"10.{Random.Shared.Next(1, 250)}.{Random.Shared.Next(1, 250)}.{Random.Shared.Next(1, 250)}";
+        var http = _factory.CreateClient();
+        http.DefaultRequestHeaders.Add("X-Forwarded-For", ip);
+        return http;
+    }
+
+    /// <summary>Simula lo que deja /leer: los valores que leyo la IA quedan anotados en el servidor.</summary>
+    private void AnotarLectura(Guid tenant, string ip, TerceroLeidoRequest datos)
+    {
+        var set = new System.Collections.Concurrent.ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pi in typeof(TerceroLeidoRequest).GetProperties().Where(pi => pi.PropertyType == typeof(string)))
+            if (pi.GetValue(datos) is string { Length: > 0 } v) set.TryAdd(v.Trim(), 0);
+        _factory.Services.GetRequiredService<IMemoryCache>()
+            .Set(PublicTercerosController.ClaveLecturas(tenant, ip), set, TimeSpan.FromMinutes(30));
+    }
 
     private static TerceroLeidoRequest Datos(string nit)
         => new("rut", "juridica", nit, "PROVEEDOR PUBLICO S.A.S.", Ciudad: "Bogota", Email: "proveedor@publico.test");

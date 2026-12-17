@@ -430,15 +430,14 @@ else if (_tab == "comentarios")
     private string? _nuevoComentario;
     private bool _publicando;
 
-    // Titulo editable: refleja "Nombres Apellidos" y, al editarlo, reparte en nombres (1a palabra) + apellidos (resto).
+    // Titulo editable: refleja "Nombres Apellidos" y, al editarlo, reparte con NombrePersona.Partir.
     private string TituloNombre
     {
         get => $"{_nombres} {_apellidos}".Trim();
         set
         {
-            var p = (value ?? "").Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-            _nombres = p.Length > 0 ? p[0] : "";
-            _apellidos = p.Length > 1 ? p[1] : "";
+            // Respeta la division actual; si cambia todo, toma los 2 ultimos como apellidos.
+            (_nombres, _apellidos) = Propia.Application.Directorio.NombrePersona.Partir(value, _nombres, _apellidos);
         }
     }
 

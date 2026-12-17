@@ -131,6 +131,22 @@ public class MiCopropiedadController : ControllerBase
         catch (Exception) { return BadRequest(new { error = "archivo_invalido", detalle = "No se pudo procesar el archivo. Verifica el formato y las columnas." }); }
     }
 
+    /// <summary>Conteo previo (sin escribir) de la carga del hub de Residentes: filas del archivo por hoja
+    /// y registros actuales de la copropiedad. Alimenta la confirmacion Agregar/Reemplazar.</summary>
+    [RequierePermiso(ModuloCodigo.MiCopropiedad, AccionPermiso.Crear)]
+    [HttpPost("distribucion/importar-carga/conteo")]
+    [RequestSizeLimit(15 * 1024 * 1024)]
+    public async Task<IActionResult> ContarCarga([FromForm] IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0) return BadRequest(new { error = "archivo_vacio" });
+        try
+        {
+            await using var s = file.OpenReadStream();
+            return Ok(await _cargaImport.ContarAsync(s, ct));
+        }
+        catch (Exception) { return BadRequest(new { error = "archivo_invalido", detalle = "No se pudo leer el archivo. Verifica el formato y las columnas." }); }
+    }
+
     /// <summary>Procesa la plantilla subida: crea las unidades del tenant. Devuelve el resumen + errores por fila.</summary>
     [RequierePermiso(ModuloCodigo.MiCopropiedad, AccionPermiso.Crear)]
     [HttpPost("distribucion/importar")]

@@ -54,6 +54,52 @@
                         <button class="cg-btn-brand" type="button" @onclick="PedirConfirmacion" disabled="@(_busy || _bytes is null)">Continuar</button>
                     </div>
                 }
+                else if (_result is null && _confirm && !EsConfig)
+                {
+                    <div class="cg-confirm hcm-modo">
+                        <div class="cg-confirm-title">&iquest;C&oacute;mo quieres cargar <b>@_fileName</b>?</div>
+                        @if (_conteo is null)
+                        {
+                            <div class="cg-progress-txt">@(_conteoErr ?? "Leyendo el archivo...")</div>
+                        }
+                        else
+                        {
+                            var c = _conteo;
+                            <label class="hcm-opt @(_modo == "agregar" ? "on" : "")">
+                                <input type="radio" name="hcm-modo" checked="@(_modo == "agregar")" @onchange="@(() => { _modo = "agregar"; _confirmChecked = false; })" disabled="@_busy" />
+                                <span><b>Agregar a lo que ya hay</b> (recomendado)<br />
+                                    Se suman @c.PersonasArchivo residente(s), @c.MascotasArchivo mascota(s) y @c.VehiculosArchivo veh&iacute;culo(s) del archivo. No se borra nada: lo que ya estaba se deja igual.</span>
+                            </label>
+                            <label class="hcm-opt @(_modo == "reemplazar" ? "on peligro" : "")">
+                                <input type="radio" name="hcm-modo" checked="@(_modo == "reemplazar")" @onchange="@(() => { _modo = "reemplazar"; _confirmChecked = false; })" disabled="@_busy" />
+                                <span><b>Reemplazar lo actual</b><br />@TextoReemplazo(c)</span>
+                            </label>
+                            @if (_modo == "reemplazar")
+                            {
+                                <label class="cg-confirm-chk">
+                                    <input type="checkbox" checked="@_confirmChecked" @onchange="@(e => _confirmChecked = (bool)(e.Value ?? false))" disabled="@_busy" />
+                                    <span>Entiendo que se borran esos registros y que no se puede deshacer.</span>
+                                </label>
+                            }
+                        }
+                        @if (_busy)
+                        {
+                            <div class="cg-progress" role="progressbar" aria-label="Procesando la plantilla"><div class="cg-progress-bar"></div></div>
+                            <div class="cg-progress-txt">Procesando la plantilla, no cierres esta ventana...</div>
+                        }
+                        <div class="cg-actions">
+                            <button class="cg-btn-ghost" type="button" @onclick="() => { _confirm = false; _confirmChecked = false; }" disabled="@_busy">Volver</button>
+                            @if (_modo == "reemplazar")
+                            {
+                                <button class="cg-btn-danger" type="button" @onclick="EjecutarAsync" disabled="@(_busy || _conteo is null || !_confirmChecked)">@(_busy ? "Procesando..." : "Reemplazar y cargar")</button>
+                            }
+                            else
+                            {
+                                <button class="cg-btn-brand" type="button" @onclick="EjecutarAsync" disabled="@(_busy || _conteo is null)">@(_busy ? "Procesando..." : "Cargar")</button>
+                            }
+                        </div>
+                    </div>
+                }
                 else if (_result is null && _confirm)
                 {
                     <div class="cg-confirm">
@@ -145,7 +191,24 @@
 
     private string NotaReemplazo => EsConfig
         ? "Las unidades existentes se actualizan; las zonas comunes y equipos que traiga el archivo reemplazan a los actuales de esta copropiedad."
-        : "Los residentes, vehiculos y mascotas que traiga el archivo reemplazan a los actuales de esta copropiedad (los vehiculos con historial de porteria se conservan como inactivos).";
+        : "Al continuar eliges si lo del archivo se agrega a lo que ya hay o si reemplaza lo actual.";
+
+    // Modo de la carga del hub de Residentes: "agregar" (default, no borra) o "reemplazar".
+    private string _modo = "agregar";
+    private Propia.Application.MiCopropiedad.ConteoCargaDto? _conteo;
+    private string? _conteoErr;
+
+    // Texto del reemplazo con los conteos reales. Solo se reemplazan las hojas que traen filas.
+    private static string TextoReemplazo(Propia.Application.MiCopropiedad.ConteoCargaDto c)
+    {
+        var partes = new List<string>();
+        if (c.PersonasArchivo > 0) partes.Add($"{c.PersonasActuales} residente(s) actuales se cambian por {c.PersonasArchivo}");
+        if (c.MascotasArchivo > 0) partes.Add($"{c.MascotasActuales} mascota(s) actuales se cambian por {c.MascotasArchivo}");
+        if (c.VehiculosArchivo > 0) partes.Add($"{c.VehiculosActuales} veh\u00edculo(s) actuales se cambian por {c.VehiculosArchivo} (los que tienen historial de porter\u00eda quedan inactivos)");
+        return partes.Count == 0
+            ? "El archivo no trae filas: no se borra nada."
+            : "Se borra lo actual de esta copropiedad y queda solo lo del archivo: " + string.Join("; ", partes) + ".";
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -183,7 +246,24 @@
         if (_recargarAlCerrar) { _recargarAlCerrar = false; Nav.NavigateTo(Nav.Uri, forceLoad: true); }
     }
     private void Reiniciar() { _result = null; _fileName = null; _bytes = null; _confirm = false; _confirmChecked = false; }
-    private void PedirConfirmacion() { if (_bytes is not null) { _confirmChecked = false; _confirm = true; } }
+    private async Task PedirConfirmacion()
+    {
+        if (_bytes is null) return;
+        _confirmChecked = false; _confirm = true;
+        if (EsConfig) return;
+        _modo = "agregar"; _conteo = null; _conteoErr = null;
+        try
+        {
+            var c = new MultipartFormDataContent();
+            var sc = new ByteArrayContent(_bytes);
+            sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            c.Add(sc, "file", _fileName ?? "carga.xlsx");
+            var resp = await AuthLarga().PostAsync("/api/mi-copropiedad/distribucion/importar-carga/conteo", c);
+            if (resp.IsSuccessStatusCode) _conteo = await resp.Content.ReadFromJsonAsync<Propia.Application.MiCopropiedad.ConteoCargaDto>();
+            else _conteoErr = "No se pudo leer el archivo. Verifica que sea la plantilla descargada.";
+        }
+        catch { _conteoErr = "No se pudo leer el archivo. Verifica que sea la plantilla descargada."; }
+    }
 
     private async Task DescargarAsync()
     {
@@ -230,7 +310,8 @@
                 c.Add(sc, "file", _fileName ?? "carga.xlsx");
                 return c;
             }
-            const string url = "/api/mi-copropiedad/distribucion/importar-carga?reemplazar=true";
+            // Config (Unidades/Zonas/Equipos) mantiene el reemplazo confirmado; Residentes usa el modo elegido.
+            var url = "/api/mi-copropiedad/distribucion/importar-carga?reemplazar=" + (EsConfig || _modo == "reemplazar" ? "true" : "false");
             var resp = await AuthLarga().PostAsync(url, Contenido());
             if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
@@ -294,4 +375,9 @@
     .hcm-btn-soft:disabled { opacity: .6; cursor: default; }
     .hcm-btn-brand { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid var(--propia-brand); background: var(--propia-brand); color: var(--propia-text-inverse); font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; }
     .hcm-btn-brand:hover { filter: brightness(1.06); }
+    .hcm-modo { text-align: left; align-items: stretch; }
+    .hcm-opt { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--propia-border-card); border-radius: 10px; padding: 12px; margin-top: 10px; cursor: pointer; font-size: 13px; color: var(--propia-text-body); }
+    .hcm-opt input { margin-top: 3px; accent-color: var(--propia-brand); }
+    .hcm-opt.on { border-color: var(--propia-brand); background: var(--propia-brand-soft-2); }
+    .hcm-opt.on.peligro { border-color: var(--propia-danger); background: var(--propia-danger-soft); }
 </style>
