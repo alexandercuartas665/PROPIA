@@ -166,7 +166,7 @@ else
     private FirmaDetalleDto? _d;
     private FirmanteDto? _yo;
     private string? _error, _visor, _visorError, _firmaGuardada, _texto, _motivo, _codigo;
-    private bool _leido, _busy, _rechazando, _hayTrazo, _enviandoCodigo, _canvasListo, _cambio;
+    private bool _leido, _busy, _rechazando, _hayTrazo, _enviandoCodigo, _canvasListo, _cambio, _inicioListo;
     private ModoFirma _tab = ModoFirma.Dibujada;
     private string _fuente = "Caveat";
     private CodigoOtpFirmaDto? _otp;
@@ -213,8 +213,11 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && _d is not null && _yo is not null && _api is not null)
+        // No se usa firstRender: _d llega con await en OnInitializedAsync y el primer render ocurre antes,
+        // asi que con firstRender este bloque (visto, firma guardada, visor, OTP) nunca corria.
+        if (!_inicioListo && _d is not null && _yo is not null && _api is not null)
         {
+            _inicioListo = true;
             if (_yo.Toca)
             {
                 var v = await _api.EnviarSinDatoAsync(HttpMethod.Post, $"{Base}/visto");

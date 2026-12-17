@@ -88,9 +88,9 @@
                     {
                         <button type="button" class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="() => _cancelando = true">Cancelar solicitud</button>
                     }
-                    @if (_d.PuedeGestionar && r.Estado is EstadoSolicitudFirma.Borrador or EstadoSolicitudFirma.Cancelada or EstadoSolicitudFirma.Rechazada)
+                    @if (_d.PuedeGestionar && r.Estado is EstadoSolicitudFirma.Borrador or EstadoSolicitudFirma.Cancelada or EstadoSolicitudFirma.Rechazada && !_eliminando)
                     {
-                        <button type="button" class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="EliminarAsync"><i class="fi fi-rr-trash"></i> Eliminar</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" disabled="@_busy" @onclick="() => _eliminando = true"><i class="fi fi-rr-trash"></i> Eliminar</button>
                     }
                 </div>
                 @if (_cancelando)
@@ -100,6 +100,17 @@
                         <div class="frm-cancelbox-acts">
                             <button type="button" class="btn btn-sm btn-outline-dark" @onclick="() => _cancelando = false">Volver</button>
                             <button type="button" class="btn btn-sm btn-danger" disabled="@_busy" @onclick="CancelarAsync">Cancelar solicitud</button>
+                        </div>
+                    </div>
+                }
+                @if (_eliminando)
+                {
+                    @* Confirmacion dentro de la ficha (como Cancelar): el confirm() nativo no se ve en todos los navegadores. *@
+                    <div class="frm-cancelbox">
+                        <div class="small">@("\u00bfEliminar esta solicitud de firma? No se puede deshacer.")</div>
+                        <div class="frm-cancelbox-acts">
+                            <button type="button" class="btn btn-sm btn-outline-dark" @onclick="() => _eliminando = false">Volver</button>
+                            <button type="button" class="btn btn-sm btn-danger" disabled="@_busy" @onclick="EliminarAsync"><i class="fi fi-rr-trash"></i> Eliminar</button>
                         </div>
                     </div>
                 }
@@ -273,7 +284,7 @@
     private string _tab = "resumen";
     private string? _error, _msg, _msgClass, _visor, _visorError, _visorDe, _motivoCancelar, _nuevoPersona;
     private string _nuevoRol = FirmasCatalogo.Roles[0];
-    private bool _busy, _cambio, _cancelando, _agregando, _nuevoExterno;
+    private bool _busy, _cambio, _cancelando, _eliminando, _agregando, _nuevoExterno;
     private string? _nuevoNombre, _nuevoEmail;
     private bool PuedeAgregar => _nuevoExterno
         ? !string.IsNullOrWhiteSpace(_nuevoNombre) && !string.IsNullOrWhiteSpace(_nuevoEmail)
@@ -307,7 +318,7 @@
         var i = Idx + delta;
         if (i < 0 || i >= Lista.Count) return;
         _id = Lista[i];
-        _tab = "resumen"; _msg = null; _visor = null; _visorDe = null; _visorError = null; _cancelando = false; _agregando = false;
+        _tab = "resumen"; _msg = null; _visor = null; _visorDe = null; _visorError = null; _cancelando = false; _eliminando = false; _agregando = false;
         _d = null;
         await CargarAsync();
     }
@@ -413,8 +424,6 @@
     private async Task EliminarAsync()
     {
         if (_api is null) return;
-        var ok = await Js.InvokeAsync<bool>("confirm", "\u00bfEliminar esta solicitud de firma? No se puede deshacer.");
-        if (!ok) return;
         _busy = true;
         try
         {

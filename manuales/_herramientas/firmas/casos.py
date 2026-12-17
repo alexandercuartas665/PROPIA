@@ -229,6 +229,8 @@ HALLAZGOS = [
  ('Baja', 'Arreglado: el texto «Espera la firma de Laura» confundía. Ahora dice «Espera su turno · ahora firma Laura».', 'cu-25'),
  ('Baja', 'Arreglado en parte: una solicitud rechazada ya se puede eliminar. Mandar una corregida sigue siendo crear otra.', 'cu-32'),
  ('Media', 'Arreglado: en Documentos, vista miniaturas, el distintivo de firma («Te toca firmar», «En firma 1/2», «Firmado») iba dentro del nombre del archivo y con nombres largos no se veía. Ahora va en su propia línea, debajo del nombre.', 'cu-35'),
+ ('Alta', 'Arreglado: la ventana de firma no cargaba el documento (se quedaba en «Cargando el documento...»), no mostraba la firma guardada de Mi Perfil y no enviaba sola el código. Pasaba dentro de la app y en el enlace de los externos. Ahora el documento se ve, la firma guardada aparece y el código llega al abrir.', 'cu-19'),
+ ('Baja', 'Arreglado: «Eliminar» pedía confirmación con una ventana del navegador. Ahora confirma dentro de la ficha, como «Cancelar solicitud».', 'cu-32'),
 ]
 SIN_PROBAR = [
  'Correos reales: la base de prueba no manda correos; el enlace del externo se copió desde la ficha.',
