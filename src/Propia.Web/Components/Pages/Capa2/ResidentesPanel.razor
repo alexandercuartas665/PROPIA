@@ -819,7 +819,15 @@ else
     // Cablea las acciones reales del modulo; lo que depende de backend nuevo se avisa por toast.
     private TablaColMenu? _colMenu;
     private string? _colToast;
-    private void ColToast(string m) { _colToast = m; StateHasChanged(); }
+    // El aviso se va solo a los 4 s (antes quedaba fijo minutos encima de todo).
+    private async void ColToast(string m)
+    {
+        _colToast = m; StateHasChanged();
+        await Task.Delay(4000);
+        if (!ReferenceEquals(_colToast, m)) return;
+        _colToast = null;
+        try { await InvokeAsync(StateHasChanged); } catch (ObjectDisposedException) { }
+    }
     private void AbrirColMenu(MouseEventArgs e, string clave, string label, bool dyn)
         => _colMenu?.Abrir(new TablaColMenu.Ctx(clave, label, dyn), e.ClientX, e.ClientY);
     // Flecha del header (reutiliza la clase del engranaje, sin CSS nuevo). Se inserta en cada columna.
@@ -873,14 +881,14 @@ else
             case TablaColMenu.Accion.Agrupar:
                 {
                     var g = GrupoDeClave(col.Key);
-                    if (g is null) { ColToast("Agrupar por este campo no esta disponible."); break; }
+                    if (g is null) { ColToast("Agrupar por este campo no est\u00e1 disponible."); break; }
                     _gruposR = new() { g }; _pagina = 1;
                 }
                 break;
             case TablaColMenu.Accion.Filtrar:
                 if (_fd is not null && CamposFiltro.Any(c => c.Key == col.Key))
                     await _fd.AgregarReglaCampo(col.Key);
-                else ColToast("Filtrar por este campo aun no esta disponible; usa el boton Filtros.");
+                else ColToast("Esta columna no se puede filtrar; usa el bot\u00f3n Filtros.");
                 break;
         }
         StateHasChanged();
@@ -977,14 +985,12 @@ else
         _ctxX = e.ClientX; _ctxY = e.ClientY;
         _ctxItems = new()
         {
-            new("Insertar registro arriba", "fi-rr-arrow-small-up", OnClick: StubCtxR),
-            new("Insertar registro abajo", "fi-rr-arrow-small-down", OnClick: StubCtxR),            new("Abrir ficha", "fi-rr-expand", OnClick: () => AbrirFicha(r)),
+            new("Abrir ficha", "fi-rr-expand", OnClick: () => AbrirFicha(r)),
             new(Sep: true),
             new("Eliminar registro", "fi-rr-trash", Danger: true, OnClick: () => EliminarResidenteAsync(r.UnidadPersonaId, r.Nombre)),
         };
         _ctxOpen = true;
     }
-    private Task StubCtxR() { _msg = "Accion aun no disponible en esta version."; _msgError = false; StateHasChanged(); return Task.CompletedTask; }
 
     // Redimensionar columnas; el ancho PERSISTE por copropiedad en el JSON de Formato (clave "w").
     private readonly Dictionary<string, int> _colW = new(StringComparer.Ordinal);
@@ -1739,7 +1745,7 @@ else
             var resp = await Auth().PostAsJsonAsync($"/api/mi-copropiedad/unidades/{unidad.Id}/personas", req);
             if (!resp.IsSuccessStatusCode)
             {
-                _msg = "No se pudo agregar: " + await resp.Content.ReadAsStringAsync(); _msgError = true; return;
+                _msg = "No se pudo agregar: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; return;
             }
             var creada = await resp.Content.ReadFromJsonAsync<UnidadPersonaDto>();
             if (creada is not null)
@@ -1792,6 +1798,7 @@ else
         string? rel = relacion, uni = unidad;
         Guid? upid = unidadPersonaId;
         var refrescar = false;
+        string? aviso = null;
         while (actual is Guid pid)
         {
             // Al navegar a un vecino, resolver su relacion/unidad/vinculo desde la lista cargada.
@@ -1809,10 +1816,13 @@ else
             var res = await Modals.OpenAsync<FichaResidenteModal, FichaResidenteModal.Resultado>(parameters, options);
             // Si se edito algo (datos/foto/documentos) se refresca la tabla para reflejar el cambio global.
             if (res?.Cambio == true) refrescar = true;
+            if (!string.IsNullOrEmpty(res?.Aviso)) aviso = res.Aviso;
             actual = res?.IrA;            // navegacion a otro registro (null = cerrar)
             rel = null; uni = null; upid = null; nombre = null;  // el vecino resuelve su propio contexto
         }
         if (refrescar) await CargarAsync();
+        // R6: el aviso de la ficha (p. ej. "quitado de la unidad") reemplaza el mensaje anterior.
+        if (aviso is not null) { _msg = aviso; _msgError = false; StateHasChanged(); }
     }
 
     private async Task AbrirFichaEmpresaAsync(Guid empresaId, string? nombre)

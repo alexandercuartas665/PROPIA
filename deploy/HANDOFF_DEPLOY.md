@@ -1,5 +1,17 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **Terceros y Residentes - Ola 4 (2026-12-18): SIN migracion, SOLO CODIGO.**
+> - Endpoint nuevo `POST api/directorio/empresas/{id}/logo` (multipart `file`, JPG/PNG/WEBP <= 5 MB, firma real validada,
+>   permiso DIRECTORIO/Editar; 404 si la empresa no esta en el Directorio de la copropiedad). Usa el mismo storage que
+>   la foto de persona (prod: R2). La ficha de la empresa ya sube el logo.
+> - CAMBIO DE COMPORTAMIENTO (decision de Alex, R5): vincular una persona a una unidad YA NO crea usuario por debajo
+>   aunque la copropiedad tenga rol semilla para esa faceta; el acceso se da desde la ficha o Usuarios. El backfill de
+>   roles semilla (al configurarlos) ahora tambien escribe la fila en `usuario_tenant_roles`.
+> - Quitar a alguien de una unidad deja rastro en la bitacora de la unidad ("Rol 'Nombre' quitado de la unidad 'X'.").
+> - Solo UI: quitar "Insertar registro arriba/abajo" (Directorio, Residentes, Mascotas, Vehiculos), avisos que se van
+>   solos, filtro por columna fija en el Directorio, ficha de empresa con razon social, alta inline sin franja roja.
+> - VERIFICAR en prod: subir un logo desde la ficha de una empresa y que se vea al reabrirla.
+
 > **MIGRACION `CamposPropiosDirectorio` (2026-12-17, Terceros y Residentes - Ola 3): 2 TABLAS NUEVAS + copia de datos.**
 > `directorio_campos_definiciones` y `directorio_campos_valores` (TenantEntity, RLS FORCE + policy tenant_isolation +
 > GRANT a propia_app). Son el catalogo PROPIO de campos del Directorio de terceros: el valor cuelga de la persona o la

@@ -117,7 +117,7 @@ public partial class DirectorioService : IDirectorioService
         var existente = await _db.Personas.IgnoreQueryFilters()
             .FirstOrDefaultAsync(p => p.TipoDocumento == req.TipoDocumento && p.Documento == doc, ct);
         if (existente is not null)
-            throw new InvalidOperationException("Esta persona ya existe en la plataforma. Vinculala en lugar de crearla.");
+            throw new InvalidOperationException("Esta persona ya existe en la plataforma. Vinc\u00falala en lugar de crearla.");
 
         var p = new Persona
         {
@@ -189,6 +189,20 @@ public partial class DirectorioService : IDirectorioService
         // UploadAsync devuelve una ruta "/uploads/...?v=..." estable (ResolveUrl la deja igual).
         var url = await _blob.UploadAsync(key, contenido, string.IsNullOrWhiteSpace(contentType) ? "image/jpeg" : contentType, ct);
         p.FotoUrl = url;
+        await _db.SaveChangesAsync(ct);
+        return _blob.ResolveUrl(url);
+    }
+
+    // T24: logo de la empresa desde su ficha (antes decia "se gestiona desde el Directorio" y no subia nada).
+    public async Task<string?> SubirLogoEmpresaAsync(Guid empresaId, Stream contenido, string contentType, string ext, CancellationToken ct)
+    {
+        // Empresa es global (sin tenant): se ubica ignorando el filtro y se exige el vinculo con la copropiedad.
+        var e = await _db.Empresas.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == empresaId, ct);
+        if (e is null) return null;
+        if (!await TieneVinculoEnTenantAsync(EntidadDirectorio.Empresa, empresaId, ct)) return null;
+        var key = $"directorio/empresa/{empresaId:N}/logo/{Guid.NewGuid():N}{ext}";
+        var url = await _blob.UploadAsync(key, contenido, string.IsNullOrWhiteSpace(contentType) ? "image/png" : contentType, ct);
+        e.LogoUrl = url;
         await _db.SaveChangesAsync(ct);
         return _blob.ResolveUrl(url);
     }
@@ -401,7 +415,7 @@ public partial class DirectorioService : IDirectorioService
         var existente = await _db.Empresas.IgnoreQueryFilters()
             .FirstOrDefaultAsync(e => e.Nit == nitN, ct);
         if (existente is not null)
-            throw new InvalidOperationException("Esta empresa ya existe en la plataforma. Vinculala en lugar de crearla.");
+            throw new InvalidOperationException("Esta empresa ya existe en la plataforma. Vinc\u00falala en lugar de crearla.");
 
         var dv = string.IsNullOrWhiteSpace(req.DigitoVerificacion) && nitNorm.Contains('-') ? nitNorm[(nitNorm.IndexOf('-') + 1)..] : req.DigitoVerificacion;
         if (string.IsNullOrEmpty(dv))

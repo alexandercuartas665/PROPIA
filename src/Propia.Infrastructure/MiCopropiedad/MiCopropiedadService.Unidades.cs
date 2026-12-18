@@ -653,9 +653,8 @@ public partial class MiCopropiedadService
         _db.UnidadPersonas.Add(up);
         await _db.SaveChangesAsync(ct);
 
-        // Siembra automatica: si un rol Personalizado declara esta faceta como semilla,
-        // crea/asegura usuario+login+directorio con ese rol (best-effort, no rompe el alta).
-        try { await _seed.SembrarPorFacetaAsync(personaId, req.Rol, ct); } catch { /* no bloquear el vinculo */ }
+        // R5: ya NO se siembra usuario al vincular (quedaba un usuario a medias, sin rol en usuario_tenant_roles).
+        // El acceso al sistema se da desde la ficha del residente o desde Usuarios.
         // Etiqueta automatica en el Directorio segun el rol (Propietario/Residente/...).
         try { await _dir.AsegurarEtiquetaPorRolAsync(EntidadDirectorio.Persona, personaId, req.Rol, ct); } catch { /* no bloquear el vinculo */ }
 
@@ -725,8 +724,6 @@ public partial class MiCopropiedadService
         up.Parentesco = string.IsNullOrWhiteSpace(req.Parentesco) ? null : req.Parentesco.Trim();
 
         await _db.SaveChangesAsync(ct);
-        // Re-siembra por si cambio la faceta o se agrego el email (habilita login).
-        try { await _seed.SembrarPorFacetaAsync(persona.Id, up.Rol, ct); } catch { /* no bloquear */ }
         // Asegura la etiqueta del rol actual (aditivo: no quita la del rol anterior).
         try { await _dir.AsegurarEtiquetaPorRolAsync(EntidadDirectorio.Persona, persona.Id, up.Rol, ct); } catch { /* no bloquear */ }
         await RegistrarBitacoraAsync("Unidad", $"Datos de '{persona.Nombres} {persona.Apellidos}' actualizados.", ct, up.UnidadId);
@@ -740,8 +737,16 @@ public partial class MiCopropiedadService
     {
         var up = await _db.UnidadPersonas.FirstOrDefaultAsync(x => x.Id == unidadPersonaId, ct);
         if (up is null) return false;
+        // Rastro en la bitacora de la unidad (R6): quien salio, con que rol, antes de borrar el vinculo.
+        var numero = await _db.UnidadesPrivadas.Where(u => u.Id == up.UnidadId).Select(u => u.Numero).FirstOrDefaultAsync(ct) ?? "?";
+        string nombre;
+        if (up.EntidadTipo == EntidadDirectorio.Empresa && up.EmpresaId is Guid eid)
+            nombre = (await _db.Empresas.Where(e => e.Id == eid).Select(e => e.RazonSocial).FirstOrDefaultAsync(ct) ?? "Empresa") + " (empresa)";
+        else
+            nombre = await _db.Personas.Where(p => p.Id == up.PersonaId).Select(p => (p.Nombres + " " + p.Apellidos).Trim()).FirstOrDefaultAsync(ct) ?? "Persona";
         _db.UnidadPersonas.Remove(up);
         await _db.SaveChangesAsync(ct);
+        await RegistrarBitacoraAsync("Unidad", $"{up.Rol} '{nombre}' quitado de la unidad '{numero}'.", ct, up.UnidadId);
         return true;
     }
 

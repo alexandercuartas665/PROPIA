@@ -19,6 +19,8 @@ public interface IDirectorioService
 
     /// <summary>Sube la foto de la persona al blob y persiste Persona.FotoUrl. Devuelve la URL resuelta.</summary>
     Task<string?> SubirFotoPersonaAsync(Guid personaId, Stream contenido, string contentType, string ext, CancellationToken ct);
+    /// <summary>Logo de la empresa (ficha del tercero). null si la empresa no existe o no esta en el Directorio de la copropiedad.</summary>
+    Task<string?> SubirLogoEmpresaAsync(Guid empresaId, Stream contenido, string contentType, string ext, CancellationToken ct);
 
     // --- Busqueda y CRUD de Empresas (global) ---
     Task<EmpresaDetalleDto?> BuscarEmpresaPorNitAsync(string nit, CancellationToken ct);

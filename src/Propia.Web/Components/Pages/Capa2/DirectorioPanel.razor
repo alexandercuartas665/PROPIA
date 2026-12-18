@@ -634,12 +634,12 @@
                                 <div class="dir-cr-found-av">@Iniciales(_personaEncontrada.Nombres, _personaEncontrada.Apellidos)</div>
                                 <div class="dir-cr-found-main">
                                     <div class="dir-cr-found-n">@_personaEncontrada.Nombres @_personaEncontrada.Apellidos - @_personaEncontrada.TipoDocumento @_personaEncontrada.Documento</div>
-                                    <div class="dir-cr-found-s">Ya existe en el sistema. Vincularlo a esta copropiedad?</div>
+                                    <div class="dir-cr-found-s">@("Ya existe en el sistema. \u00bfVincularlo a esta copropiedad?")</div>
                                 </div>
                             </div>
                             <div class="dir-cr-found-acts">
                                 <button class="dir-btn-cancel" @onclick="CerrarCrear">Cancelar</button>
-                                <button class="dir-btn-save" @onclick="VincularPersonaExistente" disabled="@_busy">Si, vincular</button>
+                                <button class="dir-btn-save" @onclick="VincularPersonaExistente" disabled="@_busy">@("S\u00ed, vincular")</button>
                             </div>
                         </div>
                     }
@@ -888,6 +888,16 @@
         return sb.ToString();
     }
 
+    // Clave de columna fija (vista Tabla) -> clave del campo en Filtros. null = la columna no tiene filtro.
+    private static string? ClaveFiltroDeColumna(string clave) => clave switch
+    {
+        "nombres" or "apellidos" or "razon" or "comercial" => "nombre",
+        "doc" or "nit" => "documento",
+        "etiquetas" => "etiqueta",
+        "email" or "telefono" or "estado" => clave,
+        _ => null
+    };
+
     private List<FiltroDinamico.CampoDef> CamposFiltroDir
     {
         get
@@ -897,7 +907,7 @@
                 new() { Key = "nombre", Label = "Nombre", Kind = "texto" },
                 new() { Key = "documento", Label = "Documento / NIT", Kind = "texto" },
                 new() { Key = "email", Label = "Email", Kind = "texto" },
-                new() { Key = "telefono", Label = "Telefono", Kind = "texto" },
+                new() { Key = "telefono", Label = "Tel\u00e9fono", Kind = "texto" },
                 new() { Key = "estado", Label = "Estado", Kind = "sel",
                         Opciones = Enum.GetValues<EstadoDirectorio>().Select(s => (s.ToString(), s.ToString())).ToList() },
                 new() { Key = "etiqueta", Label = "Etiqueta", Kind = "multi",
@@ -1702,7 +1712,7 @@
             case TablaColMenu.Accion.Agrupar:
                 // Directorio solo agrupa por Etiqueta (la columna fija "etiquetas" en personas).
                 if (!col.EsDinamico && col.Key == "etiquetas") await SetAgruparDir(true);
-                else DirToast("Agrupar por este campo aun no esta disponible.");
+                else DirToast("Agrupar por este campo no est\u00e1 disponible.");
                 break;
             case TablaColMenu.Accion.Ocultar:
                 if (col.EsDinamico) { await SetColVisible(col.Key, false); DirToast("Columna oculta. Usa Columnas para restaurarla."); }
@@ -1715,9 +1725,12 @@
                 }
                 break;
             case TablaColMenu.Accion.Filtrar:
-                if (_fd is not null && CamposFiltroDir.Any(c => c.Key == col.Key))
-                    await _fd.AgregarReglaCampo(col.Key);
-                else DirToast("Filtrar por este campo aun no esta disponible; usa el boton Filtros.");
+                // Las columnas fijas tienen clave propia (nombres, doc, razon, nit, etiquetas); se traducen al
+                // campo equivalente del boton Filtros para que "Filtrar por este campo" funcione en todas.
+                var claveFiltro = col.EsDinamico ? col.Key : ClaveFiltroDeColumna(col.Key);
+                if (_fd is not null && claveFiltro is not null && CamposFiltroDir.Any(c => c.Key == claveFiltro))
+                    await _fd.AgregarReglaCampo(claveFiltro);
+                else DirToast("Esta columna no se puede filtrar; usa el bot\u00f3n Filtros.");
                 break;
             default:
                 DirToast("En construcción: " + accion + ".");
@@ -2326,7 +2339,11 @@
             new CrearPersonaRequest(d.TipoDocumento, d.Documento, d.Nombres, d.Apellidos, d.Email, d.Telefono, null, null));
         if (!crear.IsSuccessStatusCode)
         {
-            _loadError = "No se pudo crear la persona: " + await MensajeDeError(crear, "revisa los datos de la fila.");
+            // T7: el error NO va a la franja de carga (con "Reintentar") ni se pierde la fila: se abre el formulario
+            // de creacion con lo escrito; si el documento ya existe, ese formulario ofrece "Si, vincular".
+            var errP = await MensajeDeError(crear, "revisa los datos de la fila.");
+            await AbrirCrearDesdePersona(d);
+            if (_personaEncontrada is null) { _msgPersona = "No se pudo crear la persona: " + errP; _msgPersonaClass = "alert-danger"; }
             return null;
         }
         var nueva = await crear.Content.ReadFromJsonAsync<PersonaDetalleDto>();
@@ -2401,7 +2418,10 @@
             new CrearEmpresaRequest(d.Nit, d.Dv, d.RazonSocial, d.NombreComercial, d.Email, d.Telefono, null, null, null, null, null));
         if (!crear.IsSuccessStatusCode)
         {
-            _loadError = "No se pudo crear la empresa: " + await MensajeDeError(crear, "revisa los datos de la fila.");
+            // T7: igual que personas, se abre el formulario con lo escrito y el motivo (sin franja de carga).
+            var errE = await MensajeDeError(crear, "revisa los datos de la fila.");
+            AbrirCrearDesdeEmpresa(d);
+            _msgEmpresa = "No se pudo crear la empresa: " + errE; _msgEmpresaClass = "alert-danger";
             return null;
         }
         var nueva = await crear.Content.ReadFromJsonAsync<EmpresaDetalleDto>();

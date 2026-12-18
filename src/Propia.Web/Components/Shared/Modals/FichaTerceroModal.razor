@@ -135,6 +135,13 @@ else
                         <label>@(EsEmpresa ? "Razón social" : "Nombre")</label>
                         <input class="fr-in fr-in--ro" readonly tabindex="-1" value="@_titulo" title="Se edita en el título" />
                     </div>
+                    @if (EsEmpresa && !string.IsNullOrWhiteSpace(_nombreComercial))
+                    {
+                        <div class="fr-fld">
+                            <label>Nombre comercial</label>
+                            <input class="fr-in fr-in--ro" readonly tabindex="-1" value="@_nombreComercial" title="Se edita en la tabla del Directorio" />
+                        </div>
+                    }
                     <div class="fr-fld">
                         <label>Tipo de tercero</label>
                         <input class="fr-in fr-in--ro" readonly tabindex="-1" value="@(EsEmpresa ? "Empresa" : "Persona natural")" />
@@ -663,14 +670,13 @@ else
                 if (dto is not null)
                 {
                     var e = dto.Empresa;
-                    _titulo = string.IsNullOrWhiteSpace(e.NombreComercial) ? e.RazonSocial : e.NombreComercial!;
+                    // T13: el titulo y la casilla "Razon social" muestran la RAZON SOCIAL (antes el nombre comercial).
+                    _titulo = e.RazonSocial;
                     _documento = string.IsNullOrWhiteSpace(e.DigitoVerificacion) ? e.Nit : $"{e.Nit}-{e.DigitoVerificacion}";
                     _email = e.Email; _telefono = e.Telefono; _imagenUrl = e.LogoUrl; _estado = e.Estado;
                     _nombreComercial = e.NombreComercial; _direccion = e.Direccion;
                     _tipoEmpresa = e.TipoEmpresa; _sector = e.SectorEconomico; _regimen = e.RegimenTributario; _sitioWeb = e.SitioWeb;
                     _repLegalPersonaId = e.RepresentanteLegalPersonaId;
-                    // la "razon social" real se conserva aparte del titulo mostrado
-                    _razonSocial = e.RazonSocial;
                     _accesoPersonaId = e.RepresentanteLegalPersonaId;
                     TomarServicios(dto.VinculosEnCopropiedad);
                     _contactos = dto.Contactos.Where(c => c.Activo && c.Tipo is TipoContacto.Email or TipoContacto.Telefono or TipoContacto.Whatsapp)
@@ -708,7 +714,6 @@ else
         finally { _cargando = false; }
     }
 
-    private string _razonSocial = "";
     // Datos de la persona que esta ficha no edita, para reenviarlos tal cual al guardar.
     private string? _nombresOrig, _apellidosOrig;
     private DateOnly? _fechaNacOrig;
@@ -874,10 +879,9 @@ else
             HttpResponseMessage resp;
             if (EsEmpresa)
             {
-                // El titulo edita la razon social (o el nombre comercial si existia). Conservamos el resto.
-                var razon = string.IsNullOrWhiteSpace(_razonSocial) ? _titulo.Trim() : _razonSocial;
-                var nomCom = string.IsNullOrWhiteSpace(_nombreComercial) ? null : _titulo.Trim();
-                if (string.IsNullOrWhiteSpace(_nombreComercial)) razon = _titulo.Trim();
+                // El titulo edita la razon social; el nombre comercial se conserva tal cual. Conservamos el resto.
+                var razon = _titulo.Trim();
+                var nomCom = string.IsNullOrWhiteSpace(_nombreComercial) ? null : _nombreComercial;
                 var req = new ActualizarEmpresaRequest(razon, nomCom,
                     string.IsNullOrWhiteSpace(_email) ? null : _email!.Trim(),
                     string.IsNullOrWhiteSpace(_telefono) ? null : _telefono!.Trim(),
@@ -1001,18 +1005,15 @@ else
             var sc = new StreamContent(ms);
             sc.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(e.File.ContentType);
             content.Add(sc, "file", e.File.Name);
-            // Persona: endpoint de foto. Empresa: adjunto como logo no existe endpoint dedicado -> se omite por ahora.
-            if (!EsEmpresa)
+            // Persona: endpoint de foto. Empresa: endpoint de logo (T24).
+            var ruta = EsEmpresa ? $"/api/directorio/empresas/{EntidadId}/logo" : $"/api/directorio/personas/{EntidadId}/foto";
+            var resp = await Auth().PostAsync(ruta, content);
+            if (resp.IsSuccessStatusCode)
             {
-                var resp = await Auth().PostAsync($"/api/directorio/personas/{EntidadId}/foto", content);
-                if (resp.IsSuccessStatusCode)
-                {
-                    var dto = await resp.Content.ReadFromJsonAsync<UrlResp>();
-                    _imagenUrl = dto?.url; _dirty = true; _msg = "Foto actualizada."; _msgError = false;
-                }
-                else { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; }
+                var dto = await resp.Content.ReadFromJsonAsync<UrlResp>();
+                _imagenUrl = dto?.url; _dirty = true; _msg = EsEmpresa ? "Logo actualizado." : "Foto actualizada."; _msgError = false;
             }
-            else { _msg = "La carga de logo de empresa se gestiona desde el Directorio."; _msgError = true; }
+            else { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; }
         }
         catch (Exception ex) { _msg = ex.Message; _msgError = true; }
         finally { _subiendoImg = false; }
