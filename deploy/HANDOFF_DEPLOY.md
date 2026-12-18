@@ -1,5 +1,10 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **Tablas: una sola barra de desplazamiento - T3 (2026-12-18): SIN migracion, SOLO JS.**
+> - `propia-ui.js` (v=63 en App.razor) calcula el alto del area de filas de todas las vistas tabla: la pagina ya
+>   no se desplaza, solo las filas; minimo ~6 filas (320 px). En celular (< 768 px) la tabla no tiene tope y baja la pagina. VERIFICAR en prod: Directorio y Unidades en un
+>   portatil (1440x860) sin barra de la pagina y con el pie "Mostrando..." visible.
+>
 > **Terceros y Residentes - Ola 4 (2026-12-18): SIN migracion, SOLO CODIGO.**
 > - Endpoint nuevo `POST api/directorio/empresas/{id}/logo` (multipart `file`, JPG/PNG/WEBP <= 5 MB, firma real validada,
 >   permiso DIRECTORIO/Editar; 404 si la empresa no esta en el Directorio de la copropiedad). Usa el mismo storage que

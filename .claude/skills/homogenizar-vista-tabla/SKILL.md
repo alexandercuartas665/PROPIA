@@ -128,6 +128,16 @@ computed, deben coincidir 1:1):
   `pk-th-edit`) DEBEN replicar reposo + hover + padding:0 del canon. Al crear una vista-tabla nueva, reusar
   `.tbl-th-edit` o copiar sus 3 reglas (base, :hover, svg) tal cual.
 
+## 6C. Alto del area de filas (una sola barra; T3, 2026-12-18)
+
+El alto del contenedor de scroll de filas lo calcula `propiaUI.ajustarAltoTablas` (propia-ui.js): mide donde
+empieza y le da justo el alto libre hasta el borde inferior (contando pie, fila de alta y rellenos de la pagina),
+minimo 320 px (~6 filas). Asi la PAGINA no se desplaza y solo se mueven las filas (decision de Alex). El
+`max-height: calc(100vh - Npx)` del CSS queda solo como respaldo. Tabla nueva: su clase de scroll debe estar en
+la lista `SEL` de esa funcion (hoy: tblscroll, dst-scroll, dtab-scroll, ea/mas/res/veh/zc/seg/rol/utb-scroll,
+pk-table-wrap, ctr-table-wrap, tb-list). Las tablas dentro de modales (ancestro fixed/sticky) no se tocan.
+En celular (ancho < 768) la tabla queda SIN tope (max-height:none) y se desplaza la pagina (decision de Alex).
+
 ## 7. Sin KPIs / indicadores (decision de producto)
 
 Los modulos de vista tabla **NO** llevan tarjetas de indicadores (KPI). Se eliminaron por decision
