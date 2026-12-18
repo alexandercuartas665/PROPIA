@@ -27,9 +27,10 @@ public sealed class TercerosIaService : ITercerosIaService
     }
 
     public async Task<TerceroDesdeDocumentoResultado> CrearDesdeDocumentoAsync(TerceroLeidoRequest d, string nombreArchivo, string? contentType,
-        long tamanoBytes, Stream contenido, CancellationToken ct)
+        long tamanoBytes, Stream contenido, CancellationToken ct, ConsentimientoDatos? consentimiento = null)
     {
         var etiqueta = EtiquetaDocumento(d.TipoDocumentoFuente);
+        Guid? personaConsiente = null;   // T10: persona natural a la que se le anota la autorizacion de datos
         var esPersona = EsPersonaNatural(d);
         EntidadDirectorio tipo; Guid id; string nombre; bool creado; string? representante = null;
 
@@ -47,14 +48,14 @@ public sealed class TercerosIaService : ITercerosIaService
             {
                 var rep = await PersonaAsync(Tipo(d.RepresentanteTipoIdentificacion) ?? TipoDocumento.CC, Digitos(d.RepresentanteIdentificacion)!,
                     Titulo(d.RepresentanteNombres)!, Titulo(d.RepresentanteApellidos) ?? "", null, null, ct);
-                repId = rep.Id; representante = rep.Nombre;
+                repId = rep.Id; representante = rep.Nombre; personaConsiente = rep.Id;
             }
             var direccion = Direccion(d);
             if (existe is null)
             {
                 var razon = Corto(d.RazonSocial, MaxTexto200) ?? throw new InvalidOperationException("La IA no encontró la razón social del tercero.");
                 var e = await _dir.CrearEmpresaAsync(new CrearEmpresaRequest(nitSinDv, dv, razon, Limpio(d.NombreComercial),
-                    Correo(d.Email), Limpio(d.Telefono), direccion, null, Corto(d.ActividadEconomica, MaxTexto100), Corto(d.RegimenTributario, MaxTexto100), null), ct);
+                    Correo(d.Email), Tel(d.Telefono), direccion, null, Corto(d.ActividadEconomica, MaxTexto100), Corto(d.RegimenTributario, MaxTexto100), null), ct);
                 id = e.Id; nombre = e.RazonSocial; creado = true;
                 if (repId is { } rid)
                     await _dir.ActualizarEmpresaAsync(id, new ActualizarEmpresaRequest(e.RazonSocial, e.NombreComercial, e.Email, e.Telefono,
@@ -66,7 +67,7 @@ public sealed class TercerosIaService : ITercerosIaService
                 // Completa solo lo vacio (lo que alguien ya edito se respeta).
                 await _dir.ActualizarEmpresaAsync(existe.Id, new ActualizarEmpresaRequest(
                     existe.RazonSocial, existe.NombreComercial ?? Limpio(d.NombreComercial),
-                    existe.Email ?? Correo(d.Email), existe.Telefono ?? Limpio(d.Telefono), existe.Direccion ?? direccion,
+                    existe.Email ?? Correo(d.Email), existe.Telefono ?? Tel(d.Telefono), existe.Direccion ?? direccion,
                     existe.TipoEmpresa, existe.SectorEconomico ?? Corto(d.ActividadEconomica, MaxTexto100), existe.RegimenTributario ?? Corto(d.RegimenTributario, MaxTexto100),
                     existe.SitioWeb, existe.LogoUrl, existe.RepresentanteLegalPersonaId ?? repId), ct);
                 id = existe.Id; nombre = existe.RazonSocial; creado = false;
@@ -80,8 +81,23 @@ public sealed class TercerosIaService : ITercerosIaService
                 ?? throw new InvalidOperationException("La IA no encontró el número de documento del tercero.");
             var nombres = Titulo(d.Nombres) ?? throw new InvalidOperationException("La IA no encontró el nombre del tercero.");
             var p = await PersonaAsync(Tipo(d.TipoIdentificacion) is TipoDocumento.NIT or null ? TipoDocumento.CC : Tipo(d.TipoIdentificacion)!.Value,
-                numero, nombres, Titulo(d.Apellidos) ?? "", Correo(d.Email), Limpio(d.Telefono), ct);
-            tipo = EntidadDirectorio.Persona; id = p.Id; nombre = p.Nombre; creado = p.Creado;
+                numero, nombres, Titulo(d.Apellidos) ?? "", Correo(d.Email), Tel(d.Telefono), ct);
+            tipo = EntidadDirectorio.Persona; id = p.Id; nombre = p.Nombre; creado = p.Creado; personaConsiente = p.Id;
+        }
+
+        // T10 (Ley 1581, RN-10): queda evidencia de la autorizacion (fecha, canal e IP). Una empresa no es dato
+        // personal: la autorizacion se anota en su representante legal (si el documento lo trae).
+        if (consentimiento is not null && personaConsiente is Guid pc)
+        {
+            var per = await _db.Personas.IgnoreQueryFilters().FirstOrDefaultAsync(x => x.Id == pc, ct);
+            if (per is not null)
+            {
+                per.AceptoTratamientoDatos = true;
+                per.FechaAceptacionDatos = DateTimeOffset.UtcNow;
+                per.CanalAceptacion = CanalAceptacionDatos.FormularioWeb;
+                per.IpAceptacion = consentimiento.Ip is { Length: > 45 } ip ? ip[..45] : consentimiento.Ip;
+                await _db.SaveChangesAsync(ct);
+            }
         }
 
         // Certificacion bancaria: los datos de la cuenta quedan en el nombre del documento (decision de Alex: el documento
@@ -259,8 +275,12 @@ public sealed class TercerosIaService : ITercerosIaService
     private static string? Correo(string? s)
     {
         var v = Limpio(s);
-        return v is null || v.Length > MaxTexto200 ? null : v;
+        // T9: un correo mal leido se descarta (no frena el alta del tercero).
+        return v is null || v.Length > MaxTexto200 ? null : ContactoValidacion.EmailONull(v);
     }
+
+    // T9: un telefono mal leido se descarta (no frena el alta del tercero).
+    private static string? Tel(string? s) => ContactoValidacion.TelefonoONull(Limpio(s));
 
     // "JUAN CARLOS" -> "Juan Carlos" (los certificados vienen en mayusculas).
     private static string? Titulo(string? s)

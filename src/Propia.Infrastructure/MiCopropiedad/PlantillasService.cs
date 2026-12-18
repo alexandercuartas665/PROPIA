@@ -289,14 +289,23 @@ public class PlantillasService : IPlantillasService
             "- No cambies el ORDEN ni borres las columnas de encabezado; se leen por posición.",
             "- Obligatorios: Tipo documento, Documento, Nombres, Apellidos.",
             "- 'Tipo documento' y 'Género' deben ser un valor válido (ver hoja 'Catalogos').",
-            "- Las empresas (personas jurídicas) se cargan aparte desde el Directorio.",
+            "- Si la persona ya existe, una celda VAC\u00cdA no borra lo que tiene (Email, Tel\u00e9fono, G\u00e9nero): solo se cambia lo que escribas.",
+            "- Las filas con datos faltantes o inv\u00e1lidos NO se cargan y se reportan con su n\u00famero de fila.",
+            "- Las empresas (personas jur\u00eddicas) se cargan aparte desde el Directorio.",
+            "",
+            "EJEMPLO DE FILA (no la copies tal cual):",
+            "CC | 1090111 | Ana Mar\u00eda | P\u00e9rez G\u00f3mez | ana@correo.com | 3001112233 | Femenino",
         });
         var ws = wb.AddWorksheet("Personas");
         EscribirEncabezado(ws, DirectorioFijas);
-        object[] ej = { "CC", "1090111", "Alex", "Cuartas", "alex@demo.com", "3001112233", "Masculino" };
-        for (int i = 0; i < ej.Length; i++) ws.Cell(2, i + 1).Value = XLCellValue.FromObject(ej[i]);
         AnchosYFreeze(ws, DirectorioFijas.Length);
         Catalogos(wb, ("Tipo documento", Enum.GetNames<TipoDocumento>()), ("Genero", Enum.GetNames<GeneroPersona>()));
+        // Listas desplegables de Tipo documento y Genero (la carga valida igual el valor).
+        var cat = wb.Worksheet("Catalogos");
+        var dvTipo = ws.Range(2, 1, FilasConLista, 1).CreateDataValidation();
+        dvTipo.List(cat.Range(2, 1, Enum.GetNames<TipoDocumento>().Length + 1, 1), true);
+        var dvGen = ws.Range(2, 7, FilasConLista, 7).CreateDataValidation();
+        dvGen.List(cat.Range(2, 3, Enum.GetNames<GeneroPersona>().Length + 1, 3), true);
         return Task.FromResult(Bytes(wb));
     }
 
@@ -311,31 +320,64 @@ public class PlantillasService : IPlantillasService
         foreach (var row in ws.RowsUsed().Skip(1))
         {
             ct.ThrowIfCancellationRequested();
+            var tipoTxt = Str(row.Cell(1));
             var doc = Str(row.Cell(2));
             var nombres = Str(row.Cell(3));
             var apellidos = Str(row.Cell(4));
-            if (doc is null || nombres is null || apellidos is null) continue;
+            var email = Str(row.Cell(5));
+            var telefono = Str(row.Cell(6));
+            var generoTxt = Str(row.Cell(7));
+            if (tipoTxt is null && doc is null && nombres is null && apellidos is null && email is null && telefono is null && generoTxt is null)
+                continue;   // fila vacia (formato sin datos)
+            // Fila de ejemplo de plantillas viejas: no se carga.
+            if (doc == "1090111" && string.Equals(email, "alex@demo.com", StringComparison.OrdinalIgnoreCase))
+            {
+                errores.Add(new("Personas", row.RowNumber(), "Es la fila de ejemplo de la plantilla: no se carg\u00f3."));
+                continue;
+            }
+            var faltan = new List<string>();
+            if (tipoTxt is null) faltan.Add("Tipo documento");
+            if (doc is null) faltan.Add("Documento");
+            if (nombres is null) faltan.Add("Nombres");
+            if (apellidos is null) faltan.Add("Apellidos");
+            if (faltan.Count > 0)
+            {
+                errores.Add(new("Personas", row.RowNumber(), "Falta " + string.Join(", ", faltan) + ". La fila no se carg\u00f3."));
+                continue;
+            }
+            var tipoParsed = ParseEnum<TipoDocumento>(tipoTxt);
+            if (tipoParsed is not TipoDocumento tipoDoc)
+            {
+                errores.Add(new("Personas", row.RowNumber(), $"Tipo documento '{tipoTxt}' no es v\u00e1lido (usa uno de la hoja Catalogos). La fila no se carg\u00f3."));
+                continue;
+            }
+            GeneroPersona? genero = null;
+            if (generoTxt is not null)
+            {
+                genero = ParseEnum<GeneroPersona>(generoTxt);
+                if (genero is null)
+                {
+                    errores.Add(new("Personas", row.RowNumber(), $"G\u00e9nero '{generoTxt}' no es v\u00e1lido (usa uno de la hoja Catalogos). La fila no se carg\u00f3."));
+                    continue;
+                }
+            }
             try
             {
-                var tipoDoc = ParseEnum<TipoDocumento>(Str(row.Cell(1))) ?? TipoDocumento.CC;
-                var email = Str(row.Cell(5));
-                var telefono = Str(row.Cell(6));
-                var genero = ParseEnum<GeneroPersona>(Str(row.Cell(7)));
-
-                var existe = await _dir.BuscarPersonaPorDocumentoAsync(new BuscarPorDocumentoRequest(tipoDoc, doc), ct);
+                var existe = await _dir.BuscarPersonaPorDocumentoAsync(new BuscarPorDocumentoRequest(tipoDoc, doc!), ct);
                 if (existe is not null)
                 {
                     // S-08b: el importador actua sobre el tenant activo. Asegura el vinculo de la persona
                     // con esta copropiedad ANTES de actualizar, para que el gate por vinculo no lo bloquee
                     // (y para que aparezca en los selectores del tenant).
                     await VinculoDirectorio.AsegurarPersonaAsync(_db, _tenant, existe.Id, ct);
+                    // Una celda vacia NO borra lo que la persona ya tiene (las personas son globales).
                     await _dir.ActualizarPersonaAsync(existe.Id, new ActualizarPersonaRequest(
-                        nombres, apellidos, email, telefono, existe.FotoUrl, existe.FechaNacimiento, genero ?? existe.Genero), ct);
+                        nombres!, apellidos!, email ?? existe.Email, telefono ?? existe.Telefono, existe.FotoUrl, existe.FechaNacimiento, genero ?? existe.Genero), ct);
                     actualizados++;
                 }
                 else
                 {
-                    await _dir.CrearPersonaAsync(new CrearPersonaRequest(tipoDoc, doc, nombres, apellidos, email, telefono, null, genero), ct);
+                    await _dir.CrearPersonaAsync(new CrearPersonaRequest(tipoDoc, doc!, nombres!, apellidos!, email, telefono, null, genero), ct);
                     creados++;
                 }
             }

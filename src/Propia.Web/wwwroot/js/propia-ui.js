@@ -1567,3 +1567,83 @@ window.propiaUI.explorerSplits = function (rootSelector, storageKey) {
         }
     };
 })();
+
+// ===== Vista tabla: alto automatico del area de filas (T3, 2026-12-18) =====
+// Antes cada tabla tenia max-height fijo (calc(100vh - 300px) y variantes) y en pantallas de portatil la
+// tabla quedaba mas larga que el espacio libre: dos barras (la de las filas y la de la pagina), y el pie
+// "Mostrando..." y la fila de alta quedaban bajo el borde. Esto mide donde empieza cada area de filas y le
+// da justo el alto libre hasta abajo (contando el pie de la tabla y los rellenos de la pagina), con un
+// minimo de ~6 filas (320 px). Asi la pagina no se desplaza y solo se mueven las filas. El CSS fijo queda
+// como respaldo si este script falla. Las tablas dentro de modales (ancestro position:fixed) no se tocan.
+// En celular (ancho < 768) la tabla no tiene tope y se desplaza la pagina.
+(function () {
+    var SEL = '.tblscroll, .dst-scroll, .dtab-scroll, .ea-scroll, .mas-scroll, .res-scroll, .veh-scroll, '
+        + '.zc-scroll, .seg-scroll, .pk-table-wrap, .rol-scroll, .ctr-table-wrap, .tb-list, .utb-scroll';
+    var MIN = 320, MARGEN = 16, ANCHO_CEL = 768, timer = null;
+
+    function enFijo(el) {
+        for (var p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+            var pos = getComputedStyle(p).position;
+            if (pos === 'fixed' || pos === 'sticky') return true;
+        }
+        return false;
+    }
+    // Lo que va debajo del area de filas: hermanos siguientes en cada nivel (pie, fila de alta) y los
+    // rellenos/bordes/margenes inferiores de los contenedores. No usa el alto del documento porque el
+    // layout tiene min-height y eso no dejaria crecer la tabla en pantallas grandes.
+    function debajo(el) {
+        var r = el.getBoundingClientRect(), fondo = r.bottom, extra = 0;
+        for (var a = el; a && a !== document.body; a = a.parentElement) {
+            for (var s = a.nextElementSibling; s; s = s.nextElementSibling) {
+                var cs = getComputedStyle(s);
+                if (cs.display === 'none' || cs.position === 'fixed' || cs.position === 'absolute') continue;
+                var rr = s.getBoundingClientRect();
+                if (rr.height <= 0) continue;
+                var b = rr.bottom + (parseFloat(cs.marginBottom) || 0);
+                if (b > fondo) fondo = b;
+            }
+            if (a !== el) {
+                var ca = getComputedStyle(a);
+                extra += (parseFloat(ca.paddingBottom) || 0) + (parseFloat(ca.borderBottomWidth) || 0)
+                    + (parseFloat(ca.marginBottom) || 0);
+            }
+        }
+        return { total: (fondo - r.bottom) + extra, extra: extra };
+    }
+    function ajustar() {
+        timer = null;
+        try {
+            var vistos = [];
+            document.querySelectorAll(SEL).forEach(function (el) {
+                if (vistos.indexOf(el) >= 0) return;
+                vistos.push(el);
+                if (!el.offsetParent || enFijo(el)) { return; }
+                // Celular (ancho < 768): el encabezado ocupa casi toda la pantalla; ahi la tabla crece con sus
+                // filas y solo se desplaza la pagina (decision de Alex 2026-12-18).
+                if (window.innerWidth < ANCHO_CEL) { if (el.style.maxHeight !== 'none') el.style.maxHeight = 'none'; return; }
+                var top = el.getBoundingClientRect().top + window.scrollY;
+                var abajo = debajo(el);
+                // el relleno inferior de la pagina ya separa del borde; MARGEN solo si no lo hay
+                var alto = Math.floor(window.innerHeight - top - abajo.total - Math.max(0, MARGEN - abajo.extra));
+                alto = Math.max(MIN, alto);
+                var nuevo = alto + 'px';
+                if (el.style.maxHeight !== nuevo) el.style.maxHeight = nuevo;
+            });
+        } catch (e) { /* respaldo: queda el max-height del CSS */ }
+    }
+    function programar() { if (!timer) timer = setTimeout(ajustar, 90); }
+    window.propiaUI = window.propiaUI || {};
+    window.propiaUI.ajustarAltoTablas = ajustar;
+    window.addEventListener('resize', programar);
+    function iniciar() {
+        // Blazor repinta sin recargar: cualquier cambio del DOM (navegar, abrir la fila de alta, mostrar
+        // filtros) reprograma el calculo. Escribir el max-height no cambia la lista de hijos, asi que no
+        // entra en bucle.
+        // Tambien cambios de clase/hidden: una vista que pasa de oculta a visible (pestanas, carga) sin
+        // agregar nodos.
+        new MutationObserver(programar).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+        programar();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+    else iniciar();
+})();

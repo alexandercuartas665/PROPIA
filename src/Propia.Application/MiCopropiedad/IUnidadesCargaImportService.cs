@@ -21,6 +21,11 @@ public record ResultadoCargaUnidades(
     // copropiedades" el tercero queda vinculado a todas las copropiedades del cliente.
     int Terceros = 0);
 
+/// <summary>Conteo previo de una carga del hub de Residentes: filas que trae el archivo por hoja y
+/// registros que hoy tiene la copropiedad activa (lo que se borraria si se elige reemplazar).</summary>
+public record ConteoCargaDto(int PersonasArchivo, int MascotasArchivo, int VehiculosArchivo,
+    int PersonasActuales, int MascotasActuales, int VehiculosActuales);
+
 /// <summary>
 /// Importa la plantilla Excel multi-hoja (Unidades/Personas/Vehiculos/Mascotas) y alimenta el
 /// sistema, pudiendo cargar en VARIAS copropiedades del cliente (por la columna COPROPIEDAD).
@@ -41,4 +46,8 @@ public interface IUnidadesCargaImportService
     /// UNIDADES nunca se borran: se actualizan (upsert) para conservar sus vinculos. Default false.
     /// </param>
     Task<ResultadoCargaUnidades> ImportarAsync(Stream contenidoXlsx, CancellationToken ct, bool forzarTenantActual = false, bool reemplazarDependientes = false);
+
+    /// <summary>Cuenta, sin escribir nada, las filas de PERSONAS/MASCOTAS/VEHICULOS del archivo y los
+    /// registros actuales de la copropiedad activa. Lo usa la confirmacion de la carga del hub.</summary>
+    Task<ConteoCargaDto> ContarAsync(Stream contenidoXlsx, CancellationToken ct);
 }

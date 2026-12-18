@@ -155,6 +155,8 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
     public DbSet<DirectorioContacto> DirectorioContactos => Set<DirectorioContacto>();
     public DbSet<DirectorioAdjunto> DirectorioAdjuntos => Set<DirectorioAdjunto>();
     public DbSet<DirectorioEtiqueta> DirectorioEtiquetas => Set<DirectorioEtiqueta>();
+    public DbSet<DirectorioCampoDefinicion> DirectorioCamposDefiniciones => Set<DirectorioCampoDefinicion>();
+    public DbSet<DirectorioCampoValor> DirectorioCamposValores => Set<DirectorioCampoValor>();
     public DbSet<PersonaEmpresa> PersonaEmpresas => Set<PersonaEmpresa>();
 
     // Modulo 2.5 Usuarios, Roles y Accesos

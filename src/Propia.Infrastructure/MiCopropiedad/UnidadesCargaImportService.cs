@@ -39,6 +39,19 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
         _dir = dir;
     }
 
+    public async Task<ConteoCargaDto> ContarAsync(Stream contenidoXlsx, CancellationToken ct)
+    {
+        using var wb = ExcelEntrada.Abrir(contenidoXlsx);
+        var per = LeerHoja(wb, "PERSONAS").Count;
+        var mas = LeerHoja(wb, "MASCOTAS").Count;
+        var veh = LeerHoja(wb, "VEHICULOS").Count;
+        // Copropiedad activa: el filtro de tenant (y RLS) ya acota cada conteo.
+        var perAct = await _db.UnidadPersonas.CountAsync(ct);
+        var masAct = await _db.UnidadMascotas.CountAsync(ct);
+        var vehAct = await _db.VehiculosAutorizados.CountAsync(v => v.Activo, ct);
+        return new ConteoCargaDto(per, mas, veh, perAct, masAct, vehAct);
+    }
+
     public async Task<ResultadoCargaUnidades> ImportarAsync(Stream contenidoXlsx, CancellationToken ct, bool forzarTenantActual = false, bool reemplazarDependientes = false)
     {
         var errores = new List<CargaUnidadesError>();
@@ -351,9 +364,15 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                     var doc = Val(row, "IDENTIFICACION").Trim();
                     if (doc.Length == 0) { errores.Add(new("PERSONAS", fila, "Falta IDENTIFICACION")); continue; }
                     var (nombres, apellidos) = SplitNombre(Val(row, "NOMBRE"));
+                    // R14: TIPO ID se respeta al crear la persona (antes quedaba siempre CC).
+                    var tipoIdTxt = Val(row, "TIPO ID").Trim();
+                    TipoDocumento? tipoDocPer = tipoIdTxt.Length == 0 ? null : ParseTipoDocumentoONull(tipoIdTxt);
+                    if (tipoIdTxt.Length > 0 && tipoDocPer is null)
+                        errores.Add(new("PERSONAS", fila, $"Aviso: TIPO ID '{tipoIdTxt}' no es v\u00e1lido; se tom\u00f3 CC."));
                     var req = new AgregarPersonaUnidadRequest(
                         doc, nombres, apellidos, NullIfEmpty(Val(row, "EMAIL")), NullIfEmpty(Val(row, "TELEFONO")),
-                        ParseEnum(Val(row, "TIPO RESIDENTE"), RolUnidadPersona.Propietario));
+                        ParseEnum(Val(row, "TIPO RESIDENTE"), RolUnidadPersona.Propietario),
+                        TipoDocumento: tipoDocPer);
                     // El id de la persona-unidad es la clave de sus campos dinamicos: antes se
                     // descartaba el DTO devuelto.
                     var creadaPer = await _mi.AgregarPersonaUnidadAsync(uid, req, ct);
@@ -377,6 +396,11 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                     await EscribirDinamicosAsync("PERSONAS", row, fila, defsPer,
                         (d, v) => _mi.SetCampoValorPersonaDefAsync(creadaPer.Id, d, new SetCampoValorRequest(v), ct),
                         errores, avisados);
+                }
+                catch (InvalidOperationException ex) when (!reemplazarDependientes && ex.Message.StartsWith("Esta persona ya es", StringComparison.Ordinal))
+                {
+                    // Modo agregar: la persona ya estaba con ese rol en la unidad; no es un error.
+                    errores.Add(new("PERSONAS", fila, "Aviso: " + ex.Message + " Se dejo como estaba."));
                 }
                 catch (Exception ex) { errores.Add(new("PERSONAS", fila, Fallo(ex))); }
             }
@@ -427,10 +451,15 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                         var clavePlaca = uid + "|" + placaUp;
                         if (!placasVistas.TryGetValue(clavePlaca, out var placaId))
                         {
-                            var nuevaPlaca = new UnidadPlaca { UnidadId = uid, Placa = placaUp, TipoVehiculo = tipoVeh };
-                            _db.UnidadPlacas.Add(nuevaPlaca);
-                            await _db.SaveChangesAsync(ct);
-                            placaId = nuevaPlaca.Id;
+                            // Porteria ya creo la placa habilitada como espejo (VehiculosSync); se toma su Id.
+                            var espejo = await VehiculosSync.PlacaDeAsync(_db, uid, VehiculosSync.Normalizar(placa), ct);
+                            if (espejo is null)
+                            {
+                                espejo = new UnidadPlaca { UnidadId = uid, Placa = VehiculosSync.Normalizar(placa), TipoVehiculo = tipoVeh };
+                                _db.UnidadPlacas.Add(espejo);
+                                await _db.SaveChangesAsync(ct);
+                            }
+                            placaId = espejo.Id;
                             placasVistas[clavePlaca] = placaId;
                         }
                         // Campos dinamicos del vehiculo: cuelgan de la placa habilitada (unidad_placas).
@@ -454,6 +483,12 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
                     var uid = ResolverUnidad(Val(row, "UNIDAD PRIVADA"), numeroToId, idxCodigo);
                     if (uid == Guid.Empty) { errores.Add(new("MASCOTAS", fila, $"Unidad '{Val(row, "UNIDAD PRIVADA")}' no encontrada")); continue; }
                     var nom = NullIfEmpty(Val(row, "NOMBRE")) ?? "Mascota";
+                    // Modo agregar: misma mascota (unidad + nombre) ya registrada -> no se duplica.
+                    if (!reemplazarDependientes && await _db.UnidadMascotas.AnyAsync(m => m.UnidadId == uid && m.Nombre.ToLower() == nom.ToLower(), ct))
+                    {
+                        errores.Add(new("MASCOTAS", fila, $"Aviso: {nom} ya estaba registrada en {Val(row, "UNIDAD PRIVADA")}. Se dejo como estaba."));
+                        continue;
+                    }
                     // Antes se descartaba el DTO devuelto; su Id es la clave de los campos dinamicos.
                     var (tipoMas, tipoMasCustom) = ResolverTipoMascota(Val(row, "TIPO MASCOTA"));
                     var creadaMas = await _mi.AgregarMascotaUnidadAsync(uid, new CrearUnidadMascotaRequest(
@@ -1014,9 +1049,20 @@ public sealed class UnidadesCargaImportService : IUnidadesCargaImportService
     {
         nombre = (nombre ?? "").Trim();
         if (nombre.Length == 0) return ("Sin nombre", "");
-        var parts = nombre.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-        return parts.Length == 2 ? (parts[0], parts[1]) : (parts[0], "");
+        // Dos apellidos al final (convencion colombiana): "Ana Valeria Mesa Ruiz" -> "Ana Valeria" / "Mesa Ruiz".
+        return NombrePersona.Partir(nombre);
     }
+
+    // Como ParseTipoDocumento pero null si el texto no es un tipo conocido ("Otro" = CC).
+    private static TipoDocumento? ParseTipoDocumentoONull(string s) => (s ?? "").Trim().ToUpperInvariant() switch
+    {
+        "CC" or "OTRO" => TipoDocumento.CC,
+        "CE" => TipoDocumento.CE,
+        "PASAPORTE" or "PA" => TipoDocumento.PA,
+        "TI" => TipoDocumento.TI,
+        "NIT" => TipoDocumento.NIT,
+        _ => null
+    };
 
     // Mapea el TIPO ID de la plantilla de terceros (CC/CE/Pasaporte/NIT/Otro) al enum TipoDocumento.
     private static TipoDocumento ParseTipoDocumento(string s) => (s ?? "").Trim().ToUpperInvariant() switch

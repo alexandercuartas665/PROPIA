@@ -122,7 +122,7 @@ else
                                     {
                                         <button class="zc-col-eye @(visible ? "on" : "")" title="@(visible ? "Ocultar" : "Mostrar")" @onclick="() => ToggleVisibleColZAsync(k)"><i class="fi @(visible ? "fi-rr-eye" : "fi-rr-eye-crossed")"></i></button>
                                     }
-                                    @if (custom is not null) { <button class="zc-col-del" title="Eliminar campo (definicion y valores)" @onclick="() => _campoAEliminarZ = custom"><i class="fi fi-rr-trash"></i></button> }
+                                    @if (custom is not null) { <button class="zc-col-del" title="Eliminar campo (definicion y valores)" @onclick="() => PedirEliminarCampoAsync(custom)"><i class="fi fi-rr-trash"></i></button> }
                                 </div>
                             }
                         </div>
@@ -644,6 +644,15 @@ else
         foreach (var k in ClavesOrdenadas()) await GuardarCfgZAsync(FilaConfigZ(k) with { Oculto = !VisibleColDefault(k), Orden = null });
         await CargarCfgZAsync(); StateHasChanged();
     }
+    // R8 (manual de Residentes): la papelera del menu Columnas solo marcaba el campo desde que la confirmacion se
+    // centralizo en Modals.ConfirmEliminarCampoAsync; ahora pregunta y borra igual que el menu de la columna.
+    private async Task PedirEliminarCampoAsync(ZonaCampoDefinicionDto campo)
+    {
+        _campoAEliminarZ = campo;
+        if (await Modals.ConfirmEliminarCampoAsync(campo.Label)) await EliminarCampoDinZAsync();
+        else _campoAEliminarZ = null;
+    }
+
     private async Task EliminarCampoDinZAsync()
     {
         if (_campoAEliminarZ is null) return;

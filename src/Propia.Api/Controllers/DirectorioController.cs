@@ -211,6 +211,29 @@ public class DirectorioController : ControllerBase
         return url is null ? NotFound() : Ok(new { url });
     }
 
+    // Logo de la empresa (ficha del tercero): mismas reglas que la foto de persona.
+    [RequierePermiso(ModuloCodigo.Directorio, AccionPermiso.Editar)]
+    [HttpPost("empresas/{id:guid}/logo")]
+    [RequestSizeLimit(5_500_000)]
+    public async Task<IActionResult> SubirLogoEmpresa(Guid id, IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0) return BadRequest(new { error = "Archivo vac\u00edo." });
+        if (file.Length > 5_000_000) return BadRequest(new { error = "M\u00e1ximo 5 MB." });
+        var ext = file.ContentType switch
+        {
+            "image/jpeg" => ".jpg",
+            "image/png" => ".png",
+            "image/webp" => ".webp",
+            _ => null
+        };
+        if (ext is null) return BadRequest(new { error = "Formato no soportado. Usa JPG, PNG o WEBP." });
+        await using var stream = file.OpenReadStream();
+        if (!await Security.ImageValidation.EsImagenValidaAsync(stream, file.ContentType, ct))
+            return BadRequest(new { error = "El archivo no es una imagen v\u00e1lida (JPG, PNG o WEBP)." });
+        var url = await _svc.SubirLogoEmpresaAsync(id, stream, file.ContentType, ext, ct);
+        return url is null ? NotFound() : Ok(new { url });
+    }
+
     // ---------- Empresas ----------
     // ---------- Comentarios de persona (ficha de Residente/Directorio) ----------
     [HttpGet("personas/{id:guid}/comentarios")]
@@ -223,6 +246,15 @@ public class DirectorioController : ControllerBase
         try { return Ok(await _svc.AgregarComentarioPersonaAsync(id, req, ct)); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
+
+    // T1/T2: pestanas Vinculos e Historial de la ficha del tercero (GET abierto al tenant).
+    [HttpGet("personas/{id:guid}/relaciones")]
+    public async Task<IActionResult> RelacionesPersona(Guid id, CancellationToken ct)
+        => await _svc.GetRelacionesAsync(EntidadDirectorio.Persona, id, ct) is { } r ? Ok(r) : NotFound();
+
+    [HttpGet("empresas/{id:guid}/relaciones")]
+    public async Task<IActionResult> RelacionesEmpresa(Guid id, CancellationToken ct)
+        => await _svc.GetRelacionesAsync(EntidadDirectorio.Empresa, id, ct) is { } r ? Ok(r) : NotFound();
 
     [HttpGet("empresas")]
     public async Task<IActionResult> ListarEmpresas([FromQuery] string? q, CancellationToken ct)

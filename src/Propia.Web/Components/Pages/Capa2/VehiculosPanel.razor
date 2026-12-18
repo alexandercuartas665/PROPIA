@@ -85,7 +85,7 @@ else
                                 {
                                     <button class="veh-col-eye @(visible ? "on" : "")" title="@(visible ? "Ocultar" : "Mostrar")" @onclick="() => ToggleVisibleColAsync(k)"><i class="fi @(visible ? "fi-rr-eye" : "fi-rr-eye-crossed")"></i></button>
                                 }
-                                @if (custom is not null) { <button class="veh-col-del" title="Eliminar campo (definicion y valores)" @onclick="() => _campoAEliminar = custom"><i class="fi fi-rr-trash"></i></button> }
+                                @if (custom is not null) { <button class="veh-col-del" title="Eliminar campo (definicion y valores)" @onclick="() => PedirEliminarCampoAsync(custom)"><i class="fi fi-rr-trash"></i></button> }
                             </div>
                         }
                     </div>
@@ -1185,7 +1185,7 @@ else
         _altaAbierta = true; _focusPending = true;
         _nuUnidadId = null; _nuPlaca = ""; _nuTipo = TipoVehiculo.Automovil; _propSelNuevo = null; _nuPropietarioId = null; _nuDinamicos.Clear();
     }
-    private void CerrarAlta() { _altaAbierta = false; }
+    private void CerrarAlta() { _altaAbierta = false; if (_msg?.StartsWith("Para guardar") == true) { _msg = null; _msgError = false; } }
     private async Task OnAltaKeydown(KeyboardEventArgs e)
     {
         if (e.Key == "Escape") CerrarAlta();
@@ -1212,7 +1212,16 @@ else
     [JSInvokable] public async Task AltaBlurGuardar()
     {
         if (!_altaAbierta || _busy) return;
-        if (_nuUnidadId is null || string.IsNullOrWhiteSpace(_nuPlaca)) { CerrarAlta(); StateHasChanged(); return; }
+        if (_nuUnidadId is null || string.IsNullOrWhiteSpace(_nuPlaca))
+        {
+            // R10 (igual que Mascotas): fila vacia se cierra; con algo escrito queda abierta y avisa que falta.
+            var escrito = _nuUnidadId is not null || !string.IsNullOrWhiteSpace(_nuPlaca)
+                          || _nuPropietarioId is not null || _nuDinamicos.Values.Any(v => !string.IsNullOrWhiteSpace(v));
+            if (!escrito) { CerrarAlta(); StateHasChanged(); return; }
+            var falta = _nuUnidadId is null && string.IsNullOrWhiteSpace(_nuPlaca) ? "la unidad y la placa" : _nuUnidadId is null ? "la unidad" : "la placa";
+            Mensaje($"Para guardar el veh\u00edculo falta {falta}. Esc para cancelar la fila.", true);
+            return;
+        }
         await AgregarAsync();
         StateHasChanged();
     }
@@ -1546,6 +1555,15 @@ else
         foreach (var k in ClavesOrdenadas()) await GuardarCfgAsync(FilaConfig(k) with { Oculto = !VisibleColDefault(k), Orden = null });
         await CargarCfgAsync(); StateHasChanged();
     }
+    // R8 (manual de Residentes): la papelera del menu Columnas solo marcaba el campo desde que la confirmacion se
+    // centralizo en Modals.ConfirmEliminarCampoAsync; ahora pregunta y borra igual que el menu de la columna.
+    private async Task PedirEliminarCampoAsync(CampoDinDef campo)
+    {
+        _campoAEliminar = campo;
+        if (await Modals.ConfirmEliminarCampoAsync(campo.Label)) await EliminarCampoDinAsync();
+        else _campoAEliminar = null;
+    }
+
     private async Task EliminarCampoDinAsync()
     {
         if (_campoAEliminar is null) return;
@@ -1625,7 +1643,15 @@ else
     // Cablea las acciones reales del modulo; lo que depende de backend nuevo se avisa por toast.
     private TablaColMenu? _colMenu;
     private string? _colToast;
-    private void ColToast(string m) { _colToast = m; StateHasChanged(); }
+    // El aviso se va solo a los 4 s (antes quedaba fijo minutos encima de todo).
+    private async void ColToast(string m)
+    {
+        _colToast = m; StateHasChanged();
+        await Task.Delay(4000);
+        if (!ReferenceEquals(_colToast, m)) return;
+        _colToast = null;
+        try { await InvokeAsync(StateHasChanged); } catch (ObjectDisposedException) { }
+    }
     private void AbrirColMenu(MouseEventArgs e, string clave, string label, bool dyn)
         => _colMenu?.Abrir(new TablaColMenu.Ctx(clave, label, dyn), e.ClientX, e.ClientY);
     // Flecha del header (reutiliza la clase del engranaje, sin CSS nuevo). Se inserta en cada columna.
@@ -1679,14 +1705,14 @@ else
             case TablaColMenu.Accion.Agrupar:
                 {
                     var g = GrupoDeClave(col.Key);
-                    if (g is null) { ColToast("Agrupar por este campo no esta disponible."); break; }
+                    if (g is null) { ColToast("Agrupar por este campo no est\u00e1 disponible."); break; }
                     SetAgrupar(g);
                 }
                 break;
             case TablaColMenu.Accion.Filtrar:
                 if (_fd is not null && CamposFiltro.Any(c => c.Key == col.Key))
                     await _fd.AgregarReglaCampo(col.Key);
-                else ColToast("Filtrar por este campo aun no esta disponible; usa el boton Filtros.");
+                else ColToast("Esta columna no se puede filtrar; usa el bot\u00f3n Filtros.");
                 break;
         }
         StateHasChanged();
@@ -1812,15 +1838,13 @@ else
         _ctxX = e.ClientX; _ctxY = e.ClientY;
         _ctxItems = new()
         {
-            new("Insertar registro arriba", "fi-rr-arrow-small-up", OnClick: StubCtx),
-            new("Insertar registro abajo", "fi-rr-arrow-small-down", OnClick: StubCtx),            new("Abrir la unidad", "fi-rr-expand", OnClick: () => { AbrirUnidad(v); return Task.CompletedTask; }),
+            new("Abrir la unidad", "fi-rr-expand", OnClick: () => { AbrirUnidad(v); return Task.CompletedTask; }),
             new("Copiar enlace del registro", "fi-rr-link-alt", OnClick: () => CopiarEnlace(v)),
             new(Sep: true),
             new("Eliminar registro", "fi-rr-trash", Danger: true, OnClick: () => EliminarAsync(v)),
         };
         _ctxOpen = true;
     }
-    private Task StubCtx() { Mensaje("Accion aun no disponible en esta version.", false); StateHasChanged(); return Task.CompletedTask; }
     private async Task CopiarEnlace(VehiculoResumenDto v)
     {
         try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", $"{Nav.BaseUri}distribucion?unidad={v.UnidadId}"); Mensaje("Enlace del registro copiado.", false); }

@@ -62,17 +62,66 @@ public class PublicTercerosController : ControllerBase
         if (await ValidarAsync(tenantId, contar: true, ct) is { } error) return error;
         var ocr = ActivatorUtilities.CreateInstance<OcrController>(HttpContext.RequestServices);
         ocr.ControllerContext = ControllerContext;
-        return await ocr.ExtraerAgenteParaCopropiedadAsync(req with { Perfil = "tercero", PdfBase64 = null }, tenantId, ct);
+        var res = await ocr.ExtraerAgenteParaCopropiedadAsync(req with { Perfil = "tercero", PdfBase64 = null }, tenantId, ct);
+        // Lo que leyo la IA queda anotado en el servidor (por copropiedad e IP, 2 horas): el registro solo
+        // acepta datos que salieron de una lectura real, no datos inventados por quien llama al API.
+        if (res is OkObjectResult { Value: { } valor }) AnotarLeidos(tenantId, valor);
+        return res;
+    }
+
+    /// <summary>Vigencia de lo leido por la IA para poder registrarlo.</summary>
+    public static readonly TimeSpan VigenciaLectura = TimeSpan.FromHours(2);
+
+    private string ClaveLeidos(Guid tenantId) => ClaveLecturas(tenantId, ClienteIp());
+
+    /// <summary>Clave de cache de lo leido por la IA (publica para las pruebas).</summary>
+    public static string ClaveLecturas(Guid tenantId, string ip) => $"terpub-leidos:{tenantId:N}:{ip}";
+
+    private void AnotarLeidos(Guid tenantId, object valor)
+    {
+        try
+        {
+            var json = System.Text.Json.JsonSerializer.SerializeToElement(valor, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+            if (!json.TryGetProperty("campos", out var campos) || campos.ValueKind != System.Text.Json.JsonValueKind.Array) return;
+            var set = _cache.GetOrCreate(ClaveLeidos(tenantId), e =>
+            {
+                e.AbsoluteExpirationRelativeToNow = VigenciaLectura;
+                return new System.Collections.Concurrent.ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+            })!;
+            foreach (var c in campos.EnumerateArray())
+                if (c.TryGetProperty("valor", out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String
+                    && v.GetString() is { Length: > 0 } t)
+                    set.TryAdd(t.Trim(), 0);
+        }
+        catch { /* sin lectura anotada el registro se rechaza; no rompe la lectura */ }
+    }
+
+    /// <summary>Null si todos los datos enviados salieron de una lectura de la IA de esta copropiedad desde esta IP.</summary>
+    private string? DatosNoLeidos(Guid tenantId, TerceroLeidoRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Nit) && string.IsNullOrWhiteSpace(req.NumeroIdentificacion))
+            return "No encontramos el NIT ni el n\u00famero de documento. Sube un documento legible.";
+        if (!_cache.TryGetValue(ClaveLeidos(tenantId), out System.Collections.Concurrent.ConcurrentDictionary<string, byte>? set) || set is null)
+            return "Primero sube el documento para leerlo.";
+        var valores = typeof(TerceroLeidoRequest).GetProperties()
+            .Where(pi => pi.PropertyType == typeof(string))
+            .Select(pi => (pi.GetValue(req) as string)?.Trim())
+            .Where(v => !string.IsNullOrEmpty(v));
+        return valores.All(v => set.ContainsKey(v!)) ? null
+            : "Los datos no coinciden con lo le\u00eddo en el documento. Vuelve a subirlo.";
     }
 
     /// <summary>Crea (o completa) el tercero con lo leido y le asocia el documento.</summary>
     [HttpPost("{tenantId:guid}/registrar")]
     [RequestSizeLimit(25 * 1024 * 1024)]
-    public async Task<IActionResult> Registrar(Guid tenantId, [FromForm] IFormFile? file, [FromForm] string? datos, [FromForm] string? website, CancellationToken ct)
+    public async Task<IActionResult> Registrar(Guid tenantId, [FromForm] IFormFile? file, [FromForm] string? datos, [FromForm] string? website,
+        [FromForm] bool acepta, CancellationToken ct)
     {
         // Honeypot: un bot que llena el campo oculto se descarta sin pistas.
         if (!string.IsNullOrWhiteSpace(website)) return BadRequest(new { error = "No se pudo procesar la solicitud." });
         if (file is null || file.Length == 0) return BadRequest(new { error = "Falta el archivo." });
+        // T10: sin la autorizacion de tratamiento de datos no se registra (y con ella queda evidencia).
+        if (!acepta) return BadRequest(new { error = "Debes autorizar el tratamiento de tus datos para registrarte." });
         var ct0 = (file.ContentType ?? "").ToLowerInvariant();
         if (!ct0.Contains("pdf") && !ct0.StartsWith("image/")) return BadRequest(new { error = "Sube el documento en PDF o como foto (JPG o PNG)." });
         if (await ValidarAsync(tenantId, contar: false, ct) is { } error) return error;
@@ -80,15 +129,28 @@ public class PublicTercerosController : ControllerBase
         TerceroLeidoRequest? req;
         try { req = System.Text.Json.JsonSerializer.Deserialize<TerceroLeidoRequest>(datos ?? "{}", new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)); }
         catch { return BadRequest(new { error = "Los datos leidos no son validos." }); }
+        req ??= new TerceroLeidoRequest();
+        if (DatosNoLeidos(tenantId, req) is { } motivo) return BadRequest(new { error = motivo });
+        // Limite de registros por IP y copropiedad (aparte del de lecturas).
+        if (await ValidarAsync(tenantId, contar: true, ct, prefijo: "terpub-reg") is { } limite) return limite;
         try
         {
             await using var s = file.OpenReadStream();
-            var r = await _terceros.CrearDesdeDocumentoAsync(req ?? new TerceroLeidoRequest(), file.FileName, file.ContentType, file.Length, s, ct);
+            var r = await _terceros.CrearDesdeDocumentoAsync(req, file.FileName, file.ContentType, file.Length, s, ct,
+                new ConsentimientoDatos(ClienteIp()));
             // clave: firmada y con vencimiento; solo quien registro el tercero puede anotarle contactos (no expone el id).
             // grupo: agrupa en el resumen los documentos que cayeron en el mismo tercero.
             var clave = _clave.Protect($"{tenantId:N}|{(int)r.Tipo}|{r.Id:N}", VigenciaClave);
-            return Ok(new { nombre = r.Nombre, creado = r.Creado, documento = r.DocumentoAsociado, representante = r.RepresentanteLegal,
-                esEmpresa = r.Tipo == EntidadDirectorio.Empresa, grupo = Grupo(tenantId, r.Id), clave });
+            return Ok(new
+            {
+                nombre = r.Nombre,
+                creado = r.Creado,
+                documento = r.DocumentoAsociado,
+                representante = r.RepresentanteLegal,
+                esEmpresa = r.Tipo == EntidadDirectorio.Empresa,
+                grupo = Grupo(tenantId, r.Id),
+                clave
+            });
         }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -140,11 +202,11 @@ public class PublicTercerosController : ControllerBase
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{tenantId:N}{id:N}")))[..16].ToLowerInvariant();
 
     // Copropiedad activa + limite por IP; fija la copropiedad del link en el request (RLS) como el PQRSD publico.
-    private async Task<IActionResult?> ValidarAsync(Guid tenantId, bool contar, CancellationToken ct)
+    private async Task<IActionResult?> ValidarAsync(Guid tenantId, bool contar, CancellationToken ct, string prefijo = "terpub")
     {
         var activa = await _db.Tenants.AsNoTracking().AnyAsync(x => x.Id == tenantId && x.Estado == EstadoCopropiedad.Activa, ct);
         if (!activa) return NotFound(new { error = "Copropiedad no disponible." });
-        var key = $"terpub:{tenantId:N}:{ClienteIp()}";
+        var key = $"{prefijo}:{tenantId:N}:{ClienteIp()}";
         var usados = _cache.GetOrCreate(key, e => { e.AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1); return 0; });
         if (usados >= MaxDocumentosPorHora)
             return StatusCode(429, new { error = "Has enviado muchos documentos en poco tiempo. Intenta de nuevo en una hora." });

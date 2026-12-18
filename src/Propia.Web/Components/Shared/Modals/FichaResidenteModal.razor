@@ -89,7 +89,7 @@ else
                persona como usuario (reusa Usuarios/RBAC); se guarda con el checkmark del header. ===== *@
             <div class="fr-access">
                 <div class="fr-sectlbl">ACCESO AL SISTEMA (ROL)</div>
-                <p class="fr-roles-hint">El rol otorga acceso al sistema (p. ej. Portal Residente) y referencia la bandeja Roles y permisos; el detalle de permisos se edita alli. El cargo es descriptivo y no da permisos.</p>
+                <p class="fr-roles-hint">El rol otorga acceso al sistema (p. ej. Portal Residente) y referencia la bandeja Roles y permisos; el detalle de permisos se edita @("all\u00ed"). El cargo es descriptivo y no da permisos.</p>
                 @if (_rolesCargando)
                 {
                     <div class="fr-empty">Cargando roles...</div>
@@ -154,7 +154,7 @@ else
                     <input class="fr-in @(_editMode ? "" : "fr-in--ro")" readonly="@(!_editMode)" type="date" value="@(_fechaNac?.ToString("yyyy-MM-dd"))" @onchange="OnFechaNac" />
                 </div>
                 <div class="fr-fld">
-                    <label>Genero</label>
+                    <label>@("G\u00e9nero")</label>
                     <select class="fr-in @(_editMode ? "" : "fr-in--ro")" disabled="@(!_editMode)" @bind="_genero">
                         <option value="">Sin especificar</option>
                         <option value="@GeneroPersona.Masculino">Masculino</option>
@@ -392,7 +392,8 @@ else if (_tab == "comentarios")
     [Parameter] public List<Guid>? ListaPersonaIds { get; set; }
 
     /// <summary>Resultado del modal: si hubo cambios (para refrescar) y a que registro navegar (null = cerrar).</summary>
-    public record Resultado(bool Cambio, Guid? IrA);
+    /// Aviso: texto para mostrar en la pagina al cerrar (p. ej. "X quitado de la unidad A-101.").
+    public record Resultado(bool Cambio, Guid? IrA, string? Aviso = null);
 
     private bool _cargando = true;
     private string _tab = "perfil";  // pestanas: "perfil" (incluye Acceso bajo la foto) | "documentos" | "comentarios"
@@ -430,15 +431,14 @@ else if (_tab == "comentarios")
     private string? _nuevoComentario;
     private bool _publicando;
 
-    // Titulo editable: refleja "Nombres Apellidos" y, al editarlo, reparte en nombres (1a palabra) + apellidos (resto).
+    // Titulo editable: refleja "Nombres Apellidos" y, al editarlo, reparte con NombrePersona.Partir.
     private string TituloNombre
     {
         get => $"{_nombres} {_apellidos}".Trim();
         set
         {
-            var p = (value ?? "").Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
-            _nombres = p.Length > 0 ? p[0] : "";
-            _apellidos = p.Length > 1 ? p[1] : "";
+            // Respeta la division actual; si cambia todo, toma los 2 ultimos como apellidos.
+            (_nombres, _apellidos) = Propia.Application.Directorio.NombrePersona.Partir(value, _nombres, _apellidos);
         }
     }
 
@@ -550,7 +550,7 @@ else if (_tab == "comentarios")
                 if (c is not null) { _comentarios.Add(c); _dirty = true; }
                 _nuevoComentario = "";
             }
-            else { _msg = "No se pudo publicar el comentario: " + await resp.Content.ReadAsStringAsync(); _msgError = true; }
+            else { _msg = "No se pudo publicar el comentario: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; }
         }
         catch (Exception ex) { _msg = ex.Message; _msgError = true; }
         finally { _publicando = false; }
@@ -614,7 +614,7 @@ else if (_tab == "comentarios")
         try
         {
             var resp = await Auth().DeleteAsync($"/api/mi-copropiedad/unidades-personas/{UnidadPersonaId}");
-            if (resp.IsSuccessStatusCode) { _confirmDel = false; Close(new Resultado(true, null)); return; }
+            if (resp.IsSuccessStatusCode) { _confirmDel = false; Close(new Resultado(true, null, $"{TituloNombre.Trim()} quitado de la unidad {UnidadCodigo}.")); return; }
             try { var err = await resp.Content.ReadFromJsonAsync<ErrorResp>(); _delError = err?.Error ?? "No se pudo quitar a la persona de la unidad."; }
             catch { _delError = "No se pudo quitar a la persona de la unidad."; }
         }
@@ -635,7 +635,7 @@ else if (_tab == "comentarios")
                 string.IsNullOrWhiteSpace(_telefono) ? null : _telefono!.Trim(),
                 _fotoUrl, _fechaNac, _genero);
             var resp = await Auth().PutAsJsonAsync($"/api/directorio/personas/{PersonaId}", req);
-            if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgError = true; return; }
+            if (!resp.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; return; }
             _dirty = true;
             // Acceso al sistema: invitar como usuario (si no lo es) o actualizar sus roles.
             var (rolesOk, nota) = await GuardarRolesAsync();
@@ -653,14 +653,16 @@ else if (_tab == "comentarios")
         {
             if (_usuarioTenantId is Guid utid)
             {
+                // R4: si los roles no cambiaron desde que se abrio la edicion, no se toca nada ni se anuncia.
+                if (_snap is { } sn && sn.roles.ToHashSet().SetEquals(_rolIdsAsignados)) return (true, "");
                 var r = await Auth().PutAsJsonAsync($"/api/usuarios/{utid}/roles", new ActualizarRolesUsuarioRequest(_rolIdsAsignados));
-                if (!r.IsSuccessStatusCode) return (false, " No se pudo actualizar el rol: " + await r.Content.ReadAsStringAsync());
+                if (!r.IsSuccessStatusCode) return (false, " No se pudo actualizar el rol: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r));
                 return (true, " Rol actualizado.");
             }
             if (_rolIdsAsignados.Count > 0)
             {
                 var r = await Auth().PostAsJsonAsync("/api/usuarios/alta", new CrearUsuarioAltaRequest(PersonaId, _rolIdsAsignados, new List<string>()));
-                if (!r.IsSuccessStatusCode) return (false, " No se pudo asignar el rol: " + await r.Content.ReadAsStringAsync());
+                if (!r.IsSuccessStatusCode) return (false, " No se pudo asignar el rol: " + await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(r));
                 var creado = await r.Content.ReadFromJsonAsync<AltaResp>();
                 if (creado is not null) _usuarioTenantId = creado.id;
                 return (true, " Invitado como usuario con el rol.");
@@ -690,7 +692,7 @@ else if (_tab == "comentarios")
                 var dto = await resp.Content.ReadFromJsonAsync<UrlResp>();
                 _fotoUrl = dto?.url; _dirty = true; _msg = "Foto actualizada."; _msgError = false;
             }
-            else { _msg = await resp.Content.ReadAsStringAsync(); _msgError = true; }
+            else { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgError = true; }
         }
         catch (Exception ex) { _msg = ex.Message; _msgError = true; }
         finally { _subiendoFoto = false; }

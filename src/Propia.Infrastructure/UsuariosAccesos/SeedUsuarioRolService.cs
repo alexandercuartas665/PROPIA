@@ -94,14 +94,18 @@ public sealed class SeedUsuarioRolService : ISeedUsuarioRolService
             .FirstOrDefaultAsync(u => u.PersonaId == personaId && u.TenantId == tenantId, ct);
         if (ut is null)
         {
-            _db.UsuariosTenant.Add(new UsuarioTenant
+            ut = new UsuarioTenant
             {
                 TenantId = tenantId,
                 PersonaId = personaId,
                 RolId = rol.Id,
                 Rol = rol.Nombre,
                 Estado = EstadoUsuarioTenant.Activo
-            });
+            };
+            _db.UsuariosTenant.Add(ut);
+            // Fila del rol en usuario_tenant_roles (la que lee la ficha y Usuarios); sin ella el usuario
+            // quedaba "sin rol de acceso" (hallazgo R5 del manual Residentes).
+            _db.UsuarioTenantRoles.Add(new UsuarioTenantRol { TenantId = tenantId, UsuarioTenantId = ut.Id, RolId = rol.Id });
             cambio = true;
         }
         else if (ut.RolId is null)
@@ -109,6 +113,8 @@ public sealed class SeedUsuarioRolService : ISeedUsuarioRolService
             // Solo completa si no tenia rol; no pisa un rol ya asignado a proposito.
             ut.RolId = rol.Id;
             ut.Rol = rol.Nombre;
+            if (!await _db.UsuarioTenantRoles.AnyAsync(x => x.UsuarioTenantId == ut.Id, ct))
+                _db.UsuarioTenantRoles.Add(new UsuarioTenantRol { TenantId = tenantId, UsuarioTenantId = ut.Id, RolId = rol.Id });
             cambio = true;
         }
 

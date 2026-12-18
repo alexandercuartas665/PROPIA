@@ -1,5 +1,67 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.368 (2026-12-18): Terceros y Residentes - Olas 1 a 4 del manual + una sola barra en las tablas (commits 00435f01..b17a5829). 2 MIGRACIONES, en orden: `20261217120000_SincronizarVehiculosPlacas` (solo datos: une unidad_placas y vehiculos_autorizados) y `20261217221525_CamposPropiosDirectorio` (2 tablas nuevas con RLS + copia de los campos de Residentes). Sin config nueva. CAMBIOS: el registro publico de terceros exige acepta=true (sin la casilla, 400); vincular una persona a una unidad ya NO crea usuario. propia-ui.js?v=63. Detalle en los bloques de abajo. API y Web.**
+
+> **Tablas: una sola barra de desplazamiento - T3 (2026-12-18): SIN migracion, SOLO JS.**
+> - `propia-ui.js` (v=63 en App.razor) calcula el alto del area de filas de todas las vistas tabla: la pagina ya
+>   no se desplaza, solo las filas; minimo ~6 filas (320 px). En celular (< 768 px) la tabla no tiene tope y baja la pagina. VERIFICAR en prod: Directorio y Unidades en un
+>   portatil (1440x860) sin barra de la pagina y con el pie "Mostrando..." visible.
+>
+> **Terceros y Residentes - Ola 4 (2026-12-18): SIN migracion, SOLO CODIGO.**
+> - Endpoint nuevo `POST api/directorio/empresas/{id}/logo` (multipart `file`, JPG/PNG/WEBP <= 5 MB, firma real validada,
+>   permiso DIRECTORIO/Editar; 404 si la empresa no esta en el Directorio de la copropiedad). Usa el mismo storage que
+>   la foto de persona (prod: R2). La ficha de la empresa ya sube el logo.
+> - CAMBIO DE COMPORTAMIENTO (decision de Alex, R5): vincular una persona a una unidad YA NO crea usuario por debajo
+>   aunque la copropiedad tenga rol semilla para esa faceta; el acceso se da desde la ficha o Usuarios. El backfill de
+>   roles semilla (al configurarlos) ahora tambien escribe la fila en `usuario_tenant_roles`.
+> - Quitar a alguien de una unidad deja rastro en la bitacora de la unidad ("Rol 'Nombre' quitado de la unidad 'X'.").
+> - Solo UI: quitar "Insertar registro arriba/abajo" (Directorio, Residentes, Mascotas, Vehiculos), avisos que se van
+>   solos, filtro por columna fija en el Directorio, ficha de empresa con razon social, alta inline sin franja roja.
+> - VERIFICAR en prod: subir un logo desde la ficha de una empresa y que se vea al reabrirla.
+
+> **MIGRACION `CamposPropiosDirectorio` (2026-12-17, Terceros y Residentes - Ola 3): 2 TABLAS NUEVAS + copia de datos.**
+> `directorio_campos_definiciones` y `directorio_campos_valores` (TenantEntity, RLS FORCE + policy tenant_isolation +
+> GRANT a propia_app). Son el catalogo PROPIO de campos del Directorio de terceros: el valor cuelga de la persona o la
+> empresa (entidad_tipo 1/2 + entidad_id), tenga o no unidad. SQL: NO FORCE RLS en persona_campos_definiciones,
+> persona_campos_valores y unidad_personas solo para leer; copia las definiciones de Residentes con el MISMO id (la
+> config de columnas "cd:{id}" y las formulas siguen valiendo) y el valor que el Directorio mostraba (vinculo
+> unidad-persona activo mas antiguo); FORCE RLS de nuevo. Residentes conserva su catalogo intacto. Down: borra las 2
+> tablas. En dev: 1 definicion / 0 valores copiados; sandbox de terceros: 1 / 2. Endpoints nuevos en
+> `api/mi-copropiedad`: `GET|POST directorio-campos`, `PUT|DELETE directorio-campos/{id}`, `GET directorio-campos-valores`,
+> `PUT directorio-campos-valores/{entidadId}/{definicionId}` (permisos del modulo DIRECTORIO; 404 si la persona/empresa
+> no es de la copropiedad). Tambien nuevos: `GET api/directorio/personas/{id}/relaciones` y `.../empresas/{id}/relaciones`
+> (pestanas Vinculos e Historial de la ficha). Sin config nueva. Otros cambios de la ola (sin migracion): vista Tarjetas
+> del Directorio visible; busqueda por etiqueta y nombre completo; Ctrl K encuentra empresas y abre la ficha; el enlace
+> copiado (`/directorio?persona=` / `?empresa=`) abre la ficha; tarjetas de Residentes paginan; la papelera de
+> "Columnas" borra el campo (Residentes, Vehiculos, Mascotas, Equipos, Zonas). VERIFICAR en prod: Directorio > Tabla >
+> un proveedor sin unidad > llenar un campo propio > recargar > sigue ahi; ficha de un propietario > Vinculos lista sus
+> unidades.
+
+> **TERCEROS Y RESIDENTES - OLA 2 (2026-12-17): SIN MIGRACION, sin config nueva.** CAMBIO DE API: el registro publico
+> de terceros (`POST api/publico/terceros/{tenantId}/registrar`) exige el campo de formulario `acepta=true` (la casilla de
+> autorizacion); sin el responde 400. Con el, la persona natural (el tercero o el representante legal de la empresa) queda
+> con la evidencia: acepto_tratamiento_datos, fecha, canal FormularioWeb e IP. Web y API van juntos, no hay ventana rota.
+> Otros cambios: correo y telefono del Directorio se validan (crear y al cambiarlos; lo leido por IA mal escrito se
+> descarta); los campos propios Numero/Moneda/etc. de personas, vehiculos, mascotas, unidades y Tareas rechazan valores
+> que no son de su tipo; la carga de Residentes respeta TIPO ID (CE/Pasaporte/TI/NIT); "Servicio que presta" usa la lista
+> propia `tercero.servicio` (Configuracion > listas) y se pueden agregar servicios nuevos desde la ficha; el DV de
+> "Nueva empresa" se calcula bien si el NIT trae "-DV". VERIFICAR en prod: link publico de terceros > subir un RUT con la
+> casilla marcada > se registra; Directorio > ficha de un tercero > "Otro servicio" > Agregar > queda asignado.
+
+> **MIGRACION `SincronizarVehiculosPlacas` (2026-12-17, Terceros y Residentes - Ola 1): SOLO DATOS, sin tablas nuevas.**
+> Une las dos listas de vehiculos: `unidad_placas` (ficha del inmueble) y `vehiculos_autorizados` (Porteria/Residentes).
+> SQL: NO FORCE RLS en ambas; normaliza `unidad_placas.placa` (A-Z0-9, solo si queda de 3 a 10 caracteres); inserta un
+> vehiculo por cada placa que no lo tenga y una placa por cada vehiculo activo que no la tenga (DISTINCT ON tenant+placa);
+> FORCE RLS de nuevo. Down vacio. En dev: placas 266 / vehiculos 266 tras aplicarla. Desde aqui, crear/editar/borrar en
+> cualquiera de las dos pantallas actualiza la otra; la placa se valida (letras, numeros, espacio o guion; 3 a 10) y no se
+> repite en la copropiedad ("La placa X ya esta registrada en la unidad N."). Sin config nueva. Otros cambios de la ola
+> (sin migracion): carga de Residentes pregunta Agregar (por defecto) o Reemplazar con conteos (`POST api/mi-copropiedad/
+> distribucion/importar-carga/conteo`, permiso Crear); Directorio lista todo (sin tope de 200), muestra Inactivo a quien
+> se quito y conserva a usuarios con etiqueta; plantilla de Directorio sin fila de ejemplo y con listas; registro publico
+> de terceros exige que los datos vengan de la lectura de la IA + limite por IP; vincular persona/empresa a una unidad
+> exige que este en el Directorio de la copropiedad. VERIFICAR en prod: Residentes > Vehiculos > agregar placa "abc-123"
+> > queda ABC123 y aparece en la ficha del inmueble > Placas; repetirla en otra unidad -> mensaje de placa repetida.
+
 > **v0.0.367 (2026-12-17): Firmas, modulo nuevo - Olas 1 a 4 + arreglos (commits 78f7bf11..c1f0ba7e). 1 MIGRACION nueva: `20261216092737_AddFirmas` (4 tablas con RLS, permiso FIRMAS, com-firmas en el menu). Sin config nueva (usa App:PublicBaseUrl, ya en appsettings.Production.json). Job nuevo FirmasPendientes (60 min). CAMBIO DE API en Asambleas: se quitan `POST actas/{id}/codigo-firma` y `PUT actas/{id}/firmar`; entra `POST actas/{id}/enviar-a-firma`. Detalle y verificacion en los bloques FIRMAS de abajo. API y Web.**
 
 > **FIRMAS - OLA 4 (2026-12-16): SIN MIGRACION.** El acta de asamblea se firma en el modulo Firmas. CAMBIO DE API en

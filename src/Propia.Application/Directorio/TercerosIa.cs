@@ -27,8 +27,10 @@ public sealed record TerceroDesdeDocumentoResultado(
 /// </summary>
 public interface ITercerosIaService
 {
+    /// <param name="consentimiento">Solo el registro publico: evidencia de la autorizacion de tratamiento de datos
+    /// (Ley 1581, RN-10). Queda en la persona natural (el tercero o el representante legal de la empresa).</param>
     Task<TerceroDesdeDocumentoResultado> CrearDesdeDocumentoAsync(TerceroLeidoRequest datos, string nombreArchivo, string? contentType,
-        long tamanoBytes, Stream contenido, CancellationToken ct);
+        long tamanoBytes, Stream contenido, CancellationToken ct, ConsentimientoDatos? consentimiento = null);
 
     /// <summary>Agrega al tercero los contactos que anoto quien lo registro (personas de la empresa con telefono y
     /// correo, y correos de facturacion). Solo agrega: no repite un telefono o correo que el tercero ya tenga.
@@ -39,3 +41,6 @@ public interface ITercerosIaService
 
 /// <summary>Persona de contacto de un tercero (sin documento: queda como contacto, no como persona del Directorio).</summary>
 public sealed record ContactoTerceroRequest(string? Nombre = null, string? Cargo = null, string? Telefono = null, string? Correo = null);
+
+/// <summary>Evidencia de la autorizacion de tratamiento de datos dada en un formulario web publico (T10).</summary>
+public sealed record ConsentimientoDatos(string? Ip);

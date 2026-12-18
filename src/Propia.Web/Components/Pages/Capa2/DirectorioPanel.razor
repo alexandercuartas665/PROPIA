@@ -86,11 +86,11 @@
     @if (_impResult is not null)
     {
         <div class="dir-impres">
-            <b>Carga completa:</b> @_impResult.Creados creadas, @_impResult.Actualizados actualizadas.
+            <b>@(_impResult.FilasConError > 0 ? "Carga con avisos:" : "Carga completa:")</b> @_impResult.Creados creadas, @_impResult.Actualizados actualizadas.
             @if (_impResult.FilasConError > 0)
             {
-                <span class="dir-impres-err"> · @_impResult.FilasConError con error</span>
-                <ul class="dir-impres-list">@foreach (var er in _impResult.Errores.Take(10)) { <li>Fila @er.Fila: @er.Mensaje</li> }</ul>
+                <span class="dir-impres-err"> · @_impResult.FilasConError fila(s) sin cargar</span>
+                <ul class="dir-impres-list">@foreach (var er in _impResult.Errores.Take(50)) { <li>@(er.Fila > 0 ? $"Fila {er.Fila}: " : "")@er.Mensaje</li> }</ul>
             }
         </div>
     }
@@ -199,7 +199,7 @@
            extraidos para no engrosar esta pagina. *@
         @if (_tab == "personas")
         {
-            <DirectorioPersonasVista Personas="PersonasParaVista()" Recien="_recienP" Grupos="GruposPersonas()" ColsConfig="_colsPersonas" ColsOrder="_ordenPersonas" Vista="_view" Agg="_aggDir"
+            <DirectorioPersonasVista Personas="PersonasParaVista()" Recien="_recienP" Grupos="GruposPersonas()" ColsConfig="_colsPersonas" ColsOrder="_ordenPersonas" Vista="@_view" Agg="_aggDir"
                                      Etiquetas="EtiquetasOpciones()" EtiquetaColores="EtiquetaColores()"
                                      ColsWidth="_widthPersonas" SortKey="@_sortKeyDir" SortDir="_sortDirDir"
                                      OnOrdenar="OrdenarDir" OnReordenar="ReordenarDir" OnRedimensionar="RedimensionarDir"
@@ -215,7 +215,7 @@
         }
         else
         {
-            <DirectorioEmpresasVista Empresas="EmpresasParaVista()" Recien="_recienE" Grupos="GruposEmpresas()" ColsConfig="_colsEmpresas" ColsOrder="_ordenEmpresas" Vista="_view" Agg="_aggDir"
+            <DirectorioEmpresasVista Empresas="EmpresasParaVista()" Recien="_recienE" Grupos="GruposEmpresas()" ColsConfig="_colsEmpresas" ColsOrder="_ordenEmpresas" Vista="@_view" Agg="_aggDir"
                                      ColsWidth="_widthEmpresas" SortKey="@_sortKeyDir" SortDir="_sortDirDir"
                                      OnOrdenar="OrdenarDir" OnReordenar="ReordenarDir" OnRedimensionar="RedimensionarDir"
                                      Seleccion="_sel" TodoSeleccionado="TodoSeleccionadoActivo"
@@ -634,12 +634,12 @@
                                 <div class="dir-cr-found-av">@Iniciales(_personaEncontrada.Nombres, _personaEncontrada.Apellidos)</div>
                                 <div class="dir-cr-found-main">
                                     <div class="dir-cr-found-n">@_personaEncontrada.Nombres @_personaEncontrada.Apellidos - @_personaEncontrada.TipoDocumento @_personaEncontrada.Documento</div>
-                                    <div class="dir-cr-found-s">Ya existe en el sistema. Vincularlo a esta copropiedad?</div>
+                                    <div class="dir-cr-found-s">@("Ya existe en el sistema. \u00bfVincularlo a esta copropiedad?")</div>
                                 </div>
                             </div>
                             <div class="dir-cr-found-acts">
                                 <button class="dir-btn-cancel" @onclick="CerrarCrear">Cancelar</button>
-                                <button class="dir-btn-save" @onclick="VincularPersonaExistente" disabled="@_busy">Si, vincular</button>
+                                <button class="dir-btn-save" @onclick="VincularPersonaExistente" disabled="@_busy">@("S\u00ed, vincular")</button>
                             </div>
                         </div>
                     }
@@ -707,11 +707,12 @@
     </div>
 }
 
-@* ===================== CAMPOS DINAMICOS (subsistema "personas", compartido con Residentes) ===================== *@
+@* ===================== CAMPOS PROPIOS (catalogo propio del Directorio, T21) ===================== *@
 @* "+" del header (crear) y engranaje de columna (editar/eliminar) abren este modal focalizado. *@
 @if (_crearCampoAbierto)
 {
     <CrearCampoModal Prefijo="personas"
+                     RutaCatalogo="/api/mi-copropiedad/directorio-campos"
                      EntidadConfig="personas"
                      TituloSingular="registro del directorio"
                      Ejemplo="Ej. Fecha de ingreso, Parqueadero"
@@ -761,7 +762,7 @@
 }
 
 @* Gestor avanzado (crear/renombrar/reordenar/ocultar/tipos): el mismo componente compartido que usa
-   Residentes; escribe sobre el subsistema de campos de personas (por vinculo unidad-persona). *@
+   Residentes, apuntado al catalogo propio del Directorio (directorio-campos). *@
 @if (_gestorCamposAbierto)
 {
     <div class="dir-modal-backdrop" @onclick="() => _gestorCamposAbierto = false">
@@ -769,12 +770,13 @@
             <div class="dir-cfg-head">
                 <div>
                     <div class="dir-cfg-title">Campos del directorio</div>
-                    <div class="dir-cfg-sub">Campos propios de personas y empresas (compartidos con Residentes). Los valores viven por unidad.</div>
+                    <div class="dir-cfg-sub">Campos propios de personas y empresas del directorio. Se llenan para cada tercero, tenga o no unidad.</div>
                 </div>
                 <button class="dir-x" @onclick="() => _gestorCamposAbierto = false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
             </div>
             <div class="dir-cfg-body">
                 <ConfigCamposEntidad Prefijo="personas"
+                                     RutaCatalogo="directorio-campos"
                                      EntidadConfig="personas"
                                      TiposAvanzados="true"
                                      TituloSingular="registro"
@@ -886,6 +888,16 @@
         return sb.ToString();
     }
 
+    // Clave de columna fija (vista Tabla) -> clave del campo en Filtros. null = la columna no tiene filtro.
+    private static string? ClaveFiltroDeColumna(string clave) => clave switch
+    {
+        "nombres" or "apellidos" or "razon" or "comercial" => "nombre",
+        "doc" or "nit" => "documento",
+        "etiquetas" => "etiqueta",
+        "email" or "telefono" or "estado" => clave,
+        _ => null
+    };
+
     private List<FiltroDinamico.CampoDef> CamposFiltroDir
     {
         get
@@ -895,7 +907,7 @@
                 new() { Key = "nombre", Label = "Nombre", Kind = "texto" },
                 new() { Key = "documento", Label = "Documento / NIT", Kind = "texto" },
                 new() { Key = "email", Label = "Email", Kind = "texto" },
-                new() { Key = "telefono", Label = "Telefono", Kind = "texto" },
+                new() { Key = "telefono", Label = "Tel\u00e9fono", Kind = "texto" },
                 new() { Key = "estado", Label = "Estado", Kind = "sel",
                         Opciones = Enum.GetValues<EstadoDirectorio>().Select(s => (s.ToString(), s.ToString())).ToList() },
                 new() { Key = "etiqueta", Label = "Etiqueta", Kind = "multi",
@@ -1134,12 +1146,11 @@
     // pestana y tras cada accion. El borrado masivo = inactivar el vinculo (VinculoId) de cada seleccionado.
     private readonly HashSet<Guid> _sel = new();
 
-    // ----- Campos dinamicos (subsistema "personas": PersonaCampoDefinicion/Valor por vinculo unidad-persona).
-    // Personas y Empresas comparten este almacen (una empresa miembro de una unidad es una UnidadPersona con
-    // EntidadTipo=Empresa). Los valores viven sobre RegistroCamposId (UnidadPersona activo principal). Los
-    // valores van al backend; la config de columnas fijas sigue en localStorage como el resto del Directorio. -----
+    // ----- Campos propios del Directorio (DirectorioCampoDefinicion/Valor, catalogo propio separado de Residentes;
+    // T21). Personas y Empresas comparten catalogo; el valor cuelga de RegistroCamposId = Id de la persona o
+    // empresa, tenga o no unidad. La config de columnas fijas sigue en localStorage como el resto del Directorio. -----
     private List<CampoDinDef> _defsCampos = new();
-    private Dictionary<Guid, Dictionary<Guid, string?>> _valoresCampos = new();  // registro(UnidadPersonaId) -> (defId -> valor)
+    private Dictionary<Guid, Dictionary<Guid, string?>> _valoresCampos = new();  // entidad (persona/empresa Id) -> (defId -> valor)
     private Dictionary<Guid, string> _usuarioNombre = new();                      // id -> nombre (campos Usuario/Directorio)
     private bool _crearCampoAbierto;
     private CampoDinDef? _campoAEditar;
@@ -1513,40 +1524,47 @@
         var vinculos = _tab == "empresas"
             ? (_empresas ?? new()).Where(e => _sel.Contains(e.Id)).Select(e => e.VinculoId)
             : (_personas ?? new()).Where(p => _sel.Contains(p.Id)).Select(p => p.VinculoId);
+        int ok = 0, total = 0;
         foreach (var vid in vinculos.Where(v => v != Guid.Empty).Distinct().ToList())
         {
-            try { await Auth().PutAsync($"/api/directorio/vinculos/{vid}/inactivar", null); } catch { }
+            total++;
+            try { if ((await Auth().PutAsync($"/api/directorio/vinculos/{vid}/inactivar", null)).IsSuccessStatusCode) ok++; } catch { }
         }
         _sel.Clear();
         await CargarAsync();
+        DirToast(ok == total
+            ? $"{ok} registro(s) quitado(s) del directorio. Quedan como Inactivo."
+            : $"{ok} de {total} registro(s) quitado(s). Los dem\u00e1s no se pudieron quitar.");
         StateHasChanged();
     }
 
     private async Task QuitarVinculoDir(Guid vinculoId)
     {
         if (vinculoId == Guid.Empty) return;
-        try { await Auth().PutAsync($"/api/directorio/vinculos/{vinculoId}/inactivar", null); } catch { }
+        var ok = false;
+        try { ok = (await Auth().PutAsync($"/api/directorio/vinculos/{vinculoId}/inactivar", null)).IsSuccessStatusCode; } catch { }
         _sel.Clear();
         await CargarAsync();
+        DirToast(ok ? "Quitado del directorio. Queda como Inactivo." : "No se pudo quitar del directorio.");
         StateHasChanged();
     }
 
-    // ---- Campos dinamicos: catalogo + valores (subsistema personas, compartido con Residentes) ----
-    // Definiciones y valores son por copropiedad y por vinculo unidad-persona; se cargan una vez (personas
-    // y empresas comparten). Los valores se leen/escriben sobre el registro (UnidadPersona activo principal).
+    // ---- Campos propios: catalogo + valores (catalogo PROPIO del Directorio, separado de Residentes; T21) ----
+    // Definiciones por copropiedad (personas y empresas comparten catalogo); el valor cuelga de la persona o
+    // la empresa (RegistroCamposId = su Id), tenga o no unidad.
     private async Task CargarCamposDirAsync(HttpClient http)
     {
         try
         {
-            var defs = await http.GetFromJsonAsync<List<PersonaCampoDefinicionDto>>("/api/mi-copropiedad/personas-campos") ?? new();
+            var defs = await http.GetFromJsonAsync<List<DirectorioCampoDefinicionDto>>("/api/mi-copropiedad/directorio-campos") ?? new();
             _defsCampos = defs.OrderBy(d => d.Orden).ThenBy(d => d.Label)
                 .Select(d => new CampoDinDef(d.Id, d.Label, d.Orden, d.Tipo, d.Opciones, d.Descripcion)).ToList();
         }
         catch { _defsCampos = new(); }
         try
         {
-            var vals = await http.GetFromJsonAsync<List<PersonaCampoValorFlatDto>>("/api/mi-copropiedad/personas-campos-valores") ?? new();
-            _valoresCampos = vals.GroupBy(v => v.UnidadPersonaId).ToDictionary(g => g.Key, g => g.ToDictionary(x => x.DefinicionId, x => x.Valor));
+            var vals = await http.GetFromJsonAsync<List<DirectorioCampoValorFlatDto>>("/api/mi-copropiedad/directorio-campos-valores") ?? new();
+            _valoresCampos = vals.GroupBy(v => v.EntidadId).ToDictionary(g => g.Key, g => g.ToDictionary(x => x.DefinicionId, x => x.Valor));
         }
         catch { _valoresCampos = new(); }
         try
@@ -1557,14 +1575,13 @@
         catch { _usuarioNombre = new(); }
     }
 
-    // Edicion inline de un campo propio: PUT sobre el registro (UnidadPersona activo principal). El sub-view
-    // solo emite (registro, definicion, valor) cuando la fila tiene registro (vinculo a unidad).
+    // Edicion inline de un campo propio: PUT sobre la persona/empresa (directorio-campos-valores).
     private async Task GuardarDinamicoDir((Guid Registro, Guid Def, string? Valor) x)
     {
         if (x.Registro == Guid.Empty) return;
         try
         {
-            var resp = await Auth().PutAsJsonAsync($"/api/mi-copropiedad/personas-campos-valores/{x.Registro}/{x.Def}", new SetCampoValorRequest(x.Valor));
+            var resp = await Auth().PutAsJsonAsync($"/api/mi-copropiedad/directorio-campos-valores/{x.Registro}/{x.Def}", new SetCampoValorRequest(x.Valor));
             if (resp.IsSuccessStatusCode)
             {
                 if (!_valoresCampos.TryGetValue(x.Registro, out var d)) _valoresCampos[x.Registro] = d = new();
@@ -1590,7 +1607,7 @@
     private void AbrirGestorCamposDir() { _crearCampoAbierto = false; _campoAEditar = null; _gestorCamposAbierto = true; }
 
     // Borrar un campo propio desde el menu "Columnas" (definicion + valores). Confirma antes; recarga
-    // el catalogo de campos. Prefijo del Directorio = "personas" (mismo endpoint que Residentes).
+    // el catalogo de campos propio del Directorio (directorio-campos).
     private async Task EliminarCampoDir(CampoDinDef d)
     {
         bool ok;
@@ -1599,7 +1616,7 @@
         if (!ok) return;
         try
         {
-            var r = await Auth().DeleteAsync($"/api/mi-copropiedad/personas-campos/{d.Id}");
+            var r = await Auth().DeleteAsync($"/api/mi-copropiedad/directorio-campos/{d.Id}");
             if (r.IsSuccessStatusCode) { await CargarCamposDirAsync(Auth()); StateHasChanged(); }
             else DirToast("No se pudo eliminar el campo.");
         }
@@ -1680,7 +1697,7 @@
                     try
                     {
                         var req = new CrearCampoDefinicionRequest(campo.Label + " (copia)", campo.Tipo, campo.Opciones, campo.Descripcion);
-                        var r = await Auth().PostAsJsonAsync("/api/mi-copropiedad/personas-campos", req);
+                        var r = await Auth().PostAsJsonAsync("/api/mi-copropiedad/directorio-campos", req);
                         if (r.IsSuccessStatusCode) { await CargarCamposDirAsync(Auth()); DirToast("Campo duplicado."); }
                         else DirToast("No se pudo duplicar el campo.");
                     }
@@ -1695,7 +1712,7 @@
             case TablaColMenu.Accion.Agrupar:
                 // Directorio solo agrupa por Etiqueta (la columna fija "etiquetas" en personas).
                 if (!col.EsDinamico && col.Key == "etiquetas") await SetAgruparDir(true);
-                else DirToast("Agrupar por este campo aun no esta disponible.");
+                else DirToast("Agrupar por este campo no est\u00e1 disponible.");
                 break;
             case TablaColMenu.Accion.Ocultar:
                 if (col.EsDinamico) { await SetColVisible(col.Key, false); DirToast("Columna oculta. Usa Columnas para restaurarla."); }
@@ -1708,9 +1725,12 @@
                 }
                 break;
             case TablaColMenu.Accion.Filtrar:
-                if (_fd is not null && CamposFiltroDir.Any(c => c.Key == col.Key))
-                    await _fd.AgregarReglaCampo(col.Key);
-                else DirToast("Filtrar por este campo aun no esta disponible; usa el boton Filtros.");
+                // Las columnas fijas tienen clave propia (nombres, doc, razon, nit, etiquetas); se traducen al
+                // campo equivalente del boton Filtros para que "Filtrar por este campo" funcione en todas.
+                var claveFiltro = col.EsDinamico ? col.Key : ClaveFiltroDeColumna(col.Key);
+                if (_fd is not null && claveFiltro is not null && CamposFiltroDir.Any(c => c.Key == claveFiltro))
+                    await _fd.AgregarReglaCampo(claveFiltro);
+                else DirToast("Esta columna no se puede filtrar; usa el bot\u00f3n Filtros.");
                 break;
             default:
                 DirToast("En construcción: " + accion + ".");
@@ -1734,7 +1754,43 @@
             if (!tok.IsCancellationRequested) { _dirToast = null; StateHasChanged(); }
         });
     }
-    public void Dispose() { _dirToastCts?.Cancel(); }
+    public void Dispose() { _dirToastCts?.Cancel(); Nav.LocationChanged -= AlCambiarDireccion; }
+
+    // T19/T23: /directorio?persona={id} o ?empresa={id} (busqueda global Ctrl K, "Copiar enlace del registro") y los
+    // enlaces viejos /directorio#persona-{id}: abre la ficha del tercero y limpia la direccion. La ficha carga por id
+    // con el filtro de la copropiedad, asi que un id ajeno no muestra nada.
+    private bool _escuchaDireccion;
+    private void AlCambiarDireccion(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        var uri = new Uri(e.Location);
+        if (string.IsNullOrEmpty(_jwt) || (string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment))) return;
+        if (uri.AbsolutePath.TrimEnd('/').ToLowerInvariant() != "/directorio") return;
+        _ = InvokeAsync(AbrirDesdeEnlaceAsync);
+    }
+
+    private async Task AbrirDesdeEnlaceAsync()
+    {
+        try
+        {
+            var uri = new Uri(Nav.Uri);
+            var q = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+            EntidadDirectorio? tipo = null;
+            var id = Guid.Empty;
+            var frag = uri.Fragment.TrimStart('#');
+            if (q.TryGetValue("persona", out var vp) && Guid.TryParse(vp, out id)) tipo = EntidadDirectorio.Persona;
+            else if (q.TryGetValue("empresa", out var ve) && Guid.TryParse(ve, out id)) tipo = EntidadDirectorio.Empresa;
+            else if (frag.StartsWith("persona-", StringComparison.Ordinal) && Guid.TryParse(frag[8..], out id)) tipo = EntidadDirectorio.Persona;
+            else if (frag.StartsWith("empresa-", StringComparison.Ordinal) && Guid.TryParse(frag[8..], out id)) tipo = EntidadDirectorio.Empresa;
+            if (tipo is null) return;
+            Nav.NavigateTo(uri.GetLeftPart(UriPartial.Path), replace: true);   // limpia el query / el #
+            var tab = tipo == EntidadDirectorio.Empresa ? "empresas" : "personas";
+            if (_tab != tab) await SetTab(tab);
+            StateHasChanged();
+            if (tipo == EntidadDirectorio.Empresa) await AbrirFichaEmpresaModal(id);
+            else await AbrirFichaPersonaModal(id);
+        }
+        catch { }
+    }
     private async Task RecargarCamposDir()
     {
         _crearCampoAbierto = false; _campoAEditar = null;
@@ -1872,6 +1928,8 @@
                 await CargarEtiquetasAsync();
                 await CargarAsync();
                 StateHasChanged();
+                if (!_escuchaDireccion) { Nav.LocationChanged += AlCambiarDireccion; _escuchaDireccion = true; }
+                await AbrirDesdeEnlaceAsync();
             }
         }
         catch { /* prerender */ }
@@ -2147,7 +2205,7 @@
             {
                 var req = new ActualizarPersonaRequest(_edNombres.Trim(), _edApellidos.Trim(), _edEmail, _edTel, _p360.Persona.FotoUrl, _edFechaNac, _edGenero);
                 var resp = await http.PutAsJsonAsync($"/api/directorio/personas/{_detalleId}", req);
-                if (!resp.IsSuccessStatusCode) { _detalleError = await resp.Content.ReadAsStringAsync(); return; }
+                if (!resp.IsSuccessStatusCode) { _detalleError = await LeerErrorAsync(resp); return; }
                 await AbrirPersona(_detalleId);
             }
             else if (_e360 is not null)
@@ -2156,7 +2214,7 @@
                 var req = new ActualizarEmpresaRequest(_edRazon.Trim(), _edNombreComercial, _edEmail, _edTel, _edDireccion,
                     _edTipoEmpresa, _edSector, _edRegimen, _edSitioWeb, e.LogoUrl, e.RepresentanteLegalPersonaId);
                 var resp = await http.PutAsJsonAsync($"/api/directorio/empresas/{_detalleId}", req);
-                if (!resp.IsSuccessStatusCode) { _detalleError = await resp.Content.ReadAsStringAsync(); return; }
+                if (!resp.IsSuccessStatusCode) { _detalleError = await LeerErrorAsync(resp); return; }
                 await AbrirEmpresa(_detalleId);
             }
             _detalleEdit = false;
@@ -2214,7 +2272,7 @@
                 new CrearVinculoRequest(EntidadDirectorio.Persona, _personaEncontrada.Id,
                     DateOnly.FromDateTime(DateTime.UtcNow), EtiquetasPersonaSel()));
             if (resp.IsSuccessStatusCode) { _showCrear = false; await CargarAsync(); }
-            else { _msgPersona = await resp.Content.ReadAsStringAsync(); _msgPersonaClass = "alert-danger"; }
+            else { _msgPersona = await LeerErrorAsync(resp); _msgPersonaClass = "alert-danger"; }
         }
         finally { _busy = false; }
     }
@@ -2281,7 +2339,11 @@
             new CrearPersonaRequest(d.TipoDocumento, d.Documento, d.Nombres, d.Apellidos, d.Email, d.Telefono, null, null));
         if (!crear.IsSuccessStatusCode)
         {
-            _loadError = "No se pudo crear la persona: " + await MensajeDeError(crear, "revisa los datos de la fila.");
+            // T7: el error NO va a la franja de carga (con "Reintentar") ni se pierde la fila: se abre el formulario
+            // de creacion con lo escrito; si el documento ya existe, ese formulario ofrece "Si, vincular".
+            var errP = await MensajeDeError(crear, "revisa los datos de la fila.");
+            await AbrirCrearDesdePersona(d);
+            if (_personaEncontrada is null) { _msgPersona = "No se pudo crear la persona: " + errP; _msgPersonaClass = "alert-danger"; }
             return null;
         }
         var nueva = await crear.Content.ReadFromJsonAsync<PersonaDetalleDto>();
@@ -2356,7 +2418,10 @@
             new CrearEmpresaRequest(d.Nit, d.Dv, d.RazonSocial, d.NombreComercial, d.Email, d.Telefono, null, null, null, null, null));
         if (!crear.IsSuccessStatusCode)
         {
-            _loadError = "No se pudo crear la empresa: " + await MensajeDeError(crear, "revisa los datos de la fila.");
+            // T7: igual que personas, se abre el formulario con lo escrito y el motivo (sin franja de carga).
+            var errE = await MensajeDeError(crear, "revisa los datos de la fila.");
+            AbrirCrearDesdeEmpresa(d);
+            _msgEmpresa = "No se pudo crear la empresa: " + errE; _msgEmpresaClass = "alert-danger";
             return null;
         }
         var nueva = await crear.Content.ReadFromJsonAsync<EmpresaDetalleDto>();
@@ -2393,7 +2458,7 @@
                 new CrearPersonaRequest(_persona.TipoDocumento, _persona.Documento.Trim(),
                     _persona.Nombres.Trim(), _persona.Apellidos.Trim(), _persona.Email, _persona.Telefono,
                     _persona.FechaNacimiento, _persona.Genero));
-            if (!crear.IsSuccessStatusCode) { _msgPersona = await crear.Content.ReadAsStringAsync(); _msgPersonaClass = "alert-danger"; return; }
+            if (!crear.IsSuccessStatusCode) { _msgPersona = await LeerErrorAsync(crear); _msgPersonaClass = "alert-danger"; return; }
             var nueva = await crear.Content.ReadFromJsonAsync<PersonaDetalleDto>();
             if (nueva is null) return;
 
@@ -2410,13 +2475,25 @@
 
     private async Task CalcularDvNit()
     {
-        var nit = (_empresa.Nit ?? "").Replace(".", "").Replace("-", "");
+        // T8: "901888777-5" = NIT + DV escrito. Antes se quitaba el guion y el DV salia calculado sobre 10 digitos.
+        var crudo = (_empresa.Nit ?? "").Replace(".", "").Replace(" ", "").Trim();
+        string? dvEscrito = null;
+        var guion = crudo.LastIndexOf('-');
+        if (guion > 0 && guion == crudo.Length - 2) { dvEscrito = crudo[(guion + 1)..]; crudo = crudo[..guion]; }
+        var nit = crudo.Replace("-", "");
         if (string.IsNullOrEmpty(nit)) { _empresa.DigitoVerificacion = ""; return; }
         var resp = await Auth().GetAsync($"/api/directorio/nit/dv?nit={nit}");
         if (resp.IsSuccessStatusCode)
         {
             var body = await resp.Content.ReadFromJsonAsync<DvResponse>();
             _empresa.DigitoVerificacion = body?.Dv ?? "";
+            _empresa.Nit = nit;
+            if (dvEscrito is not null && !string.IsNullOrEmpty(body?.Dv) && dvEscrito != body.Dv)
+            {
+                _msgEmpresa = $"El DV escrito ({dvEscrito}) no corresponde al NIT {nit}: el correcto es {body.Dv}. Revisa el NIT.";
+                _msgEmpresaClass = "alert-warning";
+            }
+            else if (_msgEmpresaClass == "alert-warning") _msgEmpresa = null;
         }
     }
 
@@ -2432,7 +2509,7 @@
                     _empresa.Email, _empresa.Telefono, _empresa.Direccion,
                     _empresa.TipoEmpresa, _empresa.SectorEconomico, _empresa.RegimenTributario,
                     _empresa.SitioWeb));
-            if (!crear.IsSuccessStatusCode) { _msgEmpresa = await crear.Content.ReadAsStringAsync(); _msgEmpresaClass = "alert-danger"; return; }
+            if (!crear.IsSuccessStatusCode) { _msgEmpresa = await LeerErrorAsync(crear); _msgEmpresaClass = "alert-danger"; return; }
             var nueva = await crear.Content.ReadFromJsonAsync<EmpresaDetalleDto>();
             if (nueva is null) return;
 
@@ -2622,11 +2699,22 @@
                 _impResult = await resp.Content.ReadFromJsonAsync<ImportarPlantillaResultado>();
                 await CargarAsync();
             }
-            else await Js.InvokeVoidAsync("alert", "Error al cargar: " + await resp.Content.ReadAsStringAsync());
+            else
+            {
+                // Mensaje legible (antes salia el JSON tecnico en una ventana del navegador).
+                var txt = await resp.Content.ReadAsStringAsync();
+                var motivo = txt.Contains("archivo_vacio") ? "El archivo est\u00e1 vac\u00edo. Usa la plantilla descargada con al menos una fila."
+                    : txt.Contains("archivo_invalido") ? "No se pudo leer el archivo. Verifica que sea la plantilla de Excel descargada (.xlsx)."
+                    : $"No se pudo cargar el archivo (error {(int)resp.StatusCode}).";
+                _impResult = ResultadoSoloError(motivo);
+            }
         }
-        catch (Exception ex) { await Js.InvokeVoidAsync("alert", "Error al cargar: " + ex.Message); }
+        catch (Exception) { _impResult = ResultadoSoloError("No se pudo cargar el archivo. Revisa tu conexi\u00f3n e int\u00e9ntalo de nuevo."); }
         finally { _impBusy = false; StateHasChanged(); }
     }
+
+    private static ImportarPlantillaResultado ResultadoSoloError(string motivo)
+        => new(0, 0, 0, 1, new[] { new ImportarErrorFila("Personas", 0, motivo) });
 
     private static string Iniciales(string nombres, string apellidos)
         => $"{(nombres.Length > 0 ? nombres[0] : ' ')}{(apellidos.Length > 0 ? apellidos[0] : ' ')}".ToUpperInvariant();

@@ -19,6 +19,8 @@ public interface IDirectorioService
 
     /// <summary>Sube la foto de la persona al blob y persiste Persona.FotoUrl. Devuelve la URL resuelta.</summary>
     Task<string?> SubirFotoPersonaAsync(Guid personaId, Stream contenido, string contentType, string ext, CancellationToken ct);
+    /// <summary>Logo de la empresa (ficha del tercero). null si la empresa no existe o no esta en el Directorio de la copropiedad.</summary>
+    Task<string?> SubirLogoEmpresaAsync(Guid empresaId, Stream contenido, string contentType, string ext, CancellationToken ct);
 
     // --- Busqueda y CRUD de Empresas (global) ---
     Task<EmpresaDetalleDto?> BuscarEmpresaPorNitAsync(string nit, CancellationToken ct);
@@ -64,6 +66,9 @@ public interface IDirectorioService
     // --- Vista 360 (incluye vinculos del tenant activo) ---
     Task<Persona360Dto?> GetPersona360Async(Guid personaId, CancellationToken ct);
     Task<Empresa360Dto?> GetEmpresa360Async(Guid empresaId, CancellationToken ct);
+    /// <summary>T1/T2: vinculos (unidades, empresa, contratos, polizas, equipos) e historial del tercero. Null si no
+    /// esta en el directorio de la copropiedad activa.</summary>
+    Task<TerceroRelacionesDto?> GetRelacionesAsync(EntidadDirectorio tipo, Guid id, CancellationToken ct);
 
     // --- Vinculos con copropiedad ---
     Task<VinculoDto> CrearVinculoAsync(CrearVinculoRequest req, CancellationToken ct);

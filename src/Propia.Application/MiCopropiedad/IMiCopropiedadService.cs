@@ -283,6 +283,16 @@ public interface IMiCopropiedadService
     Task<IReadOnlyList<PersonaCampoValorFlatDto>> ListTodosCamposValoresPersonaAsync(CancellationToken ct);
     Task SetCampoValorPersonaDefAsync(Guid unidadPersonaId, Guid definicionId, SetCampoValorRequest req, CancellationToken ct);
 
+    // Campos propios del Directorio de terceros (catalogo propio; valor por persona o empresa). T21.
+    Task<IReadOnlyList<DirectorioCampoDefinicionDto>> ListCamposDefDirectorioAsync(CancellationToken ct);
+    Task<DirectorioCampoDefinicionDto> CrearCampoDefDirectorioAsync(CrearCampoDefinicionRequest req, CancellationToken ct);
+    Task<bool> ActualizarCampoDefDirectorioAsync(Guid definicionId, ActualizarCampoDefinicionRequest req, CancellationToken ct);
+    Task<bool> EliminarCampoDefDirectorioAsync(Guid definicionId, CancellationToken ct);
+    Task<IReadOnlyList<DirectorioCampoValorFlatDto>> ListTodosCamposValoresDirectorioAsync(CancellationToken ct);
+    /// <summary>Fija el valor para una persona o empresa del directorio de la copropiedad. Falso si la entidad
+    /// no pertenece a la copropiedad (o el campo no existe).</summary>
+    Task<bool> SetCampoValorDirectorioAsync(Guid entidadId, Guid definicionId, SetCampoValorRequest req, CancellationToken ct);
+
     // Campos dinamicos tipados (catalogo) de los VEHICULOS (placas) de una unidad.
     Task<IReadOnlyList<VehiculoCampoDefinicionDto>> ListCamposDefVehiculoAsync(CancellationToken ct);
     Task<VehiculoCampoDefinicionDto> CrearCampoDefVehiculoAsync(CrearCampoDefinicionRequest req, CancellationToken ct);
