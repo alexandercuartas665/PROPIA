@@ -1,5 +1,23 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `CamposPropiosDirectorio` (2026-12-17, Terceros y Residentes - Ola 3): 2 TABLAS NUEVAS + copia de datos.**
+> `directorio_campos_definiciones` y `directorio_campos_valores` (TenantEntity, RLS FORCE + policy tenant_isolation +
+> GRANT a propia_app). Son el catalogo PROPIO de campos del Directorio de terceros: el valor cuelga de la persona o la
+> empresa (entidad_tipo 1/2 + entidad_id), tenga o no unidad. SQL: NO FORCE RLS en persona_campos_definiciones,
+> persona_campos_valores y unidad_personas solo para leer; copia las definiciones de Residentes con el MISMO id (la
+> config de columnas "cd:{id}" y las formulas siguen valiendo) y el valor que el Directorio mostraba (vinculo
+> unidad-persona activo mas antiguo); FORCE RLS de nuevo. Residentes conserva su catalogo intacto. Down: borra las 2
+> tablas. En dev: 1 definicion / 0 valores copiados; sandbox de terceros: 1 / 2. Endpoints nuevos en
+> `api/mi-copropiedad`: `GET|POST directorio-campos`, `PUT|DELETE directorio-campos/{id}`, `GET directorio-campos-valores`,
+> `PUT directorio-campos-valores/{entidadId}/{definicionId}` (permisos del modulo DIRECTORIO; 404 si la persona/empresa
+> no es de la copropiedad). Tambien nuevos: `GET api/directorio/personas/{id}/relaciones` y `.../empresas/{id}/relaciones`
+> (pestanas Vinculos e Historial de la ficha). Sin config nueva. Otros cambios de la ola (sin migracion): vista Tarjetas
+> del Directorio visible; busqueda por etiqueta y nombre completo; Ctrl K encuentra empresas y abre la ficha; el enlace
+> copiado (`/directorio?persona=` / `?empresa=`) abre la ficha; tarjetas de Residentes paginan; la papelera de
+> "Columnas" borra el campo (Residentes, Vehiculos, Mascotas, Equipos, Zonas). VERIFICAR en prod: Directorio > Tabla >
+> un proveedor sin unidad > llenar un campo propio > recargar > sigue ahi; ficha de un propietario > Vinculos lista sus
+> unidades.
+
 > **TERCEROS Y RESIDENTES - OLA 2 (2026-12-17): SIN MIGRACION, sin config nueva.** CAMBIO DE API: el registro publico
 > de terceros (`POST api/publico/terceros/{tenantId}/registrar`) exige el campo de formulario `acepta=true` (la casilla de
 > autorizacion); sin el responde 400. Con el, la persona natural (el tercero o el representante legal de la empresa) queda

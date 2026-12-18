@@ -224,6 +224,15 @@ public class DirectorioController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    // T1/T2: pestanas Vinculos e Historial de la ficha del tercero (GET abierto al tenant).
+    [HttpGet("personas/{id:guid}/relaciones")]
+    public async Task<IActionResult> RelacionesPersona(Guid id, CancellationToken ct)
+        => await _svc.GetRelacionesAsync(EntidadDirectorio.Persona, id, ct) is { } r ? Ok(r) : NotFound();
+
+    [HttpGet("empresas/{id:guid}/relaciones")]
+    public async Task<IActionResult> RelacionesEmpresa(Guid id, CancellationToken ct)
+        => await _svc.GetRelacionesAsync(EntidadDirectorio.Empresa, id, ct) is { } r ? Ok(r) : NotFound();
+
     [HttpGet("empresas")]
     public async Task<IActionResult> ListarEmpresas([FromQuery] string? q, CancellationToken ct)
         => Ok(await _svc.ListarEmpresasDelTenantAsync(q, ct));

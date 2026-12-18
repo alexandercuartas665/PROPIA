@@ -240,7 +240,7 @@ else
                             }
                             else
                             {
-                                <div class="dtab-c dtab-ro" title="Sin unidad vinculada: los campos propios se editan desde una unidad">-</div>
+                                <div class="dtab-c dtab-ro" title="Sin registro para campos propios">-</div>
                             }
                         }
                     }
@@ -389,7 +389,7 @@ else
 
     // ---- Campos dinamicos (subsistema "personas", compartido: una empresa miembro de una unidad es una
     // UnidadPersona con EntidadTipo=Empresa). Valores sobre el vinculo unidad-empresa activo principal. ----
-    /// <summary>Definiciones de campos propios (personas-campos), en orden.</summary>
+    /// <summary>Definiciones de campos propios (directorio-campos), en orden.</summary>
     [Parameter] public List<CampoDinDef>? Defs { get; set; }
     /// <summary>Valores por registro (UnidadPersonaId) -> (defId -> valor).</summary>
     [Parameter] public Dictionary<Guid, Dictionary<Guid, string?>>? Valores { get; set; }
@@ -720,7 +720,7 @@ else
     }
     private async Task CopiarEnlace(Guid id)
     {
-        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", $"{Nav.BaseUri}directorio#empresa-{id}"); Toast("Enlace del registro copiado."); }
+        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", $"{Nav.BaseUri}directorio?empresa={id}"); Toast("Enlace del registro copiado."); }
         catch { Toast("No se pudo copiar el enlace."); }
     }
     private Task StubCtx() { Toast("Accion aun no disponible en esta versión."); return Task.CompletedTask; }

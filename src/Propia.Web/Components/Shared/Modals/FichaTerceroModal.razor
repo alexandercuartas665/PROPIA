@@ -61,7 +61,7 @@ else
         @foreach (var t in Tabs)
         {
             var tt = t;
-            <button class="gpq-tab @(_tab == tt ? "active" : "")" type="button" @onclick="() => _tab = tt">@tt</button>
+            <button class="gpq-tab @(_tab == tt ? "active" : "")" type="button" @onclick="() => IrTabAsync(tt)">@tt</button>
         }
     </div>
 
@@ -233,7 +233,33 @@ else
     }
     else if (_tab == "Vínculos")
     {
-        <div class="tc-tab"><div class="gum-tab-empty">Sin vínculos con unidades / equipos.</div></div>
+        <div class="tc-tab">
+            @if (_rel is null)
+            {
+                <div class="fr-empty">@(_relError ?? "Cargando...")</div>
+            }
+            else if (_rel.Vinculos.Count == 0)
+            {
+                <div class="gum-tab-empty">@("Sin v\u00ednculos: no figura en unidades, empresas, contratos, p\u00f3lizas ni equipos.")</div>
+            }
+            else
+            {
+                <div class="fr-rel-list">
+                    @foreach (var v in _rel.Vinculos)
+                    {
+                        var url = v.Url;
+                        <button type="button" class="fr-rel-item @(v.Activo ? "" : "is-off")" disabled="@(url is null)" @onclick="() => IrA(url)">
+                            <span class="fr-rel-tipo">@v.Tipo</span>
+                            <span class="fr-rel-body">
+                                <span class="fr-rel-tit">@v.Titulo</span>
+                                @if (!string.IsNullOrWhiteSpace(v.Detalle)) { <span class="fr-rel-det">@v.Detalle</span> }
+                            </span>
+                            @if (!v.Activo) { <span class="fr-rel-estado">Inactivo</span> }
+                        </button>
+                    }
+                </div>
+            }
+        </div>
     }
     else if (_tab == "Acceso")
     {
@@ -286,7 +312,29 @@ else
     }
     else if (_tab == "Historial")
     {
-        <div class="tc-tab"><div class="gum-tab-empty">Sin movimientos.</div></div>
+        <div class="tc-tab">
+            @if (_rel is null)
+            {
+                <div class="fr-empty">@(_relError ?? "Cargando...")</div>
+            }
+            else if (_rel.Historial.Count == 0)
+            {
+                <div class="gum-tab-empty">Sin movimientos.</div>
+            }
+            else
+            {
+                <div class="fr-hist">
+                    @foreach (var h in _rel.Historial)
+                    {
+                        <div class="fr-hist-item">
+                            <span class="fr-hist-fecha">@h.Fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                            <span class="fr-hist-cat">@h.Categoria</span>
+                            <span class="fr-hist-desc">@h.Descripcion</span>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
     }
 
     @if (!string.IsNullOrWhiteSpace(_msg))
@@ -403,6 +451,22 @@ else
     .fr-rolchip-add:hover { border-color: var(--propia-brand); color: var(--propia-brand); border-style: solid; }
     .fr-rolchip-add:disabled { opacity: .5; cursor: default; }
     .fr-serv-nuevo { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
+    /* T1/T2: Vinculos e Historial */
+    .fr-rel-list { display: flex; flex-direction: column; gap: 6px; }
+    .fr-rel-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--propia-border-card); border-radius: 10px; background: var(--propia-bg-card); cursor: pointer; transition: border-color .12s, background .12s; }
+    .fr-rel-item:hover:not(:disabled) { border-color: var(--propia-brand); background: var(--propia-brand-soft-2); }
+    .fr-rel-item:disabled { cursor: default; }
+    .fr-rel-item.is-off { opacity: .65; }
+    .fr-rel-tipo { flex: 0 0 82px; font-size: 11px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: var(--propia-text-secondary); }
+    .fr-rel-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+    .fr-rel-tit { font-size: 13px; font-weight: 600; color: var(--propia-text-body); }
+    .fr-rel-det { font-size: 12px; color: var(--propia-text-muted); }
+    .fr-rel-estado { font-size: 11px; font-weight: 700; color: var(--propia-text-muted); }
+    .fr-hist { display: flex; flex-direction: column; }
+    .fr-hist-item { display: grid; grid-template-columns: 128px 120px 1fr; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--propia-border-card); font-size: 12.5px; }
+    .fr-hist-fecha { color: var(--propia-text-muted); font-variant-numeric: tabular-nums; }
+    .fr-hist-cat { font-weight: 600; color: var(--propia-text-secondary); }
+    .fr-hist-desc { color: var(--propia-text-body); }
     .fr-serv-nuevo .fr-in { flex: 1; min-width: 0; }
     .fr-roles-hint { font-size: 11.5px; color: var(--propia-text-muted); margin: 2px 0 10px; line-height: 1.5; }
 
@@ -457,6 +521,34 @@ else
 
     private static readonly string[] Tabs = { "Perfil", "Documentos", "Comentarios", "Vínculos", "Acceso", "Historial" };
     private string _tab = "Perfil";
+
+    // T1/T2: Vinculos e Historial se piden al abrir esas pestanas (una vez por ficha).
+    private TerceroRelacionesDto? _rel;
+    private string? _relError;
+    private async Task IrTabAsync(string tab)
+    {
+        _tab = tab;
+        if ((tab == "V\u00ednculos" || tab == "Historial") && _rel is null)
+        {
+            _relError = null;
+            StateHasChanged();
+            try
+            {
+                var seg = EntidadTipo == EntidadDirectorio.Empresa ? "empresas" : "personas";
+                var resp = await Auth().GetAsync($"/api/directorio/{seg}/{EntidadId}/relaciones");
+                if (resp.IsSuccessStatusCode) _rel = await resp.Content.ReadFromJsonAsync<TerceroRelacionesDto>();
+                else _relError = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp);
+            }
+            catch { _relError = "No se pudo cargar la informaci\u00f3n."; }
+        }
+    }
+
+    private void IrA(string? url)
+    {
+        if (string.IsNullOrEmpty(url)) return;
+        Close(new Resultado(_dirty, null));   // cierra la ficha antes de ir (si no, otra ficha se abriria encima)
+        Nav.NavigateTo(url);
+    }
 
     private bool _cargando = true;
     private bool _guardando;

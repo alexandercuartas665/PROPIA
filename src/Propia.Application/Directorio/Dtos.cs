@@ -16,9 +16,8 @@ public record PersonaResumenDto(
     // se inactiva para "quitar del directorio" (no hay borrado de la persona global). Default vacio
     // cuando el DTO se arma fuera del contexto de vinculos (ej. sugeridos del tablero).
     Guid VinculoId = default,
-    // Id del VINCULO UNIDAD-PERSONA activo principal (UnidadPersona.Id). Es el "registro" sobre el que
-    // viven los valores de campos dinamicos (PersonaCampoValor, el mismo almacen que usa Residentes).
-    // null cuando la persona no esta vinculada a ninguna unidad (solo tiene vinculo con la copropiedad).
+    // "Registro" de los campos propios del Directorio (directorio_campos_valores): desde T21 es el Id de la
+    // propia persona, tenga o no unidad (catalogo propio de Terceros, separado del de Residentes).
     Guid? RegistroCamposId = default,
     IReadOnlyList<EtiquetaChipDto>? Etiquetas = null);
 
@@ -54,9 +53,8 @@ public record EmpresaResumenDto(
     // Vinculo representativo (activo principal) de la empresa con la copropiedad ACTUAL. Es lo que
     // se inactiva para "quitar del directorio" (no hay borrado de la empresa global).
     Guid VinculoId = default,
-    // Id del VINCULO UNIDAD-EMPRESA activo principal (UnidadPersona.Id con EntidadTipo=Empresa). Es el
-    // "registro" de los valores de campos dinamicos (PersonaCampoValor: empresas y personas comparten
-    // almacen cuando son miembros de una unidad). null si la empresa no es miembro de ninguna unidad.
+    // "Registro" de los campos propios del Directorio (directorio_campos_valores): desde T21 es el Id de la
+    // propia empresa, sea o no miembro de una unidad.
     Guid? RegistroCamposId = default,
     IReadOnlyList<EtiquetaChipDto>? Etiquetas = null);
 
@@ -137,3 +135,13 @@ public record PersonaComentarioDto(
     Guid Id, Guid AutorUsuarioId, string? AutorNombre, string Texto, DateTimeOffset CreatedAt);
 
 public record CrearPersonaComentarioRequest(string Texto);
+
+// ---------- T1/T2: pestanas Vinculos e Historial de la ficha del tercero ----------
+/// <summary>Con que esta relacionado el tercero en la copropiedad (unidad, empresa, contrato, poliza, equipo).
+/// Url = enlace directo a su ficha en el modulo que corresponda.</summary>
+public record TerceroVinculoItemDto(string Tipo, string Titulo, string? Detalle, string? Url, bool Activo);
+
+/// <summary>Evento del historial del tercero (mas reciente primero).</summary>
+public record TerceroHistorialItemDto(DateTimeOffset Fecha, string Categoria, string Descripcion);
+
+public record TerceroRelacionesDto(IReadOnlyList<TerceroVinculoItemDto> Vinculos, IReadOnlyList<TerceroHistorialItemDto> Historial);

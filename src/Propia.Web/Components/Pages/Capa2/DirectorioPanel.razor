@@ -199,7 +199,7 @@
            extraidos para no engrosar esta pagina. *@
         @if (_tab == "personas")
         {
-            <DirectorioPersonasVista Personas="PersonasParaVista()" Recien="_recienP" Grupos="GruposPersonas()" ColsConfig="_colsPersonas" ColsOrder="_ordenPersonas" Vista="_view" Agg="_aggDir"
+            <DirectorioPersonasVista Personas="PersonasParaVista()" Recien="_recienP" Grupos="GruposPersonas()" ColsConfig="_colsPersonas" ColsOrder="_ordenPersonas" Vista="@_view" Agg="_aggDir"
                                      Etiquetas="EtiquetasOpciones()" EtiquetaColores="EtiquetaColores()"
                                      ColsWidth="_widthPersonas" SortKey="@_sortKeyDir" SortDir="_sortDirDir"
                                      OnOrdenar="OrdenarDir" OnReordenar="ReordenarDir" OnRedimensionar="RedimensionarDir"
@@ -215,7 +215,7 @@
         }
         else
         {
-            <DirectorioEmpresasVista Empresas="EmpresasParaVista()" Recien="_recienE" Grupos="GruposEmpresas()" ColsConfig="_colsEmpresas" ColsOrder="_ordenEmpresas" Vista="_view" Agg="_aggDir"
+            <DirectorioEmpresasVista Empresas="EmpresasParaVista()" Recien="_recienE" Grupos="GruposEmpresas()" ColsConfig="_colsEmpresas" ColsOrder="_ordenEmpresas" Vista="@_view" Agg="_aggDir"
                                      ColsWidth="_widthEmpresas" SortKey="@_sortKeyDir" SortDir="_sortDirDir"
                                      OnOrdenar="OrdenarDir" OnReordenar="ReordenarDir" OnRedimensionar="RedimensionarDir"
                                      Seleccion="_sel" TodoSeleccionado="TodoSeleccionadoActivo"
@@ -707,11 +707,12 @@
     </div>
 }
 
-@* ===================== CAMPOS DINAMICOS (subsistema "personas", compartido con Residentes) ===================== *@
+@* ===================== CAMPOS PROPIOS (catalogo propio del Directorio, T21) ===================== *@
 @* "+" del header (crear) y engranaje de columna (editar/eliminar) abren este modal focalizado. *@
 @if (_crearCampoAbierto)
 {
     <CrearCampoModal Prefijo="personas"
+                     RutaCatalogo="/api/mi-copropiedad/directorio-campos"
                      EntidadConfig="personas"
                      TituloSingular="registro del directorio"
                      Ejemplo="Ej. Fecha de ingreso, Parqueadero"
@@ -761,7 +762,7 @@
 }
 
 @* Gestor avanzado (crear/renombrar/reordenar/ocultar/tipos): el mismo componente compartido que usa
-   Residentes; escribe sobre el subsistema de campos de personas (por vinculo unidad-persona). *@
+   Residentes, apuntado al catalogo propio del Directorio (directorio-campos). *@
 @if (_gestorCamposAbierto)
 {
     <div class="dir-modal-backdrop" @onclick="() => _gestorCamposAbierto = false">
@@ -769,12 +770,13 @@
             <div class="dir-cfg-head">
                 <div>
                     <div class="dir-cfg-title">Campos del directorio</div>
-                    <div class="dir-cfg-sub">Campos propios de personas y empresas (compartidos con Residentes). Los valores viven por unidad.</div>
+                    <div class="dir-cfg-sub">Campos propios de personas y empresas del directorio. Se llenan para cada tercero, tenga o no unidad.</div>
                 </div>
                 <button class="dir-x" @onclick="() => _gestorCamposAbierto = false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
             </div>
             <div class="dir-cfg-body">
                 <ConfigCamposEntidad Prefijo="personas"
+                                     RutaCatalogo="directorio-campos"
                                      EntidadConfig="personas"
                                      TiposAvanzados="true"
                                      TituloSingular="registro"
@@ -1134,12 +1136,11 @@
     // pestana y tras cada accion. El borrado masivo = inactivar el vinculo (VinculoId) de cada seleccionado.
     private readonly HashSet<Guid> _sel = new();
 
-    // ----- Campos dinamicos (subsistema "personas": PersonaCampoDefinicion/Valor por vinculo unidad-persona).
-    // Personas y Empresas comparten este almacen (una empresa miembro de una unidad es una UnidadPersona con
-    // EntidadTipo=Empresa). Los valores viven sobre RegistroCamposId (UnidadPersona activo principal). Los
-    // valores van al backend; la config de columnas fijas sigue en localStorage como el resto del Directorio. -----
+    // ----- Campos propios del Directorio (DirectorioCampoDefinicion/Valor, catalogo propio separado de Residentes;
+    // T21). Personas y Empresas comparten catalogo; el valor cuelga de RegistroCamposId = Id de la persona o
+    // empresa, tenga o no unidad. La config de columnas fijas sigue en localStorage como el resto del Directorio. -----
     private List<CampoDinDef> _defsCampos = new();
-    private Dictionary<Guid, Dictionary<Guid, string?>> _valoresCampos = new();  // registro(UnidadPersonaId) -> (defId -> valor)
+    private Dictionary<Guid, Dictionary<Guid, string?>> _valoresCampos = new();  // entidad (persona/empresa Id) -> (defId -> valor)
     private Dictionary<Guid, string> _usuarioNombre = new();                      // id -> nombre (campos Usuario/Directorio)
     private bool _crearCampoAbierto;
     private CampoDinDef? _campoAEditar;
@@ -1538,22 +1539,22 @@
         StateHasChanged();
     }
 
-    // ---- Campos dinamicos: catalogo + valores (subsistema personas, compartido con Residentes) ----
-    // Definiciones y valores son por copropiedad y por vinculo unidad-persona; se cargan una vez (personas
-    // y empresas comparten). Los valores se leen/escriben sobre el registro (UnidadPersona activo principal).
+    // ---- Campos propios: catalogo + valores (catalogo PROPIO del Directorio, separado de Residentes; T21) ----
+    // Definiciones por copropiedad (personas y empresas comparten catalogo); el valor cuelga de la persona o
+    // la empresa (RegistroCamposId = su Id), tenga o no unidad.
     private async Task CargarCamposDirAsync(HttpClient http)
     {
         try
         {
-            var defs = await http.GetFromJsonAsync<List<PersonaCampoDefinicionDto>>("/api/mi-copropiedad/personas-campos") ?? new();
+            var defs = await http.GetFromJsonAsync<List<DirectorioCampoDefinicionDto>>("/api/mi-copropiedad/directorio-campos") ?? new();
             _defsCampos = defs.OrderBy(d => d.Orden).ThenBy(d => d.Label)
                 .Select(d => new CampoDinDef(d.Id, d.Label, d.Orden, d.Tipo, d.Opciones, d.Descripcion)).ToList();
         }
         catch { _defsCampos = new(); }
         try
         {
-            var vals = await http.GetFromJsonAsync<List<PersonaCampoValorFlatDto>>("/api/mi-copropiedad/personas-campos-valores") ?? new();
-            _valoresCampos = vals.GroupBy(v => v.UnidadPersonaId).ToDictionary(g => g.Key, g => g.ToDictionary(x => x.DefinicionId, x => x.Valor));
+            var vals = await http.GetFromJsonAsync<List<DirectorioCampoValorFlatDto>>("/api/mi-copropiedad/directorio-campos-valores") ?? new();
+            _valoresCampos = vals.GroupBy(v => v.EntidadId).ToDictionary(g => g.Key, g => g.ToDictionary(x => x.DefinicionId, x => x.Valor));
         }
         catch { _valoresCampos = new(); }
         try
@@ -1564,14 +1565,13 @@
         catch { _usuarioNombre = new(); }
     }
 
-    // Edicion inline de un campo propio: PUT sobre el registro (UnidadPersona activo principal). El sub-view
-    // solo emite (registro, definicion, valor) cuando la fila tiene registro (vinculo a unidad).
+    // Edicion inline de un campo propio: PUT sobre la persona/empresa (directorio-campos-valores).
     private async Task GuardarDinamicoDir((Guid Registro, Guid Def, string? Valor) x)
     {
         if (x.Registro == Guid.Empty) return;
         try
         {
-            var resp = await Auth().PutAsJsonAsync($"/api/mi-copropiedad/personas-campos-valores/{x.Registro}/{x.Def}", new SetCampoValorRequest(x.Valor));
+            var resp = await Auth().PutAsJsonAsync($"/api/mi-copropiedad/directorio-campos-valores/{x.Registro}/{x.Def}", new SetCampoValorRequest(x.Valor));
             if (resp.IsSuccessStatusCode)
             {
                 if (!_valoresCampos.TryGetValue(x.Registro, out var d)) _valoresCampos[x.Registro] = d = new();
@@ -1597,7 +1597,7 @@
     private void AbrirGestorCamposDir() { _crearCampoAbierto = false; _campoAEditar = null; _gestorCamposAbierto = true; }
 
     // Borrar un campo propio desde el menu "Columnas" (definicion + valores). Confirma antes; recarga
-    // el catalogo de campos. Prefijo del Directorio = "personas" (mismo endpoint que Residentes).
+    // el catalogo de campos propio del Directorio (directorio-campos).
     private async Task EliminarCampoDir(CampoDinDef d)
     {
         bool ok;
@@ -1606,7 +1606,7 @@
         if (!ok) return;
         try
         {
-            var r = await Auth().DeleteAsync($"/api/mi-copropiedad/personas-campos/{d.Id}");
+            var r = await Auth().DeleteAsync($"/api/mi-copropiedad/directorio-campos/{d.Id}");
             if (r.IsSuccessStatusCode) { await CargarCamposDirAsync(Auth()); StateHasChanged(); }
             else DirToast("No se pudo eliminar el campo.");
         }
@@ -1687,7 +1687,7 @@
                     try
                     {
                         var req = new CrearCampoDefinicionRequest(campo.Label + " (copia)", campo.Tipo, campo.Opciones, campo.Descripcion);
-                        var r = await Auth().PostAsJsonAsync("/api/mi-copropiedad/personas-campos", req);
+                        var r = await Auth().PostAsJsonAsync("/api/mi-copropiedad/directorio-campos", req);
                         if (r.IsSuccessStatusCode) { await CargarCamposDirAsync(Auth()); DirToast("Campo duplicado."); }
                         else DirToast("No se pudo duplicar el campo.");
                     }
@@ -1741,7 +1741,43 @@
             if (!tok.IsCancellationRequested) { _dirToast = null; StateHasChanged(); }
         });
     }
-    public void Dispose() { _dirToastCts?.Cancel(); }
+    public void Dispose() { _dirToastCts?.Cancel(); Nav.LocationChanged -= AlCambiarDireccion; }
+
+    // T19/T23: /directorio?persona={id} o ?empresa={id} (busqueda global Ctrl K, "Copiar enlace del registro") y los
+    // enlaces viejos /directorio#persona-{id}: abre la ficha del tercero y limpia la direccion. La ficha carga por id
+    // con el filtro de la copropiedad, asi que un id ajeno no muestra nada.
+    private bool _escuchaDireccion;
+    private void AlCambiarDireccion(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        var uri = new Uri(e.Location);
+        if (string.IsNullOrEmpty(_jwt) || (string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment))) return;
+        if (uri.AbsolutePath.TrimEnd('/').ToLowerInvariant() != "/directorio") return;
+        _ = InvokeAsync(AbrirDesdeEnlaceAsync);
+    }
+
+    private async Task AbrirDesdeEnlaceAsync()
+    {
+        try
+        {
+            var uri = new Uri(Nav.Uri);
+            var q = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+            EntidadDirectorio? tipo = null;
+            var id = Guid.Empty;
+            var frag = uri.Fragment.TrimStart('#');
+            if (q.TryGetValue("persona", out var vp) && Guid.TryParse(vp, out id)) tipo = EntidadDirectorio.Persona;
+            else if (q.TryGetValue("empresa", out var ve) && Guid.TryParse(ve, out id)) tipo = EntidadDirectorio.Empresa;
+            else if (frag.StartsWith("persona-", StringComparison.Ordinal) && Guid.TryParse(frag[8..], out id)) tipo = EntidadDirectorio.Persona;
+            else if (frag.StartsWith("empresa-", StringComparison.Ordinal) && Guid.TryParse(frag[8..], out id)) tipo = EntidadDirectorio.Empresa;
+            if (tipo is null) return;
+            Nav.NavigateTo(uri.GetLeftPart(UriPartial.Path), replace: true);   // limpia el query / el #
+            var tab = tipo == EntidadDirectorio.Empresa ? "empresas" : "personas";
+            if (_tab != tab) await SetTab(tab);
+            StateHasChanged();
+            if (tipo == EntidadDirectorio.Empresa) await AbrirFichaEmpresaModal(id);
+            else await AbrirFichaPersonaModal(id);
+        }
+        catch { }
+    }
     private async Task RecargarCamposDir()
     {
         _crearCampoAbierto = false; _campoAEditar = null;
@@ -1879,6 +1915,8 @@
                 await CargarEtiquetasAsync();
                 await CargarAsync();
                 StateHasChanged();
+                if (!_escuchaDireccion) { Nav.LocationChanged += AlCambiarDireccion; _escuchaDireccion = true; }
+                await AbrirDesdeEnlaceAsync();
             }
         }
         catch { /* prerender */ }

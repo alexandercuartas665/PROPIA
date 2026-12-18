@@ -88,7 +88,7 @@ else
                                     {
                                         <button class="res-col-eye @(visible ? "on" : "")" title="@(visible ? "Ocultar" : "Mostrar")" @onclick="() => ToggleVisibleColR(k)"><i class="fi @(visible ? "fi-rr-eye" : "fi-rr-eye-crossed")"></i></button>
                                     }
-                                    @if (custom is not null) { <button class="res-col-del" title="Eliminar campo (definicion y valores)" @onclick="() => _campoAEliminar = custom"><i class="fi fi-rr-trash"></i></button> }
+                                    @if (custom is not null) { <button class="res-col-del" title="Eliminar campo (definicion y valores)" @onclick="() => PedirEliminarCampoR(custom)"><i class="fi fi-rr-trash"></i></button> }
                                 </div>
                             }
                         </div>
@@ -731,6 +731,15 @@ else
         foreach (var k in ClavesOrdenadas()) await GuardarCfgRAsync(FilaConfigR(k) with { Oculto = !VisibleColDefault(k), Orden = null });
         await CargarCfgRAsync(); StateHasChanged();
     }
+    // R8: la papelera del menu Columnas solo marcaba el campo (no habia confirmacion que lo leyera): ahora
+    // pregunta igual que "Eliminar" del menu de la columna y borra.
+    private async Task PedirEliminarCampoR(CampoDinDef campo)
+    {
+        _campoAEliminar = campo;
+        if (await Modals.ConfirmEliminarCampoAsync(campo.Label)) await EliminarCampoDinR();
+        else _campoAEliminar = null;
+    }
+
     private async Task EliminarCampoDinR()
     {
         if (_campoAEliminar is null) return;
@@ -1559,7 +1568,9 @@ else
     {
         if (!_agrupadoR)
         {
-            foreach (var r in PaginaR()) yield return new FilaR(false, null, 0, r);
+            // R1: las tarjetas respetan el pie "Mostrando X-Y" (antes se pintaban todas y "Siguiente" no cambiaba nada).
+            var pagina = Math.Clamp(_pagina, 1, TotalPaginas);
+            foreach (var r in PaginaR().Skip((pagina - 1) * _porPagina).Take(_porPagina)) yield return new FilaR(false, null, 0, r);
             yield break;
         }
         foreach (var f in AplanarR(TablaAgrupador.Agrupar<ResidenteResumenDto>(Filtrados, _gruposR, ValorGrupoR)))

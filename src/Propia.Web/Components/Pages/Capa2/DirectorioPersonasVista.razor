@@ -265,7 +265,7 @@ else
                             }
                             else
                             {
-                                <div class="dtab-c dtab-ro" title="Sin unidad vinculada: los campos propios se editan desde una unidad">-</div>
+                                <div class="dtab-c dtab-ro" title="Sin registro para campos propios">-</div>
                             }
                         }
                     }
@@ -458,9 +458,9 @@ else
     /// <summary>Quitar del directorio una fila por su VinculoId (menu contextual).</summary>
     [Parameter] public EventCallback<Guid> OnQuitarVinculo { get; set; }
 
-    // ---- Campos dinamicos (subsistema "personas"): columnas propias tras las fijas. Los valores viven
-    // sobre el vinculo unidad-persona activo principal (RegistroCamposId). Config la maneja la pagina. ----
-    /// <summary>Definiciones de campos propios (personas-campos), en orden.</summary>
+    // ---- Campos propios del Directorio (catalogo propio, T21): columnas tras las fijas. Los valores cuelgan
+    // de la persona (RegistroCamposId = su Id), tenga o no unidad. Config la maneja la pagina. ----
+    /// <summary>Definiciones de campos propios (directorio-campos), en orden.</summary>
     [Parameter] public List<CampoDinDef>? Defs { get; set; }
     /// <summary>Valores por registro (UnidadPersonaId) -> (defId -> valor).</summary>
     [Parameter] public Dictionary<Guid, Dictionary<Guid, string?>>? Valores { get; set; }
@@ -805,7 +805,7 @@ else
     }
     private async Task CopiarEnlace(Guid id)
     {
-        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", $"{Nav.BaseUri}directorio#persona-{id}"); Toast("Enlace del registro copiado."); }
+        try { await Js.InvokeVoidAsync("navigator.clipboard.writeText", $"{Nav.BaseUri}directorio?persona={id}"); Toast("Enlace del registro copiado."); }
         catch { Toast("No se pudo copiar el enlace."); }
     }
     private Task StubCtx() { Toast("Accion aun no disponible en esta versión."); return Task.CompletedTask; }

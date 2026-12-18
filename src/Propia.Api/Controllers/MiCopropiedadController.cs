@@ -533,6 +533,37 @@ public class MiCopropiedadController : ControllerBase
     public async Task<IActionResult> SetCampoValorPersona(Guid registroId, Guid definicionId, [FromBody] SetCampoValorRequest req, CancellationToken ct)
     { try { await _svc.SetCampoValorPersonaDefAsync(registroId, definicionId, req, ct); return NoContent(); } catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); } }
 
+    // ---------- Campos propios del DIRECTORIO de terceros (catalogo propio; valor por persona o empresa) ----------
+    // T21: un proveedor sin unidad o una empresa tambien tienen campos propios. Permisos del modulo Directorio.
+    [HttpGet("directorio-campos")]
+    public async Task<IActionResult> ListCamposDefDirectorio(CancellationToken ct) => Ok(await _svc.ListCamposDefDirectorioAsync(ct));
+
+    [RequierePermiso(ModuloCodigo.Directorio, AccionPermiso.Crear)]
+    [HttpPost("directorio-campos")]
+    public async Task<IActionResult> CrearCampoDefDirectorio([FromBody] CrearCampoDefinicionRequest req, CancellationToken ct)
+    { try { return Created("", await _svc.CrearCampoDefDirectorioAsync(req, ct)); } catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); } }
+
+    [RequierePermiso(ModuloCodigo.Directorio, AccionPermiso.Editar)]
+    [HttpPut("directorio-campos/{definicionId:guid}")]
+    public async Task<IActionResult> ActualizarCampoDefDirectorio(Guid definicionId, [FromBody] ActualizarCampoDefinicionRequest req, CancellationToken ct)
+    { try { return await _svc.ActualizarCampoDefDirectorioAsync(definicionId, req, ct) ? NoContent() : NotFound(); } catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); } }
+
+    [RequierePermiso(ModuloCodigo.Directorio, AccionPermiso.Eliminar)]
+    [HttpDelete("directorio-campos/{definicionId:guid}")]
+    public async Task<IActionResult> EliminarCampoDefDirectorio(Guid definicionId, CancellationToken ct)
+        => await _svc.EliminarCampoDefDirectorioAsync(definicionId, ct) ? NoContent() : NotFound();
+
+    [HttpGet("directorio-campos-valores")]
+    public async Task<IActionResult> ListTodosCamposValoresDirectorio(CancellationToken ct) => Ok(await _svc.ListTodosCamposValoresDirectorioAsync(ct));
+
+    [RequierePermiso(ModuloCodigo.Directorio, AccionPermiso.Editar)]
+    [HttpPut("directorio-campos-valores/{entidadId:guid}/{definicionId:guid}")]
+    public async Task<IActionResult> SetCampoValorDirectorio(Guid entidadId, Guid definicionId, [FromBody] SetCampoValorRequest req, CancellationToken ct)
+    {
+        try { return await _svc.SetCampoValorDirectorioAsync(entidadId, definicionId, req, ct) ? NoContent() : NotFound(); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
     // ---------- Campos dinamicos tipados de los VEHICULOS (placas) de una unidad ----------
     [HttpGet("vehiculos-campos")]
     public async Task<IActionResult> ListCamposDefVehiculo(CancellationToken ct) => Ok(await _svc.ListCamposDefVehiculoAsync(ct));

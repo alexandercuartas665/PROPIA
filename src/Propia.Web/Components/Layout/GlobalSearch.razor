@@ -45,7 +45,7 @@
                     }
                     else if (string.IsNullOrWhiteSpace(_q))
                     {
-                        <div class="gs-hint">Escribe para buscar en unidades, personas y tareas.</div>
+                        <div class="gs-hint">Escribe para buscar en unidades, personas, empresas y tareas.</div>
                     }
                     else if (_total == 0)
                     {
@@ -73,12 +73,27 @@
                             <div class="gs-group">Personas</div>
                             @foreach (var p in _personas)
                             {
-                                var url = "/directorio";   // la ficha vive en el modal de la bandeja Terceros
+                                var url = $"/directorio?persona={p.Id}";   // T19: abre su ficha en Terceros
                                 <button class="gs-item" type="button" @onclick="() => Ir(url)">
                                     <span class="gs-ico gs-ico--p">@Ini(p.Nombres, p.Apellidos)</span>
                                     <span class="gs-item-body">
                                         <span class="gs-item-title">@p.Nombres @p.Apellidos</span>
                                         <span class="gs-item-sub">@p.Documento@(string.IsNullOrWhiteSpace(p.Email) ? "" : $" - {p.Email}")</span>
+                                    </span>
+                                </button>
+                            }
+                        }
+                        @if (_empresas.Count > 0)
+                        {
+                            <div class="gs-group">Empresas</div>
+                            @foreach (var em in _empresas)
+                            {
+                                var url = $"/directorio?empresa={em.Id}";
+                                <button class="gs-item" type="button" @onclick="() => Ir(url)">
+                                    <span class="gs-ico gs-ico--p">@Ini(em.RazonSocial, null)</span>
+                                    <span class="gs-item-body">
+                                        <span class="gs-item-title">@em.RazonSocial</span>
+                                        <span class="gs-item-sub">NIT @em.Nit@(string.IsNullOrWhiteSpace(em.DigitoVerificacion) ? "" : "-" + em.DigitoVerificacion)@(string.IsNullOrWhiteSpace(em.NombreComercial) ? "" : $" - {em.NombreComercial}")</span>
                                     </span>
                                 </button>
                             }
@@ -116,14 +131,16 @@
     // Indice cacheado (se carga una vez al abrir; filtrado en cliente)
     private List<UnidadDto> _idxUnidades = new();
     private List<PersonaResumenDto> _idxPersonas = new();
+    private List<EmpresaResumenDto> _idxEmpresas = new();   // T23
     private List<TareaListaDto> _idxTareas = new();
     private bool _indexado;
 
     // Resultados filtrados
     private List<UnidadDto> _unidades = new();
     private List<PersonaResumenDto> _personas = new();
+    private List<EmpresaResumenDto> _empresas = new();
     private List<TareaListaDto> _tareas = new();
-    private int _total => _unidades.Count + _personas.Count + _tareas.Count;
+    private int _total => _unidades.Count + _personas.Count + _empresas.Count + _tareas.Count;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -147,7 +164,7 @@
     {
         _open = true;
         _q = "";
-        _unidades = new(); _personas = new(); _tareas = new();
+        _unidades = new(); _personas = new(); _empresas = new(); _tareas = new();
         _focusPend = true;
         StateHasChanged();
         if (!_indexado) await CargarIndiceAsync();
@@ -163,10 +180,12 @@
             var http = Auth();
             var tU = http.GetFromJsonAsync<List<UnidadDto>>("/api/mi-copropiedad/unidades");
             var tP = http.GetFromJsonAsync<List<PersonaResumenDto>>("/api/directorio/personas");
+            var tE = http.GetFromJsonAsync<List<EmpresaResumenDto>>("/api/directorio/empresas");
             var tT = http.GetFromJsonAsync<List<TareaListaDto>>("/api/tareas?soloRaiz=false");
-            await Task.WhenAll(tU, tP, tT);
+            await Task.WhenAll(tU, tP, tE, tT);
             _idxUnidades = (await tU) ?? new();
             _idxPersonas = (await tP) ?? new();
+            _idxEmpresas = (await tE) ?? new();
             _idxTareas = (await tT) ?? new();
             _indexado = true;
         }
@@ -193,7 +212,7 @@
     private void Filtrar()
     {
         var q = _q?.Trim().ToLowerInvariant() ?? "";
-        if (q.Length == 0) { _unidades = new(); _personas = new(); _tareas = new(); return; }
+        if (q.Length == 0) { _unidades = new(); _personas = new(); _empresas = new(); _tareas = new(); return; }
 
         _unidades = _idxUnidades
             .Where(u => (u.Numero ?? "").ToLowerInvariant().Contains(q))
@@ -205,6 +224,13 @@
                      || (p.Email ?? "").ToLowerInvariant().Contains(q))
             .Take(6).ToList();
 
+        var qNit = new string(q.Where(char.IsDigit).ToArray());
+        _empresas = _idxEmpresas
+            .Where(e => (e.RazonSocial ?? "").ToLowerInvariant().Contains(q)
+                     || (e.NombreComercial ?? "").ToLowerInvariant().Contains(q)
+                     || (qNit.Length >= 3 && (e.Nit ?? "").Contains(qNit)))
+            .Take(6).ToList();
+
         _tareas = _idxTareas
             .Where(t => (t.Titulo ?? "").ToLowerInvariant().Contains(q)
                      || (t.NumeroTarea ?? "").ToLowerInvariant().Contains(q))
@@ -214,7 +240,8 @@
     private string? PrimerDestino()
     {
         if (_unidades.Count > 0) return $"/distribucion?abrir={_unidades[0].Id}";
-        if (_personas.Count > 0) return "/directorio";
+        if (_personas.Count > 0) return $"/directorio?persona={_personas[0].Id}";
+        if (_empresas.Count > 0) return $"/directorio?empresa={_empresas[0].Id}";
         if (_tareas.Count > 0) return $"/tareas/{_tareas[0].Id}";
         return null;
     }

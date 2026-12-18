@@ -85,7 +85,7 @@ else
                                 {
                                     <button class="veh-col-eye @(visible ? "on" : "")" title="@(visible ? "Ocultar" : "Mostrar")" @onclick="() => ToggleVisibleColAsync(k)"><i class="fi @(visible ? "fi-rr-eye" : "fi-rr-eye-crossed")"></i></button>
                                 }
-                                @if (custom is not null) { <button class="veh-col-del" title="Eliminar campo (definicion y valores)" @onclick="() => _campoAEliminar = custom"><i class="fi fi-rr-trash"></i></button> }
+                                @if (custom is not null) { <button class="veh-col-del" title="Eliminar campo (definicion y valores)" @onclick="() => PedirEliminarCampoAsync(custom)"><i class="fi fi-rr-trash"></i></button> }
                             </div>
                         }
                     </div>
@@ -1546,6 +1546,15 @@ else
         foreach (var k in ClavesOrdenadas()) await GuardarCfgAsync(FilaConfig(k) with { Oculto = !VisibleColDefault(k), Orden = null });
         await CargarCfgAsync(); StateHasChanged();
     }
+    // R8 (manual de Residentes): la papelera del menu Columnas solo marcaba el campo desde que la confirmacion se
+    // centralizo en Modals.ConfirmEliminarCampoAsync; ahora pregunta y borra igual que el menu de la columna.
+    private async Task PedirEliminarCampoAsync(CampoDinDef campo)
+    {
+        _campoAEliminar = campo;
+        if (await Modals.ConfirmEliminarCampoAsync(campo.Label)) await EliminarCampoDinAsync();
+        else _campoAEliminar = null;
+    }
+
     private async Task EliminarCampoDinAsync()
     {
         if (_campoAEliminar is null) return;

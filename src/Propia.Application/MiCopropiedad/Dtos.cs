@@ -186,6 +186,9 @@ public record UsuarioCampoValorFlatDto(Guid UsuarioTenantId, Guid DefinicionId, 
 //     SetCampoValorRequest. ---
 public record PersonaCampoDefinicionDto(Guid Id, string Label, int Orden, TipoCampoTablero Tipo, string? Opciones, string? Descripcion = null);
 public record PersonaCampoValorFlatDto(Guid UnidadPersonaId, Guid DefinicionId, string? Valor);
+// Campos propios del Directorio de terceros (catalogo propio; valor por persona o empresa, con o sin unidad). T21.
+public record DirectorioCampoDefinicionDto(Guid Id, string Label, int Orden, TipoCampoTablero Tipo, string? Opciones, string? Descripcion = null);
+public record DirectorioCampoValorFlatDto(Guid EntidadId, Guid DefinicionId, string? Valor);
 public record VehiculoCampoDefinicionDto(Guid Id, string Label, int Orden, TipoCampoTablero Tipo, string? Opciones, string? Descripcion = null);
 public record VehiculoCampoValorFlatDto(Guid UnidadPlacaId, Guid DefinicionId, string? Valor);
 public record MascotaCampoDefinicionDto(Guid Id, string Label, int Orden, TipoCampoTablero Tipo, string? Opciones, string? Descripcion = null);
