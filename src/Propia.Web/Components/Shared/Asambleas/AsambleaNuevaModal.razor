@@ -43,7 +43,7 @@
         <WizardStep Titulo="Identificación"
                     Descripcion="Nombra la sesión y agenda fecha/hora. Si es Presencial/Mixta indica el lugar; si es Virtual/Mixta indica el enlace."
                     CanAdvance="@IdentificacionValida"
-                    MensajeError="@($"Falta título, la fecha está en el pasado o, en asamblea ordinaria, no deja los {_plazoCitacion} días del plazo de citación.")">
+                    MensajeError="@ErrorIdentificacion()">
             <div class="row g-3">
                 <div class="col-md-12">
                     <label class="form-label small">Título *</label>
@@ -195,6 +195,12 @@
         !string.IsNullOrWhiteSpace(_titulo)
         && _fecha > DateTime.Now.AddMinutes(-1)
         && (_tipo != TipoSesion.AsambleaOrdinaria || DiasHasta(_fecha) >= _plazoCitacion);
+
+    // Dice cual de las tres reglas falla (antes era un solo aviso generico con las tres).
+    private string ErrorIdentificacion() =>
+        string.IsNullOrWhiteSpace(_titulo) ? "Escribe el t\u00edtulo de la sesi\u00f3n."
+        : _fecha <= DateTime.Now.AddMinutes(-1) ? "La fecha y hora ya pasaron: elige una fecha futura."
+        : $"Es una asamblea ordinaria: faltan {Math.Max(0, DiasHasta(_fecha))} d\u00edas y el plazo de citaci\u00f3n es de {_plazoCitacion} d\u00edas. Elige una fecha posterior.";
 
     private void AgregarPunto() => _puntos.Add(new PuntoForm { Numero = _puntos.Count + 1, Titulo = "", RequiereVotacion = true, MayoriaPct = 50m });
 

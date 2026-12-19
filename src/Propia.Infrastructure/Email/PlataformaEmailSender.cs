@@ -60,7 +60,7 @@ public sealed class PlataformaEmailSender : IEmailSender, IEmailDiagnostico
         var cfg = await _db.EmailConfigs.AsNoTracking().FirstOrDefaultAsync(ct);
         var proveedor = string.IsNullOrWhiteSpace(cfg?.Proveedor) ? ProveedorCorreo.Smtp : cfg!.Proveedor;
         if (cfg is null || !cfg.IsEnabled)
-            return new EmailProbeResult(false, proveedor, null, null, 0, "El correo saliente no esta configurado/habilitado en la plataforma.");
+            return new EmailProbeResult(false, proveedor, null, null, 0, "El correo saliente no est\u00e1 configurado ni habilitado en la plataforma.");
         if (string.IsNullOrWhiteSpace(cfg.FromEmail))
             return new EmailProbeResult(false, proveedor, null, null, 0, "Falta configurar la direccion remitente.");
 
@@ -68,7 +68,7 @@ public sealed class PlataformaEmailSender : IEmailSender, IEmailDiagnostico
         if (!string.IsNullOrEmpty(cfg.SmtpPasswordEncrypted))
         {
             try { clave = _secretProtector.Unprotect(cfg.SmtpPasswordEncrypted); }
-            catch { return new EmailProbeResult(false, proveedor, null, null, 0, "La clave de correo esta cifrada con una version anterior. Vuelve a guardarla."); }
+            catch { return new EmailProbeResult(false, proveedor, null, null, 0, "La clave de correo est\u00e1 cifrada con una versi\u00f3n anterior. Vuelve a guardarla."); }
         }
 
         // El envio no debe correr dentro de una transaccion de BD (la dejaria abierta hasta el limite).

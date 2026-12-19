@@ -45,7 +45,7 @@ public sealed class LiveKitVideoSalaProvider : IVideoSalaProvider
 
     public string CrearToken(string sala, string identidad, string nombre, bool moderador, TimeSpan vigencia)
     {
-        if (!Configurada) throw new InvalidOperationException("La sala virtual no está configurada.");
+        if (!Configurada) throw new InvalidOperationException("La sala virtual no est\u00e1 configurada.");
         var ahora = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var video = new JsonObject
         {
@@ -116,7 +116,7 @@ public sealed class LiveKitVideoSalaProvider : IVideoSalaProvider
 
     public async Task<string> IniciarGrabacionAsync(string sala, string rutaArchivo, CancellationToken ct)
     {
-        if (!GrabacionConfigurada) throw new InvalidOperationException("La grabación no está configurada (LiveKit:Grabacion).");
+        if (!GrabacionConfigurada) throw new InvalidOperationException("La grabaci\u00f3n no est\u00e1 configurada (LiveKit:Grabacion).");
         var s3 = new JsonObject
         {
             ["accessKey"] = _cfg["LiveKit:Grabacion:AccessKey"],
@@ -135,7 +135,7 @@ public sealed class LiveKitVideoSalaProvider : IVideoSalaProvider
         };
         using var resp = await TwirpAsync("StartRoomCompositeEgress", body, sala, ct);
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-        return Str(doc.RootElement, "egressId") ?? throw new InvalidOperationException("LiveKit no devolvió el id de la grabación.");
+        return Str(doc.RootElement, "egressId") ?? throw new InvalidOperationException("LiveKit no devolvi\u00f3 el id de la grabaci\u00f3n.");
     }
 
     public async Task DetenerGrabacionAsync(string egressId, CancellationToken ct)
@@ -162,7 +162,7 @@ public sealed class LiveKitVideoSalaProvider : IVideoSalaProvider
         {
             var err = await resp.Content.ReadAsStringAsync(ct);
             resp.Dispose();
-            throw new InvalidOperationException($"LiveKit rechazó {metodo} ({(int)resp.StatusCode}): {(err.Length > 300 ? err[..300] : err)}");
+            throw new InvalidOperationException($"LiveKit rechaz\u00f3 {metodo} ({(int)resp.StatusCode}): {(err.Length > 300 ? err[..300] : err)}");
         }
         return resp;
     }

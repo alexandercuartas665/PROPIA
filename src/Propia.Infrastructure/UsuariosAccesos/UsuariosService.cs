@@ -520,7 +520,7 @@ public class UsuariosService : IUsuariosService
   <p style=""margin:28px 0"">
     <a href=""{link}"" style=""background:#2563eb;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600"">Aceptar invitacion</a>
   </p>
-  <p style=""font-size:12px;color:#6b7280"">Si el boton no funciona, copia y pega este enlace en tu navegador:<br>{link}</p>
+  <p style=""font-size:12px;color:#6b7280"">Si el bot&oacute;n no funciona, copia y pega este enlace en tu navegador:<br>{link}</p>
 </div>";
         try { await _emailSender.SendAsync(email, subject, html, ct); }
         catch { /* el correo es best-effort: la invitacion queda creada y el link se puede copiar */ }

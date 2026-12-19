@@ -274,10 +274,11 @@
         <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
             <div class="modal-header"><h5 class="modal-title">Emitir voto: @OpcionTexto(_opcionVotar ?? "")</h5><button type="button" class="btn-close" @onclick="() => _dlg = Dlg.Ninguno"></button></div>
             <div class="modal-body">
-                <p class="small">Selecciona la unidad que emite el voto.</p>
+                <p class="small">Selecciona la unidad que emite el voto. Las que ya votaron no aparecen.</p>
+                @if (!string.IsNullOrEmpty(_votarError)) { <div class="alert alert-danger py-2 small">@_votarError</div> }
                 <select class="form-select form-select-sm" @bind="_unidadVotarId">
                     <option value="">Selecciona unidad...</option>
-                    @foreach (var p in _s.Participantes.Where(p => p.Presente))
+                    @foreach (var p in _s.Participantes.Where(p => p.Presente && !YaVotoEn(_votacionId, p.UnidadPrivadaId)))
                     {
                         <option value="@p.UnidadPrivadaId">@p.UnidadNumero - @p.Nombre (coef @p.Coeficiente.ToString("0.00000"))</option>
                     }
@@ -347,9 +348,14 @@
     [Parameter] public string? Tab { get; set; }
     /// <summary>La bandeja se refresca detras del modal cada vez que la ficha cambia algo (estado, participantes...).</summary>
     [Parameter] public Func<Task>? AlCambiar { get; set; }
+    // Sube con cada accion que cambia la sesion: el expediente (pestana Documentos) se vuelve a pedir, para que
+    // la convocatoria, el acta o los poderes recien generados aparezcan sin salir de la pestana.
+    private int _docsRev;
+
     private void MarcarCambio()
     {
         _hubo = true;
+        _docsRev++;
         if (AlCambiar is { } f) _ = InvokeAsync(async () => { try { await f(); } catch { } });
     }
 
@@ -592,14 +598,30 @@
     private Task IniciarPuntoAsync(Guid puntoId) => EjecutarAsync(h => h.PutAsync($"/api/asambleas/puntos/{puntoId}/iniciar", null));
     private Task MarcarTratadoAsync(Guid puntoId) => EjecutarAsync(h => h.PutAsync($"/api/asambleas/puntos/{puntoId}/tratado", null));
 
-    private void MostrarVotar(Guid votacionId, string opcion) { _votacionId = votacionId; _opcionVotar = opcion; _unidadVotarId = null; _dlg = Dlg.Votar; }
+    // Recarga antes de abrir (los votos por enlace llegan sin que la ficha se entere) y el error se muestra
+    // dentro del dialogo: antes quedaba en la ficha, tapado por el fondo del dialogo.
+    private async Task MostrarVotarAsync(Guid votacionId, string opcion)
+    {
+        await CargarAsync();
+        _votacionId = votacionId; _opcionVotar = opcion; _unidadVotarId = null; _votarError = null; _dlg = Dlg.Votar;
+    }
+    private string? _votarError;
+    private bool YaVotoEn(Guid votacionId, Guid unidadId) =>
+        _s?.Puntos.FirstOrDefault(p => p.Votacion?.Id == votacionId)?.Votacion?.Votos.Any(v => v.UnidadPrivadaId == unidadId) == true;
     private async Task ConfirmarVotoAsync()
     {
         if (!Guid.TryParse(_unidadVotarId, out var uid)) return;
-        if (await EjecutarAsync(h => h.PostAsJsonAsync($"/api/asambleas/votaciones/{_votacionId}/votar", new EmitirVotoRequest(uid, _opcionVotar!)))) _dlg = Dlg.Ninguno;
+        if (await EjecutarAsync(h => h.PostAsJsonAsync($"/api/asambleas/votaciones/{_votacionId}/votar", new EmitirVotoRequest(uid, _opcionVotar!)))) { _dlg = Dlg.Ninguno; return; }
+        _votarError = _msg; _msg = null; _unidadVotarId = null;
     }
 
-    private void MostrarBloque(Guid votacionId) { _bloqueVotacionId = votacionId; _bloque.Clear(); _dlg = Dlg.Bloque; }
+    // Recarga antes de abrir: la lista excluye a quien ya voto por su enlace o la sala virtual, y esos votos
+    // llegan sin que la ficha se entere (sin esto aparecian y el servidor los rechazaba como repetidos).
+    private async Task MostrarBloqueAsync(Guid votacionId)
+    {
+        await CargarAsync();
+        _bloqueVotacionId = votacionId; _bloque.Clear(); _dlg = Dlg.Bloque;
+    }
     private SesionPuntoDto? PuntoDeVotacion(Guid votacionId) => _s?.Puntos.FirstOrDefault(p => p.Votacion?.Id == votacionId);
     private async Task RegistrarBloqueAsync(HashSet<Guid> faltan)
     {
@@ -611,7 +633,7 @@
             if (!resp.IsSuccessStatusCode) { _msg = await LeerErrorAsync(resp); _msgClass = "alert-danger"; return; }
             var r = await resp.Content.ReadFromJsonAsync<VotarBloqueResultado>();
             MarcarCambio(); _dlg = Dlg.Ninguno;
-            _msg = $"Se registraron {r?.Registrados ?? 0} votos de la sala." + (r is { Errores.Count: > 0 } ? $" {r.Errores.Count} no se registraron: {string.Join("; ", r.Errores.Take(5))}" : "");
+            _msg = $"Se registraron {r?.Registrados ?? 0} votos de la sala." + (r is { Errores.Count: > 0 } ? $" {r.Errores.Count} no se registraron: {string.Join(" ", r.Errores.Take(5))}" : "");
             _msgClass = r is { Errores.Count: > 0 } ? "alert-warning" : "alert-success";
             await CargarAsync();
         }
@@ -1133,7 +1155,7 @@
                 <button class="btn btn-sm btn-outline-dark" @onclick="() => CerrarVotacionAsync(v.Id)" disabled="@_busy">Cerrar votación</button>
             }
         </div>
-        <div class="mt-1 text-muted">@v.Votos.Count votos de @_s!.Participantes.Count(x => x.Presente) presentes &middot; abierta @Local(v.HoraApertura).ToString("HH:mm")</div>
+        <div class="mt-1 text-muted">@v.Votos.Count @(v.Votos.Count == 1 ? "voto" : "votos") de @_s!.Participantes.Count(x => x.Presente) presentes &middot; abierta @Local(v.HoraApertura).ToString("HH:mm")</div>
         @if (v.Desglose is { Count: > 0 } dg)
         {
             <div class="asm-desg">@foreach (var x in dg) { <span>@OpcionTexto(x.Opcion) <b>@x.Pct.ToString("0.00")%</b> (@x.Votos)</span> }</div>
@@ -1144,9 +1166,9 @@
                 @foreach (var op in p.OpcionesVoto)
                 {
                     var opcion = op;
-                    <button class="btn btn-sm btn-outline-primary" @onclick="() => MostrarVotar(v.Id, opcion)">@OpcionTexto(opcion)</button>
+                    <button class="btn btn-sm btn-outline-primary" @onclick="() => MostrarVotarAsync(v.Id, opcion)">@OpcionTexto(opcion)</button>
                 }
-                <button class="btn btn-sm btn-primary ms-auto" @onclick="() => MostrarBloque(v.Id)">Registrar votos de la sala</button>
+                <button class="btn btn-sm btn-primary ms-auto" @onclick="() => MostrarBloqueAsync(v.Id)">Registrar votos de la sala</button>
             </div>
         }
     </div></div>;
@@ -1672,7 +1694,7 @@
     // Expediente PROPIO de la sesion en el modulo de Documentos (convocatoria, acta, poderes e informes). Las grabaciones
     // viven en el almacenamiento del proveedor de la sala: se enlazan aparte.
     private RenderFragment Documentos() => @<div class="asm-docs">
-        <Propia.Web.Components.Shared.Folders.ExpedienteRegistro Jwt="@Jwt" Url="@($"/api/asambleas/{_id}/expediente-documentos")"
+        <Propia.Web.Components.Shared.Folders.ExpedienteRegistro @key="_docsRev" Jwt="@Jwt" Url="@($"/api/asambleas/{_id}/expediente-documentos")"
             Titulo="Expediente de la sesión" Texto="Los documentos de la sesión viven en el módulo de Documentos: convocatoria, acta firmada, listado de asistencia y poderes." />
         @if (_s!.Documentos.Any(d => d.Tipo == TipoDocumentoSesion.Grabacion))
         {

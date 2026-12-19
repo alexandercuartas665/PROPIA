@@ -47,11 +47,11 @@ public partial class AsambleaService
     {
         var s = await _db.Sesiones.FirstOrDefaultAsync(x => x.Id == sesionId, ct);
         if (s is null) return false;
-        if (s.Estado != EstadoSesion.EnCurso) throw new InvalidOperationException("La transcripción solo se activa con la sala abierta.");
+        if (s.Estado != EstadoSesion.EnCurso) throw new InvalidOperationException("La transcripci\u00f3n solo se activa con la sala abierta.");
         if (s.TranscripcionActiva == req.Activa) return true;
         s.TranscripcionActiva = req.Activa;
         s.UpdatedAt = DateTimeOffset.UtcNow;
-        Evento(s.Id, s.PuntoActualId, req.Activa ? "Se activa la transcripción de la sesión." : "Se pausa la transcripción de la sesión.");
+        Evento(s.Id, s.PuntoActualId, req.Activa ? "Se activa la transcripci\u00f3n de la sesi\u00f3n." : "Se pausa la transcripci\u00f3n de la sesi\u00f3n.");
         await _db.SaveChangesAsync(ct);
         return true;
     }
@@ -61,11 +61,11 @@ public partial class AsambleaService
     public async Task<TranscripcionLineaDto> AgregarTranscripcionAsync(Guid sesionId, AgregarTranscripcionRequest req, CancellationToken ct)
     {
         var s = await _db.Sesiones.AsNoTracking().FirstOrDefaultAsync(x => x.Id == sesionId, ct)
-            ?? throw new InvalidOperationException("Sesión no encontrada.");
-        if (s.Estado != EstadoSesion.EnCurso) throw new InvalidOperationException("La sala no está abierta.");
-        if (!s.TranscripcionActiva) throw new InvalidOperationException("La transcripción está pausada: actívala con \"Transcribir\".");
+            ?? throw new InvalidOperationException("Sesi\u00f3n no encontrada.");
+        if (s.Estado != EstadoSesion.EnCurso) throw new InvalidOperationException("La sala no est\u00e1 abierta.");
+        if (!s.TranscripcionActiva) throw new InvalidOperationException("La transcripci\u00f3n est\u00e1 pausada: act\u00edvala con \"Transcribir\".");
         var texto = (req.Texto ?? "").Trim();
-        if (texto.Length == 0) throw new InvalidOperationException("La línea está vacía.");
+        if (texto.Length == 0) throw new InvalidOperationException("La l\u00ednea est\u00e1 vac\u00eda.");
         if (req.Confianza is < 0 or > 1) throw new InvalidOperationException("La confianza va de 0 a 1.");
 
         Guid? personaId = req.PersonaId;
@@ -73,13 +73,13 @@ public partial class AsambleaService
         {
             var participa = await _db.SesionParticipantes.AnyAsync(p => p.SesionId == sesionId && p.PersonaId == pid, ct)
                 || await _db.SesionPoderes.AnyAsync(p => p.SesionId == sesionId && p.ApoderadoPersonaId == pid && p.Estado == EstadoPoder.Aprobado, ct);
-            if (!participa) throw new InvalidOperationException("La persona no participa en la sesión.");
+            if (!participa) throw new InvalidOperationException("La persona no participa en la sesi\u00f3n.");
         }
         else personaId = await _db.Users.AsNoTracking().Where(u => u.Id == GetUsuarioActualId()).Select(u => u.PersonaId).FirstOrDefaultAsync(ct);
 
         if (req.UnidadPrivadaId is Guid unidad
             && !await _db.SesionParticipantes.AnyAsync(p => p.SesionId == sesionId && p.UnidadPrivadaId == unidad, ct))
-            throw new InvalidOperationException("La unidad no es participante de la sesión.");
+            throw new InvalidOperationException("La unidad no es participante de la sesi\u00f3n.");
 
         var autor = req.AutorNombre?.Trim();
         if (string.IsNullOrEmpty(autor) && personaId is Guid p2)
@@ -110,7 +110,7 @@ public partial class AsambleaService
     {
         ResultadoVotacion.Aprobado => $"Aprobado ({v.ResultadoPct:0.00} %)",
         ResultadoVotacion.Rechazado => $"No aprobado ({v.ResultadoOpcion} {v.ResultadoPct:0.00} %)",
-        ResultadoVotacion.Elegido => $"Elegida la opción «{v.ResultadoOpcion}» ({v.ResultadoPct:0.00} %)",
+        ResultadoVotacion.Elegido => $"Elegida la opci\u00f3n \u00ab{v.ResultadoOpcion}\u00bb ({v.ResultadoPct:0.00} %)",
         _ => "Sin resultado"
     };
 }

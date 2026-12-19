@@ -236,7 +236,7 @@ else if (_dto is not null)
                 else if (p.VotacionEstado == EstadoVotacion.Cerrada && p.ResultadoFinal is not null)
                 {
                     <div class="asmp-resultado">
-                        <span class="asmp-chip @(p.ResultadoFinal == ResultadoVotacion.Aprobado ? "is-ok" : "")">@ResultadoTexto(p.ResultadoFinal.Value)</span>
+                        <span class="asmp-chip @(p.ResultadoFinal is ResultadoVotacion.Aprobado or ResultadoVotacion.Elegido ? "is-ok" : "")">@ResultadoTexto(p.ResultadoFinal.Value)</span>
                         @if (!string.IsNullOrWhiteSpace(p.ResultadoOpcion))
                         {
                             <span class="asmp-small">Opción ganadora: @OpcionTexto(p.ResultadoOpcion)@(p.ResultadoPct is decimal pct ? $" ({pct.ToString("0.##", _co)}%)" : "")</span>
@@ -503,6 +503,7 @@ else if (_dto is not null)
     {
         ResultadoVotacion.Aprobado => "Aprobado",
         ResultadoVotacion.Rechazado => "No aprobado",
+        ResultadoVotacion.Elegido => "Elegido",
         _ => "Sin resultado"
     };
 

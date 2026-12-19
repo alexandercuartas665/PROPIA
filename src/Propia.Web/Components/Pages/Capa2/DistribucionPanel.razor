@@ -476,7 +476,7 @@ else
                 <div class="dst-cfg-sub">Esta acción elimina las unidades seleccionadas de forma permanente y no se puede deshacer. Los anexos y datos asociados también se verán afectados.</div>
                 <div class="dst-cfg-actions">
                     <button type="button" class="dst-fbtn" @onclick="() => _confirmDelSel = false" disabled="@_delBusy">Cancelar</button>
-                    <button type="button" class="dst-selbar-del" @onclick="EliminarSeleccionadasAsync" disabled="@_delBusy">@(_delBusy ? "Eliminando..." : "Si, eliminar")</button>
+                    <button type="button" class="dst-selbar-del" @onclick="EliminarSeleccionadasAsync" disabled="@_delBusy">@(_delBusy ? "Eliminando..." : "Sí, eliminar")</button>
                 </div>
             </div>
         </div>
@@ -971,7 +971,7 @@ else
                     <select class="dst-pager-sel" @onchange="CambiarTamanoPagina">
                         @foreach (var n in TamanosPagina)
                         {
-                            <option value="@n" selected="@(n == _porPagina)">@n por pagina</option>
+                            <option value="@n" selected="@(n == _porPagina)">@n por página</option>
                         }
                     </select>
                     @if (TotalPaginas > 1)
@@ -1245,9 +1245,10 @@ else
             .Set("NuevaTipoKey", _nuTipoKey)
             .Set("NuevaPiso", int.TryParse(_nuPiso, out var pp) ? pp : (int?)null)
             .Set("NuevaArea", decimal.TryParse(_nuArea, System.Globalization.NumberStyles.Any, ci, out var aa) ? aa : (decimal?)null)
-            .Set("NuevaCoeficiente", decimal.TryParse(_nuCoef, System.Globalization.NumberStyles.Any, ci, out var cc) ? cc : (decimal?)null);
+            .Set("NuevaCoeficiente", decimal.TryParse(_nuCoef, System.Globalization.NumberStyles.Any, ci, out var cc) ? cc : (decimal?)null)
+            .Set("NuevaCampos", new Dictionary<Guid, string?>(_nuCampos));   // lo escrito en las columnas propias
         _altaAbierta = false;
-        _nuPiso = ""; _nuArea = ""; _nuCoef = ""; _nuTipoKey = "e:Apartamento";
+        _nuPiso = ""; _nuArea = ""; _nuCoef = ""; _nuTipoKey = "e:Apartamento"; _nuCampos.Clear();
         await AbrirModalAsync(null, pre);
     }
 
