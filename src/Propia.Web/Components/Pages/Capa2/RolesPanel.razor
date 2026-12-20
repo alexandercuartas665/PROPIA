@@ -75,6 +75,13 @@ else
                 </div>
                 <div class="usr-modal-body">
 
+            @* El aviso de la pagina queda detras del modal: los errores (p.ej. 403 al editar la matriz sin ser
+               Administrador) se repiten aqui para que se vean. *@
+            @if (_msg is not null && _msgClass == "alert-danger")
+            {
+                <div class="alert @_msgClass" @onclick="() => _msg = null" style="cursor:pointer">@_msg</div>
+            }
+
             <div class="usr-rolcfg">
                 <div class="usr-rolcfg-row">
                     <div style="flex:1;min-width:0">
@@ -925,10 +932,10 @@ else
             },
             [ModuloCodigo.UsuariosAccesos] = new()
             {
-                [AccionPermiso.Ver] = "Entrar a Usuarios y a Roles y permisos. Hoy este permiso también deja invitar usuarios, cambiarles el rol y editar los roles: dalo solo a personas de total confianza.",
-                [AccionPermiso.Crear] = "Cargar usuarios desde la plantilla de Excel.",
-                [AccionPermiso.Editar] = "Restablecer la contraseña de un usuario.",
-                [AccionPermiso.Eliminar] = "Por ahora no habilita ninguna acción adicional.",
+                [AccionPermiso.Ver] = "Entrar a Usuarios y a Roles y permisos, solo para consultar. Crear, editar, activar o borrar roles y cambiar esta matriz es exclusivo del Administrador.",
+                [AccionPermiso.Crear] = "Invitar usuarios, reenviar invitaciones, darles acceso, cargarlos desde la plantilla de Excel y crear etiquetas.",
+                [AccionPermiso.Editar] = "Cambiar los roles, cargos, celular y foto de un usuario, reactivarlo, restablecer su contraseña y asignarle etiquetas. Dar o quitar el rol Administrador, o tocar a otro Administrador, sigue siendo solo del Administrador.",
+                [AccionPermiso.Eliminar] = "Cancelar invitaciones, revocar el acceso de un usuario y borrar etiquetas.",
                 [AccionPermiso.Exportar] = "Descargar en Excel o CSV las tablas de usuarios y de roles.",
             },
             [ModuloCodigo.Presupuesto] = new()
@@ -1267,7 +1274,7 @@ else
             var facetasCsv = _edFacetas.Count == 0 ? null : string.Join(",", _edFacetas.OrderBy(x => x));
             var req = new ActualizarRolRequest(_edNombre.Trim(), _detalleEdit.Descripcion, _edCategoria, _detalleEdit.Activo, facetasCsv, _edSoloDir);
             var resp = await Auth().PutAsJsonAsync($"/api/roles/{_rolEditando}", req);
-            if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; return; }
+            if (!resp.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgClass = "alert-danger"; return; }
             _msg = "Rol actualizado."; _msgClass = "alert-success";
             await CargarRolesAsync();
             await EditarRol(_rolEditando.Value);
@@ -1283,7 +1290,7 @@ else
         if (habilitado && nivel == NivelDato.SinAcceso) nivel = NivelDato.Copropiedad;
         var resp = await Auth().PutAsJsonAsync($"/api/roles/{_rolEditando}/permisos",
             new ActualizarPermisoRequest(modulo, accion, habilitado, nivel));
-        if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; }
+        if (!resp.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgClass = "alert-danger"; }
         await EditarRol(_rolEditando.Value);
     }
 
@@ -1338,7 +1345,7 @@ else
             Guid? copiar = Guid.TryParse(_copiarDe, out var g) ? g : null;
             var resp = await Auth().PostAsJsonAsync("/api/roles",
                 new CrearRolRequest(_nuevoNombre.Trim(), null, _nuevoCategoria, copiar));
-            if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; return false; }
+            if (!resp.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgClass = "alert-danger"; return false; }
             var creado = await resp.Content.ReadFromJsonAsync<RolDto>();
             _msg = $"Rol '{_nuevoNombre}' creado."; _msgClass = "alert-success";
             _nuevoNombre = ""; _copiarDe = ""; _creandoRol = false;
@@ -1394,7 +1401,7 @@ else
             var nombre = $"Copia de {origen.Nombre}";
             var resp = await Auth().PostAsJsonAsync("/api/roles",
                 new CrearRolRequest(nombre, origen.Descripcion, origen.Categoria, origen.Id));
-            if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; return; }
+            if (!resp.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgClass = "alert-danger"; return; }
             var creado = await resp.Content.ReadFromJsonAsync<RolDto>();
             _msg = $"Rol duplicado como '{nombre}'."; _msgClass = "alert-success";
             await CargarRolesAsync();
@@ -1424,7 +1431,7 @@ else
         try
         {
             var resp = await Auth().DeleteAsync($"/api/roles/{rol.Id}");
-            if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; _confirmDelRol = null; return; }
+            if (!resp.IsSuccessStatusCode) { _msg = await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp); _msgClass = "alert-danger"; _confirmDelRol = null; return; }
             _msg = "Rol eliminado."; _msgClass = "alert-success";
             _confirmDelRol = null;
             if (_rolEditando == rol.Id) VolverALista(); // si se borro desde la ficha, cerrar el modal

@@ -435,7 +435,7 @@ public class PlantillasService : IPlantillasService
         return Bytes(wb);
     }
 
-    public async Task<ImportarUsuariosResultado> ImportarUsuariosAsync(Stream xlsx, CancellationToken ct)
+    public async Task<ImportarUsuariosResultado> ImportarUsuariosAsync(Stream xlsx, CancellationToken ct, bool actorEsAdministrador = true)
     {
         var errores = new List<ImportarErrorFila>();
         int creados = 0, actualizados = 0, sinCambios = 0;
@@ -472,6 +472,9 @@ public class PlantillasService : IPlantillasService
                         throw new InvalidOperationException($"El rol '{nombreRol}' no existe en la copropiedad (ver hoja Catalogos).");
                     if (!rolIds.Contains(rol.Id)) rolIds.Add(rol.Id);
                 }
+                const string SoloAdmin = "Solo un Administrador puede dar o quitar el rol Administrador.";
+                if (!actorEsAdministrador && await _usuarios.InvolucraRolAdministradorAsync(null, null, rolIds, ct))
+                    throw new InvalidOperationException(SoloAdmin);
                 var cargos = cargosTxt is null ? new List<string>() : Partir(cargosTxt).ToList();
 
                 // Persona: la del Directorio si existe (solo se completan correo/telefono vacios); si no, se crea.
@@ -497,6 +500,8 @@ public class PlantillasService : IPlantillasService
                 if (estado == EstadoUsuarioTenant.Activo) { sinCambios++; continue; }
                 if (estado == EstadoUsuarioTenant.Inactivo)
                     throw new InvalidOperationException("La persona tiene el acceso inactivo: reactívalo desde Usuarios.");
+                if (!actorEsAdministrador && await _usuarios.InvolucraRolAdministradorAsync(null, personaId, null, ct))
+                    throw new InvalidOperationException(SoloAdmin);
                 await _usuarios.CrearUsuarioEnAltaAsync(new CrearUsuarioAltaRequest(personaId, rolIds, cargos), ct);
                 if (estado is null) creados++; else actualizados++;
             }

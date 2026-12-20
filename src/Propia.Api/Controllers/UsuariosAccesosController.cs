@@ -15,15 +15,31 @@ namespace Propia.Api.Controllers;
 [Route("api/usuarios")]
 [Authorize]
 [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Ver)]  // P0: requiere permiso en la matriz de roles (Admin siempre pasa)
+// Escalada de privilegios (2026-12-20): Ver a nivel de clase solo deja CONSULTAR. Cada escritura lleva su propio
+// permiso (Crear / Editar / Eliminar) y dar o quitar el rol Administrador (o tocar el acceso de otro Administrador)
+// queda solo para un Administrador aunque el rol tenga el permiso (GuardRolAdministradorAsync).
 public class UsuariosAccesosController : ControllerBase
 {
     private readonly IUsuariosService _svc;
+    private readonly IRolesService _roles;
     private readonly Propia.Application.MiCopropiedad.IPlantillasService _plantillas;
 
-    public UsuariosAccesosController(IUsuariosService svc, Propia.Application.MiCopropiedad.IPlantillasService plantillas)
+    public UsuariosAccesosController(IUsuariosService svc, IRolesService roles, Propia.Application.MiCopropiedad.IPlantillasService plantillas)
     {
         _svc = svc;
+        _roles = roles;
         _plantillas = plantillas;
+    }
+
+    /// <summary>403 si un NO Administrador intenta dar o quitar el rol Administrador o tocar a un Administrador.
+    /// null = puede seguir.</summary>
+    private async Task<IActionResult?> GuardRolAdministradorAsync(Guid? usuarioTenantId, Guid? personaId,
+        IEnumerable<Guid>? rolIds, CancellationToken ct)
+    {
+        if (await ActorAdministrador.EsAsync(_roles, User, ct)) return null;
+        return await _svc.InvolucraRolAdministradorAsync(usuarioTenantId, personaId, rolIds, ct)
+            ? PermisoDenegado.Respuesta("solo_admin_rol_admin", ModuloCodigo.UsuariosAccesos, AccionPermiso.Editar)
+            : null;
     }
 
     // -------- Carga masiva por plantilla (usuarios en Pendiente, sin invitacion) --------
@@ -39,7 +55,7 @@ public class UsuariosAccesosController : ControllerBase
     public async Task<IActionResult> Importar([FromForm] IFormFile? file, CancellationToken ct)
     {
         if (file is null || file.Length == 0) return BadRequest(new { error = "archivo_vacio" });
-        try { await using var s = file.OpenReadStream(); return Ok(await _plantillas.ImportarUsuariosAsync(s, ct)); }
+        try { await using var s = file.OpenReadStream(); return Ok(await _plantillas.ImportarUsuariosAsync(s, ct, await ActorAdministrador.EsAsync(_roles, User, ct))); }
         catch (Propia.Infrastructure.MiCopropiedad.ExcelEntradaException ex) { return BadRequest(new { error = "archivo_invalido", detalle = ex.Message }); }
         catch (Exception) { return BadRequest(new { error = "archivo_invalido", detalle = "No se pudo procesar el archivo. Verifica el formato y las columnas." }); }
     }
@@ -60,6 +76,7 @@ public class UsuariosAccesosController : ControllerBase
     public async Task<IActionResult> ListarEtiquetas(CancellationToken ct)
         => Ok(await _svc.ListarEtiquetasAsync(ct));
 
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Crear)]
     [HttpPost("etiquetas")]
     public async Task<IActionResult> CrearEtiqueta([FromBody] CrearEtiquetaUsuarioRequest req, CancellationToken ct)
     {
@@ -67,23 +84,28 @@ public class UsuariosAccesosController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Editar)]
     [HttpPut("etiquetas/{etiquetaId:guid}")]
     public async Task<IActionResult> ActualizarEtiqueta(Guid etiquetaId, [FromBody] ActualizarEtiquetaUsuarioRequest req, CancellationToken ct)
-        => await _svc.ActualizarEtiquetaAsync(etiquetaId, req, ct) ? NoContent() : NotFound();
+            => await _svc.ActualizarEtiquetaAsync(etiquetaId, req, ct) ? NoContent() : NotFound();
 
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Eliminar)]
     [HttpDelete("etiquetas/{etiquetaId:guid}")]
     public async Task<IActionResult> EliminarEtiqueta(Guid etiquetaId, CancellationToken ct)
-        => await _svc.EliminarEtiquetaAsync(etiquetaId, ct) ? NoContent() : NotFound();
+            => await _svc.EliminarEtiquetaAsync(etiquetaId, ct) ? NoContent() : NotFound();
 
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Editar)]
     [HttpPost("{usuarioTenantId:guid}/etiquetas/{etiquetaId:guid}")]
     public async Task<IActionResult> AsignarEtiqueta(Guid usuarioTenantId, Guid etiquetaId, CancellationToken ct)
-        => await _svc.AsignarEtiquetaAsync(usuarioTenantId, etiquetaId, ct) ? NoContent() : NotFound();
+            => await _svc.AsignarEtiquetaAsync(usuarioTenantId, etiquetaId, ct) ? NoContent() : NotFound();
 
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Editar)]
     [HttpDelete("{usuarioTenantId:guid}/etiquetas/{etiquetaId:guid}")]
     public async Task<IActionResult> QuitarEtiqueta(Guid usuarioTenantId, Guid etiquetaId, CancellationToken ct)
-        => await _svc.QuitarEtiquetaAsync(usuarioTenantId, etiquetaId, ct) ? NoContent() : NotFound();
+            => await _svc.QuitarEtiquetaAsync(usuarioTenantId, etiquetaId, ct) ? NoContent() : NotFound();
 
     // Foto de perfil del usuario (2.5.C): sube y persiste Persona.FotoUrl.
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Editar)]
     [HttpPost("{usuarioTenantId:guid}/foto")]
     [RequestSizeLimit(5_500_000)]
     public async Task<IActionResult> SubirFoto(Guid usuarioTenantId, IFormFile file, CancellationToken ct)
@@ -105,6 +127,7 @@ public class UsuariosAccesosController : ControllerBase
     }
 
     // Registrar al usuario (tercero) en el Directorio del tenant (2.5.E).
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Editar)]
     [HttpPost("{usuarioTenantId:guid}/directorio")]
     public async Task<IActionResult> RegistrarEnDirectorio(Guid usuarioTenantId, CancellationToken ct)
     {
@@ -133,37 +156,46 @@ public class UsuariosAccesosController : ControllerBase
     public async Task<IActionResult> ListarPendientes(CancellationToken ct)
         => Ok(await _svc.ListarPendientesAsync(ct));
 
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Crear)]
     [HttpPost("invitaciones")]
     public async Task<IActionResult> Invitar([FromBody] CrearInvitacionRequest req, CancellationToken ct)
     {
+        if (await GuardRolAdministradorAsync(null, req.PersonaId, new[] { req.RolId }, ct) is { } denegado) return denegado;
         try { return Created("", await _svc.InvitarAsync(req, ct)); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Crear)]
     [HttpPut("invitaciones/{id:guid}/reenviar")]
     public async Task<IActionResult> Reenviar(Guid id, CancellationToken ct)
-        => await _svc.ReenviarInvitacionAsync(id, ct) ? NoContent() : NotFound();
+            => await _svc.ReenviarInvitacionAsync(id, ct) ? NoContent() : NotFound();
 
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Eliminar)]
     [HttpDelete("invitaciones/{id:guid}")]
     public async Task<IActionResult> Cancelar(Guid id, CancellationToken ct)
-        => await _svc.CancelarInvitacionAsync(id, ct) ? NoContent() : NotFound();
+            => await _svc.CancelarInvitacionAsync(id, ct) ? NoContent() : NotFound();
 
     // -------- Cambio de rol / revocar --------
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Editar)]
     [HttpPut("{id:guid}/rol")]
     public async Task<IActionResult> CambiarRol(Guid id, [FromBody] CambiarRolUsuarioRequest req, CancellationToken ct)
     {
+        if (await GuardRolAdministradorAsync(id, null, new[] { req.RolId }, ct) is { } denegado) return denegado;
         try { return await _svc.CambiarRolAsync(id, req, ct) ? NoContent() : NotFound(); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
     // -------- Multi-rol / Cargo (2.5 v2.0): reemplazan el conjunto completo --------
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Editar)]
     [HttpPut("{id:guid}/roles")]
     public async Task<IActionResult> ActualizarRoles(Guid id, [FromBody] ActualizarRolesUsuarioRequest req, CancellationToken ct)
     {
+        if (await GuardRolAdministradorAsync(id, null, req.RolIds, ct) is { } denegado) return denegado;
         try { return await _svc.ActualizarRolesAsync(id, req, ct) ? NoContent() : NotFound(); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Editar)]
     [HttpPut("{id:guid}/cargos")]
     public async Task<IActionResult> ActualizarCargos(Guid id, [FromBody] ActualizarCargosUsuarioRequest req, CancellationToken ct)
     {
@@ -172,6 +204,7 @@ public class UsuariosAccesosController : ControllerBase
     }
 
     // 2.5 v2.0 modal "Editar usuario": editar el celular (Persona.Telefono) resolviendo la Persona desde el usuario.
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Editar)]
     [HttpPut("{id:guid}/telefono")]
     public async Task<IActionResult> ActualizarTelefono(Guid id, [FromBody] ActualizarTelefonoUsuarioRequest req, CancellationToken ct)
     {
@@ -180,16 +213,20 @@ public class UsuariosAccesosController : ControllerBase
     }
 
     // 2.5 v2.0: alta -> crea el UsuarioTenant en Pendiente con todos sus roles/cargos.
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Crear)]
     [HttpPost("alta")]
     public async Task<IActionResult> CrearEnAlta([FromBody] CrearUsuarioAltaRequest req, CancellationToken ct)
     {
+        if (await GuardRolAdministradorAsync(null, req.PersonaId, req.RolIds, ct) is { } denegado) return denegado;
         try { return Ok(new { id = await _svc.CrearUsuarioEnAltaAsync(req, ct) }); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Eliminar)]
     [HttpPost("{id:guid}/revocar")]
     public async Task<IActionResult> Revocar(Guid id, [FromBody] RevocarAccesoRequest req, CancellationToken ct)
     {
+        if (await GuardRolAdministradorAsync(id, null, null, ct) is { } denegado) return denegado;
         try { return await _svc.RevocarAccesoAsync(id, req, ct) ? NoContent() : NotFound(); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
@@ -216,9 +253,13 @@ public class UsuariosAccesosController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Editar)]
     [HttpPost("{id:guid}/reactivar")]
     public async Task<IActionResult> Reactivar(Guid id, CancellationToken ct)
-        => await _svc.ReactivarUsuarioAsync(id, ct) ? NoContent() : NotFound();
+    {
+        if (await GuardRolAdministradorAsync(id, null, null, ct) is { } denegado) return denegado;
+        return await _svc.ReactivarUsuarioAsync(id, ct) ? NoContent() : NotFound();
+    }
 
     // -------- Auditoria --------
     [HttpGet("auditoria")]
@@ -286,6 +327,9 @@ public class MisPermisosController : ControllerBase
 [Route("api/roles")]
 [Authorize]
 [RequierePermiso(ModuloCodigo.UsuariosAccesos, AccionPermiso.Ver)]  // P0: matriz de roles (Admin siempre pasa)
+// Escalada de privilegios (2026-12-20, decision de Alex): con Ver se CONSULTAN roles y matriz; crear, editar,
+// eliminar o activar roles y cambiar la matriz de permisos es SOLO del Administrador (si no, un rol con permiso
+// podria darse a si mismo mas permisos).
 public class RolesController : ControllerBase
 {
     private readonly IRolesService _svc;
@@ -303,6 +347,7 @@ public class RolesController : ControllerBase
         return dto is null ? NotFound() : Ok(dto);
     }
 
+    [RequiereRol("Administrador")]
     [HttpPost]
     public async Task<IActionResult> Crear([FromBody] CrearRolRequest req, CancellationToken ct)
     {
@@ -310,6 +355,7 @@ public class RolesController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    [RequiereRol("Administrador")]
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Actualizar(Guid id, [FromBody] ActualizarRolRequest req, CancellationToken ct)
     {
@@ -317,6 +363,7 @@ public class RolesController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    [RequiereRol("Administrador")]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Eliminar(Guid id, CancellationToken ct)
     {
@@ -324,6 +371,7 @@ public class RolesController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    [RequiereRol("Administrador")]
     [HttpPut("{id:guid}/activar")]
     public async Task<IActionResult> ActivarExtendido(Guid id, CancellationToken ct)
     {
@@ -331,6 +379,7 @@ public class RolesController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    [RequiereRol("Administrador")]
     [HttpPut("{id:guid}/permisos")]
     public async Task<IActionResult> ActualizarPermiso(Guid id, [FromBody] ActualizarPermisoRequest req, CancellationToken ct)
     {

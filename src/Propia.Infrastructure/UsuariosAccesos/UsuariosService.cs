@@ -986,6 +986,24 @@ public class UsuariosService : IUsuariosService
         return true;
     }
 
+    public async Task<bool> InvolucraRolAdministradorAsync(Guid? usuarioTenantId, Guid? personaId, IEnumerable<Guid>? rolIds, CancellationToken ct)
+    {
+        var ids = (rolIds ?? Array.Empty<Guid>()).Distinct().ToList();
+        if (ids.Count > 0 && await _db.RolesCopropiedad.AnyAsync(r => ids.Contains(r.Id) && r.Nombre == "Administrador", ct))
+            return true;
+
+        UsuarioTenant? ut = null;
+        if (usuarioTenantId is { } utId)
+            ut = await _db.UsuariosTenant.AsNoTracking().FirstOrDefaultAsync(u => u.Id == utId, ct);
+        else if (personaId is { } pId)
+            ut = await _db.UsuariosTenant.AsNoTracking().FirstOrDefaultAsync(u => u.PersonaId == pId, ct);
+        if (ut is null) return false;
+        if (ut.Rol == "Administrador") return true;
+        return await _db.UsuarioTenantRoles.Where(x => x.UsuarioTenantId == ut.Id)
+            .Join(_db.RolesCopropiedad.Where(r => r.Nombre == "Administrador"), x => x.RolId, r => r.Id, (x, r) => x.Id)
+            .AnyAsync(ct);
+    }
+
     // ===================== Restablecer clave (admin de la copropiedad) =====================
 
     public async Task<RestablecerClaveUsuarioResponse?> RestablecerClaveAsync(
