@@ -39,6 +39,9 @@ public static class MenuCatalog
         // Modulo Canales (2026-12-05): salas de conversacion por tema, caso o consulta. La migracion AddCanales lo
         // ubica junto a Dashboard si el Super Admin movio Dashboard de seccion.
         new MenuItemDef("ini-canales", "tabInicio", "Canales", "/canales", "fi-rr-comments", 2),
+        // Calendario global de la copropiedad (2026-12-19): agenda de todos los modulos + eventos propios. Sin
+        // permiso propio (junta lecturas de modulos cuyos GET estan abiertos al tenant): lo ve todo el equipo.
+        new MenuItemDef("ini-calendario", "tabInicio", "Calendario", "/calendario", "fi-rr-calendar", 3),
 
         // Mi copropiedad
         // Hub que reune en pestañas todos los modulos de configuracion de la PH. Los accesos sueltos

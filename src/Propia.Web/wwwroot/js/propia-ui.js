@@ -944,6 +944,10 @@ window.propiaUI.altaAutoSaveOff = function () {
 window.propiaUI.scrollTopSel = function (selector) {
     try { var el = document.querySelector(selector); if (el) el.scrollTop = 0; } catch (e) { }
 };
+// Deja el scroll de un contenedor en una posicion (Calendario: la grilla de Semana/Dia abre en las 7:00).
+window.propiaUI.scrollTopPx = function (selector, px) {
+    try { var el = document.querySelector(selector); if (el) el.scrollTop = px || 0; } catch (e) { }
+};
 // Copia un texto al portapapeles (Canales: enlace personal). Devuelve true si se pudo.
 window.propiaUI.copiarTexto = async function (texto) {
     try { await navigator.clipboard.writeText(texto || ''); return true; } catch (e) { return false; }
