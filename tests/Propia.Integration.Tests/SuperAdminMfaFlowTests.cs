@@ -156,6 +156,10 @@ public class SuperAdminMfaFlowTests : IAsyncLifetime
     {
         private readonly string _connString;
         public ApiFactory(string connString) => _connString = connString;
+
+        // Guarda: la API debe quedar en la base del contenedor, nunca en propia_dev (falla si no).
+        protected override Microsoft.Extensions.Hosting.IHost CreateHost(Microsoft.Extensions.Hosting.IHostBuilder builder)
+            => ApiFactoryGuarda.VerificarBaseDelContenedor(base.CreateHost(builder), _connString);
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Development");
