@@ -23,6 +23,11 @@ public class CalendarioController : ControllerBase
     public async Task<IActionResult> ListarEventos([FromBody] FiltroCalendarioDto filtro, CancellationToken ct)
         => Ok(await _svc.ListarEventosAsync(filtro, ct));
 
+    /// <summary>Copropiedades que el usuario puede ver en el calendario (acceso activo, no archivadas).</summary>
+    [HttpGet("copropiedades")]
+    public async Task<IActionResult> ListarCopropiedades(CancellationToken ct)
+        => Ok(await _svc.ListarCopropiedadesAsync(ct));
+
     [HttpGet("criticos")]
     public async Task<IActionResult> ListarCriticos(CancellationToken ct)
         => Ok(await _svc.ListarCriticosAsync(ct));

@@ -520,7 +520,7 @@ public class UsuariosService : IUsuariosService
   <p style=""margin:28px 0"">
     <a href=""{link}"" style=""background:#2563eb;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600"">Aceptar invitacion</a>
   </p>
-  <p style=""font-size:12px;color:#6b7280"">Si el boton no funciona, copia y pega este enlace en tu navegador:<br>{link}</p>
+  <p style=""font-size:12px;color:#6b7280"">Si el bot&oacute;n no funciona, copia y pega este enlace en tu navegador:<br>{link}</p>
 </div>";
         try { await _emailSender.SendAsync(email, subject, html, ct); }
         catch { /* el correo es best-effort: la invitacion queda creada y el link se puede copiar */ }
@@ -984,6 +984,24 @@ public class UsuariosService : IUsuariosService
         await _db.SaveChangesAsync(ct);
         await RegistrarAuditoriaAsync(TipoEventoAuditoria.AccesoOtorgado, ut.TenantId, ut.Id, "reactivacion", ct);
         return true;
+    }
+
+    public async Task<bool> InvolucraRolAdministradorAsync(Guid? usuarioTenantId, Guid? personaId, IEnumerable<Guid>? rolIds, CancellationToken ct)
+    {
+        var ids = (rolIds ?? Array.Empty<Guid>()).Distinct().ToList();
+        if (ids.Count > 0 && await _db.RolesCopropiedad.AnyAsync(r => ids.Contains(r.Id) && r.Nombre == "Administrador", ct))
+            return true;
+
+        UsuarioTenant? ut = null;
+        if (usuarioTenantId is { } utId)
+            ut = await _db.UsuariosTenant.AsNoTracking().FirstOrDefaultAsync(u => u.Id == utId, ct);
+        else if (personaId is { } pId)
+            ut = await _db.UsuariosTenant.AsNoTracking().FirstOrDefaultAsync(u => u.PersonaId == pId, ct);
+        if (ut is null) return false;
+        if (ut.Rol == "Administrador") return true;
+        return await _db.UsuarioTenantRoles.Where(x => x.UsuarioTenantId == ut.Id)
+            .Join(_db.RolesCopropiedad.Where(r => r.Nombre == "Administrador"), x => x.RolId, r => r.Id, (x, r) => x.Id)
+            .AnyAsync(ct);
     }
 
     // ===================== Restablecer clave (admin de la copropiedad) =====================

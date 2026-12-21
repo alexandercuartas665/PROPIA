@@ -56,6 +56,14 @@ public interface IUsuariosService
     Task<bool> ReactivarUsuarioAsync(Guid usuarioTenantId, CancellationToken ct);
 
     /// <summary>
+    /// Escalada de privilegios (2026-12-20): true si la operacion toca el rol Administrador, es decir, si
+    /// <paramref name="rolIds"/> incluye el rol Administrador o si el usuario destino (por
+    /// <paramref name="usuarioTenantId"/> o por <paramref name="personaId"/>) ya es Administrador. Solo un
+    /// Administrador puede dar o quitar ese rol, o cambiar el acceso de otro Administrador.
+    /// </summary>
+    Task<bool> InvolucraRolAdministradorAsync(Guid? usuarioTenantId, Guid? personaId, IEnumerable<Guid>? rolIds, CancellationToken ct);
+
+    /// <summary>
     /// El admin de la copropiedad restablece la clave de un usuario activo con cuenta. Si el usuario
     /// tambien esta activo en otra copropiedad o es de la consola A&D, NO se pone clave temporal: se
     /// le envia el enlace al correo (modo "enlace"). Null = el usuario no es de esta copropiedad.

@@ -55,9 +55,9 @@ public partial class AsambleaService
         var l = (opciones ?? Array.Empty<string>()).Select(o => (o ?? "").Trim()).Where(o => o.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (l.Count == 0) return JsonSerializer.Serialize(OpcionesVotoBase.Default);
-        if (l.Count < 2) throw new InvalidOperationException("Una eleccion necesita al menos dos opciones (planchas o candidatos).");
-        if (l.Count > 20) throw new InvalidOperationException("Maximo 20 opciones por punto.");
-        if (l.Any(o => o.Length > 120)) throw new InvalidOperationException("Cada opcion admite maximo 120 caracteres.");
+        if (l.Count < 2) throw new InvalidOperationException("Una elecci\u00f3n necesita al menos dos opciones (planchas o candidatos).");
+        if (l.Count > 20) throw new InvalidOperationException("M\u00e1ximo 20 opciones por punto.");
+        if (l.Any(o => o.Length > 120)) throw new InvalidOperationException("Cada opci\u00f3n admite m\u00e1ximo 120 caracteres.");
         return JsonSerializer.Serialize(l);
     }
 
@@ -69,13 +69,13 @@ public partial class AsambleaService
         if (s is null) return false;
         var datos = req.Titulo is not null || req.FechaSesion is not null || req.LugarFisico is not null || req.Modalidad is not null;
         if (datos && s.Estado != EstadoSesion.Borrador)
-            throw new InvalidOperationException("Titulo, fecha, lugar y modalidad solo se cambian en Borrador: la citacion ya salio con esos datos.");
+            throw new InvalidOperationException("T\u00edtulo, fecha, lugar y modalidad solo se cambian en Borrador: la citaci\u00f3n ya sali\u00f3 con esos datos.");
         if ((req.SalaPropia is not null || req.EnlaceVideo is not null) && s.Estado is not (EstadoSesion.Borrador or EstadoSesion.Citada))
             throw new InvalidOperationException("La videollamada solo se cambia antes de abrir la sala.");
 
         if (req.Titulo is not null)
         {
-            if (string.IsNullOrWhiteSpace(req.Titulo)) throw new InvalidOperationException("Titulo obligatorio.");
+            if (string.IsNullOrWhiteSpace(req.Titulo)) throw new InvalidOperationException("T\u00edtulo obligatorio.");
             s.Titulo = req.Titulo.Trim();
         }
         if (req.FechaSesion is { } f) s.FechaSesion = f.ToUniversalTime();
@@ -97,8 +97,8 @@ public partial class AsambleaService
         var s = await _db.Sesiones.Include(x => x.Puntos).FirstOrDefaultAsync(x => x.Id == sesionId, ct);
         if (s is null) return false;
         if (s.Estado != EstadoSesion.Borrador)
-            throw new InvalidOperationException("El orden del dia solo se edita en Borrador: la citacion ya salio con este orden.");
-        if (string.IsNullOrWhiteSpace(req.Titulo)) throw new InvalidOperationException("Titulo del punto obligatorio.");
+            throw new InvalidOperationException("El orden del d\u00eda solo se edita en Borrador: la citaci\u00f3n ya sali\u00f3 con este orden.");
+        if (string.IsNullOrWhiteSpace(req.Titulo)) throw new InvalidOperationException("T\u00edtulo del punto obligatorio.");
         _db.SesionPuntos.Add(new SesionPunto
         {
             SesionId = s.Id,
@@ -121,8 +121,8 @@ public partial class AsambleaService
         var p = await _db.SesionPuntos.Include(x => x.Sesion).ThenInclude(s => s!.Puntos).FirstOrDefaultAsync(x => x.Id == puntoId, ct);
         if (p is null) return false;
         if (p.Sesion!.Estado != EstadoSesion.Borrador)
-            throw new InvalidOperationException("El orden del dia solo se edita en Borrador: la citacion ya salio con este orden.");
-        if (p.Sesion.Puntos.Count <= 1) throw new InvalidOperationException("La sesion debe tener al menos un punto del orden del dia.");
+            throw new InvalidOperationException("El orden del d\u00eda solo se edita en Borrador: la citaci\u00f3n ya sali\u00f3 con este orden.");
+        if (p.Sesion.Puntos.Count <= 1) throw new InvalidOperationException("La sesi\u00f3n debe tener al menos un punto del orden del d\u00eda.");
         _db.SesionPuntos.Remove(p);
         // Renumerar 1..n en el orden actual
         var n = 1;
@@ -138,9 +138,9 @@ public partial class AsambleaService
         var s = await _db.Sesiones.FirstOrDefaultAsync(x => x.Id == sesionId, ct);
         if (s is null) return false;
         if (s.Estado is not (EstadoSesion.Borrador or EstadoSesion.Citada))
-            throw new InvalidOperationException("Solo se cancela una sesion en Borrador o Citada.");
-        if (string.IsNullOrWhiteSpace(req.Motivo)) throw new InvalidOperationException("Indica el motivo de la cancelacion.");
-        if (req.Motivo.Trim().Length > 1000) throw new InvalidOperationException("El motivo admite maximo 1000 caracteres.");
+            throw new InvalidOperationException("Solo se cancela una sesi\u00f3n en Borrador o Citada.");
+        if (string.IsNullOrWhiteSpace(req.Motivo)) throw new InvalidOperationException("Indica el motivo de la cancelaci\u00f3n.");
+        if (req.Motivo.Trim().Length > 1000) throw new InvalidOperationException("El motivo admite m\u00e1ximo 1000 caracteres.");
         s.Estado = EstadoSesion.Cancelada;
         s.MotivoCancelacion = req.Motivo.Trim();
         s.UpdatedAt = DateTimeOffset.UtcNow;
@@ -156,12 +156,12 @@ public partial class AsambleaService
     public async Task<Guid> ConvocarSegundaAsync(Guid sesionId, CancellationToken ct)
     {
         var s = await _db.Sesiones.Include(x => x.Puntos).FirstOrDefaultAsync(x => x.Id == sesionId, ct)
-            ?? throw new InvalidOperationException("Sesion no encontrada.");
+            ?? throw new InvalidOperationException("Sesi\u00f3n no encontrada.");
         if (s.Estado != EstadoSesion.QuorumFallido)
-            throw new InvalidOperationException("Solo se convoca segunda convocatoria desde una sesion sin quorum.");
-        if (s.SegundaConvocatoria) throw new InvalidOperationException("Esta sesion ya es una segunda convocatoria.");
+            throw new InvalidOperationException("Solo se convoca segunda convocatoria desde una sesi\u00f3n sin qu\u00f3rum.");
+        if (s.SegundaConvocatoria) throw new InvalidOperationException("Esta sesi\u00f3n ya es una segunda convocatoria.");
         if (await _db.Sesiones.AnyAsync(x => x.SesionPadreId == s.Id, ct))
-            throw new InvalidOperationException("Ya existe la segunda convocatoria de esta sesion.");
+            throw new InvalidOperationException("Ya existe la segunda convocatoria de esta sesi\u00f3n.");
 
         var co = TimeSpan.FromHours(-5);   // Colombia no tiene horario de verano
         var dia = DateOnly.FromDateTime((s.HoraCierre ?? s.FechaSesion).ToOffset(co).DateTime);
@@ -247,7 +247,7 @@ public partial class AsambleaService
         var s = await _db.Sesiones.FirstOrDefaultAsync(x => x.Id == sesionId, ct);
         if (s is null) return false;
         if (s.Estado != EstadoSesion.EnCurso) throw new InvalidOperationException("La sala debe estar abierta para instalar la asamblea.");
-        if (s.InstaladaEn is not null) throw new InvalidOperationException("La asamblea ya esta instalada.");
+        if (s.InstaladaEn is not null) throw new InvalidOperationException("La asamblea ya est\u00e1 instalada.");
         var q = await QuorumActualAsync(s, ct);
         if (!q.Alcanzado)
             throw new InvalidOperationException(q.SegundaConvocatoria
@@ -271,7 +271,7 @@ public partial class AsambleaService
             var nombre = secPersona is Guid sp
                 ? await _db.Personas.AsNoTracking().Where(x => x.Id == sp).Select(x => (x.Nombres + " " + x.Apellidos).Trim()).FirstOrDefaultAsync(ct)
                 : null;
-            secNombre = "Administración" + (string.IsNullOrWhiteSpace(nombre) ? "" : " - " + nombre);
+            secNombre = "Administraci\u00f3n" + (string.IsNullOrWhiteSpace(nombre) ? "" : " - " + nombre);
             if (secPersona is not null && secPersona == pres.PersonaId)
                 throw new InvalidOperationException("Presidente y secretario deben ser personas distintas: elige otro secretario.");
         }
@@ -295,7 +295,7 @@ public partial class AsambleaService
     {
         var p = await _db.SesionParticipantes.AsNoTracking()
             .FirstOrDefaultAsync(x => x.SesionId == sesionId && x.UnidadPrivadaId == unidadId, ct)
-            ?? throw new InvalidOperationException($"El {rol} debe ser un asistente de la sesion.");
+            ?? throw new InvalidOperationException($"El {rol} debe ser un asistente de la sesi\u00f3n.");
         if (!p.Presente) throw new InvalidOperationException($"El {rol} debe estar presente en la sala.");
         // Si la unidad esta representada por poder aprobado, actua el apoderado.
         var apoderado = await _db.SesionPoderes.AsNoTracking()
@@ -316,7 +316,7 @@ public partial class AsambleaService
         var s = p.Sesion!;
         if (s.Estado != EstadoSesion.EnCurso) throw new InvalidOperationException("La sala debe estar abierta.");
         if (s.InstaladaEn is null) throw new InvalidOperationException("Instala la asamblea (presidente y secretario) antes de tratar los puntos.");
-        if (p.Estado != EstadoPunto.Pendiente) throw new InvalidOperationException("Este punto ya se trato.");
+        if (p.Estado != EstadoPunto.Pendiente) throw new InvalidOperationException("Este punto ya se trat\u00f3.");
         // El punto informativo que estaba en discusion se da por tratado al pasar al siguiente.
         foreach (var x in s.Puntos.Where(x => x.Id != p.Id && x.Estado == EstadoPunto.EnDiscusion && !x.RequiereVotacion))
         { x.Estado = EstadoPunto.Cerrado; x.UpdatedAt = DateTimeOffset.UtcNow; }
@@ -334,8 +334,8 @@ public partial class AsambleaService
         var p = await _db.SesionPuntos.Include(x => x.Sesion).FirstOrDefaultAsync(x => x.Id == puntoId, ct);
         if (p is null) return false;
         if (p.Sesion!.Estado != EstadoSesion.EnCurso) throw new InvalidOperationException("La sala debe estar abierta.");
-        if (p.RequiereVotacion) throw new InvalidOperationException("Este punto se cierra con su votacion.");
-        if (p.Estado is EstadoPunto.Cerrado or EstadoPunto.NoTratado) throw new InvalidOperationException("Este punto ya se trato.");
+        if (p.RequiereVotacion) throw new InvalidOperationException("Este punto se cierra con su votaci\u00f3n.");
+        if (p.Estado is EstadoPunto.Cerrado or EstadoPunto.NoTratado) throw new InvalidOperationException("Este punto ya se trat\u00f3.");
         p.Estado = EstadoPunto.Cerrado;
         p.UpdatedAt = DateTimeOffset.UtcNow;
         if (p.Sesion.PuntoActualId == p.Id) p.Sesion.PuntoActualId = null;
@@ -360,14 +360,14 @@ public partial class AsambleaService
             try
             {
                 if (await EmitirVotoCoreAsync(votacionId, new EmitirVotoRequest(v.UnidadPrivadaId, v.Opcion), personaActuanteId: null, ct)) ok++;
-                else { errores.Add("Votacion no encontrada."); break; }
+                else { errores.Add("Votaci\u00f3n no encontrada."); break; }
             }
             catch (InvalidOperationException ex)
             {
                 var num = await _db.UnidadesPrivadas.AsNoTracking().Where(u => u.Id == v.UnidadPrivadaId).Select(u => u.Numero).FirstOrDefaultAsync(ct);
                 errores.Add($"{num ?? "Unidad"}: {ex.Message}");
                 _db.ChangeTracker.Clear();
-                if (ex.Message.StartsWith("La votacion esta cerrada", StringComparison.Ordinal)) break;
+                if (ex.Message == VotacionCerradaMsg) break;
             }
         }
         return new VotarBloqueResultado(ok, errores);

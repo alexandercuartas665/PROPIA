@@ -21,7 +21,9 @@ public interface IPlantillasService
     /// <summary>Usuarios (2.5): una fila por usuario (persona + roles + cargos). Crea la persona en el Directorio si
     /// no existe y da el alta en estado Pendiente, SIN enviar invitacion (se invita despues desde Usuarios).</summary>
     Task<byte[]> GenerarPlantillaUsuariosAsync(CancellationToken ct);
-    Task<ImportarUsuariosResultado> ImportarUsuariosAsync(Stream xlsx, CancellationToken ct);
+    /// <param name="actorEsAdministrador">false = las filas que dan el rol Administrador (o tocan a un usuario que ya
+    /// lo es) se rechazan: solo un Administrador puede dar o quitar ese rol (escalada de privilegios 2026-12-20).</param>
+    Task<ImportarUsuariosResultado> ImportarUsuariosAsync(Stream xlsx, CancellationToken ct, bool actorEsAdministrador = true);
 }
 
 /// <summary>Resultado de la carga de usuarios: creados, pendientes actualizados (roles/cargos), los que ya tenian

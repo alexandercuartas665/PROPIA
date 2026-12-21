@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Asambleas | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css?v=202612191409">
+<style>
+  .nav a.nav-sim.ok { background: #1A8754; }
+  .nav a.nav-sim.ok:hover { background: #157046; }
+  .nav a.nav-sim.nov { background: #D7263D; }
+  .nav a.nav-sim.nov:hover { background: #B81F33; }
+  .parte { display: flex; align-items: center; gap: 10px; margin: 8px 0 14px; font: 700 13px 'Lexend', sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+  .parte span { padding: 4px 12px; border-radius: 999px; }
+  .parte.ok span { background: #E6F6EE; color: #1A8754; }
+  .parte.nov span { background: #FDE7E7; color: #B4232F; }
+  .block.nov h2 { border-left: 4px solid #D7263D; padding-left: 10px; }
+  .card.hist.nov { border-left: 4px solid #D7263D; }
+  .card.hist.ok { border-left: 4px solid #1A8754; }
+  .hero-acts a.ok { background: #fff; color: #1A8754; }
+  .hero-acts a.nov { background: #D7263D; color: #fff; }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Asambleas<small>Manual de usuario</small></span></div>
+  <a class="nav-home" href="../index.html" style="display:block;margin:-4px 0 10px;font-size:12.5px;font-weight:600;color:#6D4FE3;text-decoration:none">&larr; Todos los manuales</a>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim ok" href="simulador.html">&#9654; Simulador: todo va bien</a>
+  <a class="nav-sim nov" href="simulador-novedades.html">&#9654; Simulador: novedades</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La ficha de la sesión</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias de los simuladores</a>
+  <h4 style="color:#1A8754">Todo va bien</h4>
+  <h4>A. Preparar la copropiedad</h4>
+  <a href="#cu-01"><span class="n">01</span>Configuración</a>
+  <a href="#cu-02"><span class="n">02</span>Consejo</a>
+  <a href="#cu-03"><span class="n">03</span>Revisor fiscal</a>
+  <h4>B. Convocar</h4>
+  <a href="#cu-04"><span class="n">04</span>Nueva sesión</a>
+  <a href="#cu-05"><span class="n">05</span>Orden del día</a>
+  <a href="#cu-06"><span class="n">06</span>Mayorías</a>
+  <a href="#cu-07"><span class="n">07</span>Editar en borrador</a>
+  <h4>C. Citar, poderes y enlaces</h4>
+  <a href="#cu-08"><span class="n">08</span>Citar</a>
+  <a href="#cu-09"><span class="n">09</span>Participantes</a>
+  <a href="#cu-10"><span class="n">10</span>Poderes</a>
+  <a href="#cu-11"><span class="n">11</span>Enlaces de voto</a>
+  <h4>D. El día de la asamblea</h4>
+  <a href="#cu-12"><span class="n">12</span>Enlace público</a>
+  <a href="#cu-13"><span class="n">13</span>Asistencia</a>
+  <a href="#cu-14"><span class="n">14</span>Abrir sala</a>
+  <a href="#cu-15"><span class="n">15</span>Asistencia en salón</a>
+  <a href="#cu-16"><span class="n">16</span>Instalar</a>
+  <a href="#cu-17"><span class="n">17</span>Sala virtual</a>
+  <a href="#cu-18"><span class="n">18</span>Pedir la palabra</a>
+  <a href="#cu-19"><span class="n">19</span>Chat</a>
+  <h4>E. Votaciones</h4>
+  <a href="#cu-20"><span class="n">20</span>Puntos sin voto</a>
+  <a href="#cu-21"><span class="n">21</span>Votación</a>
+  <a href="#cu-22"><span class="n">22</span>Voto por enlace</a>
+  <a href="#cu-23"><span class="n">23</span>Votos del salón</a>
+  <a href="#cu-24"><span class="n">24</span>Voto asistido</a>
+  <a href="#cu-25"><span class="n">25</span>Calificada</a>
+  <a href="#cu-26"><span class="n">26</span>Elección secreta</a>
+  <h4>F. Cierre y acta</h4>
+  <a href="#cu-27"><span class="n">27</span>Cerrar sesión</a>
+  <a href="#cu-28"><span class="n">28</span>Borrador del acta</a>
+  <a href="#cu-29"><span class="n">29</span>Editar acta</a>
+  <a href="#cu-30"><span class="n">30</span>Enviar a firma</a>
+  <a href="#cu-31"><span class="n">31</span>Firmas</a>
+  <h4>G. Publicar</h4>
+  <a href="#cu-32"><span class="n">32</span>Publicar</a>
+  <a href="#cu-33"><span class="n">33</span>Documentos</a>
+  <a href="#cu-34"><span class="n">34</span>Comunicado</a>
+  <a href="#cu-35"><span class="n">35</span>Resultados</a>
+  <h4 style="color:#B4232F">Novedades</h4>
+  <h4>H. Novedades al convocar</h4>
+  <a href="#cu-36"><span class="n">36</span>Fecha pasada</a>
+  <a href="#cu-37"><span class="n">37</span>Plazo ordinaria</a>
+  <a href="#cu-38"><span class="n">38</span>Plazo extraordinaria</a>
+  <a href="#cu-39"><span class="n">39</span>Coeficientes</a>
+  <a href="#cu-40"><span class="n">40</span>Sin correo</a>
+  <h4>I. Novedades con poderes y quórum</h4>
+  <a href="#cu-41"><span class="n">41</span>Poder a sí mismo</a>
+  <a href="#cu-42"><span class="n">42</span>Rechazar poder</a>
+  <a href="#cu-43"><span class="n">43</span>Poder repetido</a>
+  <a href="#cu-44"><span class="n">44</span>Sin quórum</a>
+  <a href="#cu-45"><span class="n">45</span>Quórum fallido</a>
+  <a href="#cu-46"><span class="n">46</span>Segunda convocatoria</a>
+  <a href="#cu-47"><span class="n">47</span>Número plural</a>
+  <h4>J. Novedades al votar</h4>
+  <a href="#cu-48"><span class="n">48</span>Votación abierta</a>
+  <a href="#cu-49"><span class="n">49</span>Calificada sin alcanzar</a>
+  <a href="#cu-50"><span class="n">50</span>Acta de segunda</a>
+  <a href="#cu-51"><span class="n">51</span>Presidente = secretario</a>
+  <a href="#cu-52"><span class="n">52</span>Voto asistido repetido</a>
+  <a href="#cu-53"><span class="n">53</span>Bloque repetido</a>
+  <a href="#cu-54"><span class="n">54</span>Salida de la sala</a>
+  <h4>K. Novedades con el acta y la sesión</h4>
+  <a href="#cu-55"><span class="n">55</span>IA no responde</a>
+  <a href="#cu-56"><span class="n">56</span>Cancelar firma</a>
+  <a href="#cu-57"><span class="n">57</span>Código errado</a>
+  <a href="#cu-58"><span class="n">58</span>Cancelar sesión</a>
+  <a href="#cu-59"><span class="n">59</span>Eliminar sesión</a>
+  <a href="#cu-60"><span class="n">60</span>Eliminar cerrada</a>
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Asambleas: de la convocatoria al acta firmada y publicada</h1>
+    <p>Asambleas acompaña toda la reunión de la copropiedad según la Ley 675 de 2001: se convoca con el orden del día, se registran los poderes, cada propietario recibe su enlace para asistir y votar desde el celular, la sala virtual corre dentro de Propia, el quórum se calcula solo por coeficientes y, al cerrar, el acta se arma con todo lo que pasó, se firma y se publica.</p>
+    <p>Hay <b>dos simuladores</b>. El verde cuenta la asamblea en la que <b>todo va bien</b>. El rojo muestra las <b>novedades</b>: lo que pasa cuando falta quórum, cuando un dato no cuadra o cuando alguien se equivoca. Las pantallas son las de la aplicación; los números rojos muestran dónde hacer clic. Los nombres y datos son inventados.</p>
+    <div class="hero-acts"><a class="ok" href="simulador.html">&#9654; Todo va bien: 10 historias, 63 pasos</a><a class="nov" href="simulador-novedades.html">&#9654; Novedades: 8 historias, 31 pasos</a></div>
+    <div class="stats">
+      <div class="stat"><b>60</b><span>casos probados</span></div>
+      <div class="stat ok"><b>50</b><span>pasan</span></div>
+      <div class="stat warn"><b>10</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>0</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>El ciclo de una sesión</h3><p><b>Borrador</b> (se arma y se corrige) &rarr; <b>Citada</b> (sale la convocatoria; el orden del día queda fijo) &rarr; <b>En curso</b> (sala abierta) &rarr; <b>Cerrada</b> (con acta) o <b>Quórum fallido</b>. También puede quedar <b>Cancelada</b>.</p></div>
+    <div class="card"><h3>Quórum por coeficientes</h3><p>Cada unidad pesa lo que dice su coeficiente. La asamblea se instala con más del 50 %. En <b>segunda convocatoria</b> basta un número plural de unidades (art. 41).</p></div>
+    <div class="card"><h3>Mayorías</h3>
+      <ul>
+        <li><b>Simple</b>: sobre los coeficientes presentes.</li>
+        <li><b>Calificada</b> (por ejemplo 70 %): sobre el <b>total</b> de la copropiedad, como pide la ley para reformas del reglamento y cuotas extraordinarias.</li>
+        <li>Voto <b>público</b> o <b>secreto</b>; las elecciones van por planchas.</li>
+      </ul></div>
+    <div class="card"><h3>Enlace de voto</h3><p>Cada propietario y cada apoderado recibe un enlace personal. Con él registra asistencia, entra a la sala, pide la palabra y vota por cada unidad que representa, sin usuario ni contraseña.</p></div>
+    <div class="card"><h3>Poderes</h3><p>Una unidad puede dar poder a otra persona para que asista y vote por ella. La administración los registra y los aprueba. Un propietario no puede ser apoderado de su propia unidad.</p></div>
+    <div class="card"><h3>El acta</h3><p>Se arma sola al cerrar (con IA si está disponible), se corrige, la firman presidente y secretario en orden con un código, y se publica: el PDF queda en Documentos y se prepara un comunicado.</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La ficha de la sesión</h2>
+  <p class="lead">Se llega por el menú <b>Asambleas</b>, haciendo clic en una sesión. Arriba, el estado y los botones del momento; abajo, las pestañas.</p>
+  <figure class="cap" data-cap="e02-sala-abierta">
+    <ul class="leg">
+      <li data-n="1">Estado de la sesión.</li>
+      <li data-n="2">Sala virtual.</li>
+      <li data-n="3">Entrar a la sala.</li>
+      <li data-n="4">Pestañas: orden del día, participantes, sala virtual, documentos, acta.</li>
+      <li data-n="7">Último envío de enlaces.</li>
+      <li data-n="8">Cerrar sesión.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias de los simuladores</h2>
+  <div class="parte ok"><span>Todo va bien</span></div>
+  <p class="lead">10 historias con 63 pasos: la Asamblea General Ordinaria 2027, de la configuración al acta publicada.</p>
+  <div class="grid2">
+<a class="card hist ok" href="simulador.html#h1/1"><span class="pill ok">PASA</span><h3>H1. Dejar lista la copropiedad</h3><p>Carlos, el administrador, revisa la configuración de asambleas y registra el consejo de administración y el revisor fiscal.</p></a><a class="card hist ok" href="simulador.html#h2/1"><span class="pill ok">PASA</span><h3>H2. Convocar la asamblea ordinaria</h3><p>Carlos crea la Asamblea General Ordinaria 2027 con el asistente de 4 pasos: tipo, fecha, orden del día sugerido por la Ley 675 y puntos con mayoría calificada y elección secreta.</p></a><a class="card hist ok" href="simulador.html#h3/1"><span class="pill ok">PASA</span><h3>H3. Citar, poderes y enlaces de voto</h3><p>Carlos cita la sesión: se registran los 605 participantes, la convocatoria queda en Documentos, se registran poderes y se envían los enlaces de voto por correo.</p></a><a class="card hist ok" href="simulador.html#h4/1"><span class="pill ok">PASA</span><h3>H4. Carolina abre su enlace</h3><p>Carolina, propietaria de la 1-0101 y apoderada de la 1-0102, abre su enlace desde el celular, ve el quórum y registra su asistencia cuando abren la sala.</p></a><a class="card hist ok" href="simulador.html#h5/1"><span class="pill ok">PASA</span><h3>H5. Abrir la sala e instalar</h3><p>Carlos abre la sala, marca la asistencia de quienes llegan al salón, y con quórum instala la asamblea con presidenta y secretario.</p></a><a class="card hist ok" href="simulador.html#h6/1"><span class="pill warn">PASA EN PARTE</span><h3>H6. La sala virtual</h3><p>Carlos entra como moderador. Carolina pide la palabra desde su celular, Carlos se la da y escribe en el chat de la sala.</p></a><a class="card hist ok" href="simulador.html#h7/1"><span class="pill warn">PASA EN PARTE</span><h3>H7. Tratar los puntos y votar</h3><p>Se tratan los 9 puntos: unos sin votación, otros con voto por celular, voto de la sala en bloque, voto asistido, mayoría calificada y la elección secreta del consejo.</p></a><a class="card hist ok" href="simulador.html#h8/1"><span class="pill warn">PASA EN PARTE</span><h3>H8. Cerrar la sesión y el acta</h3><p>Carlos cierra la sesión. Propia arma el borrador del acta con todo lo que pasó; Carlos lo corrige y lo envía a firma.</p></a><a class="card hist ok" href="simulador.html#h9/1"><span class="pill ok">PASA</span><h3>H9. La presidenta y el secretario firman</h3><p>Valentina y Julián firman el acta desde su enlace con un código de un solo uso, en orden: primero la presidenta y luego el secretario.</p></a><a class="card hist ok" href="simulador.html#h10/1"><span class="pill warn">PASA EN PARTE</span><h3>H10. Publicar el acta</h3><p>El acta vuelve firmada a la sesión. Carlos la publica: el PDF queda en Documentos y se prepara un comunicado para los propietarios.</p></a>
+  </div>
+  <div class="parte nov" style="margin-top:24px"><span>Novedades</span></div>
+  <p class="lead">8 historias con 31 pasos: lo que sale distinto y cómo lo maneja Propia.</p>
+  <div class="grid2">
+<a class="card hist nov" href="simulador-novedades.html#h11/1"><span class="pill ok">PASA</span><h3>H11. Fechas que no sirven</h3><p>Carlos intenta convocar con una fecha que ya pasó y con menos días que el plazo de citación. El asistente dice qué está mal. Una extraordinaria sí se puede citar con aviso.</p></a><a class="card hist nov" href="simulador-novedades.html#h12/1"><span class="pill warn">PASA EN PARTE</span><h3>H12. Datos que no cuadran</h3><p>Al citar, Propia avisa que los coeficientes no suman 100 %. Al enviar enlaces, avisa que el correo de la plataforma no está configurado.</p></a><a class="card hist nov" href="simulador-novedades.html#h13/1"><span class="pill warn">PASA EN PARTE</span><h3>H13. Poderes con problemas</h3><p>Carlos intenta registrar un poder a la misma propietaria, rechaza otro y trata de registrar dos para la misma unidad.</p></a><a class="card hist nov" href="simulador-novedades.html#h14/1"><span class="pill ok">PASA</span><h3>H14. No hubo quórum</h3><p>La extraordinaria abre con 3 unidades. Sin quórum no se instala ni se vota; Carlos la cierra como Quórum fallido.</p></a><a class="card hist nov" href="simulador-novedades.html#h15/1"><span class="pill warn">PASA EN PARTE</span><h3>H15. La segunda convocatoria</h3><p>La segunda convocatoria se reúne con 4 unidades: basta un número plural. Pero la reforma de mayoría calificada no pasa, porque necesita el 70 % del total.</p></a><a class="card hist nov" href="simulador-novedades.html#h16/1"><span class="pill ok">PASA</span><h3>H16. Errores al instalar y votar</h3><p>Carlos intenta poner a la misma persona como presidente y secretario, y registrar dos veces el voto de una unidad. Carolina sale de la sala y su salida queda registrada.</p></a><a class="card hist nov" href="simulador-novedades.html#h17/1"><span class="pill warn">PASA EN PARTE</span><h3>H17. El acta tiene un error</h3><p>La IA no pudo redactar el acta. Ya en firma, Carlos nota un error: cancela la solicitud, corrige y reenvía. La presidenta escribe mal el código.</p></a><a class="card hist nov" href="simulador-novedades.html#h18/1"><span class="pill ok">PASA</span><h3>H18. Cancelar y eliminar sesiones</h3><p>Carlos cancela una sesión con motivo y la elimina. Una sesión cerrada no se puede eliminar.</p></a>
+  </div>
+</section>
+
+<section class="block">
+  <h2>A. Preparar la copropiedad</h2>
+
+  <article class="cu" id="cu-01" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-01</span><div><h3>Configurar las asambleas</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> quedan definidos el criterio de mayoría, el plazo de citación, el límite de poderes y la gracia de reconexión.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/1">H1, paso 1</a></div>
+    <div class="cu-antes">Asambleas → <b>«Configuración»</b>.</div>
+    <ol class="steps">
+      <li><p><b>La configuración.</b> <b>«Configuración»</b> define cómo se cierran las votaciones y los plazos de la copropiedad. Se hace una vez y vale para todas las sesiones.</p>
+        <figure class="cap" data-cap="s05-configuracion" data-marks="1,2,3,4,5,6,7"><ul class="leg"><li data-n="1">Mayoría: más del porcentaje (Ley 675).</li><li data-n="2">O al menos el porcentaje.</li><li data-n="3">Plazo de citación en días.</li><li data-n="4">Poderes por persona (0 = sin límite).</li><li data-n="5">Gracia de reconexión.</li><li data-n="6">Recordatorio antes de la sesión.</li><li data-n="7">Guardar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li><b>«Más del porcentaje»</b> es la mayoría absoluta de la Ley 675: con 50 %, un empate no se aprueba.</li><li>El cambio vale para las votaciones que se cierren desde ese momento.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-02" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-02</span><div><h3>Registrar el consejo de administración</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el consejo queda con sus miembros, cargos y fechas.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/2">H1, pasos 2 a 3</a></div>
+    <div class="cu-antes">Asambleas → <b>«Órganos de gobierno»</b> → <b>«Consejo»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El consejo.</b> <b>«Órganos de gobierno»</b> → <b>«Consejo»</b>. Carlos busca a la persona, elige el cargo y la fecha desde la que ejerce.</p>
+        <figure class="cap" data-cap="o01-consejo-buscar" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Consejo.</li><li data-n="2">Buscar a la persona.</li><li data-n="3">La persona.</li><li data-n="4">Cargo.</li><li data-n="5">Desde.</li><li data-n="6">Agregar.</li></ul></figure></li>
+      <li><p><b>Consejo completo.</b> Quedan los cuatro miembros con su cargo y fecha. También están las pestañas de comités y revisor fiscal.</p>
+        <figure class="cap" data-cap="o02-consejo-miembros" data-marks="1,4,5,6"><ul class="leg"><li data-n="1">Consejo (4).</li><li data-n="4">Los miembros.</li><li data-n="5">Comités.</li><li data-n="6">Revisor fiscal.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-03" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-03</span><div><h3>Designar el revisor fiscal</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> queda el revisor con su tarjeta profesional y su fecha de posesión.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h1/4">H1, pasos 4 a 5</a></div>
+    <div class="cu-antes"><b>«Órganos de gobierno»</b> → <b>«Revisor fiscal»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El revisor fiscal.</b> En <b>«Revisor fiscal»</b> elige a la persona, escribe la tarjeta profesional y la fecha de posesión.</p>
+        <figure class="cap" data-cap="o03-revisor-designar" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Revisor fiscal.</li><li data-n="2">La persona.</li><li data-n="3">Tarjeta profesional.</li><li data-n="4">Posesión.</li><li data-n="5">Designar.</li></ul></figure></li>
+      <li><p><b>Revisor designado.</b> Queda el revisor con su tarjeta y fecha de posesión. Se puede retirar cuando cambie.</p>
+        <figure class="cap" data-cap="o04-revisor-designado" data-marks="1,2,3"><ul class="leg"><li data-n="1">El revisor.</li><li data-n="2">Retirar.</li><li data-n="3">Revisor fiscal designado.</li></ul></figure></li>
+    </ol>
+  </article>
+</section>
+
+<section class="block">
+  <h2>B. Convocar</h2>
+
+  <article class="cu" id="cu-04" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-04</span><div><h3>Crear la sesión con el asistente</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la sesión queda en Borrador con tipo, modalidad, fecha, lugar y orden del día.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/1">H2, pasos 1 a 7</a></div>
+    <div class="cu-antes">Asambleas → <b>«+ Nueva sesión»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Tipo y modalidad.</b> <b>«+ Nueva sesión»</b> abre el asistente. Paso 1: tipo de sesión y modalidad. Cada opción explica qué significa.</p>
+        <figure class="cap" data-cap="a01-nueva-tipo" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Asamblea Ordinaria.</li><li data-n="2">Qué es.</li><li data-n="3">Mixta.</li><li data-n="4">Qué es.</li><li data-n="5">Los 4 pasos.</li><li data-n="6">Siguiente.</li></ul></figure></li>
+      <li><p><b>Título, fecha y lugar.</b> Paso 2: título, fecha y hora, lugar y dónde ocurre la reunión virtual: en la sala de Propia o en un enlace externo.</p>
+        <figure class="cap" data-cap="a02-nueva-identificacion" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Título.</li><li data-n="2">Fecha y hora.</li><li data-n="3">Lugar.</li><li data-n="4">Sala virtual de Propia.</li><li data-n="5">Enlace externo.</li><li data-n="6">Siguiente.</li></ul></figure></li>
+      <li><p><b>Revisar y crear.</b> Paso 4: revisa todo antes de crear. La sesión queda en Borrador.</p>
+        <figure class="cap" data-cap="a06-nueva-revisar" data-marks="1,3"><ul class="leg"><li data-n="1">Los pasos hechos.</li><li data-n="3">El resumen.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Tipos: asamblea ordinaria, extraordinaria, sesión del consejo y del comité de convivencia.</li><li>Modalidad presencial, virtual o mixta. La virtual puede usar la sala de Propia o un enlace externo (Meet, Zoom, Teams).</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-05" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-05</span><div><h3>Cargar el orden del día sugerido</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el orden del día de la Ley 675 queda cargado con un clic y se puede ajustar.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/3">H2, pasos 3 a 4</a></div>
+    <div class="cu-antes">Paso 3 del asistente → <b>«Usar orden del día sugerido (Ley 675)»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El orden del día.</b> Paso 3. Con un clic se carga el orden del día sugerido por la Ley 675. También se agregan o quitan puntos.</p>
+        <figure class="cap" data-cap="a03b-nueva-agregar-punto" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Agregar punto.</li><li data-n="2">Usar el orden sugerido.</li><li data-n="3">Quitar.</li><li data-n="4">Siguiente.</li></ul></figure></li>
+      <li><p><b>Cada punto.</b> Cada punto tiene título, tipo de mayoría, porcentaje, si requiere votación y si el voto es público o secreto.</p>
+        <figure class="cap" data-cap="a03-nueva-orden-sugerido" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Título.</li><li data-n="2">Mayoría.</li><li data-n="3">Descripción.</li><li data-n="4">Requiere votación.</li><li data-n="5">Porcentaje.</li><li data-n="6">Público o secreto.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-06" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-06</span><div><h3>Puntos con mayoría calificada y elección secreta</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cada punto queda con su mayoría (simple o calificada), su porcentaje y si el voto es público o secreto.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/5">H2, pasos 5 a 6</a></div>
+    <div class="cu-antes">En cada punto del paso 3.</div>
+    <ol class="steps">
+      <li><p><b>Mayoría calificada.</b> La reforma del reglamento pide mayoría calificada del 70 %, como manda la Ley 675 para ese tema.</p>
+        <figure class="cap" data-cap="a05-nueva-punto-calificado" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">La reforma.</li><li data-n="2">Calificada.</li><li data-n="3">70 %.</li><li data-n="4">Qué se propone.</li><li data-n="5">Requiere votación.</li></ul></figure></li>
+      <li><p><b>Elección secreta.</b> La elección del consejo se vota por planchas y en secreto: se escriben las opciones separadas por coma.</p>
+        <figure class="cap" data-cap="a04-nueva-eleccion-secreta" data-marks="1,2,3"><ul class="leg"><li data-n="1">Plancha 1, Plancha 2, Voto en blanco.</li><li data-n="2">Secreto.</li><li data-n="3">Requiere votación.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Para elecciones se escriben las opciones separadas por coma: <b>«Plancha 1, Plancha 2, Voto en blanco»</b>.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-07" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-07</span><div><h3>Corregir el orden del día antes de citar</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> los puntos se editan o quitan mientras la sesión está en Borrador.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h2/8">H2, pasos 8 a 9</a></div>
+    <div class="cu-antes">Ficha de la sesión → <b>«Editar»</b> en el punto.</div>
+    <ol class="steps">
+      <li><p><b>La sesión en Borrador.</b> Se abre la ficha de la sesión. En Borrador el orden del día se puede editar; al citar queda fijo.</p>
+        <figure class="cap" data-cap="b01-ficha-borrador" data-marks="1,2,3,4,5,6,7,8,9"><ul class="leg"><li data-n="1">La sesión.</li><li data-n="2">Borrador.</li><li data-n="3">Se edita hasta citar.</li><li data-n="4">Editar un punto.</li><li data-n="5">Quitar.</li><li data-n="6">Participantes.</li><li data-n="7">Cancelar sesión.</li><li data-n="8">Citar.</li><li data-n="9">Pasar a otra sesión.</li></ul></figure></li>
+      <li><p><b>Editar un punto.</b> Carlos corrige el punto del presupuesto: le pone la cuota con incremento del 6 % y guarda.</p>
+        <figure class="cap" data-cap="b02-editar-punto" data-marks="1,3,7"><ul class="leg"><li data-n="1">El punto 4.</li><li data-n="3">El punto 5.</li><li data-n="7">El título corregido.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Al citar, el orden del día queda fijo: la convocatoria sale con ese texto.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>C. Citar, poderes y enlaces</h2>
+
+  <article class="cu" id="cu-08" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-08</span><div><h3>Citar la sesión</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> se registran los participantes (una fila por unidad) y la convocatoria queda en Documentos.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/1">H3, paso 1</a></div>
+    <div class="cu-antes">Ficha de la sesión → <b>«Citar (genera la convocatoria)»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Sesión citada.</b> <b>«Citar»</b> registra a los participantes y guarda la convocatoria en el expediente de la sesión.</p>
+        <figure class="cap" data-cap="b03-citada-documentos" data-marks="1,2,3,4,5,6,7"><ul class="leg"><li data-n="1">Citada.</li><li data-n="2">Lo que pasó.</li><li data-n="3">Expediente con la convocatoria.</li><li data-n="4">Abrir expediente.</li><li data-n="5">Participantes.</li><li data-n="6">Enviar enlaces.</li><li data-n="7">Abrir sala.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-09" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-09</span><div><h3>Ver los participantes</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> se ve cada unidad con su propietario y coeficiente, con paginación.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/2">H3, paso 2</a></div>
+    <div class="cu-antes">Pestaña <b>«Participantes»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Los participantes.</b> Una fila por unidad con su propietario y coeficiente. A la derecha, los poderes.</p>
+        <figure class="cap" data-cap="c01-participantes" data-marks="1,2,3,4,5,6"><ul class="leg"><li data-n="1">Unidad.</li><li data-n="2">605 unidades.</li><li data-n="3">Por página.</li><li data-n="4">Poderes.</li><li data-n="5">Sin límite por persona.</li><li data-n="6">Registrar poder.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-10" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-10</span><div><h3>Registrar y aprobar poderes</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el apoderado queda habilitado para votar por la unidad que le dio el poder.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/3">H3, pasos 3 a 4</a></div>
+    <div class="cu-antes"><b>«+ Registrar poder»</b> → unidad, apoderado y medio.</div>
+    <ol class="steps">
+      <li><p><b>Registrar un poder.</b> Mauricio (1-0102) le da poder a Carolina. Se elige la unidad, el apoderado y el medio.</p>
+        <figure class="cap" data-cap="c02-registrar-poder" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Unidad que da el poder.</li><li data-n="2">Apoderada.</li><li data-n="3">Escrito o digital.</li><li data-n="4">Registrar poder.</li></ul></figure></li>
+      <li><p><b>Aprobar poderes.</b> Cada poder queda Pendiente hasta que la administración lo revisa y lo aprueba.</p>
+        <figure class="cap" data-cap="c03-poderes" data-marks="1,3,4,5"><ul class="leg"><li data-n="1">Aprobado.</li><li data-n="3">Pendiente.</li><li data-n="4">Aprobar.</li><li data-n="5">Rechazar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Un poder nuevo queda Pendiente hasta que se aprueba.</li><li>La configuración puede limitar cuántos poderes tiene una persona.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-11" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-11</span><div><h3>Enviar los enlaces de voto</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> cada propietario y apoderado recibe un correo con su enlace personal.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h3/5">H3, pasos 5 a 6</a></div>
+    <div class="cu-antes">Ficha → <b>«Enviar enlaces de voto»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Enviar los enlaces.</b> <b>«Enviar enlaces de voto»</b> explica a quién le llega: propietarios y apoderados. Residentes y arrendatarios no votan.</p>
+        <figure class="cap" data-cap="d01-enviar-enlaces" data-marks="1,2,3"><ul class="leg"><li data-n="1">A quién le llega.</li><li data-n="2">A quién no.</li><li data-n="3">Enviar correos.</li></ul></figure></li>
+      <li><p><b>Correos en camino.</b> Salen en segundo plano: 217 correos. Avisa quién no tiene correo registrado para llamarlo.</p>
+        <figure class="cap" data-cap="d02-enlaces-enviados" data-marks="1,2"><ul class="leg"><li data-n="1">217 correos; 3 sin correo.</li><li data-n="2">Reenviar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Residentes, familiares y arrendatarios no reciben enlace.</li><li>Avisa a quién no se le pudo enviar porque no tiene correo.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>D. El día de la asamblea</h2>
+
+  <article class="cu" id="cu-12" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-12</span><div><h3>Abrir el enlace antes de la hora</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el propietario ve sus unidades, las que tiene por poder y el quórum en vivo.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/1">H4, paso 1</a></div>
+    <div class="cu-antes">El correo con el enlace de voto (celular o computador).</div>
+    <ol class="steps">
+      <li><p><b>Antes de abrir.</b> Carolina abre el enlace antes de la hora. Ve sus unidades y el quórum en vivo. La sala todavía está cerrada.</p>
+        <figure class="cap cel" data-cap="v01-publico-antes" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Su saludo.</li><li data-n="2">Quórum.</li><li data-n="3">La sala aún no abre.</li><li data-n="4">La unidad por poder.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-13" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-13</span><div><h3>Registrar la asistencia desde el enlace</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> las unidades quedan presentes y el quórum sube.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h4/2">H4, pasos 2 a 3</a></div>
+    <div class="cu-antes">Enlace → <b>«Registrar asistencia»</b> o <b>«Entrar a la sala»</b>.</div>
+    <ol class="steps">
+      <li><p><b>La sala abrió.</b> Ya en curso, puede entrar a la sala virtual o solo registrar asistencia de cada unidad.</p>
+        <figure class="cap cel" data-cap="v02-publico-sala-abierta" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">En curso.</li><li data-n="2">Sala virtual.</li><li data-n="3">Entrar a la sala.</li><li data-n="4">Registrar asistencia.</li><li data-n="5">La otra unidad.</li></ul></figure></li>
+      <li><p><b>Presente.</b> Sus dos unidades quedan presentes y el quórum sube. <b>«Me retiro»</b> deja constancia de la salida.</p>
+        <figure class="cap cel" data-cap="v03-publico-presente" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">Asistencia registrada.</li><li data-n="2">El quórum sube.</li><li data-n="3">1-0101.</li><li data-n="4">Me retiro.</li><li data-n="5">1-0102.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-14" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-14</span><div><h3>Abrir la sala</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la sesión pasa a En curso.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/1">H5, pasos 1 a 2</a></div>
+    <div class="cu-antes">Ficha → <b>«Abrir sala»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Abrir antes de la hora.</b> Si se abre antes de la hora programada, pide confirmar.</p>
+        <figure class="cap" data-cap="e01-abrir-sala-antes" data-marks="1,2"><ul class="leg"><li data-n="1">Está programada para otra hora.</li><li data-n="2">Abrir ahora.</li></ul></figure></li>
+      <li><p><b>Sesión en curso.</b> La sesión pasa a En curso. La sala virtual está lista para el moderador; al lado, las votaciones y quién está en la sala.</p>
+        <figure class="cap" data-cap="e02-sala-abierta" data-marks="1,2,3,4,7,8"><ul class="leg"><li data-n="1">En curso.</li><li data-n="2">Entrar como moderador.</li><li data-n="3">Entrar a la sala.</li><li data-n="4">Pestañas.</li><li data-n="7">Último envío de enlaces.</li><li data-n="8">Cerrar sesión.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si se abre antes de la hora programada, pide confirmar.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-15" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-15</span><div><h3>Marcar asistencia de quien llega al salón</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la unidad queda presente y el quórum se actualiza.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/3">H5, paso 3</a></div>
+    <div class="cu-antes">Pestaña <b>«Participantes»</b> → <b>«Presente»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Asistencia en el salón.</b> Para quien llega al salón, Carlos marca <b>«Presente»</b> en la fila de su unidad. El quórum se actualiza solo.</p>
+        <figure class="cap" data-cap="e03-checkin-presencial" data-marks="3,4,5"><ul class="leg"><li data-n="3">Presente.</li><li data-n="4">Otra unidad.</li><li data-n="5">Quórum.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-16" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-16</span><div><h3>Instalar la asamblea</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> queda la hora, el quórum de instalación, presidente y secretario.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h5/4">H5, pasos 4 a 5</a></div>
+    <div class="cu-antes">Pestaña <b>«Orden del día»</b> → <b>«Instalación de la asamblea»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Instalar la asamblea.</b> Con quórum, la asamblea designa presidenta y secretario, que luego firman el acta (Ley 675 art. 47).</p>
+        <figure class="cap" data-cap="f01-instalar" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Presidente.</li><li data-n="2">Valentina (1-0201).</li><li data-n="3">Julián (1-0202).</li><li data-n="4">Instalar.</li></ul></figure></li>
+      <li><p><b>Asamblea instalada.</b> Queda la hora y el quórum de instalación. Ya se pueden tratar los puntos.</p>
+        <figure class="cap" data-cap="f02-instalada" data-marks="1,2,3"><ul class="leg"><li data-n="1">Instalada con el 82,04 %.</li><li data-n="2">Iniciar punto.</li><li data-n="3">Abrir votación.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Sin instalación no se abre ninguna votación.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-17" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-17</span><div><h3>Entrar a la sala como moderador</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el moderador ve a los asistentes y tiene micrófono, cámara, pantalla, grabación y transcripción.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/1">H6, paso 1</a></div>
+    <div class="cu-antes">Pestaña <b>«Sala virtual»</b> → <b>«Entrar a la sala»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Entrar como moderador.</b> Dentro de la sala: micrófono, cámara, compartir pantalla, grabar y transcribir. Si el navegador no da permiso de micrófono, lo avisa y entra sin audio.</p>
+        <figure class="cap" data-cap="h01-sala-moderador" data-marks="1,2,3,4,5,6,7"><ul class="leg"><li data-n="1">Aviso del micrófono.</li><li data-n="2">Tú, moderador.</li><li data-n="3">Micrófono.</li><li data-n="4">Grabar.</li><li data-n="5">Transcribir.</li><li data-n="6">Salir.</li><li data-n="7">Moderación, transcripción, chat.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si el navegador no da permiso de micrófono, avisa y entra sin audio.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-18" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-18</span><div><h3>Pedir y dar la palabra</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el propietario pide la palabra, el moderador se la da y la termina.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/2">H6, pasos 2 a 5</a></div>
+    <div class="cu-antes">Sala → panel de moderación.</div>
+    <ol class="steps">
+      <li><p><b>Carolina en la sala.</b> Carolina entra desde el celular. Ve al moderador y puede pedir la palabra.</p>
+        <figure class="cap cel" data-cap="v08-publico-en-sala" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">2 en la sala.</li><li data-n="2">El moderador.</li><li data-n="3">Pedir la palabra.</li><li data-n="4">Salir.</li></ul></figure></li>
+      <li><p><b>Pedido de palabra.</b> A Carlos le llega el pedido con el nombre y las unidades de Carolina.</p>
+        <figure class="cap" data-cap="h02-palabra-pedida" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Palabra (1).</li><li data-n="2">Dar la palabra.</li><li data-n="3">Silenciar a todos.</li><li data-n="4">En la sala.</li></ul></figure></li>
+      <li><p><b>Tiene la palabra.</b> En su celular le avisa que tiene la palabra y que active el micrófono.</p>
+        <figure class="cap cel" data-cap="v09-publico-tiene-palabra" data-marks="1,2"><ul class="leg"><li data-n="1">Tienes la palabra.</li><li data-n="2">Micrófono.</li></ul></figure></li>
+      <li><p><b>Terminar la intervención.</b> Carlos ve quién tiene la palabra y la termina cuando acaba.</p>
+        <figure class="cap" data-cap="h03-palabra-dada" data-marks="1,2"><ul class="leg"><li data-n="1">Tiene la palabra.</li><li data-n="2">Terminar.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-19" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-19</span><div><h3>Escribir en el chat de la sala</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el mensaje queda en el chat con hora.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h6/6">H6, paso 6</a></div>
+    <div class="cu-antes">Sala → pestaña <b>«Chat»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El chat.</b> Carlos escribe en el chat de la sala. Queda con hora.</p>
+        <figure class="cap" data-cap="h04-chat-sala" data-marks="2,3"><ul class="leg"><li data-n="2">Quién y a qué hora.</li><li data-n="3">El mensaje.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> el chat de la sala no le llega al propietario que está en la página pública del enlace.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>E. Votaciones</h2>
+
+  <article class="cu" id="cu-20" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-20</span><div><h3>Tratar un punto sin votación</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el punto pasa de Pendiente a En discusión y luego a Cerrado.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/1">H7, paso 1</a></div>
+    <div class="cu-antes"><b>«Iniciar punto»</b> → <b>«Marcar tratado»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Punto sin votación.</b> <b>«Iniciar punto»</b> lo pone en discusión. Los que no requieren votación se marcan tratados.</p>
+        <figure class="cap" data-cap="f03-punto-en-discusion" data-marks="1"><ul class="leg"><li data-n="1">En discusión.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-21" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-21</span><div><h3>Abrir y cerrar una votación</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> al cerrar queda el resultado con porcentaje por opción y la decisión.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/2">H7, pasos 2 a 9</a></div>
+    <div class="cu-antes"><b>«Abrir votación»</b> → <b>«Cerrar votación»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Abrir la votación.</b> El punto 3 pide mayoría simple del 50 %. <b>«Abrir votación»</b> lo pone a votar.</p>
+        <figure class="cap" data-cap="f04-punto-iniciado" data-marks="1,2"><ul class="leg"><li data-n="1">Simple 50 %.</li><li data-n="2">Abrir votación.</li></ul></figure></li>
+      <li><p><b>Cerrar la votación.</b> Con los 503 votos, Carlos cierra la votación.</p>
+        <figure class="cap" data-cap="g02-votacion-abierta" data-marks="2,3,4,5"><ul class="leg"><li data-n="2">Votación abierta.</li><li data-n="3">503 votos de 503 presentes.</li><li data-n="4">Cerrar votación.</li><li data-n="5">Registrar votos de la sala.</li></ul></figure></li>
+      <li><p><b>Resultado.</b> Aprobado con el 79,53 % de los coeficientes presentes, con el detalle por opción.</p>
+        <figure class="cap" data-cap="g03-resultado-aprobado" data-marks="1,2,3"><ul class="leg"><li data-n="1">Cerrada.</li><li data-n="2">Aprobado.</li><li data-n="3">Sí 79,53 %.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La mayoría simple se cuenta sobre los coeficientes presentes.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-22" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-22</span><div><h3>Votar desde el celular</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el voto queda registrado por cada unidad y no se puede cambiar.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/3">H7, pasos 3 a 5</a></div>
+    <div class="cu-antes">Enlace de voto → botón de la opción → <b>«Confirmar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Votar desde el celular.</b> A Carolina le aparece el punto con los botones para cada una de sus unidades.</p>
+        <figure class="cap cel" data-cap="v04-publico-votar" data-marks="1,2,3"><ul class="leg"><li data-n="1">El punto.</li><li data-n="2">Sí.</li><li data-n="3">Sí por la otra unidad.</li></ul></figure></li>
+      <li><p><b>Confirmar.</b> Antes de enviar avisa que el voto no se puede cambiar.</p>
+        <figure class="cap cel" data-cap="v05-publico-confirmar-voto" data-marks="1,2"><ul class="leg"><li data-n="1">No se puede cambiar.</li><li data-n="2">Confirmar: Sí.</li></ul></figure></li>
+      <li><p><b>Voto registrado.</b> Queda <b>«Voto registrado: Sí»</b>. Si una unidad no ha registrado asistencia, se lo pide antes de votar.</p>
+        <figure class="cap cel" data-cap="v06-publico-voto-registrado" data-marks="1,2"><ul class="leg"><li data-n="1">Voto registrado.</li><li data-n="2">Falta la asistencia.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Si una unidad no tiene asistencia registrada, pide registrarla antes de votar.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-23" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-23</span><div><h3>Registrar los votos del salón en bloque</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> quedan los votos de todas las unidades presentes en el salón.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/6">H7, paso 6</a></div>
+    <div class="cu-antes"><b>«Registrar votos de la sala»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Votos del salón en bloque.</b> Para los que están en el salón, Carlos registra el voto de cada unidad presente. <b>«Todos: Sí»</b> marca a todos y luego se corrige uno por uno.</p>
+        <figure class="cap" data-cap="g01-votos-sala-bloque" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Cómo funciona.</li><li data-n="2">Todos: Sí.</li><li data-n="3">Una unidad.</li><li data-n="4">Registrar 501 votos.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-24" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-24</span><div><h3>Registrar un voto a viva voz</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el voto de esa unidad queda registrado.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/7">H7, paso 7</a></div>
+    <div class="cu-antes">Botón de la opción en el punto → elegir la unidad.</div>
+    <ol class="steps">
+      <li><p><b>Voto asistido.</b> Si alguien vota a viva voz, Carlos pulsa la opción y elige su unidad.</p>
+        <figure class="cap" data-cap="g04-voto-asistido" data-marks="1,2,3"><ul class="leg"><li data-n="1">Elige la unidad.</li><li data-n="2">La unidad.</li><li data-n="3">Confirmar voto.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-25" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-25</span><div><h3>Votación de mayoría calificada</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la decisión se mide sobre el total de coeficientes de la copropiedad (70 %).</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/10">H7, paso 10</a></div>
+    <div class="cu-antes">Punto con mayoría <b>«Calificada»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Mayoría calificada.</b> La reforma del reglamento pasa con más del 70 % de los coeficientes del total de la copropiedad.</p>
+        <figure class="cap" data-cap="g05-calificada-aprobada" data-marks="1,2,3"><ul class="leg"><li data-n="1">El punto 7.</li><li data-n="2">Calificada 70 %.</li><li data-n="3">Resultado.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-26" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-26</span><div><h3>Elegir el consejo por planchas en secreto</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la plancha ganadora queda «Elegido» con su porcentaje.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h7/11">H7, pasos 11 a 13</a></div>
+    <div class="cu-antes">Punto con opciones y voto <b>«Secreto»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Elección secreta.</b> En la elección del consejo, Carolina ve que el voto es secreto: nadie ve por quién votó.</p>
+        <figure class="cap cel" data-cap="v07-publico-eleccion-secreta" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">La elección.</li><li data-n="2">Votación secreta.</li><li data-n="3">Plancha 1.</li><li data-n="4">Voto en blanco.</li></ul></figure></li>
+      <li><p><b>Planchas en el salón.</b> En el salón, el bloque trae una columna por plancha. Carlos marca la de cada unidad según las papeletas.</p>
+        <figure class="cap" data-cap="g06-bloque-planchas" data-marks="1,2,3"><ul class="leg"><li data-n="1">Cómo funciona.</li><li data-n="2">Una columna por plancha.</li><li data-n="3">Registrar 501 votos.</li></ul></figure></li>
+      <li><p><b>Plancha elegida.</b> Al cerrar, la Plancha 1 queda <b>«Elegido»</b> con el 61,58 %.</p>
+        <figure class="cap" data-cap="g07-eleccion-resultado" data-marks="1,2"><ul class="leg"><li data-n="1">El punto 8.</li><li data-n="2">Elegido.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Por el enlace, nadie ve por quién votó cada propietario.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> en el salón, el administrador marca la plancha de cada unidad en el bloque: el secreto depende de usar papeletas.</div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>F. Cierre y acta</h2>
+
+  <article class="cu" id="cu-27" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-27</span><div><h3>Cerrar la sesión</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la sesión queda Cerrada y se genera el borrador del acta.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/1">H8, paso 1</a></div>
+    <div class="cu-antes">Ficha → <b>«Cerrar sesión»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Cerrar la sesión.</b> Muestra el quórum de instalación. Si hace falta, se corrige dejando la justificación en el acta.</p>
+        <figure class="cap" data-cap="i01-cerrar-sesion" data-marks="1,2,3"><ul class="leg"><li data-n="1">Quórum de instalación.</li><li data-n="2">Corregir el quórum.</li><li data-n="3">Cerrar sesión.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>Se puede corregir el quórum de instalación dejando la justificación en el acta.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-28" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-28</span><div><h3>Revisar el borrador del acta</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el acta queda numerada con asistentes, quórum, cada punto y sus votos.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/2">H8, paso 2</a></div>
+    <div class="cu-antes">Pestaña <b>«Acta»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Borrador del acta.</b> Queda el acta numerada con los asistentes, el quórum, cada punto y sus votos. Se puede editar, rehacer con IA o enviar a firma.</p>
+        <figure class="cap" data-cap="j01-acta-borrador" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Acta No. 2027-001.</li><li data-n="2">Editar.</li><li data-n="3">Regenerar con IA.</li><li data-n="4">Enviar a firma.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> el acta muestra la unidad del presidente como P-100 (un parqueadero) y no 1-0101.</div>
+  </article>
+
+  <article class="cu" id="cu-29" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-29</span><div><h3>Corregir el texto del acta</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> los cambios quedan guardados antes de firmar.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/3">H8, paso 3</a></div>
+    <div class="cu-antes">Acta → <b>«Editar»</b> → <b>«Guardar cambios»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Editar el acta.</b> Carlos completa lo que pidió Carolina en proposiciones y varios, y guarda.</p>
+        <figure class="cap" data-cap="j02-acta-editar" data-marks="1,2"><ul class="leg"><li data-n="1">El acta.</li><li data-n="2">El texto agregado.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-30" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-30</span><div><h3>Enviar el acta a firma</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> se crea la solicitud en Firmas y el texto queda bloqueado.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h8/4">H8, pasos 4 a 5</a></div>
+    <div class="cu-antes">Acta → <b>«Enviar a firma»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Enviar a firma.</b> Se arma el PDF y se crea una solicitud en Firmas: primero la presidenta, después el secretario.</p>
+        <figure class="cap" data-cap="j03-enviar-a-firma" data-marks="1,2"><ul class="leg"><li data-n="1">Qué pasa.</li><li data-n="2">Enviar a firma.</li></ul></figure></li>
+      <li><p><b>En firma.</b> El acta queda En firma con su número de solicitud. Ya no se puede cambiar el texto.</p>
+        <figure class="cap" data-cap="j04-acta-en-firma" data-marks="1,2,3"><ul class="leg"><li data-n="1">Enviada a firma.</li><li data-n="2">0 de 2 firmas.</li><li data-n="3">Ver en Firmas.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-31" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-31</span><div><h3>Firma de presidente y secretario</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el acta queda firmada en orden, con código de un solo uso, y sellada.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h9/1">H9, pasos 1 a 5</a></div>
+    <div class="cu-antes">Firmas → enlace de cada firmante.</div>
+    <ol class="steps">
+      <li><p><b>Los firmantes.</b> En Firmas, la presidenta tiene el turno; el secretario espera. Carlos puede copiar el enlace de cada uno.</p>
+        <figure class="cap" data-cap="k01-firmantes-externos" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Valentina, externa.</li><li data-n="2">Le toca firmar.</li><li data-n="3">Copiar enlace.</li><li data-n="4">Espera su turno.</li></ul></figure></li>
+      <li><p><b>Valentina abre el enlace.</b> Ve el acta, su rol de presidenta y el botón para revisar y firmar.</p>
+        <figure class="cap cel" data-cap="k02-firma-publica" data-marks="1,2,3"><ul class="leg"><li data-n="1">El acta.</li><li data-n="2">Tu rol.</li><li data-n="3">Revisar y firmar.</li></ul></figure></li>
+      <li><p><b>Firmar con código.</b> Le llega un código de un solo uso. Lo escribe y firma.</p>
+        <figure class="cap cel" data-cap="k03-firmar-con-codigo" data-marks="1,5"><ul class="leg"><li data-n="1">Presidente · código.</li><li data-n="5">Firmar documento.</li></ul></figure></li>
+      <li><p><b>Turno del secretario.</b> Con la firma de Valentina, el turno pasa a Julián.</p>
+        <figure class="cap" data-cap="k04-firma-secuencial-turno" data-marks="1,2"><ul class="leg"><li data-n="1">Firmó.</li><li data-n="2">Le toca firmar.</li></ul></figure></li>
+      <li><p><b>Todos firmaron.</b> Julián firma igual. Al terminar, cualquiera de los dos descarga el documento sellado.</p>
+        <figure class="cap cel" data-cap="k05-todos-firmaron" data-marks="1,2,3"><ul class="leg"><li data-n="1">Documento firmado.</li><li data-n="2">Todos firmaron.</li><li data-n="3">Descargar.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>El orden es fijo: primero el presidente, después el secretario.</li></ul></div>
+  </article>
+</section>
+
+<section class="block">
+  <h2>G. Publicar</h2>
+
+  <article class="cu" id="cu-32" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-32</span><div><h3>Publicar el acta firmada</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el PDF firmado queda en Documentos y se crea el comunicado en borrador.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h10/1">H10, pasos 1 a 2</a></div>
+    <div class="cu-antes">Acta firmada → <b>«Publicar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Acta firmada.</b> Queda la fecha, quién firmó, la huella del documento y el plazo para publicarla (20 días hábiles, art. 47).</p>
+        <figure class="cap" data-cap="l01-acta-firmada" data-marks="2,3"><ul class="leg"><li data-n="2">Firmada por presidente y secretario.</li><li data-n="3">Publicar.</li></ul></figure></li>
+      <li><p><b>Publicada.</b> El PDF firmado queda en Documentos y el comunicado queda en borrador en Comunicaciones, listo para revisar y enviar.</p>
+        <figure class="cap" data-cap="l02-acta-publicada" data-marks="1,2,3"><ul class="leg"><li data-n="1">Acta publicada.</li><li data-n="2">Comunicado en borrador.</li><li data-n="3">El PDF.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>La Ley 675 (art. 47) da 20 días hábiles para publicarla: la ficha muestra la fecha límite.</li></ul></div>
+  </article>
+
+  <article class="cu" id="cu-33" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-33</span><div><h3>Ver el expediente de la sesión</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la convocatoria y el acta firmada quedan en el expediente, solo de lectura.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h10/3">H10, pasos 3 a 4</a></div>
+    <div class="cu-antes">Pestaña <b>«Documentos»</b> → <b>«Abrir expediente»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Documentos de la sesión.</b> La pestaña Documentos ya muestra 2 archivos: la convocatoria y el acta firmada.</p>
+        <figure class="cap" data-cap="l03-documentos-expediente" data-marks="1,2"><ul class="leg"><li data-n="1">2 archivos.</li><li data-n="2">Abrir expediente.</li></ul></figure></li>
+      <li><p><b>El expediente.</b> Las dos piezas quedan en el expediente de la sesión, solo de lectura.</p>
+        <figure class="cap" data-cap="l04-expediente-sesion" data-marks="1,2,3"><ul class="leg"><li data-n="1">Acta firmada.</li><li data-n="2">Convocatoria.</li><li data-n="3">Solo lee.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-34" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-34</span><div><h3>Comunicado del acta</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> queda un comunicado en borrador en Comunicaciones.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h10/5">H10, paso 5</a></div>
+    <div class="cu-antes">Comunicaciones.</div>
+    <ol class="steps">
+      <li><p><b>El comunicado.</b> En Comunicaciones queda el borrador para los propietarios. No sale solo: Carlos lo revisa y lo envía.</p>
+        <figure class="cap" data-cap="l05-comunicado-borrador" data-marks="1,2"><ul class="leg"><li data-n="1">El comunicado.</li><li data-n="2">Borrador.</li></ul></figure></li>
+    </ol>
+    <div class="tip"><b>Ten en cuenta</b><ul><li>No se envía solo: la administración lo revisa y lo envía.</li></ul></div>
+    <div class="falla"><b>Por corregir.</b> el comunicado dice <b>«para propietarios»</b>, pero Comunicaciones no filtra por tipo de persona: si se envía, le llega a todos los que tienen vínculo.</div>
+  </article>
+
+  <article class="cu" id="cu-35" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-35</span><div><h3>El propietario ve los resultados</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el propietario ve la sesión cerrada, el resultado de cada punto y su voto.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador.html#h10/6">H10, paso 6</a></div>
+    <div class="cu-antes">El mismo enlace de voto.</div>
+    <ol class="steps">
+      <li><p><b>Carolina ve los resultados.</b> Desde su mismo enlace, Carolina ve la sesión cerrada, el resultado de cada punto y su voto.</p>
+        <figure class="cap cel" data-cap="v10-publico-cerrada" data-marks="1,2"><ul class="leg"><li data-n="1">Punto 8.</li><li data-n="2">Elegido.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> el enlace no muestra el acta publicada.</div>
+  </article>
+</section>
+
+<section class="block nov">
+  <h2>H. Novedades al convocar</h2>
+
+  <article class="cu" id="cu-36" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-36</span><div><h3>Convocar con una fecha que ya pasó</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el asistente no deja seguir y dice «La fecha y hora ya pasaron».</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h11/1">H11, paso 1</a></div>
+    <div class="cu-antes">Paso 2 del asistente.</div>
+    <ol class="steps">
+      <li><p><b>Fecha pasada.</b> Con una fecha anterior a hoy no deja seguir y dice por qué.</p>
+        <figure class="cap" data-cap="n26-asistente-fecha-pasada" data-marks="1,2,3"><ul class="leg"><li data-n="1">Fecha que ya pasó.</li><li data-n="2">La fecha y hora ya pasaron.</li><li data-n="3">No avanza.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-37" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-37</span><div><h3>Asamblea ordinaria sin cumplir el plazo</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el asistente no deja seguir y dice cuántos días faltan y cuál es el plazo.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h11/2">H11, paso 2</a></div>
+    <div class="cu-antes">Paso 2 del asistente.</div>
+    <ol class="steps">
+      <li><p><b>Plazo de citación.</b> Una ordinaria a 3 días no cumple el plazo de 5 días: lo dice con los números.</p>
+        <figure class="cap" data-cap="n27-asistente-plazo-ordinaria" data-marks="1,2,3"><ul class="leg"><li data-n="1">A 3 días.</li><li data-n="2">Faltan 3 días; el plazo es de 5.</li><li data-n="3">No avanza.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> el plazo viene en 5 días; hay que confirmar si la Ley 675 (art. 39) pide 15 días calendario para la ordinaria.</div>
+  </article>
+
+  <article class="cu" id="cu-38" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-38</span><div><h3>Extraordinaria dentro del plazo</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la ficha advierte el plazo y al citar pide confirmar «¿Citar de todos modos?».</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h11/3">H11, pasos 3 a 4</a></div>
+    <div class="cu-antes">Ficha → <b>«Citar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Una extraordinaria.</b> Para la reparación de fachada, Carlos crea una extraordinaria virtual con un punto de mayoría calificada.</p>
+        <figure class="cap" data-cap="p01-extraordinaria-revisar" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Extraordinaria.</li><li data-n="2">Virtual.</li><li data-n="3">El punto.</li><li data-n="4">Crear sesión.</li></ul></figure></li>
+      <li><p><b>Citar dentro del plazo.</b> La extraordinaria es en 2 días. La ficha lo advierte; al citar pide confirmar <b>«¿Citar de todos modos?»</b>.</p>
+        <figure class="cap" data-cap="n10-plazo-citacion-aviso" data-marks="1,2,3"><ul class="leg"><li data-n="1">Faltan 2 días; el plazo es de 5.</li><li data-n="2">Citar.</li><li data-n="3">Cancelar sesión.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-39" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-39</span><div><h3>Coeficientes que no suman 100 %</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> al citar, avisa cuánto suman y dónde corregirlos.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h12/1">H12, paso 1</a></div>
+    <div class="cu-antes">Ficha → <b>«Citar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Coeficientes que no suman.</b> Los coeficientes de la copropiedad suman 103,63 %. El quórum y los votos se calculan sobre esa suma; hay que corregirlos en Unidades Privadas.</p>
+        <figure class="cap" data-cap="n01-coeficientes-no-suman" data-marks="1,2,4"><ul class="leg"><li data-n="1">Suman 103,63 %.</li><li data-n="2">Coeficiente por unidad.</li><li data-n="4">Participantes.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> los datos de prueba suman 103,63 % y hay unidades con coeficientes raros. El aviso funciona; el dato hay que corregirlo en Unidades Privadas.</div>
+  </article>
+
+  <article class="cu" id="cu-40" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-40</span><div><h3>Enviar enlaces sin correo configurado</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no envía ninguno y dice que falta configurar el correo saliente.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h12/2">H12, paso 2</a></div>
+    <div class="cu-antes">Ficha → <b>«Enviar enlaces de voto»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Sin correo saliente.</b> Si el correo de la plataforma no está configurado, no envía ninguno y lo dice. No envía a medias.</p>
+        <figure class="cap" data-cap="n02-enlaces-sin-correo" data-marks="1,2"><ul class="leg"><li data-n="1">No se pudo enviar ningún correo.</li><li data-n="2">Enviar enlaces.</li></ul></figure></li>
+    </ol>
+  </article>
+</section>
+
+<section class="block nov">
+  <h2>I. Novedades con poderes y quórum</h2>
+
+  <article class="cu" id="cu-41" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-41</span><div><h3>Poder al mismo propietario</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no lo registra: «El apoderado no puede ser el mismo propietario de la unidad.».</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h13/1">H13, paso 1</a></div>
+    <div class="cu-antes"><b>«+ Registrar poder»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Poder a sí misma.</b> Carolina no puede ser apoderada de su propia unidad.</p>
+        <figure class="cap" data-cap="n11-poder-mismo-propietario" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">No puede ser el mismo propietario.</li><li data-n="2">1-0101 de Carolina.</li><li data-n="3">Apoderada: Carolina.</li><li data-n="4">Registrar poder.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-42" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-42</span><div><h3>Rechazar un poder</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el poder queda Rechazado y se puede registrar otro para esa unidad.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h13/2">H13, paso 2</a></div>
+    <div class="cu-antes">Poderes → <b>«Rechazar»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Rechazar un poder.</b> <b>«Rechazar»</b> deja el poder en Rechazado. Después se puede registrar otro para la misma unidad.</p>
+        <figure class="cap" data-cap="n12-poder-rechazado" data-marks="1,3"><ul class="leg"><li data-n="1">Rechazado.</li><li data-n="3">Registrar otro.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> no pide confirmación ni motivo.</div>
+  </article>
+
+  <article class="cu" id="cu-43" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-43</span><div><h3>Dos poderes para una unidad</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no lo registra: «Esta unidad ya tiene un poder registrado en la sesión.».</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h13/3">H13, paso 3</a></div>
+    <div class="cu-antes"><b>«+ Registrar poder»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Dos poderes para una unidad.</b> Mientras haya uno pendiente o aprobado, no deja registrar otro.</p>
+        <figure class="cap" data-cap="n13-poder-repetido" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Ya tiene un poder.</li><li data-n="2">1-0104.</li><li data-n="3">Otro apoderado.</li><li data-n="4">Registrar poder.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-44" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-44</span><div><h3>Sin quórum no se instala ni se vota</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la instalación queda bloqueada y los puntos no muestran botones de votación.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h14/1">H14, pasos 1 a 2</a></div>
+    <div class="cu-antes">Pestaña <b>«Orden del día»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Sin instalar, sin votos.</b> Sin quórum no se puede instalar, y sin instalación los puntos no muestran botones para votar.</p>
+        <figure class="cap" data-cap="n14-sin-instalar-sin-votacion" data-marks="1,2,3"><ul class="leg"><li data-n="1">Instalación.</li><li data-n="2">Aún no hay quórum.</li><li data-n="3">El punto, sin votar.</li></ul></figure></li>
+      <li><p><b>Quórum insuficiente.</b> Con 4 de 605 unidades, la instalación sigue bloqueada.</p>
+        <figure class="cap" data-cap="n03-sin-quorum-no-instala" data-marks="1,2"><ul class="leg"><li data-n="1">Instalación.</li><li data-n="2">Aún no hay quórum.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-45" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-45</span><div><h3>Cerrar una sesión sin quórum</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> queda «Quórum fallido» con los puntos como No tratado.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h14/3">H14, pasos 3 a 4</a></div>
+    <div class="cu-antes">Ficha → <b>«Cerrar sesión»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Cerrar sin quórum.</b> Al cerrar avisa que no se instaló y que los puntos quedan como No tratado.</p>
+        <figure class="cap" data-cap="n15-cerrar-quorum-fallido" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">No se instaló.</li><li data-n="2">Puntos no tratados.</li><li data-n="3">Corregir el quórum.</li><li data-n="4">Cerrar sesión.</li></ul></figure></li>
+      <li><p><b>Quórum fallido.</b> La sesión queda <b>«Quórum fallido»</b> y ofrece convocar la segunda convocatoria.</p>
+        <figure class="cap" data-cap="n16-quorum-fallido" data-marks="1,2,3"><ul class="leg"><li data-n="1">Quórum fallido.</li><li data-n="2">Puedes convocar la segunda.</li><li data-n="3">Convocar segunda convocatoria.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-46" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-46</span><div><h3>Convocar la segunda convocatoria</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> queda una sesión nueva en Borrador para el tercer día hábil a las 8:00 p. m., con el mismo orden del día.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h15/1">H15, paso 1</a></div>
+    <div class="cu-antes">Sesión con Quórum fallido → <b>«Convocar segunda convocatoria»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Creada sola.</b> Se crea en Borrador para el tercer día hábil a las 8:00 p. m., con el mismo orden del día y enlazada a la primera.</p>
+        <figure class="cap" data-cap="n17-segunda-convocatoria" data-marks="1,2,3,4,5"><ul class="leg"><li data-n="1">2da convocatoria.</li><li data-n="2">Fecha propuesta.</li><li data-n="3">Tercer día hábil.</li><li data-n="4">Ver la primera.</li><li data-n="5">Citar.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> los poderes de la primera convocatoria no pasan a la segunda: hay que registrarlos otra vez.</div>
+  </article>
+
+  <article class="cu" id="cu-47" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-47</span><div><h3>Quórum en segunda convocatoria</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> basta un número plural de unidades para instalar (Ley 675 art. 41).</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h15/2">H15, paso 2</a></div>
+    <div class="cu-antes">Segunda convocatoria en curso.</div>
+    <ol class="steps">
+      <li><p><b>Basta un número plural.</b> Con 4 unidades (1,53 %) el quórum queda Alcanzado: en segunda convocatoria basta un número plural.</p>
+        <figure class="cap" data-cap="n18-segunda-numero-plural" data-marks="1,2,3"><ul class="leg"><li data-n="1">Basta un número plural.</li><li data-n="2">Alcanzado.</li><li data-n="3">Ya se puede instalar.</li></ul></figure></li>
+    </ol>
+  </article>
+</section>
+
+<section class="block nov">
+  <h2>J. Novedades al votar</h2>
+
+  <article class="cu" id="cu-48" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-48</span><div><h3>Cerrar la sesión con una votación abierta</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no deja cerrar: pide cerrar primero la votación.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h15/3">H15, paso 3</a></div>
+    <div class="cu-antes">Ficha → <b>«Cerrar sesión»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Votación abierta.</b> Carlos intenta cerrar la sesión con la votación del punto 2 abierta. No deja: primero hay que cerrarla.</p>
+        <figure class="cap" data-cap="n19-cerrar-con-votacion-abierta" data-marks="1,2,3"><ul class="leg"><li data-n="1">Hay una votación abierta.</li><li data-n="2">Puntos no tratados.</li><li data-n="3">Cerrar sesión, bloqueado.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-49" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-49</span><div><h3>Mayoría calificada que no alcanza</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> queda No aprobado aunque todos los presentes voten Sí, porque se mide sobre el total.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h15/4">H15, paso 4</a></div>
+    <div class="cu-antes">Punto calificado en segunda convocatoria.</div>
+    <ol class="steps">
+      <li><p><b>La calificada no alcanza.</b> Los 4 votan Sí, pero la mayoría calificada se mide sobre el total de coeficientes: 1,53 % no llega al 70 %. Queda No aprobado.</p>
+        <figure class="cap" data-cap="n20-calificada-no-alcanza" data-marks="3,4"><ul class="leg"><li data-n="3">4 votos de 4 presentes.</li><li data-n="4">No aprobado.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-50" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-50</span><div><h3>Acta de segunda convocatoria</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> el acta se titula segunda convocatoria y registra las unidades presentes.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h15/5">H15, paso 5</a></div>
+    <div class="cu-antes">Pestaña <b>«Acta»</b>.</div>
+    <ol class="steps">
+      <li><p><b>El acta lo dice.</b> El acta se titula segunda convocatoria y deja constancia de las unidades presentes.</p>
+        <figure class="cap" data-cap="n21-acta-segunda-convocatoria" data-marks="1,2"><ul class="leg"><li data-n="1">Acta No. 2026-002.</li><li data-n="2">4 de 605 unidades.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-51" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-51</span><div><h3>La misma persona como presidente y secretario</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no instala: «Presidente y secretario deben ser personas distintas.».</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h16/1">H16, paso 1</a></div>
+    <div class="cu-antes">Instalación de la asamblea.</div>
+    <ol class="steps">
+      <li><p><b>La misma persona dos veces.</b> Presidente y secretario deben ser personas distintas.</p>
+        <figure class="cap" data-cap="n22-presidente-igual-secretario" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">Deben ser distintas.</li><li data-n="2">Presidente: 1-0101.</li><li data-n="3">Secretario: 1-0101.</li><li data-n="4">Instalar.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-52" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-52</span><div><h3>Voto asistido de una unidad que ya votó</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la unidad que ya votó no aparece en la lista.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h16/2">H16, paso 2</a></div>
+    <div class="cu-antes">Botón de la opción → lista de unidades.</div>
+    <ol class="steps">
+      <li><p><b>Una unidad que ya votó.</b> En el voto asistido, las unidades que ya votaron no aparecen en la lista. No hay forma de votar dos veces.</p>
+        <figure class="cap" data-cap="n04-voto-asistido-ya-voto" data-marks="1,2,3"><ul class="leg"><li data-n="1">Las que ya votaron no aparecen.</li><li data-n="2">La lista sin 1-0101.</li><li data-n="3">Confirmar voto.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-53" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-53</span><div><h3>Votos en bloque de unidades que ya votaron</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> registra las demás y dice cuáles no y por qué.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h16/3">H16, paso 3</a></div>
+    <div class="cu-antes"><b>«Registrar votos de la sala»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Votos repetidos en bloque.</b> Si en el bloque del salón va una unidad que ya votó por celular, registra las demás y dice cuáles no.</p>
+        <figure class="cap" data-cap="n04-voto-repetido-bloque" data-marks="1,2"><ul class="leg"><li data-n="1">2 no se registraron.</li><li data-n="2">503 votos.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-54" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-54</span><div><h3>El propietario sale de la sala</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> su salida se registra después de la gracia de reconexión y el quórum baja.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h16/4">H16, paso 4</a></div>
+    <div class="cu-antes">Enlace → <b>«Salir»</b> o cerrar la ventana.</div>
+    <ol class="steps">
+      <li><p><b>Carolina sale de la sala.</b> Al salir, su salida se registra después de la gracia de reconexión (60 s), por si se le cayó la conexión. El quórum baja.</p>
+        <figure class="cap cel" data-cap="n05-salida-tras-gracia" data-marks="1,2,3"><ul class="leg"><li data-n="1">Quórum 81,28 %.</li><li data-n="2">Si sales, se registra.</li><li data-n="3">Su unidad.</li></ul></figure></li>
+    </ol>
+  </article>
+</section>
+
+<section class="block nov">
+  <h2>K. Novedades con el acta y la sesión</h2>
+
+  <article class="cu" id="cu-55" data-perfil="corregir">
+    <div class="cu-head"><span class="cu-id">CU-55</span><div><h3>La IA no puede redactar el acta</h3>
+      <div class="cu-meta"><span class="pill warn">PASA EN PARTE</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> queda el borrador con los datos de la sesión y el aviso de qué pasó.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h17/1">H17, paso 1</a></div>
+    <div class="cu-antes">Al cerrar la sesión o con <b>«Regenerar con IA»</b>.</div>
+    <ol class="steps">
+      <li><p><b>La IA no responde.</b> Si la IA no puede redactar, lo dice y deja el borrador con los datos de la sesión. Nada se pierde.</p>
+        <figure class="cap" data-cap="n06-acta-ia-fallo" data-marks="1,2"><ul class="leg"><li data-n="1">Acta No. 2027-001.</li><li data-n="2">No se pudo redactar con la IA.</li></ul></figure></li>
+    </ol>
+    <div class="falla"><b>Por corregir.</b> en la copia de prueba la llave de la IA está guardada con una versión anterior: hay que volver a guardarla en Servidores de IA. No se pudo ver el acta redactada por la IA.</div>
+  </article>
+
+  <article class="cu" id="cu-56" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-56</span><div><h3>Cancelar la firma y reenviar</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la solicitud queda cancelada con su motivo, el acta vuelve a Borrador y se reenvía.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h17/2">H17, pasos 2 a 4</a></div>
+    <div class="cu-antes">Firmas → <b>«Cancelar solicitud»</b>.</div>
+    <ol class="steps">
+      <li><p><b>La solicitud de firma.</b> En Firmas está la solicitud con el PDF y el orden de firma. Carlos ve un error en el acta.</p>
+        <figure class="cap" data-cap="j05-firmas-solicitud-acta" data-marks="1,2,3,4"><ul class="leg"><li data-n="1">La solicitud.</li><li data-n="2">El PDF.</li><li data-n="3">Orden de firma.</li><li data-n="4">Cancelar solicitud.</li></ul></figure></li>
+      <li><p><b>Cancelar con motivo.</b> Pide el motivo, que queda en la solicitud.</p>
+        <figure class="cap" data-cap="n07-cancelar-firma-acta" data-marks="1,2"><ul class="leg"><li data-n="1">El motivo.</li><li data-n="2">Cancelar solicitud.</li></ul></figure></li>
+      <li><p><b>Corregir y reenviar.</b> El acta vuelve a Borrador con el aviso de la cancelación. Se corrige y se envía de nuevo.</p>
+        <figure class="cap" data-cap="n08-firma-cancelada-reenviar" data-marks="1,2"><ul class="leg"><li data-n="1">Quedó cancelada.</li><li data-n="2">Enviar a firma.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-57" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-57</span><div><h3>Firmar con un código equivocado</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no firma y dice «Código incorrecto.».</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h17/5">H17, paso 5</a></div>
+    <div class="cu-antes">Enlace de firma.</div>
+    <ol class="steps">
+      <li><p><b>Código equivocado.</b> Valentina escribe mal el código: sale <b>«Código incorrecto.»</b> y no firma. Con el código correcto firma bien.</p>
+        <figure class="cap cel" data-cap="n09-firma-codigo-errado" data-marks="3"><ul class="leg"><li data-n="3">Firmar documento.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-58" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-58</span><div><h3>Cancelar una sesión</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la sesión queda Cancelada con el motivo y no se puede reabrir.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h18/1">H18, paso 1</a></div>
+    <div class="cu-antes">Ficha → <b>«Cancelar sesión»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Cancelar.</b> Pide el motivo y advierte que no se puede reabrir.</p>
+        <figure class="cap" data-cap="n23-cancelar-sesion" data-marks="1,2,3"><ul class="leg"><li data-n="1">No se puede reabrir.</li><li data-n="2">El motivo.</li><li data-n="3">Cancelar sesión.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-59" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-59</span><div><h3>Eliminar una sesión en Borrador o Cancelada</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> la sesión desaparece después de confirmar «Sí, eliminar».</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h18/2">H18, pasos 2 a 3</a></div>
+    <div class="cu-antes">Clic derecho en la fila → <b>«Eliminar sesión»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Eliminar desde la tabla.</b> Clic derecho en la fila: <b>«Eliminar sesión»</b>.</p>
+        <figure class="cap" data-cap="n24-eliminar-sesion-menu" data-marks="1,2,3"><ul class="leg"><li data-n="1">La sesión.</li><li data-n="2">Copiar enlace.</li><li data-n="3">Eliminar sesión.</li></ul></figure></li>
+      <li><p><b>Confirmar.</b> Pide confirmar y explica que solo se borran las de Borrador o Canceladas.</p>
+        <figure class="cap" data-cap="n25-eliminar-sesion-confirmar" data-marks="1,2,3"><ul class="leg"><li data-n="1">Eliminar 1 sesión.</li><li data-n="2">Solo Borrador o Canceladas.</li><li data-n="3">Sí, eliminar.</li></ul></figure></li>
+    </ol>
+  </article>
+
+  <article class="cu" id="cu-60" data-perfil="pasa">
+    <div class="cu-head"><span class="cu-id">CU-60</span><div><h3>Intentar eliminar una sesión cerrada</h3>
+      <div class="cu-meta"><span class="pill ok">PASA</span></div></div></div>
+    <div class="cu-goal"><b>Resultado:</b> no la borra y lo dice: el acta y los votos se conservan.</div>
+    <div class="cu-sim"><span>&#9654; Ver en el simulador</span><a href="simulador-novedades.html#h18/4">H18, paso 4</a></div>
+    <div class="cu-antes">Clic derecho en la fila → <b>«Eliminar sesión»</b>.</div>
+    <ol class="steps">
+      <li><p><b>Una cerrada no se borra.</b> Con una sesión Cerrada, no la borra y lo dice: el acta y los votos se conservan.</p>
+        <figure class="cap" data-cap="n28-eliminar-cerrada-no" data-marks="1,2"><ul class="leg"><li data-n="1">Sesión cerrada.</li><li data-n="2">Solo Borrador o Canceladas.</li></ul></figure></li>
+    </ol>
+  </article>
+</section>
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del 19 de diciembre de 2026, versión v0.0.281, en una copia de la base con datos de prueba.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#cu-01">01</a></td><td>Configurar las asambleas</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-02">02</a></td><td>Registrar el consejo de administración</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-03">03</a></td><td>Designar el revisor fiscal</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-04">04</a></td><td>Crear la sesión con el asistente</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-05">05</a></td><td>Cargar el orden del día sugerido</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-06">06</a></td><td>Puntos con mayoría calificada y elección secreta</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-07">07</a></td><td>Corregir el orden del día antes de citar</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-08">08</a></td><td>Citar la sesión</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-09">09</a></td><td>Ver los participantes</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-10">10</a></td><td>Registrar y aprobar poderes</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-11">11</a></td><td>Enviar los enlaces de voto</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-12">12</a></td><td>Abrir el enlace antes de la hora</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-13">13</a></td><td>Registrar la asistencia desde el enlace</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-14">14</a></td><td>Abrir la sala</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-15">15</a></td><td>Marcar asistencia de quien llega al salón</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-16">16</a></td><td>Instalar la asamblea</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-17">17</a></td><td>Entrar a la sala como moderador</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-18">18</a></td><td>Pedir y dar la palabra</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-19">19</a></td><td>Escribir en el chat de la sala</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-20">20</a></td><td>Tratar un punto sin votación</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-21">21</a></td><td>Abrir y cerrar una votación</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-22">22</a></td><td>Votar desde el celular</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-23">23</a></td><td>Registrar los votos del salón en bloque</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-24">24</a></td><td>Registrar un voto a viva voz</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-25">25</a></td><td>Votación de mayoría calificada</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-26">26</a></td><td>Elegir el consejo por planchas en secreto</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-27">27</a></td><td>Cerrar la sesión</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-28">28</a></td><td>Revisar el borrador del acta</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-29">29</a></td><td>Corregir el texto del acta</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-30">30</a></td><td>Enviar el acta a firma</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-31">31</a></td><td>Firma de presidente y secretario</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-32">32</a></td><td>Publicar el acta firmada</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-33">33</a></td><td>Ver el expediente de la sesión</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-34">34</a></td><td>Comunicado del acta</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-35">35</a></td><td>El propietario ve los resultados</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-36">36</a></td><td>Convocar con una fecha que ya pasó</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-37">37</a></td><td>Asamblea ordinaria sin cumplir el plazo</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-38">38</a></td><td>Extraordinaria dentro del plazo</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-39">39</a></td><td>Coeficientes que no suman 100 %</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-40">40</a></td><td>Enviar enlaces sin correo configurado</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-41">41</a></td><td>Poder al mismo propietario</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-42">42</a></td><td>Rechazar un poder</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-43">43</a></td><td>Dos poderes para una unidad</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-44">44</a></td><td>Sin quórum no se instala ni se vota</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-45">45</a></td><td>Cerrar una sesión sin quórum</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-46">46</a></td><td>Convocar la segunda convocatoria</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-47">47</a></td><td>Quórum en segunda convocatoria</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-48">48</a></td><td>Cerrar la sesión con una votación abierta</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-49">49</a></td><td>Mayoría calificada que no alcanza</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-50">50</a></td><td>Acta de segunda convocatoria</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-51">51</a></td><td>La misma persona como presidente y secretario</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-52">52</a></td><td>Voto asistido de una unidad que ya votó</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-53">53</a></td><td>Votos en bloque de unidades que ya votaron</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-54">54</a></td><td>El propietario sale de la sala</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-55">55</a></td><td>La IA no puede redactar el acta</td><td><span class="pill warn">PASA EN PARTE</span></td></tr>
+      <tr><td><a href="#cu-56">56</a></td><td>Cancelar la firma y reenviar</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-57">57</a></td><td>Firmar con un código equivocado</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-58">58</a></td><td>Cancelar una sesión</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-59">59</a></td><td>Eliminar una sesión en Borrador o Cancelada</td><td><span class="pill ok">PASA</span></td></tr>
+      <tr><td><a href="#cu-60">60</a></td><td>Intentar eliminar una sesión cerrada</td><td><span class="pill ok">PASA</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Los que dicen «Arreglado» ya quedaron corregidos en esta versión; los demás siguen pendientes.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<tr><td><span class="pill bad">Alta</span></td><td>Arreglado: el voto asistido de una unidad que ya votó mostraba el error detrás del diálogo. Ahora la unidad no aparece en la lista y el error sale dentro del diálogo.</td><td><a href="#cu-52">52</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Arreglado: el asistente decía un error genérico con una fecha pasada o sin cumplir el plazo. Ahora dice qué está mal y con qué números.</td><td><a href="#cu-36">36</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Arreglado: la página del propietario mostraba <b>«Sin resultado»</b> en la elección. Ahora muestra <b>«Elegido»</b>.</td><td><a href="#cu-35">35</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Arreglado: la pestaña Documentos no se actualizaba al publicar el acta. Ahora muestra el acta firmada sin recargar.</td><td><a href="#cu-33">33</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Arreglado: el bloque de votos del salón no traía los votos recientes. Ahora se recarga antes de abrirse.</td><td><a href="#cu-23">23</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Arreglado: el comunicado decía el código del segmento. Ahora dice <b>«Tipo de persona»</b>.</td><td><a href="#cu-34">34</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Arreglado: faltaban tildes en mensajes de Asambleas, del correo, de la IA, de Gobierno (<b>«comités»</b>, <b>«posesión»</b>), en <b>«por página»</b> y en <b>«Sí, eliminar»</b>.</td><td><a href="#cu-09">09</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Pendiente: en el salón, el administrador marca la plancha de cada unidad en el bloque; el secreto depende de las papeletas.</td><td><a href="#cu-26">26</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Pendiente: el chat de la sala no le llega al propietario en la página del enlace.</td><td><a href="#cu-19">19</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Pendiente (decidir con Alex): el comunicado del acta es <b>«para propietarios»</b>, pero Comunicaciones no filtra por tipo de persona. Si se envía, le llega a todos.</td><td><a href="#cu-34">34</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Pendiente: los poderes no pasan a la segunda convocatoria.</td><td><a href="#cu-46">46</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Pendiente (decidir con Alex): el plazo de citación viene en 5 días; confirmar si la Ley 675 art. 39 pide 15 días calendario.</td><td><a href="#cu-37">37</a></td></tr><tr><td><span class="pill warn">Media</span></td><td>Pendiente: la IA no redacta el acta en la copia de prueba hasta volver a guardar la llave en Servidores de IA.</td><td><a href="#cu-55">55</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Pendiente: el acta muestra la unidad del presidente como P-100 (parqueadero) y no 1-0101.</td><td><a href="#cu-28">28</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Pendiente: <b>«Rechazar»</b> un poder no pide confirmación ni motivo.</td><td><a href="#cu-42">42</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Pendiente: la página del enlace no muestra el acta publicada.</td><td><a href="#cu-35">35</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Pendiente: el menú de la fila ofrece <b>«Eliminar sesión»</b> también en sesiones cerradas (el sistema no la borra y avisa).</td><td><a href="#cu-60">60</a></td></tr><tr><td><span class="pill gray">Baja</span></td><td>Pendiente: los coeficientes de prueba suman 103,63 % y una sesión del consejo registra los 605 participantes de la copropiedad.</td><td><a href="#cu-39">39</a></td></tr>
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><li>Micrófono y cámara reales: el navegador de prueba no da permiso y se entra sin audio.</li><li>Grabar y transcribir la sala.</li><li>El acta redactada por la IA (ver caso 55).</li><li>Enviar el comunicado del acta.</li><li>Un enlace vencido y un residente que no es propietario.</li><li>Un empate entre planchas.</li><li>Si al elegir una plancha se actualiza el consejo de administración.</li><li>Los correos reales: en la copia de prueba van a un buzón falso. En desarrollo, Firmas muestra el código en pantalla en vez de mandarlo; en las capturas se ocultó.</li><li>La pantalla en celular del administrador.</li></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Asambleas &middot; 19 de diciembre de 2026</div>
+</main>
+</div>
+<script src="capturas.js?v=202612191409"></script>
+<script src="js/manual.js?v=202612191409"></script>
+</body>
+</html>

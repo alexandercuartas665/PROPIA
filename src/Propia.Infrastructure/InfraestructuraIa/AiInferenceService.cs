@@ -77,12 +77,12 @@ public sealed class AiInferenceService : IAiInferenceService
         var providerCfg = await _db.AiProviderConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.Provider == agent.Provider, ct);
         if (providerCfg is null || !providerCfg.IsEnabled || string.IsNullOrWhiteSpace(providerCfg.ApiKeyEncrypted))
         {
-            return new AiChatResult(false, null, $"El proveedor {agent.Provider} no esta habilitado en la plataforma.");
+            return new AiChatResult(false, null, $"El proveedor {agent.Provider} no est\u00e1 habilitado en la plataforma.");
         }
 
         string apiKey;
         try { apiKey = _secret.Unprotect(providerCfg.ApiKeyEncrypted); }
-        catch { return new AiChatResult(false, null, "La API key del proveedor esta cifrada con una version anterior. Vuelve a guardarla en Servidores de IA."); }
+        catch { return new AiChatResult(false, null, "La API key del proveedor est\u00e1 cifrada con una versi\u00f3n anterior. Vuelve a guardarla en Servidores de IA."); }
 
         var meta = AiProviderCatalog.For(agent.Provider);
         var model = !string.IsNullOrWhiteSpace(agent.Model) ? agent.Model!
@@ -191,11 +191,11 @@ public sealed class AiInferenceService : IAiInferenceService
         var providerCfg = await _db.AiProviderConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.Provider == agent.Provider, ct);
         if (providerCfg is null || !providerCfg.IsEnabled || string.IsNullOrWhiteSpace(providerCfg.ApiKeyEncrypted))
         {
-            return new AiChatResult(false, null, $"El proveedor {agent.Provider} no esta habilitado en la plataforma.");
+            return new AiChatResult(false, null, $"El proveedor {agent.Provider} no est\u00e1 habilitado en la plataforma.");
         }
         string apiKey;
         try { apiKey = _secret.Unprotect(providerCfg.ApiKeyEncrypted); }
-        catch { return new AiChatResult(false, null, "La API key del proveedor esta cifrada con una version anterior. Vuelve a guardarla en Servidores de IA."); }
+        catch { return new AiChatResult(false, null, "La API key del proveedor est\u00e1 cifrada con una versi\u00f3n anterior. Vuelve a guardarla en Servidores de IA."); }
 
         var meta = AiProviderCatalog.For(agent.Provider);
         var model = !string.IsNullOrWhiteSpace(agent.Model) ? agent.Model!

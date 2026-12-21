@@ -1,0 +1,557 @@
+@page "/calendario"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using Propia.Application.Calendario
+@using Propia.Domain.Enums
+@using Propia.Web.Components.Shared
+@inject IHttpClientFactory HttpFactory
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+@inject IConfiguration Config
+
+<PageTitle>Calendario - PROPIA</PageTitle>
+
+@* Calendario global de la copropiedad (2026-12-19, maqueta replica/calendario.html). Logica en Calendario.razor.cs;
+   estilos .cgl-* en css/modules/calendario.css. No reemplaza /org/calendario (Capa 1, tabla multi-PH). *@
+
+@if (!_authChecked)
+{
+    <div class="text-center py-5"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
+    return;
+}
+@if (string.IsNullOrEmpty(_jwt))
+{
+    <AuthMessage />
+    return;
+}
+
+<div class="cgl">
+    <div class="cgl-head">
+        <div>
+            <h1 class="cgl-title">Calendario</h1>
+            <p class="cgl-sub">Todo lo que pasa en la copropiedad en un solo lugar: tareas, mantenimientos, asambleas, reservas y vencimientos.</p>
+        </div>
+        <div class="cgl-head-acts">
+            <button type="button" class="propia-btn-ghost" @onclick="AbrirIcalAsync"><i class="fi fi-rr-refresh"></i> Sincronizar</button>
+            <button type="button" class="propia-btn-brand" @onclick="() => AbrirNuevo()"><i class="fi fi-rr-plus"></i> Nuevo evento</button>
+        </div>
+    </div>
+
+    <div class="cgl-body">
+        <aside class="cgl-side">
+            @MiniCalendario()
+            @ProximosVencimientos()
+        </aside>
+
+        <section class="cgl-main">
+            <div class="cgl-bar">
+                <div class="cgl-nav">
+                    <button type="button" class="cgl-ib cgl-ib--b" title="Anterior" @onclick="() => MoverAsync(-1)"><i class="fi fi-rr-angle-small-left"></i></button>
+                    <button type="button" class="cgl-ib cgl-ib--b" title="Siguiente" @onclick="() => MoverAsync(1)"><i class="fi fi-rr-angle-small-right"></i></button>
+                    <button type="button" class="cgl-hoy" @onclick="HoyAsync">Hoy</button>
+                    <h2 class="cgl-rtitle">@TituloPeriodo()</h2>
+                </div>
+                <div class="cgl-seg" role="tablist">
+                    @foreach (var (k, l) in new[] { ("mes", "Mes"), ("semana", "Semana"), ("dia", "Día"), ("agenda", "Agenda") })
+                    {
+                        <button type="button" class="cgl-seg-b @(_vista == k ? "on" : "")" @onclick="() => CambiarVistaAsync(k)">@l</button>
+                    }
+                </div>
+            </div>
+
+            @* Fila de filtros: copropiedades + conceptos (el MISMO desplegable) al centro; buscador a la derecha. *@
+            <div class="cgl-filtros">
+                <span></span>
+                <div class="cgl-filtros-c">
+                    @FiltroCopropiedades()
+                    @FiltroConceptos()
+                </div>
+                <label class="cgl-search"><i class="fi fi-rr-search"></i><input placeholder="Buscar evento, lugar o persona…" @bind="_q" @bind:event="oninput" /></label>
+            </div>
+
+            @if (!string.IsNullOrEmpty(_error)) { <div class="cgl-aviso">@_error</div> }
+
+            <div class="cgl-view">
+                @if (_cargando)
+                {
+                    <div class="cgl-cargando"><span class="spinner-border spinner-border-sm"></span> Cargando el calendario…</div>
+                }
+                else if (_vista == "mes") { @VistaMes() }
+                else if (_vista == "semana") { @VistaTiempo(7) }
+                else if (_vista == "dia") { @VistaTiempo(1) }
+                else { @VistaAgenda() }
+            </div>
+            <div class="cgl-foot"><i class="fi fi-rr-info"></i> Arrastra tareas, mantenimientos y tus eventos para cambiarles la fecha. Los vencimientos se cambian en su módulo.</div>
+        </section>
+    </div>
+</div>
+
+@* ------------------------------------------------------------------ tarjeta de detalle *@
+@if (_sel is { } s)
+{
+    var c = ConceptoDe(s.Dto.Categoria);
+    var cop = CopDe(s.Dto.TenantId);
+    var tipo = s.Dto.TipoInterno is { } ti ? TiposInternos.First(x => x.Tipo == ti).Texto : null;
+    var cuando = s.TodoDia
+        ? (s.Fin is { } ff && ff.Date != s.Ini.Date ? $"{s.Ini.Day} {Mes3[s.Ini.Month - 1]} – {FLarga(ff)}" : FLarga(s.Ini)) + " · Todo el día"
+        : FLarga(s.Ini) + " · " + HoraTxt(s);
+    <div class="cgl-pop-bg" @onclick="CerrarPop"></div>
+    <div class="cgl-pop cgl-c--@s.Dto.Categoria" role="dialog" style="@PopEstilo()">
+        <div class="cgl-pop-top">
+            <span class="cgl-pop-cat"><i class="fi @c.Icono"></i> @(tipo ?? c.Etiqueta)</span>
+            <button type="button" class="cgl-ib" title="Cerrar" @onclick="CerrarPop"><i class="fi fi-rr-cross-small"></i></button>
+        </div>
+        <div class="cgl-pop-t">@s.Dto.Titulo</div>
+        @if (cop is not null) { <div class="cgl-pop-row"><i class="fi fi-rr-building"></i><span>@cop.Nombre</span></div> }
+        <div class="cgl-pop-row"><i class="fi fi-rr-clock"></i><span>@cuando</span></div>
+        @if (!string.IsNullOrWhiteSpace(s.Dto.Lugar)) { <div class="cgl-pop-row"><i class="fi fi-rr-marker"></i><span>@s.Dto.Lugar</span></div> }
+        @if (!string.IsNullOrWhiteSpace(s.Dto.Responsable)) { <div class="cgl-pop-row"><i class="fi fi-rr-user"></i><span>@s.Dto.Responsable</span></div> }
+        @if (!string.IsNullOrWhiteSpace(s.Dto.Codigo) || !string.IsNullOrWhiteSpace(s.Dto.Estado))
+        {
+            <div class="cgl-pop-row"><i class="fi fi-rr-info"></i><span>@s.Dto.Codigo@(!string.IsNullOrWhiteSpace(s.Dto.Codigo) && !string.IsNullOrWhiteSpace(s.Dto.Estado) ? " · " : "")@if (!string.IsNullOrWhiteSpace(s.Dto.Estado)) {<span class="cgl-est @(s.Dto.EsVencido ? "r" : "")">@s.Dto.Estado</span>}</span></div>
+        }
+        @if (!string.IsNullOrWhiteSpace(s.Dto.Descripcion)) { <div class="cgl-pop-desc">@s.Dto.Descripcion</div> }
+        <div class="cgl-pop-acts">
+            @if (!string.IsNullOrWhiteSpace(s.Dto.UrlModuloOrigen))
+            {
+                <button type="button" class="propia-btn-brand cgl-pop-go" @onclick="() => AbrirEnModuloAsync(s)"><i class="fi fi-rr-arrow-up-right-from-square"></i> @TextoAbrirEn(s)</button>
+            }
+            @if (s.Dto.Categoria == CategoriaEvento.Interno)
+            {
+                <button type="button" class="propia-btn-ghost" @onclick="() => AbrirEditar(s)"><i class="fi fi-rr-edit"></i> Editar</button>
+                <button type="button" class="propia-btn-ghost cgl-pop-del" @onclick="() => PedirEliminar(s)"><i class="fi fi-rr-trash"></i> Eliminar</button>
+            }
+        </div>
+    </div>
+}
+
+@* ------------------------------------------------------------------ modales *@
+@if (_modal == "evento")
+{
+    <div class="cgl-modal-bg" @onclick="() => _modal = null">
+        <div class="cgl-modal cgl-nm" @onclick:stopPropagation="true">
+            <div class="cgl-nm-h">
+                <div>
+                    <div class="cgl-nm-t">@(_editando is null ? "Nuevo evento" : "Editar evento")</div>
+                    <div class="cgl-nm-s">Queda en tu calendario. Si es del equipo, lo ven también los demás usuarios administrativos.</div>
+                </div>
+                <button type="button" class="cgl-ib" title="Cerrar" @onclick="() => _modal = null"><i class="fi fi-rr-cross-small"></i></button>
+            </div>
+            <div class="cgl-nm-b">
+                <label class="cgl-f cgl-f--full"><span>Título *</span><input class="pmm-input" @bind="_fTitulo" @bind:event="oninput" placeholder="Ej.: Recorrido con el contratista de fachada" /></label>
+                <label class="cgl-f cgl-f--full">
+                    <span>Copropiedad *</span>
+                    <select class="pmm-input" @bind="_fCop" disabled="@(_editando is not null)">
+                        @foreach (var cp in _copropiedades)
+                        {
+                            <option value="@cp.TenantId">@cp.Nombre</option>
+                        }
+                    </select>
+                </label>
+                <label class="cgl-f">
+                    <span>Tipo</span>
+                    <select class="pmm-input" @bind="_fTipo">
+                        @foreach (var t in TiposInternos)
+                        {
+                            <option value="@t.Tipo">@t.Texto</option>
+                        }
+                    </select>
+                </label>
+                <label class="cgl-f"><span>Fecha *</span><input class="pmm-input" type="date" value="@_fFecha" @oninput="e => _fFecha = e.Value?.ToString() ?? string.Empty" /></label>
+                <label class="cgl-f cgl-f--chk"><input type="checkbox" @bind="_fDia" /> Todo el día</label>
+                @if (!_fDia)
+                {
+                    <div class="cgl-f cgl-f--hrs">
+                        <label><span>Desde</span><input class="pmm-input" type="time" value="@_fHIni" @oninput="e => _fHIni = e.Value?.ToString() ?? string.Empty" /></label>
+                        <label><span>Hasta</span><input class="pmm-input" type="time" value="@_fHFin" @oninput="e => _fHFin = e.Value?.ToString() ?? string.Empty" /></label>
+                    </div>
+                }
+                <label class="cgl-f @(_fDia ? "" : "cgl-f--full")">
+                    <span>Recordarme</span>
+                    <select class="pmm-input" @bind="_fAviso">
+                        <option value="15">15 minutos antes</option>
+                        <option value="60">1 hora antes</option>
+                        <option value="1440">1 día antes</option>
+                        <option value="0">Sin recordatorio</option>
+                    </select>
+                </label>
+                <label class="cgl-f cgl-f--full"><span>Descripción</span><textarea class="pmm-input" rows="2" @bind="_fDesc" @bind:event="oninput"></textarea></label>
+                <div class="cgl-nm-tip cgl-f--full">
+                    <i class="fi fi-rr-info"></i>
+                    <span>¿Es una reserva de zona común o un mantenimiento? Créalo en <a href="/reservas">Reservas</a> o <a href="/mantenimiento">Mantenimientos</a> y aparecerá aquí solo.</span>
+                </div>
+            </div>
+            <div class="cgl-nm-f">
+                <span class="cgl-nm-err">@_fErr</span>
+                <button type="button" class="propia-btn-ghost" @onclick="() => _modal = null">Cancelar</button>
+                <button type="button" class="propia-btn-brand" disabled="@_guardando" @onclick="GuardarEventoAsync">@(_editando is null ? "Crear evento" : "Guardar cambios")</button>
+            </div>
+        </div>
+    </div>
+}
+else if (_modal == "ical")
+{
+    <div class="cgl-modal-bg" @onclick="() => _modal = null">
+        <div class="cgl-modal cgl-nm" @onclick:stopPropagation="true">
+            <div class="cgl-nm-h">
+                <div>
+                    <div class="cgl-nm-t">Sincronizar con tu calendario</div>
+                    <div class="cgl-nm-s">Suscríbete desde Google Calendar, Outlook o el calendario del celular. Se actualiza solo y respeta tus filtros.</div>
+                </div>
+                <button type="button" class="cgl-ib" title="Cerrar" @onclick="() => _modal = null"><i class="fi fi-rr-cross-small"></i></button>
+            </div>
+            <div class="cgl-nm-b cgl-nm-b--1">
+                @if (_icalToken is not null)
+                {
+                    <label class="cgl-f cgl-f--full">
+                        <span>Enlace de suscripción (iCal)</span>
+                        <div class="cgl-ical">
+                            <input class="pmm-input" readonly value="@IcalUrl" />
+                            <button type="button" class="propia-btn-ghost" @onclick="CopiarIcalAsync"><i class="fi fi-rr-copy"></i> Copiar</button>
+                        </div>
+                    </label>
+                    <ol class="cgl-ical-pasos">
+                        <li><b>Google Calendar:</b> Otros calendarios → + → Desde URL → pega el enlace.</li>
+                        <li><b>Outlook:</b> Agregar calendario → Suscribirse desde la web.</li>
+                        <li><b>iPhone:</b> Ajustes → Calendario → Cuentas → Agregar calendario suscrito.</li>
+                    </ol>
+                    <div class="cgl-nm-tip"><i class="fi fi-rr-lock"></i><span>Quien tenga el enlace ve tu agenda. Si lo compartiste por error, regenéralo: el anterior deja de funcionar.</span></div>
+                }
+                else
+                {
+                    <div class="cgl-vacio cgl-vacio--sm"><i class="fi fi-rr-link"></i><b>Aún no tienes un enlace</b><span>Genera uno para ver la agenda de la copropiedad en tu calendario personal.</span></div>
+                }
+            </div>
+            <div class="cgl-nm-f">
+                @if (_icalToken is not null)
+                {
+                    <button type="button" class="propia-btn-ghost" @onclick="RevocarIcalAsync">Revocar</button>
+                    <button type="button" class="propia-btn-ghost" @onclick="GenerarIcalAsync">Regenerar enlace</button>
+                }
+                else
+                {
+                    <button type="button" class="propia-btn-brand" @onclick="GenerarIcalAsync">Generar enlace</button>
+                }
+            </div>
+        </div>
+    </div>
+}
+else if (_modal == "dia")
+{
+    var lista = EnDia(_modalDia);
+    <div class="cgl-modal-bg" @onclick="() => _modal = null">
+        <div class="cgl-modal cgl-modal--sm cgl-dmod" @onclick:stopPropagation="true">
+            <div class="cgl-dmod-h"><b>@FLarga(_modalDia)</b><button type="button" class="cgl-ib" title="Cerrar" @onclick="() => _modal = null"><i class="fi fi-rr-cross-small"></i></button></div>
+            <div class="cgl-dmod-l">
+                @foreach (var e in lista)
+                {
+                    @Chip(e, "cgl-chip cgl-chip--full", (Ev x, MouseEventArgs m) => DiaEventoClic(x, m))
+                }
+            </div>
+            <div class="cgl-dmod-f"><button type="button" class="propia-btn-ghost" @onclick='() => { _modal = null; return IrAsync(_modalDia, "dia"); }'>Ver el día completo</button></div>
+        </div>
+    </div>
+}
+
+@if (_porEliminar is { } pe)
+{
+    <div class="cgl-modal-bg" @onclick="() => _porEliminar = null">
+        <div class="cgl-modal cgl-modal--sm cgl-nm" @onclick:stopPropagation="true">
+            <div class="cgl-nm-h"><div><div class="cgl-nm-t">Eliminar evento</div><div class="cgl-nm-s">Se quitará «@pe.Dto.Titulo» de tu calendario.</div></div></div>
+            <div class="cgl-nm-f">
+                <button type="button" class="propia-btn-ghost" @onclick="() => _porEliminar = null">Cancelar</button>
+                <button type="button" class="propia-btn-brand" @onclick="EliminarAsync">Sí, eliminar</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(_toast))
+{
+    <div class="cgl-toast" role="status">@_toast</div>
+}
+
+@code {
+    // ------------------------------------------------------------------ fragmentos
+
+    private RenderFragment CopTag(Ev e) => __b =>
+    {
+        if (!Multi || CopDe(e.Dto.TenantId) is not { } cp) return;
+        __b.OpenElement(0, "span");
+        __b.AddAttribute(1, "class", "cgl-cop-tag");
+        __b.AddAttribute(2, "style", $"--cc:{cp.Color}");
+        __b.AddAttribute(3, "title", cp.Nombre);
+        __b.AddContent(4, cp.Sigla);
+        __b.CloseElement();
+    };
+
+    private RenderFragment Chip(Ev e, string cls, Action<Ev, MouseEventArgs> clic) =>
+        @<button type="button" class="@cls cgl-c--@e.Dto.Categoria @(e.TodoDia ? "is-dia" : "") @(e.Dto.EsVencido ? "is-venc" : "") @(_sel == e ? "is-sel" : "") @(_arr == e ? "is-drag" : "")"
+                 draggable="@(Arrastrable(e) ? "true" : "false")"
+                 @ondragstart="() => DragStart(e)" @ondragend="DragEnd"
+                 title="@(HoraTxt(e) + " · " + e.Dto.Titulo + (Multi && CopDe(e.Dto.TenantId) is { } cpp ? " · " + cpp.Nombre : ""))"
+                 @onclick="m => clic(e, m)" @onclick:stopPropagation="true">
+            @CopTag(e)
+            @if (!e.TodoDia) { <span class="cgl-chip-h">@Hm(e.Ini)</span> }
+            <span class="cgl-chip-t">@e.Dto.Titulo</span>
+        </button>;
+
+    private RenderFragment MiniCalendario() =>
+            @<div class="cgl-mini">
+                @{
+                    var m = _mini;
+                    var ini = Lunes(new DateTime(m.Year, m.Month, 1));
+                    var selRg = Rango();
+                    var conEventos = _eventos.Where(Visible).Select(e => e.Ini.Date).ToHashSet();
+                }
+                <div class="cgl-mini-h">
+                    <b>@Cap(Meses[m.Month - 1]) @m.Year</b>
+                    <span>
+                        <button type="button" class="cgl-ib" title="Mes anterior" @onclick="() => MiniMover(-1)"><i class="fi fi-rr-angle-small-left"></i></button>
+                        <button type="button" class="cgl-ib" title="Mes siguiente" @onclick="() => MiniMover(1)"><i class="fi fi-rr-angle-small-right"></i></button>
+                    </span>
+                </div>
+                <div class="cgl-mini-g">
+                    @foreach (var d in Dow) { <span class="cgl-mini-dow">@d[..1]</span> }
+                    @for (var i = 0; i < 42; i++)
+                    {
+                        var d = ini.AddDays(i);
+                        var enSel = d >= selRg.Desde && d < selRg.Hasta && _vista is "semana" or "dia";
+                        <button type="button" class="cgl-mini-d @(d.Month != m.Month ? "is-out" : "") @(d == _hoy ? "is-hoy" : "") @(d == _ref.Date ? "is-ref" : "") @(enSel ? "is-rg" : "")"
+                                @onclick="() => IrAsync(d, null, desdeMini: true)">
+                            @d.Day @if (conEventos.Contains(d)) { <i></i> }
+                        </button>
+                    }
+                </div>
+            </div>;
+
+    private RenderFragment ProximosVencimientos() =>
+            @<div class="cgl-box">
+                @{
+                var lista = _vencimientos.Where(e => !string.IsNullOrEmpty(e.Dto.Id)).Take(Multi ? 9 : 7).ToList();
+                }
+                <div class="cgl-box-h">Próximos vencimientos</div>
+                @if (lista.Count == 0)
+                {
+                    <div class="cgl-crit-vacio">Nada vence en los próximos 15 días.</div>
+                }
+                else
+                {
+                    <div class="cgl-crit">
+                        @foreach (var e in lista)
+                        {
+                            var dd = DiasA(e.Ini);
+                            var lbl = dd < 0 ? "Vencido" : dd == 0 ? "Hoy" : dd == 1 ? "Mañana" : $"en {dd} d";
+                            <button type="button" class="cgl-crit-i cgl-c--@e.Dto.Categoria" @onclick="m => VencimientoClicAsync(e, m)">
+                                <span class="cgl-crit-bar"></span>
+                                @CopTag(e)
+                                <span class="cgl-crit-t">@e.Dto.Titulo</span>
+                                <span class="cgl-due @(dd < 0 ? "r" : dd <= 3 ? "a" : "")">@lbl</span>
+                            </button>
+                        }
+                    </div>
+                }
+            </div>;
+
+    // Desplegable comun: mismo boton y mismo menu para copropiedades y conceptos.
+    private RenderFragment DdBoton(string k, string icono, string lbl, bool filtrando) =>
+        @<button type="button" class="cgl-dd-btn @(filtrando ? "is-multi" : "")" aria-expanded="@(_menu == k ? "true" : "false")" @onclick="() => AbrirMenu(k)">
+            <i class="fi @icono"></i><span>@lbl</span><i class="fi fi-rr-angle-small-down"></i>
+        </button>;
+
+    private RenderFragment FiltroCopropiedades() =>
+            @<div class="cgl-dd">
+                @{
+                var todas = _copropiedades.Count > 0 && _copropiedades.All(c => _cops.Contains(c.TenantId));
+                }
+                @DdBoton("cop", "fi-rr-building", EtiquetaCops(), Multi)
+                @if (_menu == "cop")
+                {
+                    <div class="cgl-dd-bg" @onclick="CerrarMenu"></div>
+                    <div class="cgl-dd-menu" role="menu">
+                        <div class="cgl-dd-mh">Tus copropiedades</div>
+                        <label class="cgl-dd-i cgl-dd-i--all">
+                            <input type="checkbox" checked="@todas" @onchange="e => TodasCopsAsync(e.Value is true)" />
+                            <span class="cgl-dd-l"><b>Todas</b></span><span class="cgl-cat-n">@_copropiedades.Count</span>
+                        </label>
+                        @foreach (var cp in _copropiedades)
+                        {
+                            var on = _cops.Contains(cp.TenantId);
+                            var n = ConteoCopropiedad(cp.TenantId);
+                            <label class="cgl-dd-i">
+                                <input type="checkbox" checked="@on" @onchange="e => ToggleCopAsync(cp.TenantId, e.Value is true)" />
+                                <span class="cgl-cop-tag" style="--cc:@cp.Color">@cp.Sigla</span>
+                                <span class="cgl-dd-l">@cp.Nombre @if (cp.Activa) { <em>Activa</em> }<small>@(cp.Ciudad ?? "")</small></span>
+                                <button type="button" class="cgl-dd-solo1" title="Ver solo esta copropiedad" @onclick="() => SoloCopAsync(cp.TenantId)" @onclick:preventDefault="true">Solo</button>
+                                <span class="cgl-cat-n" title="Eventos en el periodo">@(n?.ToString() ?? "")</span>
+                            </label>
+                        }
+                        <div class="cgl-dd-mf"><button type="button" class="cgl-dd-solo" @onclick="SoloActivaAsync">Solo la activa</button><span>Se muestra la sigla de cada copropiedad en sus eventos.</span></div>
+                    </div>
+                }
+            </div>;
+
+    private RenderFragment FiltroConceptos() =>
+            @<div class="cgl-dd">
+                @{
+                var on = Conceptos.Count(c => !_off.Contains(c.Cat));
+                }
+                @DdBoton("cat", "fi-rr-filter", EtiquetaConceptos(), on < Conceptos.Length || _soloMios)
+                @if (_menu == "cat")
+                {
+                    <div class="cgl-dd-bg" @onclick="CerrarMenu"></div>
+                    <div class="cgl-dd-menu" role="menu">
+                        <div class="cgl-dd-mh">Conceptos del calendario</div>
+                        <label class="cgl-dd-i cgl-dd-i--all">
+                            <input type="checkbox" checked="@(on == Conceptos.Length)" @onchange="e => TodosConceptosAsync(e.Value is true)" />
+                            <span class="cgl-dd-l"><b>Todos</b></span><span class="cgl-cat-n">@Conceptos.Length</span>
+                        </label>
+                        @foreach (var c in Conceptos)
+                        {
+                            var activo = !_off.Contains(c.Cat);
+                            <label class="cgl-dd-i cgl-cat cgl-c--@c.Cat @(activo ? "" : "is-off")">
+                                <input type="checkbox" checked="@activo" @onchange="e => ToggleConceptoAsync(c.Cat, e.Value is true)" />
+                                <span class="cgl-cat-sq"><i class="fi fi-rr-check"></i></span>
+                                <span class="cgl-dd-l">@c.Etiqueta<small>@c.Detalle</small></span>
+                                <button type="button" class="cgl-dd-solo1" title="Ver solo este concepto" @onclick="() => SoloConceptoAsync(c.Cat)" @onclick:preventDefault="true">Solo</button>
+                                <span class="cgl-cat-n" title="Eventos en el periodo">@ConteoConcepto(c.Cat)</span>
+                            </label>
+                        }
+                        <div class="cgl-dd-mf"><label class="cgl-mios"><input type="checkbox" checked="@_soloMios" @onchange="e => SoloMiosAsync(e.Value is true)" /> Solo asignados a mí</label></div>
+                    </div>
+                }
+            </div>;
+
+    // ------------------------------------------------------------------ vistas
+
+    private RenderFragment VistaMes() =>
+            @<div class="cgl-mes">
+                @{
+                var rg = Rango();
+                var n = (int)Math.Round((rg.Hasta - rg.Desde).TotalDays);
+                }
+                <div class="cgl-mes-dows">@foreach (var d in Dow) { <div>@d</div> }</div>
+                <div class="cgl-mes-g" style="grid-template-rows:repeat(@(n / 7),minmax(112px,1fr))">
+                    @for (var i = 0; i < n; i++)
+                    {
+                        var d = rg.Desde.AddDays(i);
+                        var L = EnDia(d);
+                        var k = "m" + Key(d);
+                        var fin = d.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+                        <div class="cgl-cell @(d.Month != _ref.Month ? "is-out" : "") @(fin ? "is-finde" : "") @(d == _hoy ? "is-hoy" : "") @(_over == k ? "is-over" : "")"
+                             @onclick="() => AbrirNuevo(d)"
+                             @ondragover:preventDefault="true" @ondragenter="() => DragEnter(k)" @ondrop="() => SoltarAsync(d, null)">
+                            <div class="cgl-cell-h">
+                                <button type="button" class="cgl-dnum" title="Ver el día" @onclick='() => IrAsync(d, "dia")' @onclick:stopPropagation="true">@d.Day@(d.Day == 1 ? " " + Mes3[d.Month - 1] : "")</button>
+                            </div>
+                            <div class="cgl-cell-evs">
+                                @foreach (var e in L.Take(3)) { @Chip(e, "cgl-chip", AbrirPop) }
+                                @if (L.Count > 3)
+                                {
+                                    <button type="button" class="cgl-more" @onclick="() => AbrirDia(d)" @onclick:stopPropagation="true">+@(L.Count - 3) más</button>
+                                }
+                            </div>
+                            <div class="cgl-dots">@foreach (var e in L.Take(5)) { <i class="cgl-c--@e.Dto.Categoria"></i> }</div>
+                        </div>
+                    }
+                </div>
+            </div>;
+
+    private RenderFragment VistaTiempo(int dias) =>
+            @<div class="cgl-tg @(dias == 1 ? "is-dia" : "")">
+                @{
+                var cols = Enumerable.Range(0, dias).Select(i => (dias == 1 ? _ref.Date : Lunes(_ref)).AddDays(i)).ToList();
+                var ahora = DateTime.UtcNow.Add(Col);
+                }
+                <div class="cgl-tg-head">
+                    <div class="cgl-tg-gut"></div>
+                    @foreach (var d in cols)
+                    {
+                        <button type="button" class="cgl-tg-dh @(d == _hoy ? "is-hoy" : "")" @onclick='() => IrAsync(d, "dia")'><span>@Dow[((int)d.DayOfWeek + 6) % 7]</span><b>@d.Day</b></button>
+                    }
+                </div>
+                <div class="cgl-tg-allday">
+                    <div class="cgl-tg-gut">Todo el día</div>
+                    @foreach (var d in cols)
+                    {
+                        var k = "a" + Key(d);
+                        <div class="cgl-tg-ad @(_over == k ? "is-over" : "")" @ondragover:preventDefault="true" @ondragenter="() => DragEnter(k)" @ondrop="() => SoltarAsync(d, null)">
+                            @foreach (var e in EnDia(d).Where(x => x.TodoDia)) { @Chip(e, "cgl-chip", AbrirPop) }
+                        </div>
+                    }
+                </div>
+                <div class="cgl-tg-scroll">
+                    <div class="cgl-tg-body" style="height:@((HF - HI) * PX)px">
+                        <div class="cgl-tg-gut">
+                            @for (var hh = HI; hh < HF; hh++) { <div class="cgl-tg-hr" style="top:@((hh - HI) * PX)px">@(hh.ToString("00")):00</div> }
+                        </div>
+                        @foreach (var d in cols)
+                        {
+                            var L = EnDia(d).Where(x => !x.TodoDia).ToList();
+                            AsignarCarriles(L, out var nc);
+                            <div class="cgl-tg-col @(d == _hoy ? "is-hoy" : "")">
+                                @for (var r = HI; r < HF; r++) { <div class="cgl-tg-slot" style="top:@((r - HI) * PX)px"></div> }
+                                @for (var h2 = HI * 2; h2 < HF * 2; h2++)
+                                {
+                                    var hora = h2 / 2.0;
+                                    var k = "t" + Key(d) + "-" + h2;
+                                    <div class="cgl-tg-hit @(_over == k ? "is-over" : "")" style="top:@((h2 - HI * 2) * (PX / 2))px"
+                                         @onclick="() => AbrirNuevo(d, (int)Math.Floor(hora))"
+                                         @ondragover:preventDefault="true" @ondragenter="() => DragEnter(k)" @ondrop="() => SoltarAsync(d, hora)"></div>
+                                }
+                                @foreach (var e in L)
+                                {
+                                    <button type="button" class="cgl-blk cgl-c--@e.Dto.Categoria @(_sel == e ? "is-sel" : "") @(EsCorto(e) ? "is-corto" : "") @(_arr == e ? "is-drag" : "")"
+                                            draggable="@(Arrastrable(e) ? "true" : "false")" @ondragstart="() => DragStart(e)" @ondragend="DragEnd"
+                                            style="@EstiloBloque(e, nc)" title="@(HoraTxt(e) + " · " + e.Dto.Titulo)"
+                                            @onclick="m => AbrirPop(e, m)" @onclick:stopPropagation="true">
+                                        <span class="cgl-blk-t">@CopTag(e)@e.Dto.Titulo</span>
+                                        <span class="cgl-blk-h">@HoraTxt(e)@(string.IsNullOrWhiteSpace(e.Dto.Lugar) ? "" : " · " + e.Dto.Lugar)</span>
+                                    </button>
+                                }
+                                @if (d == _hoy && ahora.Hour >= HI && ahora.Hour < HF)
+                                {
+                                    <div class="cgl-now" style="top:@Inv((ahora.Hour + ahora.Minute / 60.0 - HI) * PX)px"></div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>;
+
+    private RenderFragment VistaAgenda() =>
+            @<div class="cgl-ag">
+                @{
+                var dias = Enumerable.Range(0, 30).Select(i => _ref.Date.AddDays(i)).Select(d => (d, L: EnDia(d))).Where(x => x.L.Count > 0).ToList();
+                }
+                @foreach (var (d, L) in dias)
+                {
+                    var dd = DiasA(d);
+                    var rel = dd == 0 ? "Hoy" : dd == 1 ? "Mañana" : dd == -1 ? "Ayer" : "";
+                    <div class="cgl-ag-dia @(dd == 0 ? "is-hoy" : "")">
+                        <div class="cgl-ag-fecha"><b>@d.Day</b><span>@Mes3[d.Month - 1] · @Dow[((int)d.DayOfWeek + 6) % 7]</span>@if (rel.Length > 0) { <em>@rel</em> }</div>
+                        <div class="cgl-ag-evs">
+                            @foreach (var e in L)
+                            {
+                                var c = ConceptoDe(e.Dto.Categoria);
+                                var cp = CopDe(e.Dto.TenantId);
+                                <button type="button" class="cgl-ag-ev cgl-c--@e.Dto.Categoria @(_sel == e ? "is-sel" : "")" @onclick="m => AbrirPop(e, m)">
+                                    <span class="cgl-ag-h">@HoraTxt(e)</span><span class="cgl-ag-bar"></span>
+                                    <span class="cgl-ag-main">
+                                        <span class="cgl-ag-t">@CopTag(e)@e.Dto.Titulo</span>
+                                        <span class="cgl-ag-m">
+                                            @if (Multi && cp is not null) { <b>@CopCorto(cp.Nombre)</b> @(" · ") }
+                                            <i class="fi @c.Icono"></i> @c.Etiqueta@(string.IsNullOrWhiteSpace(e.Dto.Lugar) ? "" : " · " + e.Dto.Lugar)@(string.IsNullOrWhiteSpace(e.Dto.Responsable) ? "" : " · " + e.Dto.Responsable)
+                                        </span>
+                                    </span>
+                                    @if (!string.IsNullOrWhiteSpace(e.Dto.Estado)) { <span class="cgl-est @(e.Dto.EsVencido ? "r" : "")">@e.Dto.Estado</span> }
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+                @if (dias.Count == 0)
+                {
+                    <div class="cgl-vacio"><i class="fi fi-rr-calendar"></i><b>Sin eventos en este periodo</b><span>Prueba con otro rango o prende más conceptos.</span></div>
+                }
+            </div>;
+}

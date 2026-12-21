@@ -750,8 +750,19 @@ public class ComunicacionesService : IComunicacionesService
         var lista = segs.ToList();
         if (lista.Count == 0) return "Sin definir";
         if (lista.Any(s => s.TipoSegmento == TipoSegmento.Broadcast)) return "Toda la comunidad";
-        return string.Join(", ", lista.Select(s => s.TipoSegmento.ToString()));
+        return string.Join(", ", lista.Select(s => EtiquetaSegmento(s.TipoSegmento)).Distinct());
     }
+
+    // Texto en espanol del tipo de segmento (la bandeja mostraba el nombre interno del enum).
+    private static string EtiquetaSegmento(TipoSegmento t) => t switch
+    {
+        TipoSegmento.TipoPersona => "Tipo de persona",
+        TipoSegmento.Unidad => "Unidades",
+        TipoSegmento.GrupoUnidad => "Grupo de unidades",
+        TipoSegmento.EstadoCuenta => "Estado de cuenta",
+        TipoSegmento.Etiqueta => "Etiqueta",
+        _ => "Toda la comunidad",
+    };
 
     private static string GenerarResumenWhatsApp(string asunto, string cuerpoHtml)
     {

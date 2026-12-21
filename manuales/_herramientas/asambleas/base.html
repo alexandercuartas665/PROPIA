@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de Asambleas | PROPIA</title>
+<link rel="stylesheet" href="css/manual.css">
+<style>
+  .nav a.nav-sim.ok { background: #1A8754; }
+  .nav a.nav-sim.ok:hover { background: #157046; }
+  .nav a.nav-sim.nov { background: #D7263D; }
+  .nav a.nav-sim.nov:hover { background: #B81F33; }
+  .parte { display: flex; align-items: center; gap: 10px; margin: 8px 0 14px; font: 700 13px 'Lexend', sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+  .parte span { padding: 4px 12px; border-radius: 999px; }
+  .parte.ok span { background: #E6F6EE; color: #1A8754; }
+  .parte.nov span { background: #FDE7E7; color: #B4232F; }
+  .block.nov h2 { border-left: 4px solid #D7263D; padding-left: 10px; }
+  .card.hist.nov { border-left: 4px solid #D7263D; }
+  .card.hist.ok { border-left: 4px solid #1A8754; }
+  .hero-acts a.ok { background: #fff; color: #1A8754; }
+  .hero-acts a.nov { background: #D7263D; color: #fff; }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="nav" aria-label="Índice del manual">
+  <div class="nav-brand"><img src="img/logo-normal.png" alt="PropIA"><span>Asambleas<small>Manual de usuario</small></span></div>
+  <a class="nav-home" href="../index.html" style="display:block;margin:-4px 0 10px;font-size:12.5px;font-weight:600;color:#6D4FE3;text-decoration:none">&larr; Todos los manuales</a>
+  <input id="q" class="nav-search" type="search" placeholder="Buscar en los casos..." aria-label="Buscar en los casos">
+  <div class="nav-filters" role="group" aria-label="Filtrar por resultado">
+    <button type="button" class="on" data-filtro="todos">Todos</button>
+    <button type="button" data-filtro="pasa">Pasan</button>
+    <button type="button" data-filtro="corregir">Por corregir</button>
+  </div>
+  <a class="nav-sim ok" href="simulador.html">&#9654; Simulador: todo va bien</a>
+  <a class="nav-sim nov" href="simulador-novedades.html">&#9654; Simulador: novedades</a>
+  <h4>Empezar</h4>
+  <a href="#inicio"><span class="n">&middot;</span>Qué es el módulo</a>
+  <a href="#conceptos"><span class="n">&middot;</span>Lo que hay que saber</a>
+  <a href="#pantalla"><span class="n">&middot;</span>La ficha de la sesión</a>
+  <a href="#historias"><span class="n">&middot;</span>Historias de los simuladores</a>
+<!--NAV-->
+  <h4>Cierre</h4>
+  <a href="#matriz"><span class="n">&middot;</span>Resultado de las pruebas</a>
+  <a href="#corregir"><span class="n">&middot;</span>Qué hay que corregir</a>
+</nav>
+
+<main class="main">
+
+<section class="block" id="inicio" style="margin-top:0">
+  <div class="hero">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1>Asambleas: de la convocatoria al acta firmada y publicada</h1>
+    <p>Asambleas acompaña toda la reunión de la copropiedad según la Ley 675 de 2001: se convoca con el orden del día, se registran los poderes, cada propietario recibe su enlace para asistir y votar desde el celular, la sala virtual corre dentro de Propia, el quórum se calcula solo por coeficientes y, al cerrar, el acta se arma con todo lo que pasó, se firma y se publica.</p>
+    <p>Hay <b>dos simuladores</b>. El verde cuenta la asamblea en la que <b>todo va bien</b>. El rojo muestra las <b>novedades</b>: lo que pasa cuando falta quórum, cuando un dato no cuadra o cuando alguien se equivoca. Las pantallas son las de la aplicación; los números rojos muestran dónde hacer clic. Los nombres y datos son inventados.</p>
+    <div class="hero-acts"><a class="ok" href="simulador.html">&#9654; Todo va bien: {{NHF}} historias, {{NPF}} pasos</a><a class="nov" href="simulador-novedades.html">&#9654; Novedades: {{NHN}} historias, {{NPN}} pasos</a></div>
+    <div class="stats">
+      <div class="stat"><b>{{N}}</b><span>casos probados</span></div>
+      <div class="stat ok"><b>{{OK}}</b><span>pasan</span></div>
+      <div class="stat warn"><b>{{PARTE}}</b><span>pasan en parte</span></div>
+      <div class="stat bad"><b>{{FALLA}}</b><span>fallan</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="conceptos">
+  <h2>Lo que hay que saber</h2>
+  <div class="grid2">
+    <div class="card"><h3>El ciclo de una sesión</h3><p><b>Borrador</b> (se arma y se corrige) &rarr; <b>Citada</b> (sale la convocatoria; el orden del día queda fijo) &rarr; <b>En curso</b> (sala abierta) &rarr; <b>Cerrada</b> (con acta) o <b>Quórum fallido</b>. También puede quedar <b>Cancelada</b>.</p></div>
+    <div class="card"><h3>Quórum por coeficientes</h3><p>Cada unidad pesa lo que dice su coeficiente. La asamblea se instala con más del 50 %. En <b>segunda convocatoria</b> basta un número plural de unidades (art. 41).</p></div>
+    <div class="card"><h3>Mayorías</h3>
+      <ul>
+        <li><b>Simple</b>: sobre los coeficientes presentes.</li>
+        <li><b>Calificada</b> (por ejemplo 70 %): sobre el <b>total</b> de la copropiedad, como pide la ley para reformas del reglamento y cuotas extraordinarias.</li>
+        <li>Voto <b>público</b> o <b>secreto</b>; las elecciones van por planchas.</li>
+      </ul></div>
+    <div class="card"><h3>Enlace de voto</h3><p>Cada propietario y cada apoderado recibe un enlace personal. Con él registra asistencia, entra a la sala, pide la palabra y vota por cada unidad que representa, sin usuario ni contraseña.</p></div>
+    <div class="card"><h3>Poderes</h3><p>Una unidad puede dar poder a otra persona para que asista y vote por ella. La administración los registra y los aprueba. Un propietario no puede ser apoderado de su propia unidad.</p></div>
+    <div class="card"><h3>El acta</h3><p>Se arma sola al cerrar (con IA si está disponible), se corrige, la firman presidente y secretario en orden con un código, y se publica: el PDF queda en Documentos y se prepara un comunicado.</p></div>
+  </div>
+</section>
+
+<section class="block" id="pantalla">
+  <h2>La ficha de la sesión</h2>
+  <p class="lead">Se llega por el menú <b>Asambleas</b>, haciendo clic en una sesión. Arriba, el estado y los botones del momento; abajo, las pestañas.</p>
+  <figure class="cap" data-cap="e02-sala-abierta">
+    <ul class="leg">
+      <li data-n="1">Estado de la sesión.</li>
+      <li data-n="2">Sala virtual.</li>
+      <li data-n="3">Entrar a la sala.</li>
+      <li data-n="4">Pestañas: orden del día, participantes, sala virtual, documentos, acta.</li>
+      <li data-n="7">Último envío de enlaces.</li>
+      <li data-n="8">Cerrar sesión.</li>
+    </ul>
+  </figure>
+</section>
+
+<section class="block" id="historias">
+  <h2>Historias de los simuladores</h2>
+  <div class="parte ok"><span>Todo va bien</span></div>
+  <p class="lead">{{NHF}} historias con {{NPF}} pasos: la Asamblea General Ordinaria 2027, de la configuración al acta publicada.</p>
+  <div class="grid2">
+<!--HISTORIAS-F-->
+  </div>
+  <div class="parte nov" style="margin-top:24px"><span>Novedades</span></div>
+  <p class="lead">{{NHN}} historias con {{NPN}} pasos: lo que sale distinto y cómo lo maneja Propia.</p>
+  <div class="grid2">
+<!--HISTORIAS-N-->
+  </div>
+</section>
+
+<!--CUERPO-->
+
+<section class="block" id="matriz">
+  <h2>Resultado de las pruebas</h2>
+  <p class="lead">Corrida del {{FECHA}}, versión {{VERSION}}, en una copia de la base con datos de prueba.</p>
+  <table class="mx">
+    <thead><tr><th>Caso</th><th>Qué se prueba</th><th>Resultado</th></tr></thead>
+    <tbody>
+<!--MATRIZ-->
+    </tbody>
+  </table>
+</section>
+
+<section class="block" id="corregir">
+  <h2>Qué hay que corregir</h2>
+  <p class="lead">Al probar se encontraron estos detalles. Los que dicen «Arreglado» ya quedaron corregidos en esta versión; los demás siguen pendientes.</p>
+  <table class="mx"><thead><tr><th>Gravedad</th><th>Qué pasa</th><th>Caso</th></tr></thead><tbody>
+<!--HALLAZGOS-->
+  </tbody></table>
+  <h3 style="margin:22px 0 6px">Lo que no se probó</h3>
+  <ul><!--SINPROBAR--></ul>
+</section>
+
+<div class="foot">PROPIA &middot; Manual de Asambleas &middot; {{FECHA}}</div>
+</main>
+</div>
+<script src="capturas.js"></script>
+<script src="js/manual.js"></script>
+</body>
+</html>

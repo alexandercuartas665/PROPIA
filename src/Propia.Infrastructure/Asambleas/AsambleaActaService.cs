@@ -119,7 +119,7 @@ public class AsambleaActaService : IAsambleaActaService, IFirmaSelladaHandler
             var plantilla = await PlantillaActaAsync(ctx, ct);
             var agente = await _agentes.AsegurarAsync(PlantillaAgente.ClaveActaAsamblea, ct);
             if (agente is not { Activo: true })
-                error = "El agente \"Redactor de actas\" no está activo en la copropiedad (Super Admin > Plantillas de Agentes IA).";
+                error = "El agente \"Redactor de actas\" no est\u00e1 activo en la copropiedad (Super Admin > Plantillas de Agentes IA).";
             else
             {
                 var prompt = new StringBuilder()
@@ -130,7 +130,7 @@ public class AsambleaActaService : IAsambleaActaService, IFirmaSelladaHandler
                 using var origenIa = IaOrigen.Fijar(IaOrigen.ActaAsamblea);
                 var res = await _ia.TestChatAsync(agente.Id, new[] { new AiChatTurn("user", prompt.ToString()) }, ct: ct);
                 var limpio = res.Ok ? ActaRedaccion.LimpiarHtmlIa(res.Text) : null;
-                if (string.IsNullOrWhiteSpace(limpio)) error = res.Ok ? "La IA no devolvió el acta." : (res.Error ?? "La IA no respondió.");
+                if (string.IsNullOrWhiteSpace(limpio)) error = res.Ok ? "La IA no devolvi\u00f3 el acta." : (res.Error ?? "La IA no respondi\u00f3.");
                 else html = limpio + ActaRedaccion.Firmas(ctx, a);
             }
         }
@@ -184,7 +184,7 @@ public class AsambleaActaService : IAsambleaActaService, IFirmaSelladaHandler
         NoFirmada(a, "editar");
         await NoEnFirmaAsync(a.Id, "editar", ct);
         var limpio = ActaRedaccion.Sanear(ActaRedaccion.SinFirmas(req.Html ?? ""));
-        if (string.IsNullOrWhiteSpace(limpio) || limpio.Length < 50) throw new InvalidOperationException("El acta quedó vacía.");
+        if (string.IsNullOrWhiteSpace(limpio) || limpio.Length < 50) throw new InvalidOperationException("El acta qued\u00f3 vac\u00eda.");
         if (limpio.Length > 400_000) throw new InvalidOperationException("El acta es demasiado larga.");
         var ctx = await CargarAsync(a.SesionId, ct);
         a.BorradorHtml = limpio + ActaRedaccion.Firmas(ctx, a);
@@ -367,9 +367,9 @@ public class AsambleaActaService : IAsambleaActaService, IFirmaSelladaHandler
             var fecha = s.FechaSesion.ToOffset(Co).ToString("d 'de' MMMM 'de' yyyy", Es);
             var asunto = Recortar($"Acta No. {a.Numero} - {s.Titulo}", 150);
             var enlace = string.IsNullOrWhiteSpace(baseUrl) ? a.DocumentoUrl! : new Uri(new Uri(baseUrl), a.DocumentoUrl).ToString();
-            var cuerpo = $"<p>Se pone a disposición de los propietarios el <b>Acta No. {WebUtility.HtmlEncode(a.Numero)}</b> de la "
-                + $"{WebUtility.HtmlEncode(ActaRedaccion.TipoTexto(s.Tipo).ToLowerInvariant())} «{WebUtility.HtmlEncode(s.Titulo)}», celebrada el {WebUtility.HtmlEncode(fecha)}, "
-                + "firmada por el presidente y el secretario de la reunión (Ley 675 de 2001, art. 47).</p>"
+            var cuerpo = $"<p>Se pone a disposici\u00f3n de los propietarios el <b>Acta No. {WebUtility.HtmlEncode(a.Numero)}</b> de la "
+                + $"{WebUtility.HtmlEncode(ActaRedaccion.TipoTexto(s.Tipo).ToLowerInvariant())} \u00ab{WebUtility.HtmlEncode(s.Titulo)}\u00bb, celebrada el {WebUtility.HtmlEncode(fecha)}, "
+                + "firmada por el presidente y el secretario de la reuni\u00f3n (Ley 675 de 2001, art. 47).</p>"
                 + $"<p>Puedes consultarla en el documento adjunto o en <a href=\"{WebUtility.HtmlEncode(enlace)}\">este enlace</a>.</p>";
             var c = await _comunicaciones.CrearBorradorAsync(new CrearBorradorRequest(null, TipoComunicadoBase.Circular, asunto, cuerpo, null, false), ct);
             await _comunicaciones.AgregarSegmentoAsync(c.Id, new AgregarSegmentoRequest(TipoSegmento.TipoPersona, "{\"tipoPersona\":1}"), ct);
@@ -382,7 +382,7 @@ public class AsambleaActaService : IAsambleaActaService, IFirmaSelladaHandler
         {
             _log.LogError(ex, "No se pudo dejar el comunicado del acta {ActaId}", actaId);
             _db.ChangeTracker.Clear();
-            aviso = "El acta quedó publicada en Documentos, pero no se pudo preparar el comunicado: créalo en Comunicaciones.";
+            aviso = "El acta qued\u00f3 publicada en Documentos, pero no se pudo preparar el comunicado: cr\u00e9alo en Comunicaciones.";
         }
         return new PublicacionActaDto(a.DocumentoUrl!, (await _db.Actas.AsNoTracking().FirstAsync(x => x.Id == actaId, ct)).ComunicadoId, aviso);
     }
@@ -467,8 +467,8 @@ internal static class ActaRedaccion
     {
         TipoSesion.AsambleaOrdinaria => "Asamblea General Ordinaria",
         TipoSesion.AsambleaExtraordinaria => "Asamblea General Extraordinaria",
-        TipoSesion.Consejo => "Sesión del Consejo de Administración",
-        TipoSesion.Comite => "Sesión del Comité de Convivencia",
+        TipoSesion.Consejo => "Sesi\u00f3n del Consejo de Administraci\u00f3n",
+        TipoSesion.Comite => "Sesi\u00f3n del Comit\u00e9 de Convivencia",
         _ => t.ToString()
     };
     // " (T1-101)": unidad por la que asiste el presidente (vacio si no se encuentra, ej. presidente externo).
@@ -478,7 +478,7 @@ internal static class ActaRedaccion
         return p is not null && c.NumerosUnidad.TryGetValue(p.UnidadPrivadaId, out var n) ? $" ({E(n)})" : "";
     }
 
-    private static string OpcionTexto(string o) => o switch { "Si" => "Sí", "Abstencion" => "Abstención", _ => o };
+    private static string OpcionTexto(string o) => o switch { "Si" => "S\u00ed", "Abstencion" => "Abstenci\u00f3n", _ => o };
 
     public const string PlantillaBase = """
 <p>Encabezado: nombre de la copropiedad ({copropiedad.nombre}), "ACTA No." con el número, el tipo de reunión ({asamblea.tipo}) y el título.</p>
@@ -504,40 +504,40 @@ internal static class ActaRedaccion
         var s = c.Sesion;
         var h = new StringBuilder();
         h.Append($"<div class=\"asm-acta-enc\"><div class=\"asm-acta-cop\">{E(c.Tenant.Nombre)}</div><div class=\"asm-acta-num\">ACTA No. {E(numero)}</div>")
-         .Append($"<div class=\"asm-acta-tit\">{E(TipoTexto(s.Tipo).ToUpperInvariant())}{(s.SegundaConvocatoria ? " · SEGUNDA CONVOCATORIA" : "")}</div><div class=\"asm-acta-sub\">{E(s.Titulo)}</div></div>");
+         .Append($"<div class=\"asm-acta-tit\">{E(TipoTexto(s.Tipo).ToUpperInvariant())}{(s.SegundaConvocatoria ? " \u00b7 SEGUNDA CONVOCATORIA" : "")}</div><div class=\"asm-acta-sub\">{E(s.Titulo)}</div></div>");
         var inicio = s.HoraApertura ?? s.FechaSesion;
         var donde = s.LugarFisico is { Length: > 0 } l ? $" ({E(l)}{(s.Modalidad != ModalidadSesion.Presencial && s.SalaPropia ? " y sala virtual de PROPIA" : "")})"
             : s.SalaPropia ? " (sala virtual de PROPIA)" : "";
-        h.Append($"<p>El {E(FechaLarga(inicio))}, siendo las {E(Hora(inicio))}, se reunió la {E(TipoTexto(s.Tipo).ToLower(Es))} de {E(c.Tenant.Nombre)}, en modalidad {E(s.Modalidad.ToString().ToLower(Es))}{donde}")
+        h.Append($"<p>El {E(FechaLarga(inicio))}, siendo las {E(Hora(inicio))}, se reuni\u00f3 la {E(TipoTexto(s.Tipo).ToLower(Es))} de {E(c.Tenant.Nombre)}, en modalidad {E(s.Modalidad.ToString().ToLower(Es))}{donde}")
          .Append(s.FechaCitacionEnviada is { } fc ? $", previa convocatoria del {E(fc.ToOffset(Co).ToString("d 'de' MMMM 'de' yyyy", Es))}" : "").Append(".</p>");
-        h.Append($"<h4>Verificación del quórum e instalación</h4><p>Se registraron {c.Presentes} de {s.Participantes.Count} unidades privadas")
+        h.Append($"<h4>Verificaci\u00f3n del qu\u00f3rum e instalaci\u00f3n</h4><p>Se registraron {c.Presentes} de {s.Participantes.Count} unidades privadas")
          .Append(c.PoderesAprobados > 0 ? $", {c.PoderesAprobados} de ellas representada{(c.PoderesAprobados == 1 ? "" : "s")} por poder" : "").Append(". ");
         if (s.InstaladaEn is { } inst)
         {
-            h.Append($"La reunión se instaló a las {E(Hora(inst))} con el {Pct(s.QuorumInstalacionPct ?? 0)} de los coeficientes")
-             .Append(s.SegundaConvocatoria ? " (segunda convocatoria: decide con un número plural de propietarios, Ley 675 art. 41)"
-                 : EsAsamblea(s) ? ", con lo que hubo quórum para deliberar y decidir (Ley 675 art. 45)" : ", con el quórum que exigen los estatutos")
+            h.Append($"La reuni\u00f3n se instal\u00f3 a las {E(Hora(inst))} con el {Pct(s.QuorumInstalacionPct ?? 0)} de los coeficientes")
+             .Append(s.SegundaConvocatoria ? " (segunda convocatoria: decide con un n\u00famero plural de propietarios, Ley 675 art. 41)"
+                 : EsAsamblea(s) ? ", con lo que hubo qu\u00f3rum para deliberar y decidir (Ley 675 art. 45)" : ", con el qu\u00f3rum que exigen los estatutos")
              .Append($". Fueron designados como presidente <b>{E(s.PresidenteNombre)}</b>{UnidadDe(c, s.PresidentePersonaId)} y como secretario <b>{E(s.SecretarioNombre)}</b>.");
         }
-        else h.Append("La reunión no se instaló.");
-        if (!string.IsNullOrWhiteSpace(s.JustificacionQuorum)) h.Append($" Nota sobre el quórum: {E(s.JustificacionQuorum)}");
+        else h.Append("La reuni\u00f3n no se instal\u00f3.");
+        if (!string.IsNullOrWhiteSpace(s.JustificacionQuorum)) h.Append($" Nota sobre el qu\u00f3rum: {E(s.JustificacionQuorum)}");
         h.Append("</p>");
         var puntos = s.Puntos.OrderBy(p => p.Numero).ToList();
-        h.Append("<h4>Orden del día</h4><ol>").Append(string.Concat(puntos.Select(p => $"<li>{E(p.Titulo)}</li>"))).Append("</ol><h4>Desarrollo</h4>");
+        h.Append("<h4>Orden del d\u00eda</h4><ol>").Append(string.Concat(puntos.Select(p => $"<li>{E(p.Titulo)}</li>"))).Append("</ol><h4>Desarrollo</h4>");
         foreach (var p in puntos)
         {
             h.Append($"<h5>{p.Numero}. {E(p.Titulo)}</h5>");
-            if (p.Estado == EstadoPunto.NoTratado) { h.Append("<p><i>Este punto no se trató y queda pendiente para una próxima reunión.</i></p>"); continue; }
+            if (p.Estado == EstadoPunto.NoTratado) { h.Append("<p><i>Este punto no se trat\u00f3 y queda pendiente para una pr\u00f3xima reuni\u00f3n.</i></p>"); continue; }
             // Intervenciones del punto (transcripcion, ola 4): resumen extractivo como la replica; la IA lo redacta mejor.
             var voz = c.Lineas.Where(l => l.Tipo == TipoLineaTranscripcion.Voz && l.PuntoId == p.Id).ToList();
             if (voz.Count == 0)
-                h.Append($"<p>{(string.IsNullOrWhiteSpace(p.Descripcion) ? "" : E(p.Descripcion) + " ")}Se trató sin intervenciones registradas.</p>");
+                h.Append($"<p>{(string.IsNullOrWhiteSpace(p.Descripcion) ? "" : E(p.Descripcion) + " ")}Se trat\u00f3 sin intervenciones registradas.</p>");
             else
             {
                 var autores = voz.Select(l => l.AutorNombre ?? "Participante").Distinct().Count();
                 h.Append($"<p>Intervinieron {autores} {(autores == 1 ? "persona" : "personas")}. ")
-                 .Append(string.Join(" ", voz.Take(4).Select(l => $"{E(l.AutorNombre ?? "Participante")}{Unidad(c, l)} señaló: «{E(Resumen(l.Texto, 200))}».")))
-                 .Append(voz.Count > 4 ? $" Se registraron {voz.Count - 4} intervenciones más (ver transcripción)." : "").Append("</p>");
+                 .Append(string.Join(" ", voz.Take(4).Select(l => $"{E(l.AutorNombre ?? "Participante")}{Unidad(c, l)} se\u00f1al\u00f3: \u00ab{E(Resumen(l.Texto, 200))}\u00bb.")))
+                 .Append(voz.Count > 4 ? $" Se registraron {voz.Count - 4} intervenciones m\u00e1s (ver transcripci\u00f3n)." : "").Append("</p>");
             }
             var v = c.Votaciones.Where(x => x.PuntoId == p.Id).OrderByDescending(x => x.HoraApertura).FirstOrDefault();
             if (v is { Estado: EstadoVotacion.Cerrada })
@@ -546,13 +546,13 @@ internal static class ActaRedaccion
                 var eleccion = !opciones.Contains(OpcionesVotoBase.Si);
                 var dg = AsambleaService.Desglose(v, opciones);
                 h.Append("<p class=\"asm-acta-dec\">")
-                 .Append(eleccion ? "Sometido a elección (gana la opción con más coeficiente, voto " : $"Sometido a votación (mayoría {p.TipoMayoria.ToString().ToLower(Es)} de más del {p.MayoriaPct:0.##} %, voto ")
-                 .Append(p.ModalidadVoto == ModalidadVoto.Secreto ? "secreto" : "público").Append($"), se registraron {v.Votos.Count} votos")
-                 .Append(dg is { Count: > 0 } ? ": " + string.Join(" · ", dg.Select(x => $"{E(OpcionTexto(x.Opcion))} {Pct(x.Pct)}")) + (p.TipoMayoria == TipoMayoria.Calificada ? " del total de coeficientes" : " de los coeficientes presentes") : "")
-                 .Append(". <b>Decisión: ")
+                 .Append(eleccion ? "Sometido a elecci\u00f3n (gana la opci\u00f3n con m\u00e1s coeficiente, voto " : $"Sometido a votaci\u00f3n (mayor\u00eda {p.TipoMayoria.ToString().ToLower(Es)} de m\u00e1s del {p.MayoriaPct:0.##} %, voto ")
+                 .Append(p.ModalidadVoto == ModalidadVoto.Secreto ? "secreto" : "p\u00fablico").Append($"), se registraron {v.Votos.Count} votos")
+                 .Append(dg is { Count: > 0 } ? ": " + string.Join(" \u00b7 ", dg.Select(x => $"{E(OpcionTexto(x.Opcion))} {Pct(x.Pct)}")) + (p.TipoMayoria == TipoMayoria.Calificada ? " del total de coeficientes" : " de los coeficientes presentes") : "")
+                 .Append(". <b>Decisi\u00f3n: ")
                  .Append(v.ResultadoFinal switch
                  {
-                     ResultadoVotacion.Elegido => $"ELEGIDA LA OPCIÓN «{E(v.ResultadoOpcion?.ToUpper(Es))}»",
+                     ResultadoVotacion.Elegido => $"ELEGIDA LA OPCI\u00d3N \u00ab{E(v.ResultadoOpcion?.ToUpper(Es))}\u00bb",
                      ResultadoVotacion.Aprobado => "APROBADO",
                      ResultadoVotacion.Rechazado => "NO APROBADO",
                      _ => "SIN RESULTADO"
@@ -561,8 +561,8 @@ internal static class ActaRedaccion
         }
         var horaCierre = Hora(s.HoraCierre ?? DateTimeOffset.UtcNow);
         var nVoz = c.Lineas.Count(l => l.Tipo == TipoLineaTranscripcion.Voz);
-        h.Append($"<h4>Cierre</h4><p>Agotado el orden del día, se levantó la sesión a las {E(horaCierre)}{(horaCierre.EndsWith('.') ? "" : ".")}"
-            + (nVoz > 0 ? $" La transcripción ({nVoz} intervenciones) se conserva como soporte de esta acta." : "") + "</p>");
+        h.Append($"<h4>Cierre</h4><p>Agotado el orden del d\u00eda, se levant\u00f3 la sesi\u00f3n a las {E(horaCierre)}{(horaCierre.EndsWith('.') ? "" : ".")}"
+            + (nVoz > 0 ? $" La transcripci\u00f3n ({nVoz} intervenciones) se conserva como soporte de esta acta." : "") + "</p>");
         return h.ToString();
     }
 
@@ -662,7 +662,7 @@ internal static class ActaRedaccion
     public static string Firmas(ActaContexto c, Acta a)
     {
         var s = c.Sesion;
-        var de = EsAsamblea(s) ? "de la asamblea" : "de la sesión";
+        var de = EsAsamblea(s) ? "de la asamblea" : "de la sesi\u00f3n";
         string Una(string? nombre, string cargo, DateTimeOffset? en)
             => $"<div class=\"asm-acta-firma\"><div class=\"asm-acta-firma-l\">{(en is { } f ? $"<span class=\"asm-acta-firmado\">Firmado digitalmente {E(f.ToOffset(Co).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))}</span>" : "")}</div><b>{E(nombre)}</b><span>{cargo} {de}</span></div>";
         return "<div class=\"asm-acta-firmas\">" + Una(s.PresidenteNombre, "Presidente", a.FirmaPresidenteEn) + Una(s.SecretarioNombre, "Secretario", a.FirmaSecretarioEn) + "</div>";

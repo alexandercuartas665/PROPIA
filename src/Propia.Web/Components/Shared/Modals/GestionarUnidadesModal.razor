@@ -81,7 +81,8 @@
                         <label class="cpe-flabel"><i class="fi fi-rr-document"></i> @AliasCampo("matricula", "MATRICULA")</label>
                         <input class="cpe-fin" @bind="_edit.MatriculaInmobiliaria" />
                     </div>
-                    <div class="gum-fcustom-empty" style="margin-top:14px;">Guarda la unidad para agregar documentos y campos adicionales.</div>
+                    @{ RenderCamposPropios(__builder); }
+                    <div class="gum-fcustom-empty" style="margin-top:14px;">Guarda la unidad para agregar documentos y unidades anexas.</div>
                     @if (!string.IsNullOrEmpty(_msg))
                     {
                         <div class="gum-msg @(_msgError ? "gum-msg--err" : "gum-msg--ok")" style="margin-top:12px;">@_msg</div>
@@ -173,77 +174,8 @@
                             <label class="cpe-flabel"><i class="fi fi-rr-document"></i> @AliasCampo("matricula", "MATRICULA")</label>
                             @if (_editMode) { <input class="cpe-fin" @bind="_edit.MatriculaInmobiliaria" /> } else { <input class="cpe-fin" value="@(string.IsNullOrWhiteSpace(_selected.MatriculaInmobiliaria) ? "-" : _selected.MatriculaInmobiliaria)" disabled /> }
                         </div>
-                        @foreach (var c in _campos)
-                        {
-                            var cc = c;
-                            <div class="cpe-field">
-                                <label class="cpe-flabel"><i class="fi fi-rr-settings-sliders"></i> @c.Label</label>
-                                @if (_editMode)
-                                {
-                                    @switch (c.Tipo)
-                                    {
-                                        case TipoCampoTablero.Seleccion:
-                                            <select class="cpe-fin" value="@c.Valor" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())">
-                                                <option value="">- elegir -</option>
-                                                @foreach (var op in c.OpcionesLista) { <option value="@op">@op</option> }
-                                            </select>
-                                            break;
-                                        case TipoCampoTablero.Numero:
-                                        case TipoCampoTablero.Moneda:
-                                            <input class="cpe-fin" type="number" step="any" value="@c.Valor" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())" placeholder="Sin dato" />
-                                            break;
-                                        case TipoCampoTablero.ModuloContributivo:
-                                            <input class="cpe-fin" type="number" step="0.00001" value="@c.Valor" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())" placeholder="Sin dato" />
-                                            break;
-                                        case TipoCampoTablero.Fecha:
-                                            <input class="cpe-fin" type="date" value="@c.Valor" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())" />
-                                            break;
-                                        case TipoCampoTablero.AreaTexto:
-                                            <textarea class="cpe-fin" rows="2" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())" placeholder="Sin dato">@c.Valor</textarea>
-                                            break;
-                                        case TipoCampoTablero.Booleano:
-                                            <select class="cpe-fin" value="@c.Valor" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())">
-                                                <option value="">- elegir -</option>
-                                                <option value="Si">Si</option>
-                                                <option value="No">No</option>
-                                            </select>
-                                            break;
-                                        @* Alex 2026-11-27: Formula / Usuario / Directorio caian en el input de texto (se veia el id
-                                           interno y se podia sobrescribir el dato a mano). *@
-                                        case TipoCampoTablero.Formula:
-                                            <input class="cpe-fin" value="@(string.IsNullOrWhiteSpace(c.Valor) ? "(se calcula)" : c.Valor)" disabled title="Se calcula automaticamente" />
-                                            break;
-                                        case TipoCampoTablero.Usuario:
-                                            <ListaBuscable TriggerClass="cpe-fin" Opciones="@OpcUsuariosFicha" Valor="@(c.Valor ?? "")" Placeholder="Elegir..." TextoVacio="Elegir..."
-                                                           ValorChanged="@(v => GuardarValorCampo(cc, v))" />
-                                            break;
-                                        case TipoCampoTablero.Directorio:
-                                            <SelectorPersona Flotante="true" Jwt="@Jwt" Placeholder="Buscar persona..." Seleccionada="@PersonaDe(c.Valor)"
-                                                             SeleccionadaChanged="(per) => GuardarValorCampo(cc, per?.PersonaId.ToString())" />
-                                            break;
-                                        default:
-                                            <input class="cpe-fin" value="@c.Valor" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())" placeholder="Sin dato" />
-                                            break;
-                                    }
-                                }
-                                else
-                                {
-                                    <input class="cpe-fin" value="@TextoCampoFicha(c.Tipo, c.Valor)" disabled />
-                                }
-                            </div>
-                        }
-                        @if (_editMode && _cfOpen)
-                        {
-                            <div class="gum-cf-form" style="margin-top:12px;">
-                                <input class="gum-input" @bind="_cfLabel" @bind:event="oninput" placeholder="Nombre del campo (ej. N de medidor)" />
-                                <input class="gum-input" @bind="_cfValor" @bind:event="oninput" placeholder="Valor (opcional)" />
-                                <button class="gum-btn-brand" type="button" @onclick="AgregarCampoPersonalizado" disabled="@(_busy || string.IsNullOrWhiteSpace(_cfLabel))">Crear campo</button>
-                            </div>
-                        }
-                        else if (_editMode)
-                        {
-                            <button class="cpe-addfield" type="button" @onclick="() => _cfOpen = true"><i class="fi fi-rr-plus"></i> Agregar campo</button>
-                        }
+                        @{ RenderCamposPropios(__builder); }
+                        @* Alex 2026-12-19: crear campos va SOLO en la vista tabla (boton + de la ultima columna), no en la ficha. *@
 
                         </fieldset>
                     }
@@ -541,6 +473,8 @@
     [Parameter] public int? NuevaPiso { get; set; }
     [Parameter] public decimal? NuevaArea { get; set; }
     [Parameter] public decimal? NuevaCoeficiente { get; set; }
+    // Valores de campos propios ya escritos en la fila de alta (definicionId -> valor).
+    [Parameter] public Dictionary<Guid, string?>? NuevaCampos { get; set; }
     /// <summary>Sin permiso de Editar en Mi Copropiedad (Alex 2026-11-27): la ficha abre en vista, sin editar ni
     /// eliminar (el API igual bloquea las escrituras).</summary>
     [Parameter] public bool SoloLectura { get; set; }
@@ -561,9 +495,6 @@
 
     // Campos personalizados (Ficha tecnica)
     private List<CampoVM> _campos = new();  // definiciones (tenant) + valor de la unidad seleccionada
-    private bool _cfOpen;
-    private string _cfLabel = "";
-    private string _cfValor = "";
 
 
     // Prototipo v3 - bloques nuevos de la ficha de inmueble
@@ -686,15 +617,15 @@
         {
             var u = _unidades.FirstOrDefault(x => x.Id == id);
             if (u is not null) await SeleccionarUnidad(u);
-            else IniciarNuevaUnidad();
+            else await IniciarNuevaUnidadAsync();
         }
         else
         {
-            IniciarNuevaUnidad();
+            await IniciarNuevaUnidadAsync();
         }
     }
 
-    private void IniciarNuevaUnidad()
+    private async Task IniciarNuevaUnidadAsync()
     {
         _nuevaUnidad = true;
         _selected = null;
@@ -708,6 +639,17 @@
         };
         if (!string.IsNullOrEmpty(NuevaTipoKey)) _edit.TipoKey = NuevaTipoKey;
         _msg = "";
+        // Campos propios: definiciones del catalogo (sin unidad aun) + lo que ya venia escrito en la fila.
+        try
+        {
+            var defs = await Auth().GetFromJsonAsync<List<UnidadCampoDefinicionDto>>("/api/mi-copropiedad/unidades-campos") ?? new();
+            _campos = defs.OrderBy(d => d.Orden).Select(d => new CampoVM
+            {
+                DefinicionId = d.Id, Label = d.Label, Orden = d.Orden, Tipo = d.Tipo, Opciones = d.Opciones,
+                Valor = NuevaCampos is not null && NuevaCampos.TryGetValue(d.Id, out var v) && !string.IsNullOrWhiteSpace(v) ? v : null,
+            }).ToList();
+        }
+        catch { _campos = new(); }
     }
 
     private HttpClient Auth()
@@ -746,8 +688,6 @@
         _campos.Clear();
         _arriendos.Clear();
         _nuevoArrConcepto = ""; _nuevoArrValor = null; _nuevoArrRef = "";
-        _cfLabel = ""; _cfValor = "";
-        _cfOpen = false;
         _nuevoVinculoUnidadId = Guid.Empty;
         _nuevoVinculoFactura = false;
         try
@@ -840,7 +780,6 @@
         // En modo alta, Cancelar cierra el modal (no hay ficha previa a la que volver).
         if (_nuevaUnidad) { Close(_huboCambios); return; }
         _editMode = false;
-        _cfOpen = false;
     }
 
     private async Task GuardarUnidad()
@@ -908,6 +847,27 @@
         }
         var creada = await resp.Content.ReadFromJsonAsync<UnidadDto>();
         _huboCambios = true;
+        if (creada is not null)
+        {
+            var fallidos = new List<string>();
+            foreach (var c in _campos.Where(c => c.Tipo != TipoCampoTablero.Formula && !string.IsNullOrWhiteSpace(c.Valor)))
+            {
+                try
+                {
+                    var r = await Auth().PutAsJsonAsync($"/api/mi-copropiedad/unidades/{creada.Id}/campos/{c.DefinicionId}", new SetCampoValorRequest(c.Valor));
+                    if (!r.IsSuccessStatusCode) fallidos.Add(c.Label);
+                }
+                catch { fallidos.Add(c.Label); }
+            }
+            if (fallidos.Count > 0)
+            {
+                await CargarAsync();
+                _busy = false;
+                await SeleccionarUnidad(creada);
+                ShowMsg($"Unidad {creada.Numero} creada, pero no se guard\u00f3: {string.Join(", ", fallidos)}.", true);
+                return;
+            }
+        }
         await CargarAsync();
         _busy = false;
         if (creada is not null)
@@ -1151,34 +1111,10 @@
         }
     }
 
-    private async Task AgregarCampoPersonalizado()
-    {
-        if (string.IsNullOrWhiteSpace(_cfLabel)) return;
-        _busy = true;
-        try
-        {
-            var resp = await Auth().PostAsJsonAsync("/api/mi-copropiedad/unidades-campos",
-                new CrearCampoDefinicionRequest(_cfLabel.Trim()));
-            if (!resp.IsSuccessStatusCode) { ShowMsg("Error: " + await resp.Content.ReadAsStringAsync(), true); return; }
-            var def = await resp.Content.ReadFromJsonAsync<UnidadCampoDefinicionDto>();
-            await CargarCamposAsync();  // recarga catalogo (incluye el nuevo) + valores de esta unidad
-            // Si capturaron un valor inicial para esta unidad, lo guardamos
-            if (def is not null && !string.IsNullOrWhiteSpace(_cfValor) && _selected is not null)
-            {
-                var valor = _cfValor.Trim();
-                await Auth().PutAsJsonAsync($"/api/mi-copropiedad/unidades/{_selected.Id}/campos/{def.Id}", new SetCampoValorRequest(valor));
-                var vm = _campos.FirstOrDefault(x => x.DefinicionId == def.Id);
-                if (vm is not null) vm.Valor = valor;
-            }
-            _cfLabel = ""; _cfValor = ""; _cfOpen = false;
-            _huboCambios = true;
-            ShowMsg("Campo creado. Aparece en todas las unidades.", false);
-        }
-        finally { _busy = false; }
-    }
-
     private async Task GuardarValorCampo(CampoVM c, string? valor)
     {
+        // En alta la unidad aun no existe: el valor queda en memoria y se guarda al crear.
+        if (_nuevaUnidad) { c.Valor = string.IsNullOrWhiteSpace(valor) ? null : valor.Trim(); return; }
         if (_selected is null) return;
         c.Valor = string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
         await Auth().PutAsJsonAsync($"/api/mi-copropiedad/unidades/{_selected.Id}/campos/{c.DefinicionId}",
@@ -1375,4 +1311,71 @@
     };
 
     private void Cerrar() => Close(_huboCambios);
+}
+
+@code {
+    // Campos propios de la unidad (catalogo del tenant). Mismo bloque en la ficha de una unidad y en la
+    // ficha de alta (Alex 2026-12-19: la ficha nueva abria sin ellos).
+    private void RenderCamposPropios(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder)
+    {
+        foreach (var c in _campos)
+        {
+            var cc = c;
+            <div class="cpe-field">
+                <label class="cpe-flabel"><i class="fi fi-rr-settings-sliders"></i> @c.Label</label>
+                @if (_editMode)
+                {
+                    @switch (c.Tipo)
+                    {
+                        case TipoCampoTablero.Seleccion:
+                            <select class="cpe-fin" value="@c.Valor" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())">
+                                <option value="">- elegir -</option>
+                                @foreach (var op in c.OpcionesLista) { <option value="@op">@op</option> }
+                            </select>
+                            break;
+                        case TipoCampoTablero.Numero:
+                        case TipoCampoTablero.Moneda:
+                            <input class="cpe-fin" type="number" step="any" value="@c.Valor" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())" placeholder="Sin dato" />
+                            break;
+                        case TipoCampoTablero.ModuloContributivo:
+                            <input class="cpe-fin" type="number" step="0.00001" value="@c.Valor" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())" placeholder="Sin dato" />
+                            break;
+                        case TipoCampoTablero.Fecha:
+                            <input class="cpe-fin" type="date" value="@c.Valor" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())" />
+                            break;
+                        case TipoCampoTablero.AreaTexto:
+                            <textarea class="cpe-fin" rows="2" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())" placeholder="Sin dato">@c.Valor</textarea>
+                            break;
+                        case TipoCampoTablero.Booleano:
+                            <select class="cpe-fin" value="@c.Valor" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())">
+                                <option value="">- elegir -</option>
+                                <option value="Si">Si</option>
+                                <option value="No">No</option>
+                            </select>
+                            break;
+                        @* Alex 2026-11-27: Formula / Usuario / Directorio caian en el input de texto (se veia el id
+                           interno y se podia sobrescribir el dato a mano). *@
+                        case TipoCampoTablero.Formula:
+                            <input class="cpe-fin" value="@(string.IsNullOrWhiteSpace(c.Valor) ? "(se calcula)" : c.Valor)" disabled title="Se calcula automaticamente" />
+                            break;
+                        case TipoCampoTablero.Usuario:
+                            <ListaBuscable TriggerClass="cpe-fin" Opciones="@OpcUsuariosFicha" Valor="@(c.Valor ?? "")" Placeholder="Elegir..." TextoVacio="Elegir..."
+                                           ValorChanged="@(v => GuardarValorCampo(cc, v))" />
+                            break;
+                        case TipoCampoTablero.Directorio:
+                            <SelectorPersona Flotante="true" Jwt="@Jwt" Placeholder="Buscar persona..." Seleccionada="@PersonaDe(c.Valor)"
+                                             SeleccionadaChanged="(per) => GuardarValorCampo(cc, per?.PersonaId.ToString())" />
+                            break;
+                        default:
+                            <input class="cpe-fin" value="@c.Valor" @onchange="(e) => GuardarValorCampo(cc, e.Value?.ToString())" placeholder="Sin dato" />
+                            break;
+                    }
+                }
+                else
+                {
+                    <input class="cpe-fin" value="@TextoCampoFicha(c.Tipo, c.Valor)" disabled />
+                }
+            </div>
+        }
+    }
 }

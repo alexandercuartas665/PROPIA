@@ -18,6 +18,9 @@ namespace Propia.Infrastructure.Asambleas;
 /// </summary>
 public partial class AsambleaService : IAsambleaService
 {
+    // Mensaje de votacion cerrada: el voto en bloque lo compara para dejar de intentar el resto.
+    internal const string VotacionCerradaMsg = "La votaci\u00f3n est\u00e1 cerrada.";
+
     private readonly PropiaDbContext _db;
     private readonly ITenantContext _tenantContext;
     private readonly IHttpContextAccessor _http;
@@ -197,9 +200,9 @@ public partial class AsambleaService : IAsambleaService
     public async Task<SesionDetalleDto> CrearSesionAsync(CrearSesionRequest req, CancellationToken ct)
     {
         await AsegurarConfigAsync(ct);
-        if (string.IsNullOrWhiteSpace(req.Titulo)) throw new InvalidOperationException("Titulo obligatorio.");
+        if (string.IsNullOrWhiteSpace(req.Titulo)) throw new InvalidOperationException("T\u00edtulo obligatorio.");
         if (req.Puntos is null || req.Puntos.Count == 0)
-            throw new InvalidOperationException("Debes definir al menos un punto del orden del dia.");
+            throw new InvalidOperationException("Debes definir al menos un punto del orden del d\u00eda.");
 
         var cfg = await _db.AsambleaConfigs.AsNoTracking().FirstAsync(ct);
         // Quorum requerido por defecto: 50% para 1ra convocatoria de Asamblea, null para Consejo/Comite
@@ -252,14 +255,14 @@ public partial class AsambleaService : IAsambleaService
         if (p is null) return false;
         var acta = await _db.Actas.AsNoTracking().FirstOrDefaultAsync(a => a.SesionId == p.SesionId, ct);
         if (acta?.Estado == EstadoActa.Firmada)
-            throw new InvalidOperationException("No se puede editar un punto despues de firmar el acta.");
-        if (string.IsNullOrWhiteSpace(req.Titulo)) throw new InvalidOperationException("Titulo del punto obligatorio.");
+            throw new InvalidOperationException("No se puede editar un punto despu\u00e9s de firmar el acta.");
+        if (string.IsNullOrWhiteSpace(req.Titulo)) throw new InvalidOperationException("T\u00edtulo del punto obligatorio.");
         var opciones = SerializarOpciones(req.OpcionesVoto);
         var cambiaOrden = p.Titulo != req.Titulo.Trim() || p.Descripcion != req.Descripcion || p.RequiereVotacion != req.RequiereVotacion
             || p.TipoMayoria != req.TipoMayoria || p.MayoriaPct != req.MayoriaPct || p.ModalidadVoto != req.ModalidadVoto
             || (req.OpcionesVoto is not null && opciones != p.OpcionesVoto);
         if (cambiaOrden && p.Sesion!.Estado != EstadoSesion.Borrador)
-            throw new InvalidOperationException("El orden del dia solo se edita en Borrador: la citacion ya salio con este orden.");
+            throw new InvalidOperationException("El orden del d\u00eda solo se edita en Borrador: la citaci\u00f3n ya sali\u00f3 con este orden.");
         p.Titulo = req.Titulo.Trim();
         p.Descripcion = req.Descripcion;
         p.RequiereVotacion = req.RequiereVotacion;
@@ -276,7 +279,7 @@ public partial class AsambleaService : IAsambleaService
     public async Task<SesionDocumentoDto> AgregarDocumentoAsync(Guid sesionId, AgregarDocumentoRequest req, CancellationToken ct)
     {
         var s = await _db.Sesiones.FirstOrDefaultAsync(x => x.Id == sesionId, ct)
-            ?? throw new InvalidOperationException("Sesion no encontrada.");
+            ?? throw new InvalidOperationException("Sesi\u00f3n no encontrada.");
         var d = new SesionDocumento
         {
             SesionId = sesionId,
@@ -301,9 +304,9 @@ public partial class AsambleaService : IAsambleaService
         var d = await _db.SesionDocumentos.Include(x => x.Sesion).FirstOrDefaultAsync(x => x.Id == documentoId, ct);
         if (d is null) return false;
         if (d.Sesion!.Estado == EstadoSesion.Cerrada)
-            throw new InvalidOperationException("No se puede eliminar documentos de una sesion cerrada (RN-20).");
+            throw new InvalidOperationException("No se pueden eliminar documentos de una sesi\u00f3n cerrada (RN-20).");
         if (d.Tipo is TipoDocumentoSesion.Convocatoria or TipoDocumentoSesion.Acta or TipoDocumentoSesion.Grabacion)
-            throw new InvalidOperationException("Los documentos que genera el sistema (convocatoria, acta, grabacion) no se eliminan.");
+            throw new InvalidOperationException("Los documentos que genera el sistema (convocatoria, acta, grabaci\u00f3n) no se eliminan.");
         _db.SesionDocumentos.Remove(d);
         await _db.SaveChangesAsync(ct);
         return true;
@@ -328,18 +331,18 @@ public partial class AsambleaService : IAsambleaService
         var s = await _db.Sesiones.Include(x => x.Puntos).FirstOrDefaultAsync(x => x.Id == sesionId, ct);
         if (s is null) return false;
         if (s.Estado != EstadoSesion.Borrador)
-            throw new InvalidOperationException("Solo se puede citar una sesion en estado Borrador.");
+            throw new InvalidOperationException("Solo se puede citar una sesi\u00f3n en estado Borrador.");
         if (s.Puntos.Count == 0)
-            throw new InvalidOperationException("La sesion debe tener al menos un punto del orden del dia.");
+            throw new InvalidOperationException("La sesi\u00f3n debe tener al menos un punto del orden del d\u00eda.");
         var dias = (int)Math.Floor((s.FechaSesion - DateTimeOffset.UtcNow).TotalDays);
         if (s.FechaSesion < DateTimeOffset.UtcNow)
-            throw new InvalidOperationException("La fecha de la sesion ya paso: cambiala antes de citar.");
+            throw new InvalidOperationException("La fecha de la sesi\u00f3n ya pas\u00f3: c\u00e1mbiala antes de citar.");
         // Plazo de citacion (Ley 675 art. 39). La segunda convocatoria tiene su propia fecha legal (art. 41).
         var plazo = await _db.AsambleaConfigs.AsNoTracking().Select(c => (int?)c.PlazoCitacionDias).FirstOrDefaultAsync(ct) ?? s.PlazoCitacionDias;
         if (!s.SegundaConvocatoria && dias < plazo)
         {
             if (s.Tipo == TipoSesion.AsambleaOrdinaria)
-                throw new InvalidOperationException($"La asamblea ordinaria se convoca con al menos {plazo} dias de anticipacion (Ley 675 art. 39): faltan {Math.Max(0, dias)}. Cambia la fecha.");
+                throw new InvalidOperationException($"La asamblea ordinaria se convoca con al menos {plazo} d\u00edas de anticipaci\u00f3n (Ley 675 art. 39): faltan {Math.Max(0, dias)}. Cambia la fecha.");
             if (!req.ConfirmarFueraDePlazo)
                 throw new InvalidOperationException($"FUERA_DE_PLAZO: faltan {Math.Max(0, dias)} dias para la sesion y el plazo de citacion es de {plazo}.");
         }
@@ -359,7 +362,7 @@ public partial class AsambleaService : IAsambleaService
             .Select(u => u.PersonaId)
             .FirstOrDefaultAsync(ct);
         if (personaId is null)
-            throw new InvalidOperationException("No se pudo resolver la persona del administrador para registrar la citacion.");
+            throw new InvalidOperationException("No se pudo resolver la persona del administrador para registrar la citaci\u00f3n.");
 
         // Ley 675: vota el propietario. Cada unidad se cita a nombre de su propietario activo (el primero
         // registrado); si la unidad no tiene propietario en el Directorio, queda la administracion como referencia.
@@ -400,14 +403,14 @@ public partial class AsambleaService : IAsambleaService
     public async Task<SesionPoderDto> OtorgarPoderAsync(Guid sesionId, OtorgarPoderRequest req, CancellationToken ct)
     {
         var s = await _db.Sesiones.FirstOrDefaultAsync(x => x.Id == sesionId, ct)
-            ?? throw new InvalidOperationException("Sesion no encontrada.");
+            ?? throw new InvalidOperationException("Sesi\u00f3n no encontrada.");
         if (s.Estado is EstadoSesion.Cerrada or EstadoSesion.Cancelada or EstadoSesion.QuorumFallido)
-            throw new InvalidOperationException("La sesion ya termino: no admite mas poderes.");
+            throw new InvalidOperationException("La sesi\u00f3n ya termin\u00f3: no admite m\u00e1s poderes.");
         if (!await _db.UnidadesPrivadas.AnyAsync(u => u.Id == req.OtorganteUnidadId, ct))
             throw new InvalidOperationException("Elige la unidad que otorga el poder.");
         if (await _db.SesionPoderes.AnyAsync(x => x.SesionId == sesionId && x.OtorganteUnidadId == req.OtorganteUnidadId
                 && (x.Estado == EstadoPoder.Pendiente || x.Estado == EstadoPoder.Aprobado), ct))
-            throw new InvalidOperationException("Esta unidad ya tiene un poder registrado en la sesion.");
+            throw new InvalidOperationException("Esta unidad ya tiene un poder registrado en la sesi\u00f3n.");
         // personas es global: el apoderado debe tener vinculo con ESTA copropiedad (directorio o unidad).
         if (!await _db.DirectorioVinculos.AnyAsync(v => v.EntidadTipo == EntidadDirectorio.Persona && v.EntidadId == req.ApoderadoPersonaId, ct)
             && !await _db.UnidadPersonas.AnyAsync(up => up.PersonaId == req.ApoderadoPersonaId, ct))
@@ -483,7 +486,7 @@ public partial class AsambleaService : IAsambleaService
         var s = await _db.Sesiones.FirstOrDefaultAsync(x => x.Id == sesionId, ct);
         if (s is null) return false;
         if (s.Estado != EstadoSesion.Citada)
-            throw new InvalidOperationException("Solo se puede abrir sala en sesion Citada.");
+            throw new InvalidOperationException("Solo se puede abrir la sala de una sesi\u00f3n Citada.");
         s.Estado = EstadoSesion.EnCurso;
         s.HoraApertura = DateTimeOffset.UtcNow;
         Evento(s.Id, null, "Se abre la sala.");
@@ -548,13 +551,13 @@ public partial class AsambleaService : IAsambleaService
     public async Task<VotacionDto> AbrirVotacionAsync(Guid sesionId, AbrirVotacionRequest req, CancellationToken ct)
     {
         var s = await _db.Sesiones.FirstOrDefaultAsync(x => x.Id == sesionId, ct)
-            ?? throw new InvalidOperationException("Sesion no encontrada.");
+            ?? throw new InvalidOperationException("Sesi\u00f3n no encontrada.");
         if (s.Estado != EstadoSesion.EnCurso)
-            throw new InvalidOperationException("La sesion debe estar EnCurso para abrir votaciones.");
+            throw new InvalidOperationException("La sesi\u00f3n debe estar en curso para abrir votaciones.");
         var p = await _db.SesionPuntos.FirstOrDefaultAsync(x => x.Id == req.PuntoId && x.SesionId == sesionId, ct)
-            ?? throw new InvalidOperationException("Punto no pertenece a esta sesion.");
+            ?? throw new InvalidOperationException("El punto no pertenece a esta sesi\u00f3n.");
         if (!p.RequiereVotacion)
-            throw new InvalidOperationException("Este punto no requiere votacion formal.");
+            throw new InvalidOperationException("Este punto no requiere votaci\u00f3n formal.");
         if (s.InstaladaEn is null)
             throw new InvalidOperationException("Instala la asamblea (presidente y secretario) antes de abrir votaciones.");
         if (p.Estado is EstadoPunto.Cerrado or EstadoPunto.NoTratado)
@@ -562,9 +565,9 @@ public partial class AsambleaService : IAsambleaService
         var abierta = await _db.Votaciones.Where(v => v.SesionId == sesionId && v.Estado == EstadoVotacion.Abierta)
             .Select(v => (int?)v.Punto!.Numero).FirstOrDefaultAsync(ct);
         if (abierta is int nAbierta)
-            throw new InvalidOperationException($"Ya hay una votacion abierta (punto {nAbierta}): una votacion a la vez.");
+            throw new InvalidOperationException($"Ya hay una votaci\u00f3n abierta (punto {nAbierta}): una votaci\u00f3n a la vez.");
         if (!(await QuorumActualAsync(s, ct)).Alcanzado)
-            throw new InvalidOperationException("No hay quorum en este momento: no se pueden abrir votaciones.");
+            throw new InvalidOperationException("No hay qu\u00f3rum en este momento: no se pueden abrir votaciones.");
 
         var coefTotal = await _db.SesionParticipantes.AsNoTracking()
             .Where(x => x.SesionId == sesionId && x.Presente).SumAsync(x => x.Coeficiente, ct);
@@ -584,9 +587,9 @@ public partial class AsambleaService : IAsambleaService
         _db.Votaciones.Add(v);
         s.PuntoActualId = p.Id;
         p.Estado = EstadoPunto.EnVotacion;
-        Evento(sesionId, p.Id, $"Se abre la votación del punto {p.Numero} ("
-            + (OpcionesDe(p).Contains(OpcionesVotoBase.Si) ? $"mayoría {p.TipoMayoria.ToString().ToLowerInvariant()} de más del {p.MayoriaPct:0.##} %" : "elección")
-            + $", voto {(p.ModalidadVoto == ModalidadVoto.Secreto ? "secreto" : "público")}).");
+        Evento(sesionId, p.Id, $"Se abre la votaci\u00f3n del punto {p.Numero} ("
+            + (OpcionesDe(p).Contains(OpcionesVotoBase.Si) ? $"mayor\u00eda {p.TipoMayoria.ToString().ToLowerInvariant()} de m\u00e1s del {p.MayoriaPct:0.##} %" : "elecci\u00f3n")
+            + $", voto {(p.ModalidadVoto == ModalidadVoto.Secreto ? "secreto" : "p\u00fablico")}).");
         p.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
         return new VotacionDto(v.Id, v.PuntoId, v.Estado, v.HoraApertura, v.HoraCierre,
@@ -604,25 +607,25 @@ public partial class AsambleaService : IAsambleaService
         var v = await _db.Votaciones.Include(x => x.Punto).FirstOrDefaultAsync(x => x.Id == votacionId, ct);
         if (v is null) return false;
         if (v.Estado != EstadoVotacion.Abierta)
-            throw new InvalidOperationException("La votacion esta cerrada.");
+            throw new InvalidOperationException(VotacionCerradaMsg);
 
         var p = await _db.SesionParticipantes.AsNoTracking()
             .FirstOrDefaultAsync(x => x.SesionId == v.SesionId && x.UnidadPrivadaId == req.UnidadPrivadaId, ct)
-            ?? throw new InvalidOperationException("La unidad no es participante de esta sesion.");
+            ?? throw new InvalidOperationException("La unidad no es participante de esta sesi\u00f3n.");
         if (!p.Presente)
-            throw new InvalidOperationException("La unidad no esta presente en la sala.");
+            throw new InvalidOperationException("La unidad no est\u00e1 presente en la sala.");
 
         // RN-09: solo un voto por unidad
         var yaVoto = await _db.Votos.AnyAsync(x => x.VotacionId == votacionId && x.UnidadPrivadaId == req.UnidadPrivadaId, ct);
         if (yaVoto)
-            throw new InvalidOperationException("Esta unidad ya emitio su voto en esta votacion.");
+            throw new InvalidOperationException("Esta unidad ya emiti\u00f3 su voto en esta votaci\u00f3n.");
 
         // Validar opcion contra el catalogo del punto
         var opciones = string.IsNullOrEmpty(v.Punto!.OpcionesVoto)
             ? OpcionesVotoBase.Default
             : JsonSerializer.Deserialize<string[]>(v.Punto.OpcionesVoto) ?? OpcionesVotoBase.Default;
         if (!opciones.Contains(req.Opcion))
-            throw new InvalidOperationException($"Opcion invalida. Opciones validas: {string.Join(", ", opciones)}");
+            throw new InvalidOperationException($"Opci\u00f3n inv\u00e1lida. Opciones v\u00e1lidas: {string.Join(", ", opciones)}");
 
         _db.Votos.Add(new Voto
         {
@@ -641,8 +644,8 @@ public partial class AsambleaService : IAsambleaService
     {
         var v = await _db.Votaciones.Include(x => x.Punto).Include(x => x.Votos)
             .FirstOrDefaultAsync(x => x.Id == votacionId, ct)
-            ?? throw new InvalidOperationException("Votacion no encontrada.");
-        if (v.Estado != EstadoVotacion.Abierta) throw new InvalidOperationException("Ya esta cerrada.");
+            ?? throw new InvalidOperationException("Votaci\u00f3n no encontrada.");
+        if (v.Estado != EstadoVotacion.Abierta) throw new InvalidOperationException("La votaci\u00f3n ya est\u00e1 cerrada.");
 
         v.Estado = EstadoVotacion.Cerrada;
         v.HoraCierre = DateTimeOffset.UtcNow;
@@ -701,7 +704,7 @@ public partial class AsambleaService : IAsambleaService
     Fin:
 
         v.Punto!.Estado = EstadoPunto.Cerrado;
-        Evento(v.SesionId, v.PuntoId, $"Se cierra la votación del punto {v.Punto.Numero}: {ResultadoEvento(v)} con {v.Votos.Count} votos.");
+        Evento(v.SesionId, v.PuntoId, $"Se cierra la votaci\u00f3n del punto {v.Punto.Numero}: {ResultadoEvento(v)} con {v.Votos.Count} votos.");
         v.Punto.UpdatedAt = DateTimeOffset.UtcNow;
         v.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
@@ -725,11 +728,11 @@ public partial class AsambleaService : IAsambleaService
         var s = await _db.Sesiones.Include(x => x.Puntos).FirstOrDefaultAsync(x => x.Id == sesionId, ct);
         if (s is null) return false;
         if (s.Estado != EstadoSesion.EnCurso)
-            throw new InvalidOperationException("Solo se puede cerrar una sesion EnCurso.");
+            throw new InvalidOperationException("Solo se puede cerrar una sesi\u00f3n en curso.");
         var abierta = await _db.Votaciones.Where(v => v.SesionId == sesionId && v.Estado == EstadoVotacion.Abierta)
             .Select(v => (int?)v.Punto!.Numero).FirstOrDefaultAsync(ct);
         if (abierta is int nAbierta)
-            throw new InvalidOperationException($"Hay una votacion abierta (punto {nAbierta}). Cierrala antes de cerrar la sesion.");
+            throw new InvalidOperationException($"Hay una votaci\u00f3n abierta (punto {nAbierta}). Ci\u00e9rrala antes de cerrar la sesi\u00f3n.");
 
         // El quorum de la sesion es el de la INSTALACION (no una casilla manual). Corregirlo exige justificacion,
         // que queda en el acta.
@@ -738,7 +741,7 @@ public partial class AsambleaService : IAsambleaService
         if (req.QuorumAlcanzado is bool q && q != calculado)
         {
             if (string.IsNullOrWhiteSpace(req.Justificacion))
-                throw new InvalidOperationException("Para corregir el quorum calculado escribe la justificacion (queda en el acta).");
+                throw new InvalidOperationException("Para corregir el qu\u00f3rum calculado escribe la justificaci\u00f3n (queda en el acta).");
             final = q;
             s.JustificacionQuorum = Recortar(req.Justificacion.Trim(), 1000);
         }
@@ -752,7 +755,7 @@ public partial class AsambleaService : IAsambleaService
         s.PuntoActualId = null;
         s.TranscripcionActiva = false;
         await DetenerGrabacionAlCerrarAsync(s, ct);
-        Evento(s.Id, null, final ? "Se levanta la sesión." : "Se levanta la sesión sin quórum.");
+        Evento(s.Id, null, final ? "Se levanta la sesi\u00f3n." : "Se levanta la sesi\u00f3n sin qu\u00f3rum.");
         s.Estado = final ? EstadoSesion.Cerrada : EstadoSesion.QuorumFallido;
         s.HoraCierre = DateTimeOffset.UtcNow;
         s.QuorumAlcanzado = final;
@@ -853,13 +856,13 @@ public partial class AsambleaService : IAsambleaService
     public async Task<bool> ActualizarConfigAsync(ActualizarAsambleaConfigRequest req, CancellationToken ct)
     {
         if (req.PlazoCitacionDias is < 0 or > 60)
-            throw new InvalidOperationException("El plazo de citacion debe estar entre 0 y 60 dias.");
+            throw new InvalidOperationException("El plazo de citaci\u00f3n debe estar entre 0 y 60 d\u00edas.");
         if (req.LimitePoderesPorPersona is < 0 or > 50)
             throw new InvalidOperationException("El limite de poderes por persona debe estar entre 0 (sin limite) y 50.");
         if (req.GraciaReconexionSeg is < 0 or > 3600)
             throw new InvalidOperationException("La gracia de reconexion debe estar entre 0 y 3600 segundos.");
         if (req.NotifRecordatorioDias is < 0 or > 30)
-            throw new InvalidOperationException("El recordatorio debe estar entre 0 y 30 dias antes.");
+            throw new InvalidOperationException("El recordatorio debe estar entre 0 y 30 d\u00edas antes.");
         if (req.CriterioMayoria is { } cm && !Enum.IsDefined(cm))
             throw new InvalidOperationException("Criterio de mayoria invalido.");
 

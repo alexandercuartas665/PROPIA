@@ -55,7 +55,7 @@ public sealed class AsambleaEnlacesService : IAsambleaEnlacesService
             .FirstOrDefaultAsync(ct);
         if (s is null) return null;
         if (s.Estado is not (EstadoSesion.Citada or EstadoSesion.EnCurso))
-            throw new InvalidOperationException("Solo se envian enlaces de una sesion citada o en curso.");
+            throw new InvalidOperationException("Solo se env\u00edan enlaces de una sesi\u00f3n citada o en curso.");
 
         var unidadesSesion = await _db.SesionParticipantes.AsNoTracking()
             .Where(p => p.SesionId == sesionId)
@@ -167,7 +167,7 @@ public sealed class AsambleaEnlacesService : IAsambleaEnlacesService
             GuardarEstado(tenantId, sesionId, new EstadoEnvioEnlacesDto(inicio, false, conCorreo.Count, 0, fallidos, errores));
             var motivo = errores.FirstOrDefault() ?? "sin detalle";
             throw new InvalidOperationException(
-                $"No se pudo enviar ningun correo ({motivo}). Revisa la configuracion de correo saliente de la plataforma; no se envio nada mas.");
+                $"No se pudo enviar ning\u00fan correo ({motivo}). Revisa la configuraci\u00f3n de correo saliente de la plataforma; no se envi\u00f3 nada m\u00e1s.");
         }
 
         var resto = conCorreo.Skip(intentados).ToList();
@@ -196,7 +196,7 @@ public sealed class AsambleaEnlacesService : IAsambleaEnlacesService
                 catch (Exception ex)
                 {
                     GuardarEstado(tenantId, sesionId, new EstadoEnvioEnlacesDto(inicio, false, conCorreo.Count,
-                        enviados, fallidos, errores.Append($"El envio se interrumpio: {ex.Message}").ToList()));
+                        enviados, fallidos, errores.Append($"El env\u00edo se interrumpi\u00f3: {ex.Message}").ToList()));
                     _logger.LogError(ex, "Asambleas: fallo el envio de enlaces de la sesion {SesionId}.", sesionId);
                 }
             });
@@ -241,7 +241,7 @@ public sealed class AsambleaEnlacesService : IAsambleaEnlacesService
     <a href=""{link}"" style=""background:#6D4FE3;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600"">Entrar a la asamblea</a>
   </p>
   <p style=""font-size:13px;color:#374151"">El enlace es personal: no lo compartas. Vence el {H(vence)}.</p>
-  <p style=""font-size:12px;color:#6b7280"">Si el boton no funciona, copia y pega este enlace en tu navegador:<br>{link}</p>
+  <p style=""font-size:12px;color:#6b7280"">Si el bot&oacute;n no funciona, copia y pega este enlace en tu navegador:<br>{link}</p>
 </div>";
     }
 }

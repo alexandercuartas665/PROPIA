@@ -45,8 +45,8 @@ public class CalendarioConfigUsuario : BaseEntity
     public Guid OrganizacionId { get; set; }
     public Organizacion? Organizacion { get; set; }
 
-    public VistaCalendario VistaDefault { get; set; } = VistaCalendario.Agenda;
-    public VistaCalendario UltimaVista { get; set; } = VistaCalendario.Agenda;
+    public VistaCalendario VistaDefault { get; set; } = VistaCalendario.Mes;
+    public VistaCalendario UltimaVista { get; set; } = VistaCalendario.Mes;
 
     /// <summary>JSON array de TenantId. NULL = todas las PH visibles.</summary>
     public string? FiltroCopropiedadesJson { get; set; }

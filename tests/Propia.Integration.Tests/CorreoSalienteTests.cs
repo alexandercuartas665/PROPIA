@@ -164,7 +164,7 @@ public class CorreoSalienteTests : IAsyncLifetime
         var dto = (await r.Content.ReadFromJsonAsync<EmailProbeResult>())!;
         Assert.False(dto.Ok);
         Assert.Equal(ProveedorCorreo.Smtp, dto.Proveedor);
-        Assert.Contains("no esta configurado", dto.Error);
+        Assert.Contains("no est\u00e1 configurado", dto.Error);
 
         // Sin autenticacion no se puede usar.
         Assert.Equal(HttpStatusCode.Unauthorized, (await _factory.CreateClient().PostAsJsonAsync("/api/admin/email/probar", new { to = "a@b.co" })).StatusCode);

@@ -28,6 +28,9 @@ public interface ICalendarioService
     /// <summary>Lista cronologica de todos los eventos visibles en el rango con los filtros del usuario.</summary>
     Task<IReadOnlyList<EventoCalendarioDto>> ListarEventosAsync(FiltroCalendarioDto filtro, CancellationToken ct);
 
+    /// <summary>Copropiedades que el usuario puede ver en el calendario: acceso activo, no archivadas.</summary>
+    Task<IReadOnlyList<CopropiedadCalendarioDto>> ListarCopropiedadesAsync(CancellationToken ct);
+
     /// <summary>Pestania Criticos: eventos con consecuencia legal o contractual urgente.</summary>
     Task<IReadOnlyList<CriticoDto>> ListarCriticosAsync(CancellationToken ct);
 

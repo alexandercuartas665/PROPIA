@@ -1,5 +1,7 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.369 (2026-12-21): Calendario global + cierre de escalada de privilegios en Usuarios y Accesos (commits dad36239..fdfe2b53). SIN MIGRACION, SIN CONFIG NUEVA. API y Web.** Calendario: pagina nueva /calendario (menu Inicio > Calendario) con los eventos de las copropiedades del usuario. Seguridad (ef7b5f16): con solo "Ver" en Usuarios y Accesos ya no se pueden cambiar roles ni permisos (403). Tablas (fdfe2b53): la pagina se repinta al terminar una accion del menu de clic derecho. Asambleas (dad36239): manual, simuladores y arreglos hallados. VERIFICAR: Inicio > Calendario abre en vista Mes; clic derecho > Eliminar quita la fila sin recargar; usuario con solo "Ver" en Usuarios recibe 403 al cambiar un rol.**
+
 > **v0.0.368 (2026-12-18): Terceros y Residentes - Olas 1 a 4 del manual + una sola barra en las tablas (commits 00435f01..b17a5829). 2 MIGRACIONES, en orden: `20261217120000_SincronizarVehiculosPlacas` (solo datos: une unidad_placas y vehiculos_autorizados) y `20261217221525_CamposPropiosDirectorio` (2 tablas nuevas con RLS + copia de los campos de Residentes). Sin config nueva. CAMBIOS: el registro publico de terceros exige acepta=true (sin la casilla, 400); vincular una persona a una unidad ya NO crea usuario. propia-ui.js?v=63. Detalle en los bloques de abajo. API y Web.**
 
 > **Tablas: una sola barra de desplazamiento - T3 (2026-12-18): SIN migracion, SOLO JS.**

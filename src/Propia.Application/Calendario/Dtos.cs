@@ -22,7 +22,22 @@ public record EventoCalendarioDto(
     /// <summary>URL al modulo origen para navegar (ej. /asambleas/{id}).</summary>
     string? UrlModuloOrigen,
     /// <summary>True si es evento interno (icono lapiz + borde punteado).</summary>
-    bool EsInterno);
+    bool EsInterno,
+    // ---- Detalle para el calendario de la copropiedad (/calendario). Opcionales: /org/calendario no los usa.
+    string? Lugar = null,
+    string? Responsable = null,
+    string? Estado = null,
+    /// <summary>Codigo del registro en su modulo (TAR-0112, PQR-2026-0044, numero de contrato o poliza).</summary>
+    string? Codigo = null,
+    /// <summary>True solo para Tarea, Mantenimiento e Interno: se pueden reprogramar arrastrando.</summary>
+    bool PuedeMover = false,
+    /// <summary>Fecha pasada y el registro sigue abierto (tarea sin completar, PQRSD sin responder...).</summary>
+    bool EsVencido = false,
+    TipoEventoInterno? TipoInterno = null,
+    int? RecordatorioMinutos = null);
+
+/// <summary>Copropiedad que el usuario puede ver en el calendario (acceso activo, no archivada).</summary>
+public record CopropiedadCalendarioDto(Guid TenantId, string Nombre, string Sigla, string Color, string? Ciudad, bool Activa);
 
 public record CriticoDto(
     string Id,
@@ -81,7 +96,9 @@ public record FiltroCalendarioDto(
     DateOnly Desde,
     DateOnly Hasta,
     IReadOnlyList<Guid>? Copropiedades,
-    IReadOnlyList<CategoriaEvento>? Categorias);
+    IReadOnlyList<CategoriaEvento>? Categorias,
+    /// <summary>Solo lo asignado al usuario: tareas, mantenimientos y PQRSD donde es responsable + sus eventos.</summary>
+    bool SoloMios = false);
 
 public record CalendarioConfigDto(
     VistaCalendario VistaDefault,
@@ -101,7 +118,9 @@ public record ActualizarConfigCalendarioRequest(
     int AnticipacionAsamblea,
     int AnticipacionTarea,
     int AnticipacionMantenimiento,
-    int AnticipacionPqrsd);
+    int AnticipacionPqrsd,
+    /// <summary>Ultima vista usada (null = no cambiarla).</summary>
+    VistaCalendario? UltimaVista = null);
 
 // ===========================================================================
 // Resumen

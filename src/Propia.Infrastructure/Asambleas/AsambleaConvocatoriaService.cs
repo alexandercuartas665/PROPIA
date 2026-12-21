@@ -84,8 +84,8 @@ public class AsambleaConvocatoriaService : IAsambleaConvocatoriaService
     {
         TipoSesion.AsambleaOrdinaria => "Asamblea General Ordinaria de Propietarios",
         TipoSesion.AsambleaExtraordinaria => "Asamblea General Extraordinaria de Propietarios",
-        TipoSesion.Consejo => "sesión del Consejo de Administración",
-        TipoSesion.Comite => "sesión del Comité de Convivencia",
+        TipoSesion.Consejo => "sesi\u00f3n del Consejo de Administraci\u00f3n",
+        TipoSesion.Comite => "sesi\u00f3n del Comit\u00e9 de Convivencia",
         _ => t.ToString()
     };
 
@@ -97,28 +97,28 @@ public class AsambleaConvocatoriaService : IAsambleaConvocatoriaService
         var hora = f.ToString("h:mm tt", Es);
         var donde = s.Modalidad switch
         {
-            ModalidadSesion.Presencial => $"en {E(s.LugarFisico ?? "el lugar que informe la administración")}",
+            ModalidadSesion.Presencial => $"en {E(s.LugarFisico ?? "el lugar que informe la administraci\u00f3n")}",
             ModalidadSesion.Virtual => s.SalaPropia ? "de manera virtual, en la sala virtual de PROPIA (cada propietario recibe su enlace personal)"
                 : $"de manera virtual{(string.IsNullOrWhiteSpace(s.EnlaceVideo) ? "" : $" ({E(s.EnlaceVideo)})")}",
-            _ => $"de manera mixta: presencial en {E(s.LugarFisico ?? "el lugar que informe la administración")} y virtual"
+            _ => $"de manera mixta: presencial en {E(s.LugarFisico ?? "el lugar que informe la administraci\u00f3n")} y virtual"
                  + (s.SalaPropia ? " en la sala virtual de PROPIA" : string.IsNullOrWhiteSpace(s.EnlaceVideo) ? "" : $" ({E(s.EnlaceVideo)})"),
         };
         var esAsamblea = s.Tipo is TipoSesion.AsambleaOrdinaria or TipoSesion.AsambleaExtraordinaria;
         var html = new System.Text.StringBuilder();
-        html.Append($"<p>La administración de <b>{E(copropiedad)}</b> convoca a la <b>{E(TipoTexto(s.Tipo))}</b>")
+        html.Append($"<p>La administraci\u00f3n de <b>{E(copropiedad)}</b> convoca a la <b>{E(TipoTexto(s.Tipo))}</b>")
             .Append(s.SegundaConvocatoria ? " <b>(segunda convocatoria)</b>" : "")
-            .Append($" que se realizará el <b>{E(fecha)}</b> a las <b>{E(hora)}</b>, {donde}.</p>");
+            .Append($" que se realizar\u00e1 el <b>{E(fecha)}</b> a las <b>{E(hora)}</b>, {donde}.</p>");
         html.Append($"<p><b>{E(s.Titulo)}</b></p>");
-        html.Append("<p><b>Orden del día</b></p><ol>");
+        html.Append("<p><b>Orden del d\u00eda</b></p><ol>");
         foreach (var p in s.Puntos.OrderBy(p => p.Numero))
             html.Append($"<li>{E(p.Titulo)}{(string.IsNullOrWhiteSpace(p.Descripcion) ? "" : $" <span style=\"color:#5B6B7D\">- {E(p.Descripcion)}</span>")}</li>");
         html.Append("</ol>");
         if (esAsamblea)
         {
             html.Append(s.SegundaConvocatoria
-                ? "<p>Por tratarse de una reunión de segunda convocatoria (Ley 675 de 2001, art. 41), la asamblea sesionará y decidirá válidamente con un número plural de propietarios, cualquiera sea el porcentaje de coeficientes representados.</p>"
-                : "<p>La asamblea deliberará con un número plural de propietarios que represente más de la mitad de los coeficientes de copropiedad (Ley 675 de 2001, art. 45). Si no se completa el quórum, se convocará a una reunión de segunda convocatoria (art. 41).</p>");
-            html.Append("<p>Los propietarios que no puedan asistir podrán hacerse representar mediante poder escrito, que deberá presentarse a la administración antes de la reunión.</p>");
+                ? "<p>Por tratarse de una reuni\u00f3n de segunda convocatoria (Ley 675 de 2001, art. 41), la asamblea sesionar\u00e1 y decidir\u00e1 v\u00e1lidamente con un n\u00famero plural de propietarios, cualquiera sea el porcentaje de coeficientes representados.</p>"
+                : "<p>La asamblea deliberar\u00e1 con un n\u00famero plural de propietarios que represente m\u00e1s de la mitad de los coeficientes de copropiedad (Ley 675 de 2001, art. 45). Si no se completa el qu\u00f3rum, se convocar\u00e1 a una reuni\u00f3n de segunda convocatoria (art. 41).</p>");
+            html.Append("<p>Los propietarios que no puedan asistir podr\u00e1n hacerse representar mediante poder escrito, que deber\u00e1 presentarse a la administraci\u00f3n antes de la reuni\u00f3n.</p>");
         }
         return html.ToString();
     }

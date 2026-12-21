@@ -21,7 +21,7 @@
     </div>
     <div class="ggov-header-text">
         <div class="ggov-title">Órganos de gobierno</div>
-        <div class="ggov-subtitle">Consejo, comites y revisor fiscal</div>
+        <div class="ggov-subtitle">Consejo, comités y revisor fiscal</div>
     </div>
     <button class="ggov-close" @onclick="Cerrar" type="button" aria-label="Cerrar">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -35,7 +35,7 @@
         @if (_consejo.Count(c => c.Activo) > 0) { <span class="ggov-tab-count">@_consejo.Count(c => c.Activo)</span> }
     </button>
     <button class="ggov-tab @(_tab == "comites" ? "ggov-tab--active" : "")" type="button" @onclick='() => _tab = "comites"'>
-        Comites
+        Comités
         @if (_comites.Count(c => c.Activo) > 0) { <span class="ggov-tab-count">@_comites.Count(c => c.Activo)</span> }
     </button>
     <button class="ggov-tab @(_tab == "revisor" ? "ggov-tab--active" : "")" type="button" @onclick='() => _tab = "revisor"'>
@@ -94,7 +94,7 @@
         @* Comites *@
         @if (_comites.Count == 0)
         {
-            <div class="ggov-empty">Sin comites conformados.</div>
+            <div class="ggov-empty">Sin comités conformados.</div>
         }
         else
         {
@@ -145,7 +145,7 @@
                     <div class="ggov-card-name">@_revisor.PersonaNombre</div>
                     <div class="ggov-card-meta">
                         @(string.IsNullOrEmpty(_revisor.NumeroTarjetaProfesional) ? "Sin TP registrada" : $"TP {_revisor.NumeroTarjetaProfesional}")
-                        · posesion @_revisor.FechaPosesion.ToString("yyyy-MM-dd")
+                        · posesión @_revisor.FechaPosesion.ToString("yyyy-MM-dd")
                     </div>
                 </div>
                 <button class="ggov-btn-ghost" type="button" @onclick="() => RetirarRevisor(_revisor!.Id)">Retirar</button>

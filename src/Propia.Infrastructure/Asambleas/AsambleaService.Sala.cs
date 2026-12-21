@@ -19,7 +19,7 @@ public partial class AsambleaService
     private IVideoSalaProvider? _video;
 
     private IVideoSalaProvider Video => _video is { Configurada: true } v ? v
-        : throw new InvalidOperationException("La sala virtual no está configurada (LiveKit). Pídele a A&D que la active.");
+        : throw new InvalidOperationException("La sala virtual no est\u00e1 configurada (LiveKit). P\u00eddele a A&D que la active.");
 
     public SalaConfigDto ConfigSala()
         => new(_video?.Configurada == true, _video?.GrabacionConfigurada == true, _video?.Nombre ?? "");
@@ -27,8 +27,8 @@ public partial class AsambleaService
     private static void ExigirSalaAbierta(Sesion s)
     {
         if (!s.SalaPropia || s.Modalidad == ModalidadSesion.Presencial)
-            throw new InvalidOperationException("Esta sesión no usa la sala virtual de PROPIA.");
-        if (s.Estado != EstadoSesion.EnCurso) throw new InvalidOperationException("La sala no está abierta.");
+            throw new InvalidOperationException("Esta sesi\u00f3n no usa la sala virtual de PROPIA.");
+        if (s.Estado != EstadoSesion.EnCurso) throw new InvalidOperationException("La sala no est\u00e1 abierta.");
     }
 
     /// <summary>Acceso del equipo de la administracion (moderador).</summary>
@@ -42,7 +42,7 @@ public partial class AsambleaService
         var u = await _db.Users.AsNoTracking().Where(x => x.Id == userId)
             .Select(x => new { x.Email, Nombre = x.Persona == null ? null : (x.Persona.Nombres + " " + x.Persona.Apellidos).Trim() })
             .FirstOrDefaultAsync(ct);
-        var nombre = string.IsNullOrWhiteSpace(u?.Nombre) ? (u?.Email ?? "Administración") : u.Nombre;
+        var nombre = string.IsNullOrWhiteSpace(u?.Nombre) ? (u?.Email ?? "Administraci\u00f3n") : u.Nombre;
         var sala = v.NombreSala(s.TenantId, s.Id);
         var identidad = IdentidadSala.Usuario(userId);
         return new SalaAccesoDto(v.Url, v.CrearToken(sala, identidad, nombre, true, TimeSpan.FromHours(6)),
@@ -69,7 +69,7 @@ public partial class AsambleaService
         var etiqueta = numeros.Count <= 2 ? string.Join(", ", numeros.OrderBy(n => n)) : $"{numeros.Count} unidades";
         var sala = v.NombreSala(s.TenantId, s.Id);
         var identidad = IdentidadSala.Persona(personaId);
-        return new SalaAccesoDto(v.Url, v.CrearToken(sala, identidad, $"{nombre} · {etiqueta}", false, TimeSpan.FromHours(6)),
+        return new SalaAccesoDto(v.Url, v.CrearToken(sala, identidad, $"{nombre} \u00b7 {etiqueta}", false, TimeSpan.FromHours(6)),
             sala, identidad, nombre, false);
     }
 
@@ -149,13 +149,13 @@ public partial class AsambleaService
         if (s is null) return false;
         ExigirSalaAbierta(s);
         var v = Video;
-        if (!v.GrabacionConfigurada) throw new InvalidOperationException("La grabación no está configurada (falta el almacenamiento de LiveKit).");
-        if (s.GrabacionEgressId is not null) throw new InvalidOperationException("La sesión ya se está grabando.");
+        if (!v.GrabacionConfigurada) throw new InvalidOperationException("La grabaci\u00f3n no est\u00e1 configurada (falta el almacenamiento de LiveKit).");
+        if (s.GrabacionEgressId is not null) throw new InvalidOperationException("La sesi\u00f3n ya se est\u00e1 grabando.");
         var ruta = $"asambleas/{s.TenantId:N}/{s.Id:N}/grabacion-{DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)):yyyyMMdd-HHmmss}.mp4";
         s.GrabacionEgressId = await v.IniciarGrabacionAsync(v.NombreSala(s.TenantId, s.Id), ruta, ct);
         s.GrabacionIniciadaEn = DateTimeOffset.UtcNow;
         s.UpdatedAt = DateTimeOffset.UtcNow;
-        Evento(s.Id, s.PuntoActualId, "Se inicia la grabación de la sesión.");
+        Evento(s.Id, s.PuntoActualId, "Se inicia la grabaci\u00f3n de la sesi\u00f3n.");
         await _db.SaveChangesAsync(ct);
         return true;
     }
@@ -168,7 +168,7 @@ public partial class AsambleaService
         await Video.DetenerGrabacionAsync(egress, ct);
         // El documento llega con el webhook egress_ended; aqui solo se libera el estado "grabando".
         s.GrabacionEgressId = null; s.GrabacionIniciadaEn = null; s.UpdatedAt = DateTimeOffset.UtcNow;
-        Evento(s.Id, s.PuntoActualId, "Se detiene la grabación de la sesión.");
+        Evento(s.Id, s.PuntoActualId, "Se detiene la grabaci\u00f3n de la sesi\u00f3n.");
         await _db.SaveChangesAsync(ct);
         return true;
     }
@@ -182,7 +182,7 @@ public partial class AsambleaService
         var completa = ev.EstadoEgress is "EGRESS_COMPLETE" or "3";
         if (!completa || string.IsNullOrWhiteSpace(ev.ArchivoUrl))
         {
-            Evento(s.Id, null, "La grabación no se pudo guardar" + (string.IsNullOrWhiteSpace(ev.Error) ? "." : $": {Recortar(ev.Error!, 300)}"));
+            Evento(s.Id, null, "La grabaci\u00f3n no se pudo guardar" + (string.IsNullOrWhiteSpace(ev.Error) ? "." : $": {Recortar(ev.Error!, 300)}"));
             await _db.SaveChangesAsync(ct);
             return;
         }
@@ -192,14 +192,14 @@ public partial class AsambleaService
         {
             SesionId = sesionId,
             Tipo = TipoDocumentoSesion.Grabacion,
-            Nombre = $"Grabación de la sesión ({DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)):dd/MM/yyyy HH:mm})",
-            Descripcion = ev.DuracionSeg is double d ? $"Duración {TimeSpan.FromSeconds(d):hh\\:mm\\:ss}" : null,
+            Nombre = $"Grabaci\u00f3n de la sesi\u00f3n ({DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)):dd/MM/yyyy HH:mm})",
+            Descripcion = ev.DuracionSeg is double d ? $"Duraci\u00f3n {TimeSpan.FromSeconds(d):hh\\:mm\\:ss}" : null,
             UrlStorage = ev.ArchivoUrl!,
             TipoArchivo = "video/mp4",
             TamanioBytes = ev.TamanioBytes ?? 0,
             Visibilidad = VisibilidadDocumento.PostAsamblea
         });
-        Evento(s.Id, null, "La grabación de la sesión quedó guardada en Documentos.");
+        Evento(s.Id, null, "La grabaci\u00f3n de la sesi\u00f3n qued\u00f3 guardada en Documentos.");
         await _db.SaveChangesAsync(ct);
     }
 

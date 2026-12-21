@@ -99,7 +99,7 @@ else
                 <div class="dtab-confirm-s">Se inactiva su vinculo con esta copropiedad. La persona sigue existiendo a nivel global y puede volver a vincularse luego.</div>
                 <div class="dtab-confirm-acts">
                     <button type="button" class="dtab-cbtn" @onclick="() => _confirmDel = false" disabled="@_bulkBusy">Cancelar</button>
-                    <button type="button" class="dtab-selbar-del" @onclick="QuitarSeleccionAsync" disabled="@_bulkBusy">@(_bulkBusy ? "Quitando..." : "Si, quitar")</button>
+                    <button type="button" class="dtab-selbar-del" @onclick="QuitarSeleccionAsync" disabled="@_bulkBusy">@(_bulkBusy ? "Quitando..." : "Sí, quitar")</button>
                 </div>
             </div>
         </div>
@@ -386,7 +386,7 @@ else
 }
 
 @* Menu contextual (clic derecho) y toast breve: la vista tabla vive arriba, estos van al raiz. *@
-<TablaCtxMenu Abierto="_ctxOpen" X="_ctxX" Y="_ctxY" Items="_ctxItems" Cerrado="() => _ctxOpen = false" />
+<TablaCtxMenu Abierto="_ctxOpen" X="_ctxX" Y="_ctxY" Items="_ctxItems" Cerrado="() => _ctxOpen = false" Padre="this" />
 @if (_toast is not null) { <div class="dtab-toast">@_toast</div> }
 
 @code {

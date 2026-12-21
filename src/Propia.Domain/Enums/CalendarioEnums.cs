@@ -26,7 +26,9 @@ public enum CategoriaEvento
     Mantenimiento = 4,      // 2.11 - Naranja
     Pqrsd = 5,              // 2.9 - Ambar
     BloqueoZona = 6,        // 2.13 - Gris
-    Interno = 7             // Calendario interno - Verde
+    Interno = 7,            // Calendario interno - Verde
+    Reserva = 8,            // 2.13 - Reservas de zonas comunes - Turquesa
+    VencimientoPoliza = 9   // Seguros - fin de vigencia de la poliza - Magenta
 }
 
 /// <summary>Severidad de un evento critico para la pestana de Criticos (spec 1.2 seccion 4.2).</summary>
