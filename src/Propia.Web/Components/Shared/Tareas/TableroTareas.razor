@@ -12,6 +12,7 @@
 @inject IJSRuntime Js
 @inject NavigationManager Nav
 @inject IModalService Modals
+@inject Propia.Web.Services.PatyEstado Paty
 @implements IDisposable
 
 @if (!Compacto) { <PageTitle>Tareas y proyectos - PROPIA</PageTitle> }
@@ -2095,8 +2096,39 @@ else
         _altaTblOpen = false;
         StateHasChanged();
     }
+    // ===== Paty (asistente de IA, 2026-12-21): contexto "tareas" + tarea abierta en foco =====
+    // Solo la instancia de pagina (/tareas): las embebidas (sub-tareas del modal, tablero de un PQRSD) no fijan
+    // contexto. "Usar en el chat" deja el borrador en el compositor del chat de la tarea, SIN enviarlo.
+    private bool EsInstanciaDePagina => PadreTareaId is null && !Compacto && string.IsNullOrWhiteSpace(OrigenCodigo);
+    private Func<string, Task>? _patyUsarEnChat;
+
+    private void SincronizarPaty()
+    {
+        if (!EsInstanciaDePagina) return;
+        var tareaId = _cardDraft?.Id;
+        if (tareaId is Guid tid)
+        {
+            var numero = _tareas.FirstOrDefault(x => x.Id == tid)?.NumeroTarea;
+            var titulo = _cardDraft!.Titulo;
+            var foco = string.IsNullOrWhiteSpace(numero) ? titulo : $"{numero} \u00b7 {titulo}";
+            _patyUsarEnChat ??= UsarBorradorPatyAsync;
+            Paty.FijarContexto("tareas", "tarea", tid, BoardIdActual, foco, _patyUsarEnChat);
+        }
+        else Paty.FijarContexto("tareas", null, null, BoardIdActual);
+    }
+
+    private Task UsarBorradorPatyAsync(string texto) => InvokeAsync(() =>
+    {
+        if (_cardDraft?.Id is null) return;
+        _cardTab = "detalle";
+        _nuevoComentario = texto.Trim();
+        _scrollChatPend = true;
+        StateHasChanged();
+    });
+
     public void Dispose()
     {
+        if (EsInstanciaDePagina && Paty.Modulo == "tareas") Paty.FijarContexto(null);
         try { _ = Js.InvokeVoidAsync("propiaUI.subfilaTabOff", _uid); } catch { }
         _selfTbl?.Dispose();
     }
@@ -3560,6 +3592,7 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        SincronizarPaty();
         // Foco del compositor: al abrir o tras crear una tarea el input de titulo se recrea (@key),
         // asi que hay que devolverle el foco a mano (autofocus solo aplica en la carga inicial).
         if (_composerFocusPending)

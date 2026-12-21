@@ -463,6 +463,24 @@
         });
     };
 
+    // Paty (asistente de IA): marca el body mientras el panel esta abierto (el modal de Tareas se corre a la
+    // izquierda para quedar lado a lado) y cierra el panel con Esc avisando al componente .NET.
+    window.propiaUI.bodyClase = function (clase, on) {
+        try { document.body.classList.toggle(clase, !!on); } catch (e) { }
+    };
+    var _patyEsc = null;
+    window.propiaUI.patyEsc = function (dotnet) {
+        if (_patyEsc) document.removeEventListener('keydown', _patyEsc);
+        _patyEsc = null;
+        if (!dotnet) return;
+        _patyEsc = function (e) {
+            if (e.key === 'Escape' && document.body.classList.contains('paty-open')) {
+                try { dotnet.invokeMethodAsync('CerrarDesdeJs'); } catch (x) { }
+            }
+        };
+        document.addEventListener('keydown', _patyEsc);
+    };
+
     // Visor de PDF del explorador de folders: convierte el data: URI que entrega el API en un blob: local
     // (la CSP solo deja enmarcar 'self' y blob:; un data: URI en un iframe sale "contenido bloqueado").
     // Mantiene UN blob vivo: cada llamada libera el anterior; con null solo libera.

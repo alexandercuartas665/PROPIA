@@ -270,9 +270,9 @@ else
                                 if (m.Tipo == TipoMensajeCanal.Asistente)
                                 {
                                     <div class="cnx-msg cnx-propia">
-                                        <span class="cnx-msg-av cnx-propia-av"><i class="fi fi-rr-sparkles"></i></span>
+                                        <span class="cnx-msg-av cnx-propia-av"><img src="img/paty/paty-avatar.png" alt="Paty" /></span>
                                         <div class="cnx-bubble">
-                                            <div class="cnx-msg-de">Propia <span class="cnx-msg-via">Asistente</span></div>
+                                            <div class="cnx-msg-de">Paty <span class="cnx-msg-via">Asistente</span></div>
                                             <div class="cnx-msg-tx">@m.Texto</div>
                                             @if (m.Propuesta is { } pr)
                                             {
@@ -350,8 +350,8 @@ else
                             @if (_propiaPensando)
                             {
                                 <div class="cnx-msg cnx-propia">
-                                    <span class="cnx-msg-av cnx-propia-av"><i class="fi fi-rr-sparkles"></i></span>
-                                    <div class="cnx-bubble cnx-propia-typing">Propia está pensando<span class="cnx-dots"><i></i><i></i><i></i></span></div>
+                                    <span class="cnx-msg-av cnx-propia-av"><img src="img/paty/paty-avatar.png" alt="Paty" /></span>
+                                    <div class="cnx-bubble cnx-propia-typing">Paty está pensando<span class="cnx-dots"><i></i><i></i><i></i></span></div>
                                 </div>
                             }
                         </div>
@@ -378,7 +378,7 @@ else
                                              @onmousedown="() => ElegirMencion(x)" @onmousedown:preventDefault="true">
                                             @if (x.EsPropia)
                                             {
-                                                <span class="cnx-msg-av cnx-propia-av"><i class="fi fi-rr-sparkles"></i></span>
+                                                <span class="cnx-msg-av cnx-propia-av"><img src="img/paty/paty-avatar.png" alt="Paty" /></span>
                                             }
                                             else
                                             {
@@ -410,7 +410,7 @@ else
                                     </div>
                                 }
                             </button>
-                            <textarea id="cnx-input" class="cnx-input" rows="1" maxlength="4000" placeholder="@(RegistroHilo is { } rph ? $"Mensaje en {rph.Codigo}... (@Propia para preguntar)" : "Mensaje al canal... (escribe @Propia para preguntarle)")"
+                            <textarea id="cnx-input" class="cnx-input" rows="1" maxlength="4000" placeholder="@(RegistroHilo is { } rph ? $"Mensaje en {rph.Codigo}... (@Paty para preguntar)" : "Mensaje al canal... (escribe @Paty para preguntarle)")"
                                       @bind="_texto" @bind:event="oninput"></textarea>
                             <button type="button" id="cnx-send" class="cnx-send" title="Enviar" disabled="@_enviando" @onclick="EnviarAsync"><i class="fi fi-rr-paper-plane"></i></button>
                         </div>
@@ -727,7 +727,7 @@ else
 
     // =============================== asistente @Propia ===============================
 
-    /// <summary>Propia responde al mensaje que la menciono. Corre aparte: el envio ya termino y el canal sigue usable.</summary>
+    /// <summary>Paty responde al mensaje que la menciono. Corre aparte: el envio ya termino y el canal sigue usable.</summary>
     private async Task PreguntarPropiaAsync(Guid canalId, Guid mensajeId, string hilo)
     {
         _propiaPensando = true;
@@ -742,9 +742,9 @@ else
                 if (r is not null && _detalle?.Id == canalId && _hilo == hilo) { Agregar(new[] { r }); _scrollPend = true; await MarcarLeidoAsync(canalId); }
                 await CargarListaAsync();
             }
-            else Toast(resp is null ? "Propia no pudo responder." : await MensajeErrorAsync(resp, "Propia no pudo responder."));
+            else Toast(resp is null ? "Paty no pudo responder." : await MensajeErrorAsync(resp, "Paty no pudo responder."));
         }
-        catch (Exception) { Toast("Propia no pudo responder."); }
+        catch (Exception) { Toast("Paty no pudo responder."); }
         finally { _propiaPensando = false; await InvokeAsync(StateHasChanged); }
     }
 
@@ -800,7 +800,7 @@ else
         get
         {
             if (_detalle is null || _detalle.Archivado || MencionQuery is not { } q) return null;
-            var todas = new List<Sugerencia> { new("Propia", "Asistente: pregunta o pide algo", null, true) };
+            var todas = new List<Sugerencia> { new("Paty", "Asistente: pregunta o pide algo", null, true) };
             todas.AddRange(_detalle.Miembros
                 .Where(x => x.Clase == ClaseMiembroCanal.Interno && x.PersonaId is not null && x.PersonaId != _miPersonaId)
                 .OrderBy(x => x.Nombre)
@@ -826,12 +826,12 @@ else
 
     private void CerrarMenciones() => _mencionOcultaEn = _texto;
 
-    /// <summary>Texto del mensaje con @Propia y @Nombre de los integrantes resaltados.</summary>
+    /// <summary>Texto del mensaje con @Paty (o @Propia, su nombre anterior) y @Nombre de los integrantes resaltados.</summary>
     private MarkupString ConMenciones(string texto)
     {
         var html = System.Net.WebUtility.HtmlEncode(texto);
         if (!texto.Contains('@') || _detalle is null) return new MarkupString(html);
-        var nombres = _detalle.Miembros.Select(x => x.Nombre).Append("Propia")
+        var nombres = _detalle.Miembros.Select(x => x.Nombre).Append("Paty").Append("Propia")
             .Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().OrderByDescending(x => x.Length)
             .Select(x => System.Text.RegularExpressions.Regex.Escape(System.Net.WebUtility.HtmlEncode(x)));
         // Una sola pasada (el nombre mas largo primero) para no envolver dos veces "Ana" dentro de "Ana Maria".

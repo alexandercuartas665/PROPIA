@@ -17,7 +17,7 @@ using Xunit;
 namespace Propia.Integration.Tests;
 
 /// <summary>
-/// Asistente @Propia en Canales: la pregunta y la respuesta son solo del equipo (no salen a externos), las
+/// Asistente @Paty (antes @Propia, que sigue aceptado) en Canales: la pregunta y la respuesta son solo del equipo (no salen a externos), las
 /// herramientas de consulta corren en el request, proponer NO crea nada (tarjeta pendiente; una sola propuesta por
 /// respuesta), confirmar ejecuta una vez y deja hito, descartar no ejecuta, solo integrantes internos, aislamiento por
 /// copropiedad, y las @menciones avisan solo a integrantes internos. La IA va guionizada (llamadas a herramientas fijas).
@@ -35,7 +35,7 @@ public partial class CanalesFlowTests
             var beto = await SeedUsuarioAsync(t, "Beto", rolAdm);
             var canal = await BuildService(t, ana).CrearAsync(new CrearCanalRequest("Administracion", TipoCanal.Tema, new[] { beto }), Ct);
 
-            var pregunta = (await BuildService(t, ana).EnviarAsync(canal.Id, new EnviarMensajeCanalRequest("@Propia crea el apartamento T4-101 del piso 1"), Ct))!;
+            var pregunta = (await BuildService(t, ana).EnviarAsync(canal.Id, new EnviarMensajeCanalRequest("@Paty crea el apartamento T4-101 del piso 1"), Ct))!;
             var (mico, micoCtl) = Falso<IMiCopropiedadService>.Crear();
             micoCtl.Metodos["ListUnidadesAsync"] = _ => Task.FromResult<IReadOnlyList<UnidadDto>>(new[] { Unidad("T1-101") });
             micoCtl.Metodos["CrearUnidadAsync"] = a => Task.FromResult(Unidad(((CrearUnidadRequest)a![0]!).Numero));
@@ -51,11 +51,11 @@ public partial class CanalesFlowTests
             Assert.Contains("Ya existe la unidad T1-101", ia.Resultados[1]);
             Assert.StartsWith("PROPUESTA LISTA", ia.Resultados[2]);
             Assert.StartsWith("Ya hay una propuesta", ia.Resultados[3]);
-            Assert.Contains("Pregunta de Ana Test: @Propia crea el apartamento", ia.UltimoContexto);
+            Assert.Contains("Pregunta de Ana Test: @Paty crea el apartamento", ia.UltimoContexto);
             Assert.Contains("Canal: Administracion (tema)", ia.UltimoContexto);
 
             Assert.Equal(TipoMensajeCanal.Asistente, r.Tipo);
-            Assert.Equal("Propia", r.AutorNombre);
+            Assert.Equal("Paty", r.AutorNombre);
             var p = r.Propuesta!;
             Assert.Equal("unidad", p.Tipo);
             Assert.Equal("pendiente", p.Estado);

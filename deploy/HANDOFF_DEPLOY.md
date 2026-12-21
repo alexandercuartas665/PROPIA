@@ -1,5 +1,24 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddAsistentePatyCopropiedad` (2026-12-21, asistente Paty): 2 COLUMNAS NUEVAS en `tenants`, aditiva.**
+> `asistente_agent_id uuid NULL` (agente de IA que respalda a Paty en la copropiedad; null = el primer agente de
+> conversacion activo) y `asistente_nombre varchar(40) NULL` (null = "Paty"). `tenants` no tiene RLS: sin backfill ni
+> SQL extra. Down: borra las 2 columnas. Endpoints nuevos: `GET api/ia/asistente` (config: nombre + agente + agentes
+> elegibles), `PUT api/ia/asistente` (solo Administrador: cambia agente/nombre), `POST api/ia/asistente/mensajes`
+> (conversa con el token del usuario; origen de uso IA `asistente-paty`). Solo respaldan a Paty los agentes de
+> conversacion (sin plantilla o de plantilla SIN clave): los del sistema (Documental, Corrector, Paty de Canales...) no.
+> Las tools de creacion corren SIEMPRE en dry-run hasta que el usuario pulsa "Crear" (un "si, creala" escrito no ejecuta).
+> UI: boton flotante + panel lateral en toda pagina con menu, tarjeta "Hola, soy Paty" en Inicio y Mi Copropiedad, y en
+> Tareas "En foco" + "Usar en el chat". Sin agente de conversacion ACTIVO la copropiedad no ve a Paty.
+> - CANALES: el asistente de los canales se llama ahora **Paty** (`@Paty`; `@Propia` sigue funcionando). El seeder
+>   `AsistenteCanalSeeder`, si la plantilla `asistente-canal` tiene el prompt sembrado SIN editar, la renombra a Paty y
+>   sube su version (dev: v1 -> v2). PASO MANUAL post-deploy: Super Admin > Plantillas de Agentes IA > "Actualizar
+>   copropiedades" para llevar el prompt nuevo a los agentes de las copropiedades (el nombre del autor "Paty" ya sale sin eso).
+> - OJO cupo IA: cada mensaje a Paty es 1+ llamada al proveedor y cuenta en el cupo mensual del plan.
+> - VERIFICAR en prod: Inicio muestra la tarjeta de Paty (si la copropiedad tiene un agente de conversacion activo);
+>   preguntar "¿Que contratos vencen pronto?" con un agente que tenga `micopropiedad_contratos_por_vencer`; pedir crear
+>   una tarea -> sale la propuesta con Crear/Cancelar y Cancelar NO crea nada; en un canal `@Paty` responde como "Paty".
+
 > **Tablas: una sola barra de desplazamiento - T3 (2026-12-18): SIN migracion, SOLO JS.**
 > - `propia-ui.js` (v=63 en App.razor) calcula el alto del area de filas de todas las vistas tabla: la pagina ya
 >   no se desplaza, solo las filas; minimo ~6 filas (320 px). En celular (< 768 px) la tabla no tiene tope y baja la pagina. VERIFICAR en prod: Directorio y Unidades en un

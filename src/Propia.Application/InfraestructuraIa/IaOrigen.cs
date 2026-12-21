@@ -20,6 +20,8 @@ public static class IaOrigen
     public const string CorreoPqrsd = "correo-pqrsd";
     public const string ResumenCanal = "canal-resumen";
     public const string AsistenteCanal = "canal-asistente";
+    /// <summary>Asistente Paty (panel lateral de la app, POST /api/ia/asistente/mensajes).</summary>
+    public const string AsistentePaty = "asistente-paty";
     public const string ActaAsamblea = "acta-asamblea";
     public const string Informe = "informe";
     public const string Corrector = "corrector";
@@ -55,6 +57,7 @@ public static class IaOrigen
         CorreoPqrsd => "Radicando una PQRSD que lleg\u00f3 por correo",
         ResumenCanal => "Resumiendo un canal",
         AsistenteCanal => "Respondiendo en un canal",
+        AsistentePaty => "Conversando con un usuario en el panel de Paty",
         ActaAsamblea => "Redactando el acta de una asamblea",
         Informe => "Redactando un informe",
         Corrector => "Mejorando la redacci\u00f3n de un texto",

@@ -20438,6 +20438,15 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AsistenteAgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asistente_agent_id");
+
+                    b.Property<string>("AsistenteNombre")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("asistente_nombre");
+
                     b.Property<string>("CertificadoMayorExtension")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")

@@ -1,0 +1,94 @@
+namespace Propia.Application.InfraestructuraIa;
+
+/// <summary>
+/// Asistente "Paty": la cara amable de UNO de los agentes de IA conversacionales de la copropiedad (los de
+/// /ia/agentes que no son agentes del sistema). Chat interno del equipo en un panel lateral de toda la app.
+/// Reusa IAiInferenceService.TestChatAsync con el token del usuario: las tools MCP del agente corren con
+/// los permisos de quien pregunta, y las de creacion son dry-run (Paty propone; Crear confirma).
+/// La copropiedad guarda que agente la respalda (Tenant.AsistenteAgentId) y su nombre (Tenant.AsistenteNombre).
+/// </summary>
+public static class AsistentePaty
+{
+    public const string NombrePorDefecto = "Paty";
+    public const int MaxTurnos = 20;
+    public const int MaxTextoTurno = 4000;
+
+    /// <summary>Instruccion que se antepone al prompt del agente: identidad, tono y reglas de las propuestas.</summary>
+    public static string Persona(string nombre, string copropiedad) => $"""
+        Te llamas {nombre}. Eres la asistente de IA del equipo de administracion de {copropiedad} dentro de PROPIA.
+        Hablas en espanol de Colombia, con tono cercano y profesional, y respuestas cortas (maximo 10 lineas).
+        Responde con DATOS REALES usando tus herramientas; nunca inventes cifras, nombres, fechas ni radicados.
+        Cuando te pidan crear algo, usa la herramienta de creacion en modo dry-run (propuesta) y muestra el
+        resumen de lo que crearias; NO digas que ya lo creaste. El usuario confirma SOLO con el boton "Crear"
+        que aparece bajo tu propuesta: aunque escriba "si, creala", vuelve a proponer y dile que pulse Crear.
+        Cuando el ultimo mensaje sea exactamente la senal [BOTON CREAR PULSADO], el usuario SI pulso el boton:
+        ejecuta ya la accion que propusiste (misma herramienta y mismos datos, con dryRun=false) y di el resultado.
+        Sin Markdown pesado: usa guiones "- " para listas. Fechas como 15/01/2027 y valores como $1.250.000.
+        Si te piden redactar una actualizacion o un comentario, responde SOLO con el texto listo para publicar:
+        sin saludo, sin introduccion ("Aqui esta...") y sin preguntas ni ofrecimientos al final.
+        """;
+
+    /// <summary>Turno que se envia cuando el usuario pulsa "Crear" en una propuesta.</summary>
+    public const string TextoConfirmar = "[BOTON CREAR PULSADO]";
+
+    /// <summary>Tool de creacion (crear_tarea, crear_pqr, micopropiedad_crear_zona...): admite dryRun.</summary>
+    public static bool EsCreacion(string? tool)
+        => !string.IsNullOrEmpty(tool)
+           && (tool.StartsWith("crear_", StringComparison.OrdinalIgnoreCase) || tool.Contains("_crear", StringComparison.OrdinalIgnoreCase));
+
+    private static readonly AsyncLocal<bool> _soloPropuestas = new();
+
+    /// <summary>
+    /// true mientras Paty conversa sin que el usuario haya pulsado "Crear": el motor de IA fuerza dryRun=true en
+    /// toda tool de creacion, diga lo que diga el modelo (un "si, creala" escrito NO ejecuta; solo el boton).
+    /// </summary>
+    public static bool SoloPropuestas => _soloPropuestas.Value;
+
+    public static IDisposable FijarSoloPropuestas()
+    {
+        var previo = _soloPropuestas.Value;
+        _soloPropuestas.Value = true;
+        return new Restaurar(() => _soloPropuestas.Value = previo);
+    }
+
+    private sealed class Restaurar(Action accion) : IDisposable
+    {
+        public void Dispose() => accion();
+    }
+}
+
+public sealed record AsistenteAgenteDto(Guid Id, string Nombre, string Proveedor, bool Activo);
+
+/// <summary>Configuracion del asistente en la copropiedad activa. Agente = el que la respalda (null = ninguno
+/// disponible: Paty no se muestra). PuedeCambiar = el usuario es administrador.</summary>
+public sealed record AsistenteConfigDto(string Nombre, AsistenteAgenteDto? Agente, IReadOnlyList<AsistenteAgenteDto> Agentes, bool PuedeCambiar);
+
+/// <summary>PUT es MERGE: solo cambia lo que se envia. Nombre vacio = vuelve a "Paty".</summary>
+public sealed record ActualizarAsistenteRequest(Guid? AgentId = null, string? Nombre = null);
+
+/// <summary>Donde esta el usuario: modulo (ruta, ej. "tareas") y registro en foco (ej. la tarea abierta).</summary>
+public sealed record AsistenteContextoDto(string? Modulo = null, string? RegistroTipo = null, Guid? RegistroId = null, Guid? TableroId = null);
+
+public sealed record AsistenteTurnoDto(string Rol, string Texto);
+
+public sealed record AsistenteMensajeRequest(IReadOnlyList<AsistenteTurnoDto> Turnos, AsistenteContextoDto? Contexto = null, bool ConfirmarAccion = false);
+
+public sealed record AsistenteEnlaceDto(string Texto, string Url);
+
+/// <summary>Respuesta de Paty. Herramientas = chips de las tools que uso (las de propuesta marcadas).
+/// Propuesta = la respuesta trae una accion en dry-run (la UI muestra Crear / Cancelar).</summary>
+public sealed record AsistenteRespuestaDto(
+    bool Ok,
+    string? Texto,
+    string? Error,
+    IReadOnlyList<string> Herramientas,
+    bool Propuesta,
+    IReadOnlyList<AsistenteEnlaceDto> Enlaces,
+    IReadOnlyList<string> Sugerencias);
+
+public interface IAsistentePatyService
+{
+    Task<AsistenteConfigDto> ConfigAsync(bool esAdmin, CancellationToken ct = default);
+    Task<AsistenteConfigDto> ActualizarAsync(ActualizarAsistenteRequest req, CancellationToken ct = default);
+    Task<AsistenteRespuestaDto> ResponderAsync(AsistenteMensajeRequest req, string? bearerToken, CancellationToken ct = default);
+}

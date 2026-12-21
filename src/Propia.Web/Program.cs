@@ -91,6 +91,8 @@ builder.Services.AddScoped<Propia.Web.Components.Shared.Modals.IModalService,
 
 // Permisos del usuario actual (cache por circuito) para ocultar en la UI lo que no puede hacer.
 builder.Services.AddScoped<Propia.Web.Services.MisPermisos>();
+// Asistente Paty: estado por circuito (conversacion, contexto de la pagina, panel abierto).
+builder.Services.AddScoped<Propia.Web.Services.PatyEstado>();
 // Vista de Documentos de la copropiedad (Carpetas | Plano, la fija el Super Admin), cache por circuito.
 builder.Services.AddScoped<Propia.Web.Services.ModeloDocumentos>();
 

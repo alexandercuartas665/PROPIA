@@ -50,6 +50,7 @@ public partial class PropiaDbContext
             b.Property(x => x.CodigoPropia).HasMaxLength(20);
             b.HasIndex(x => x.CodigoPropia).IsUnique().HasFilter("codigo_propia IS NOT NULL");
             b.Property(x => x.CodigoCorto).HasMaxLength(6);
+            b.Property(x => x.AsistenteNombre).HasMaxLength(40);
             b.HasIndex(x => x.CodigoCorto).IsUnique().HasFilter("codigo_corto IS NOT NULL");
             b.HasIndex(x => x.Nit).HasFilter("nit IS NOT NULL");
 

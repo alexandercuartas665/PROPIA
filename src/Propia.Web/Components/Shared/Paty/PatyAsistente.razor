@@ -1,0 +1,391 @@
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using System.Net.Http.Json
+@using Propia.Application.InfraestructuraIa
+@using Propia.Web.Services
+@inject IJSRuntime Js
+@inject IHttpClientFactory HttpFactory
+@inject NavigationManager Nav
+@inject PatyEstado Paty
+@implements IAsyncDisposable
+
+@* Asistente Paty (isla interactiva del MainLayout): boton flotante + panel lateral + menu "Cambiar agente".
+   Paty es la cara de un agente de IA conversacional de la copropiedad (GET/PUT /api/ia/asistente) y conversa
+   por POST /api/ia/asistente/mensajes con el token del usuario. La conversacion vive en PatyEstado (circuito).
+   Maqueta: replica/js/rp-paty.js. Sin agente activo (o sin acceso, p. ej. residente) no se muestra nada. *@
+
+@if (Paty.Disponible)
+{
+    var cfg = Paty.Config!;
+    <button type="button" class="paty-fab @(Paty.Abierto ? "off" : "")" title="Hablar con @Paty.Nombre" @onclick="Abrir">
+        <span class="paty-ava"><img src="img/paty/paty-avatar.png" alt="@Paty.Nombre" /></span><span>@Paty.Nombre</span>
+    </button>
+
+    <aside class="paty-drawer @(Paty.Abierto ? "on" : "")" aria-label="Asistente @Paty.Nombre" aria-hidden="@(!Paty.Abierto)">
+        <div class="paty-dh">
+            <span class="paty-ava"><img src="img/paty/paty-avatar.png" alt="@Paty.Nombre" /></span>
+            <div class="paty-dh-id">
+                <div class="paty-dh-t">@Paty.Nombre <span class="paty-badge">IA</span></div>
+                <div class="paty-dh-s">
+                    <span class="paty-agent"><span class="paty-prov-dot" style="@ProvStyle(cfg.Agente!.Proveedor)"></span>@cfg.Agente.Nombre &middot; @cfg.Agente.Proveedor</span>
+                </div>
+            </div>
+            @if (cfg.PuedeCambiar)
+            {
+                <button type="button" class="paty-ib" title="Cambiar agente" @onclick="ToggleMenu"><i class="fi fi-rr-exchange"></i></button>
+            }
+            <button type="button" class="paty-ib" title="Nueva conversación" @onclick="NuevaConversacion"><i class="fi fi-rr-rotate-right"></i></button>
+            <button type="button" class="paty-ib" title="Cerrar" @onclick="Cerrar"><i class="fi fi-rr-cross-small"></i></button>
+        </div>
+        @if (!string.IsNullOrEmpty(Paty.Foco))
+        {
+            <div class="paty-foco"><i class="fi fi-rr-bullseye"></i> En foco: <b>@Paty.Foco</b></div>
+        }
+        <div class="paty-msgs" id="paty-msgs">
+            @if (Paty.Mensajes.Count == 0)
+            {
+                <div class="paty-empty">
+                    <img class="paty-hero" src="img/paty/paty.webp" alt="@Paty.Nombre, asistente de IA de PROPIA" />
+                    <b>¿En qué te ayudo hoy?</b>
+                    <span>@Vacio</span>
+                    <div class="paty-sugs">
+                        @foreach (var s in SugerenciasIniciales)
+                        {
+                            var ss = s;
+                            <button type="button" class="paty-sug" @onclick="() => EnviarAsync(ss)">@ss</button>
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                @foreach (var m in Paty.Mensajes)
+                {
+                    var mm = m;
+                    if (m.Yo)
+                    {
+                        <div class="paty-msg paty-msg--yo"><div class="paty-bub">@m.Texto</div></div>
+                        continue;
+                    }
+                    <div class="paty-msg">
+                        <span class="paty-ava"><img src="img/paty/paty-avatar.png" alt="@Paty.Nombre" /></span>
+                        <div class="paty-body">
+                            @if (m.Herramientas.Count > 0)
+                            {
+                                <div class="paty-tools">
+                                    @foreach (var t in m.Herramientas) { <span class="paty-tool"><i class="fi fi-rr-settings-sliders"></i> @t</span> }
+                                </div>
+                            }
+                            <div class="paty-bub @(m.Error ? "paty-bub--err" : "")">
+                                <div class="paty-tx">@m.Texto</div>
+                                @if (m.Propuesta && !m.Resuelta)
+                                {
+                                    <div class="paty-acts">
+                                        <button type="button" class="paty-btn paty-btn--brand" disabled="@Paty.Ocupado" @onclick="() => ConfirmarAsync(mm)">Crear</button>
+                                        <button type="button" class="paty-btn" disabled="@Paty.Ocupado" @onclick="() => Cancelar(mm)">Cancelar</button>
+                                    </div>
+                                }
+                                @if (m.Borrador && Paty.UsarEnChat is not null)
+                                {
+                                    <div class="paty-acts">
+                                        <button type="button" class="paty-btn paty-btn--brand" @onclick="() => UsarEnChatAsync(mm)">Usar en el chat</button>
+                                    </div>
+                                }
+                                @if (m.Enlaces.Count > 0)
+                                {
+                                    <div class="paty-links">
+                                        @foreach (var e in m.Enlaces) { <a class="paty-a" href="@e.Url">@e.Texto</a> }
+                                    </div>
+                                }
+                            </div>
+                            @* Sugerencias del ultimo mensaje: segun el contexto ACTUAL (si se cerro la tarea en foco,
+                               ya no ofrece "Resume esta tarea"). Con una propuesta pendiente, solo Crear / Cancelar. *@
+                            @if (ReferenceEquals(m, Paty.Mensajes[^1]) && !(m.Propuesta && !m.Resuelta))
+                            {
+                                <div class="paty-sugs paty-sugs--in">
+                                    @foreach (var s in SugerenciasIniciales)
+                                    {
+                                        var ss = s;
+                                        <button type="button" class="paty-sug" disabled="@Paty.Ocupado" @onclick="() => EnviarAsync(ss)">@ss</button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+                @if (Paty.Ocupado)
+                {
+                    <div class="paty-msg">
+                        <span class="paty-ava"><img src="img/paty/paty-avatar.png" alt="@Paty.Nombre" /></span>
+                        <div class="paty-bub paty-bub--think"><span></span><span></span><span></span></div>
+                    </div>
+                }
+            }
+        </div>
+        <form class="paty-ask paty-ask--dock" @onsubmit="EnviarDesdeCajaAsync" @onsubmit:preventDefault="true">
+            <input id="paty-in" class="paty-in" autocomplete="off" maxlength="2000" placeholder="Escríbele a @Paty.Nombre…"
+                   @bind="_texto" @bind:event="oninput" disabled="@Paty.Ocupado" />
+            <button class="paty-send" type="submit" title="Enviar" disabled="@Paty.Ocupado"><i class="fi fi-rr-paper-plane"></i></button>
+        </form>
+        <div class="paty-dfoot">@Paty.Nombre puede equivocarse. Revisa antes de confirmar acciones.</div>
+    </aside>
+
+    @if (_menu)
+    {
+        <div class="paty-menu-backdrop" @onclick="() => _menu = false"></div>
+        <div class="paty-menu" style="top:58px; right:16px;">
+            <div class="paty-menu-h">Agente que respalda a @Paty.Nombre</div>
+            @foreach (var a in cfg.Agentes)
+            {
+                var aa = a;
+                var on = a.Id == cfg.Agente!.Id;
+                <button type="button" class="paty-menu-i @(on ? "on" : "")" disabled="@(!a.Activo || _guardando)" @onclick="() => CambiarAgenteAsync(aa)">
+                    <span class="paty-prov-dot" style="@ProvStyle(a.Proveedor)"></span>
+                    <span class="paty-menu-n">@a.Nombre<small>@a.Proveedor@(a.Activo ? "" : " \u00b7 Apagado")</small></span>
+                    @if (on) { <i class="fi fi-rr-check"></i> }
+                </button>
+            }
+            <a class="paty-menu-foot" href="/ia/agentes"><i class="fi fi-rr-settings"></i> Configurar agentes de IA</a>
+        </div>
+    }
+}
+
+@code {
+    private string? _jwt;
+    private string _texto = "";
+    private bool _menu, _guardando, _scrollPend, _abiertoAntes;
+    private DotNetObjectReference<PatyAsistente>? _self;
+
+    private string Vacio => Paty.Foco is not null
+        ? $"Estoy viendo {Paty.Foco}. Te la resumo, te digo qu\u00e9 falta o te redacto una actualizaci\u00f3n."
+        : string.Equals(ModuloActual, "tareas", StringComparison.OrdinalIgnoreCase)
+            ? "Estoy viendo tus tareas. Preg\u00fantame qu\u00e9 est\u00e1 vencido, qu\u00e9 vence esta semana o p\u00eddeme crear una."
+            : "Te cuento lo pendiente de la copropiedad: tareas, PQRSD, contratos y m\u00e1s, o creo una tarea por ti.";
+
+    private IReadOnlyList<string> SugerenciasIniciales => Paty.Foco is not null
+        ? new[] { "Resume esta tarea", "\u00bfQu\u00e9 falta para cerrarla?", "Redacta una actualizaci\u00f3n" }
+        : string.Equals(ModuloActual, "tareas", StringComparison.OrdinalIgnoreCase)
+            ? new[] { "\u00bfQu\u00e9 tareas est\u00e1n vencidas?", "\u00bfQu\u00e9 vence esta semana?", "Crear una tarea" }
+            : new[] { "\u00bfQu\u00e9 tengo pendiente hoy?", "\u00bfQu\u00e9 PQRSD vencen pronto?", "Crear una tarea" };
+
+    /// <summary>Modulo actual: el que fijo la pagina o, si no, el primer segmento de la ruta.</summary>
+    private string? ModuloActual
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(Paty.Modulo)) return Paty.Modulo;
+            var path = new Uri(Nav.Uri).AbsolutePath.Trim('/');
+            var seg = path.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            return string.IsNullOrEmpty(seg) ? null : seg;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Paty.Cambio += OnCambio;
+        Paty.PreguntaPedida += OnPreguntaPedida;
+        Paty.MenuAgentePedido += OnMenuAgentePedido;
+        Nav.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try { _jwt = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_jwt"); } catch { }
+            if (!string.IsNullOrWhiteSpace(_jwt) && Paty.Config is null) await CargarConfigAsync();
+            _self = DotNetObjectReference.Create(this);
+            try { await Js.InvokeVoidAsync("propiaUI.patyEsc", _self); } catch { }
+            StateHasChanged();
+            return;
+        }
+        if (_abiertoAntes != Paty.Abierto)
+        {
+            _abiertoAntes = Paty.Abierto;
+            try { await Js.InvokeVoidAsync("propiaUI.bodyClase", "paty-open", Paty.Abierto); } catch { }
+            if (Paty.Abierto) { _scrollPend = true; try { await Js.InvokeVoidAsync("propiaUI.focusBySelector", "#paty-in"); } catch { } }
+        }
+        if (_scrollPend)
+        {
+            _scrollPend = false;
+            try { await Js.InvokeVoidAsync("propiaUI.scrollBottom", "#paty-msgs"); } catch { }
+        }
+    }
+
+    private async Task CargarConfigAsync()
+    {
+        var resp = await SendAsync(h => h.GetAsync("/api/ia/asistente"));
+        if (resp is { IsSuccessStatusCode: true })
+        {
+            try { Paty.FijarConfig(await resp.Content.ReadFromJsonAsync<AsistenteConfigDto>()); } catch { }
+        }
+    }
+
+    private void OnCambio() => _ = InvokeAsync(() => { _scrollPend = true; StateHasChanged(); });
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        // Cada pagina fija su contexto al montarse; al navegar se limpia el anterior (modulo y foco).
+        Paty.FijarContexto(null);
+        _menu = false;
+    }
+
+    private Task OnPreguntaPedida(string texto) => InvokeAsync(() => EnviarAsync(texto));
+    private void OnMenuAgentePedido() => _ = InvokeAsync(async () => { Paty.Abrir(); _menu = true; StateHasChanged(); await CargarConfigAsync(); });
+
+    [JSInvokable]
+    public Task CerrarDesdeJs() => InvokeAsync(() => { _menu = false; Paty.Cerrar(); });
+
+    // La configuracion (agentes activos/apagados) se relee al abrir el panel y el menu: el admin pudo crear,
+    // encender o apagar agentes en /ia/agentes sin recargar la pagina.
+    private async Task Abrir() { Paty.Abrir(); await CargarConfigAsync(); }
+    private void Cerrar() { _menu = false; Paty.Cerrar(); }
+    private async Task ToggleMenu()
+    {
+        _menu = !_menu;
+        if (_menu) await CargarConfigAsync();
+    }
+    private void NuevaConversacion() { _texto = ""; Paty.NuevaConversacion(); }
+
+    private Task EnviarDesdeCajaAsync()
+    {
+        var t = _texto;
+        _texto = "";
+        return EnviarAsync(t);
+    }
+
+    private async Task EnviarAsync(string texto)
+    {
+        texto = (texto ?? "").Trim();
+        if (texto.Length == 0 || Paty.Ocupado || !Paty.Disponible) return;
+        if (!Paty.Abierto) Paty.Abrir();
+        // Una propuesta pendiente que el usuario ignora (sigue conversando) queda cerrada.
+        foreach (var p in Paty.Mensajes.Where(x => x.Propuesta && !x.Resuelta)) p.Resuelta = true;
+        Paty.Mensajes.Add(new PatyEstado.Mensaje(true, texto, Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
+        var borrador = Paty.Foco is not null && EsPedidoDeBorrador(texto);
+        await PedirAsync(false, borrador);
+    }
+
+    private async Task ConfirmarAsync(PatyEstado.Mensaje m)
+    {
+        if (Paty.Ocupado) return;
+        m.Resuelta = true;
+        Paty.Mensajes.Add(new PatyEstado.Mensaje(true, "Crear", Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
+        await PedirAsync(true, false);
+    }
+
+    private void Cancelar(PatyEstado.Mensaje m)
+    {
+        m.Resuelta = true;
+        Paty.Mensajes.Add(new PatyEstado.Mensaje(true, "Cancelar", Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
+        Paty.Mensajes.Add(new PatyEstado.Mensaje(false, "Listo, no lo creo. \u00bfTe ayudo con algo m\u00e1s?", Array.Empty<string>(), false,
+            Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
+        Paty.Avisar();
+    }
+
+    private async Task PedirAsync(bool confirmar, bool borrador)
+    {
+        Paty.Ocupado = true;
+        Paty.Avisar();
+        try
+        {
+            // Historial para el modelo: los mensajes de "Crear"/"Cancelar" de la UI no se envian como texto
+            // (Crear viaja como ConfirmarAccion; el servidor agrega la instruccion).
+            var turnos = Paty.Mensajes
+                .Where(x => !x.Error && !(x.Yo && confirmar && ReferenceEquals(x, Paty.Mensajes[^1])))
+                .Select(x => new AsistenteTurnoDto(x.Yo ? "user" : "assistant", x.Texto))
+                .ToList();
+            var req = new AsistenteMensajeRequest(turnos,
+                new AsistenteContextoDto(ModuloActual, Paty.RegistroTipo, Paty.RegistroId, Paty.TableroId), confirmar);
+            var resp = await SendAsync(h => h.PostAsJsonAsync("/api/ia/asistente/mensajes", req));
+            AsistenteRespuestaDto? r = null;
+            if (resp is { IsSuccessStatusCode: true }) { try { r = await resp.Content.ReadFromJsonAsync<AsistenteRespuestaDto>(); } catch { } }
+            if (r is { Ok: true })
+                Paty.Mensajes.Add(new PatyEstado.Mensaje(false, r.Texto ?? "", r.Herramientas, r.Propuesta, r.Enlaces, r.Sugerencias) { Borrador = borrador && !r.Propuesta });
+            else
+                Paty.Mensajes.Add(new PatyEstado.Mensaje(false, r?.Error ?? $"{Paty.Nombre} no pudo responder. Intenta de nuevo.",
+                    Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), r?.Sugerencias ?? Array.Empty<string>(), Error: true));
+        }
+        finally
+        {
+            Paty.Ocupado = false;
+            Paty.Avisar();
+        }
+    }
+
+    private static bool EsPedidoDeBorrador(string t)
+    {
+        var n = t.ToLowerInvariant();
+        return n.Contains("redact") || n.Contains("actualizaci") || n.Contains("comentario");
+    }
+
+    private async Task UsarEnChatAsync(PatyEstado.Mensaje m)
+    {
+        if (Paty.UsarEnChat is not { } usar) return;
+        await usar(m.Texto);
+        Paty.Cerrar();
+    }
+
+    private async Task CambiarAgenteAsync(AsistenteAgenteDto a)
+    {
+        if (_guardando || Paty.Config?.Agente?.Id == a.Id) { _menu = false; return; }
+        _guardando = true;
+        try
+        {
+            var resp = await SendAsync(h => h.PutAsJsonAsync("/api/ia/asistente", new ActualizarAsistenteRequest(a.Id)));
+            if (resp is { IsSuccessStatusCode: true })
+            {
+                Paty.FijarConfig(await resp.Content.ReadFromJsonAsync<AsistenteConfigDto>());
+                Paty.Mensajes.Add(new PatyEstado.Mensaje(false, $"Listo. Ahora funciono con \u00ab{a.Nombre}\u00bb.", Array.Empty<string>(), false,
+                    Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
+            }
+            else
+            {
+                Paty.Mensajes.Add(new PatyEstado.Mensaje(false, "No pude cambiar el agente. Intenta de nuevo.", Array.Empty<string>(), false,
+                    Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>(), Error: true));
+            }
+        }
+        finally { _guardando = false; _menu = false; Paty.Avisar(); }
+    }
+
+    /// <summary>Color del punto del proveedor (mismos colores de marca que la maqueta).</summary>
+    private static string ProvStyle(string proveedor) => proveedor switch
+    {
+        "Gemini" => "background:var(--propia-info, var(--propia-brand))",
+        "Claude" => "background:var(--propia-warning)",
+        "DeepSeek" => "background:var(--propia-brand)",
+        _ => "background:var(--propia-ok, var(--propia-brand))",
+    };
+
+    private async Task<HttpResponseMessage?> SendAsync(Func<HttpClient, Task<HttpResponseMessage>> call)
+    {
+        try
+        {
+            var resp = await call(Auth());
+            if (resp.StatusCode != System.Net.HttpStatusCode.Unauthorized) return resp;
+            var nuevo = await SessionHelper.TryRefreshAsync(Js);
+            if (string.IsNullOrEmpty(nuevo)) return null;
+            _jwt = nuevo;
+            return await call(Auth());
+        }
+        catch { return null; }
+    }
+
+    private HttpClient Auth()
+    {
+        var http = HttpFactory.CreateClient("PropiaApi");
+        if (!string.IsNullOrEmpty(_jwt))
+            http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _jwt);
+        http.Timeout = TimeSpan.FromSeconds(150);
+        return http;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Paty.Cambio -= OnCambio;
+        Paty.PreguntaPedida -= OnPreguntaPedida;
+        Paty.MenuAgentePedido -= OnMenuAgentePedido;
+        Nav.LocationChanged -= OnLocationChanged;
+        try { await Js.InvokeVoidAsync("propiaUI.patyEsc", null); } catch { }
+        _self?.Dispose();
+    }
+}
