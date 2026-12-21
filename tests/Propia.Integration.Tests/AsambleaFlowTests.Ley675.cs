@@ -205,7 +205,13 @@ public partial class AsambleaFlowTests
         var p2 = await svc.OtorgarPoderAsync(s.Id, new OtorgarPoderRequest(u[1], apoderado, TipoPoder.Pdf, null), Ct);
         Assert.Equal(EstadoPoder.Pendiente, p2.Estado);
         await Assert.ThrowsAsync<InvalidOperationException>(() => svc.DecidirPoderAsync(p2.Id, new DecidirPoderRequest(true, null), Ct));
-        Assert.True(await svc.DecidirPoderAsync(p2.Id, new DecidirPoderRequest(false, "Excede el limite"), Ct));
+        // Rechazar exige motivo (sin motivo no cambia el estado); el motivo queda en el poder.
+        var sinMotivo = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.DecidirPoderAsync(p2.Id, new DecidirPoderRequest(false, "   "), Ct));
+        Assert.Contains("motivo", sinMotivo.Message);
+        Assert.True(await svc.DecidirPoderAsync(p2.Id, new DecidirPoderRequest(false, "  Excede el limite "), Ct));
+        var rech = (await svc.GetSesionAsync(s.Id, Ct))!.Poderes.Single(x => x.Id == p2.Id);
+        Assert.Equal(EstadoPoder.Rechazado, rech.Estado);
+        Assert.Equal("Excede el limite", rech.NotaRechazo);
 
         await LimpiarPersonasAsync(tenantId);
         await CleanTenant(tenantId);

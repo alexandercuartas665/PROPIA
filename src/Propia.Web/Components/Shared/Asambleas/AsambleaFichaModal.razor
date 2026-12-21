@@ -268,6 +268,23 @@
         </div></div>
     </div>
 }
+@if (_dlg == Dlg.RechazarPoder && _poderRechazo is not null)
+{
+    <div class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Rechazar poder</h5><button type="button" class="btn-close" @onclick="() => _dlg = Dlg.Ninguno"></button></div>
+            <div class="modal-body">
+                <p class="small">El poder de la unidad <b>@_poderRechazo.OtorganteUnidadNumero</b> a <b>@_poderRechazo.ApoderadoNombre</b> queda <b>Rechazado</b>: no cuenta para el quórum ni para votar y no se puede reabrir. La unidad puede registrar otro poder.</p>
+                <label class="form-label small" for="asm-motivo-poder">Motivo *</label>
+                <textarea id="asm-motivo-poder" class="form-control form-control-sm" rows="3" maxlength="500" placeholder="Ej.: la firma no coincide con la del propietario" @bind="_motivo" @bind:event="oninput"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-sm btn-outline-dark" @onclick="() => _dlg = Dlg.Ninguno">Volver</button>
+                <button class="btn btn-sm btn-danger" @onclick="RechazarPoderAsync" disabled="@(_busy || string.IsNullOrWhiteSpace(_motivo))">Rechazar poder</button>
+            </div>
+        </div></div>
+    </div>
+}
 @if (_dlg == Dlg.Votar)
 {
     <div class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,0.5);">
@@ -359,7 +376,7 @@
         if (AlCambiar is { } f) _ = InvokeAsync(async () => { try { await f(); } catch { } });
     }
 
-    private enum Dlg { Ninguno, Cerrar, Enlaces, Votar, Cancelar, Bloque, Fecha }
+    private enum Dlg { Ninguno, Cerrar, Enlaces, Votar, Cancelar, Bloque, Fecha, RechazarPoder }
 
     private Guid _id;
     private SesionDetalleDto? _s;
@@ -1227,8 +1244,18 @@
         if (await EjecutarAsync(h => h.PostAsJsonAsync($"/api/asambleas/{_id}/poderes", new OtorgarPoderRequest(unidad, f.Apoderado.PersonaId, f.Tipo, null)), "Poder registrado."))
             _poderForm = null;
     }
-    private Task DecidirPoderAsync(Guid poderId, bool aprobar)
-        => EjecutarAsync(h => h.PutAsJsonAsync($"/api/asambleas/poderes/{poderId}/decidir", new DecidirPoderRequest(aprobar, null)));
+    private Task AprobarPoderAsync(Guid poderId)
+        => EjecutarAsync(h => h.PutAsJsonAsync($"/api/asambleas/poderes/{poderId}/decidir", new DecidirPoderRequest(true, null)), "Poder aprobado.");
+    // Rechazar pide confirmacion y motivo (queda registrado en el poder).
+    private SesionPoderDto? _poderRechazo;
+    private void PedirRechazoPoder(SesionPoderDto p) { _poderRechazo = p; _motivo = string.Empty; _dlg = Dlg.RechazarPoder; }
+    private async Task RechazarPoderAsync()
+    {
+        if (_poderRechazo is null || string.IsNullOrWhiteSpace(_motivo)) return;
+        var id = _poderRechazo.Id;
+        if (await EjecutarAsync(h => h.PutAsJsonAsync($"/api/asambleas/poderes/{id}/decidir", new DecidirPoderRequest(false, _motivo.Trim())), "Poder rechazado."))
+        { _dlg = Dlg.Ninguno; _poderRechazo = null; }
+    }
 
     private RenderFragment Participantes()
     {
@@ -1301,9 +1328,13 @@
                                     @if (vivo && p.Estado == EstadoPoder.Pendiente)
                                     {
                                         <span class="ms-auto">
-                                            <button class="btn btn-sm btn-outline-success py-0" @onclick="() => DecidirPoderAsync(pid, true)" disabled="@_busy">Aprobar</button>
-                                            <button class="btn btn-sm btn-outline-danger py-0" @onclick="() => DecidirPoderAsync(pid, false)" disabled="@_busy">Rechazar</button>
+                                            <button class="btn btn-sm btn-outline-success py-0" @onclick="() => AprobarPoderAsync(pid)" disabled="@_busy">Aprobar</button>
+                                            <button class="btn btn-sm btn-outline-danger py-0" @onclick="() => PedirRechazoPoder(p)" disabled="@_busy">Rechazar</button>
                                         </span>
+                                    }
+                                    @if (p.Estado == EstadoPoder.Rechazado && !string.IsNullOrWhiteSpace(p.NotaRechazo))
+                                    {
+                                        <span class="w-100 text-muted asm-poder-motivo">Motivo: @p.NotaRechazo</span>
                                     }
                                 </li>
                             }

@@ -457,9 +457,15 @@ public partial class AsambleaService : IAsambleaService
         if (p.Estado != EstadoPoder.Pendiente)
             throw new InvalidOperationException("El poder ya fue decidido.");
         if (req.Aprobar) await ValidarLimitePoderesAsync(p.SesionId, p.ApoderadoPersonaId, ct);
+        else
+        {
+            // Rechazar exige motivo: queda en el poder y se lo explica al apoderado.
+            if (string.IsNullOrWhiteSpace(req.Motivo)) throw new InvalidOperationException("Indica el motivo del rechazo.");
+            if (req.Motivo.Trim().Length > 500) throw new InvalidOperationException("El motivo admite m\u00e1ximo 500 caracteres.");
+            p.NotaRechazo = req.Motivo.Trim();
+        }
         p.Estado = req.Aprobar ? EstadoPoder.Aprobado : EstadoPoder.Rechazado;
         p.AprobadoPorUsuarioId = GetUsuarioActualId();
-        if (!req.Aprobar && !string.IsNullOrWhiteSpace(req.Motivo)) p.NotaRechazo = req.Motivo;
         if (await _db.Sesiones.AnyAsync(x => x.Id == p.SesionId && x.Estado == EstadoSesion.EnCurso, ct))
         {
             var unidad = await _db.UnidadesPrivadas.AsNoTracking().Where(u => u.Id == p.OtorganteUnidadId).Select(u => u.Numero).FirstOrDefaultAsync(ct);

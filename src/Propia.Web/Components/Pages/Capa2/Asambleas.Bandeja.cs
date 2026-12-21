@@ -566,16 +566,19 @@ public partial class Asambleas
         {
             new("Abrir la asamblea", "fi-rr-expand", OnClick: async () => { await AbrirFichaAsync(s.Id); }),
             new("Copiar enlace del registro", "fi-rr-link-alt", OnClick: async () => { await CopiarEnlaceAsync(s); StateHasChanged(); }),
-            new(Sep: true),
-            new("Eliminar sesión", "fi-rr-trash", Danger: true, OnClick: () =>
+        };
+        // Eliminar solo se ofrece donde el servidor lo permite (Borrador o Cancelada): una sesion citada,
+        // en curso o cerrada tiene convocatoria, votos o acta y no se borra.
+        if (s.Estado is EstadoSesion.Borrador or EstadoSesion.Cancelada)
+        {
+            _ctxItems.Add(new(Sep: true));
+            _ctxItems.Add(new("Eliminar sesi\u00f3n", "fi-rr-trash", Danger: true, OnClick: () =>
             {
-                if (s.Estado != EstadoSesion.Borrador && s.Estado != EstadoSesion.Cancelada)
-                    Toast("Solo se pueden eliminar sesiones en Borrador o Canceladas.", true);
-                else { _sel.Clear(); _sel.Add(s.Id); _confirmDel = true; }
+                _sel.Clear(); _sel.Add(s.Id); _confirmDel = true;
                 StateHasChanged();
                 return Task.CompletedTask;
-            }),
-        };
+            }));
+        }
         _ctxOpen = true;
     }
     private async Task CopiarEnlaceAsync(SesionListaDto s)

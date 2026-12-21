@@ -1,5 +1,11 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **Asambleas - hallazgos restantes del manual (2026-12-21): SIN migracion, SOLO CODIGO.**
+> - Rechazar un poder exige motivo (dialogo con confirmacion; la API devuelve 400 sin motivo). `asambleas.css?v=6`.
+> - El acta nombra todas las unidades presentes del presidente; parqueadero/deposito solo si no tiene otra.
+>   Solo aplica a actas que se generen despues del deploy (las ya redactadas no cambian).
+> - El menu de clic derecho de la bandeja ya no ofrece "Eliminar sesion" en sesiones citadas/cerradas.
+
 > **Ola C Asambleas + filtros de Comunicaciones (2026-12-21): SIN migracion, SOLO CODIGO. Cambia comportamiento.**
 > - Asamblea ORDINARIA: la citacion exige minimo 15 dias calendario (Ley 675 art. 39) aunque la copropiedad tenga 5
 >   configurado; la extraordinaria sigue con el plazo configurado. Una ordinaria en Borrador a menos de 15 dias ya NO se
