@@ -94,6 +94,41 @@ public partial class CanalesFlowTests
     }
 
     [Fact]
+    public async Task Propia_tareas_abiertas_no_cuenta_eliminadas_cerradas_ni_completadas()
+    {
+        var t = await SeedTenantAsync("[CNX] propia tareas abiertas");
+        try
+        {
+            var rolAdm = await SeedRolAsync(CategoriaRol.Administrativo);
+            var ana = await SeedUsuarioAsync(t, "Ana", rolAdm);
+            var canal = await BuildService(t, ana).CrearAsync(new CrearCanalRequest("Administracion", TipoCanal.Tema, Array.Empty<Guid>()), Ct);
+            await using (var db = AppDb(t))
+            {
+                var e = new TareaEstado { Nombre = "Pendiente", Orden = 1 };
+                db.TareasEstados.Add(e);
+                var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+                db.Tareas.AddRange(
+                    new Tarea { NumeroTarea = "T-AB-0001", Titulo = "Abierta", EstadoId = e.Id, FechaVencimiento = hoy.AddDays(3) },
+                    new Tarea { NumeroTarea = "T-AB-0002", Titulo = "Eliminada", EstadoId = e.Id, FechaVencimiento = hoy.AddDays(-9), Eliminada = true },
+                    new Tarea { NumeroTarea = "T-AB-0003", Titulo = "Cerrada", EstadoId = e.Id, FechaVencimiento = hoy.AddDays(-8), Cerrada = true },
+                    new Tarea { NumeroTarea = "T-AB-0004", Titulo = "Completada", EstadoId = e.Id, FechaVencimiento = hoy.AddDays(-7), FechaCompletada = DateTimeOffset.UtcNow });
+                await db.SaveChangesAsync();
+            }
+
+            var pregunta = (await BuildService(t, ana).EnviarAsync(canal.Id, new EnviarMensajeCanalRequest("@Propia cuantas tareas abiertas hay?"), Ct))!;
+            var ia = new IaGuion("Hay una.", ("tareas_abiertas", "{}"));
+            await BuildPropia(t, ana, ia, Falso<IMiCopropiedadService>.Crear().Proxy, Falso<IPqrsdService>.Crear().Proxy).PreguntarAsync(canal.Id, pregunta.Id, Ct);
+
+            Assert.Contains("\"totalAbiertas\":1", ia.Resultados[0]);
+            Assert.Contains("T-AB-0001", ia.Resultados[0]);
+            Assert.DoesNotContain("T-AB-0002", ia.Resultados[0]);
+            Assert.DoesNotContain("T-AB-0003", ia.Resultados[0]);
+            Assert.DoesNotContain("T-AB-0004", ia.Resultados[0]);
+        }
+        finally { await CleanupTenantAsync(t); await CleanupGlobalesAsync(); }
+    }
+
+    [Fact]
     public async Task Propia_propone_pqrsd_descartar_no_radica_y_confirmar_radica_con_lo_resuelto()
     {
         var t = await SeedTenantAsync("[CNX] propia pqrsd");
