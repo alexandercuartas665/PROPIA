@@ -25,7 +25,7 @@ public partial class AsambleaFlowTests
         await DuenosAsync(tenantId);
         var (svc, _, _) = Build(tenantId);
         var s = await svc.CrearSesionAsync(new CrearSesionRequest(tipo, ModalidadSesion.Presencial, "Sesion Ley 675",
-            DateTimeOffset.UtcNow.AddDays(10), "Salon", null, puntos), Ct);
+            DateTimeOffset.UtcNow.AddDays(20), "Salon", null, puntos), Ct);
         await svc.EnviarCitacionAsync(s.Id, new EnviarCitacionRequest(null), Ct);
         await svc.AbrirSalaAsync(s.Id, Ct);
         return (svc, s.Id);
@@ -194,7 +194,7 @@ public partial class AsambleaFlowTests
         var (svc, _, _) = Build(tenantId);
         await svc.ActualizarConfigAsync(new ActualizarAsambleaConfigRequest(null, 1, null, null, null), Ct);
         var s = await svc.CrearSesionAsync(new CrearSesionRequest(TipoSesion.AsambleaOrdinaria, ModalidadSesion.Presencial, "Poderes",
-            DateTimeOffset.UtcNow.AddDays(10), "Salon", null, new[] { PuntoReq(1, "P") }), Ct);
+            DateTimeOffset.UtcNow.AddDays(20), "Salon", null, new[] { PuntoReq(1, "P") }), Ct);
 
         var p1 = await svc.OtorgarPoderAsync(s.Id, new OtorgarPoderRequest(u[0], apoderado, TipoPoder.Digital, null), Ct);
         Assert.Equal(EstadoPoder.Aprobado, p1.Estado);
@@ -263,6 +263,77 @@ public partial class AsambleaFlowTests
         Assert.Equal(EstadoSesion.Cancelada, cancelada.Estado);
         Assert.Equal("Se aplaza por obras", cancelada.MotivoCancelacion);
         await Assert.ThrowsAsync<InvalidOperationException>(() => svc.CancelarSesionAsync(ext.Id, new CancelarSesionRequest("Otra vez"), Ct));
+
+        await LimpiarPersonasAsync(tenantId);
+        await CleanTenant(tenantId);
+    }
+
+    [Fact]
+    public async Task Ordinaria_exige_15_dias_calendario_aunque_el_plazo_configurado_sea_menor()
+    {
+        var tenantId = await SeedTenantAsync("Asam Plazo 15");
+        await SeedPersonaConApplicationUser(tenantId);
+        var u = await SeedUnidadesAsync(tenantId, 1);
+        await SeedPersonaEnUnidadAsync(tenantId, u[0], RolUnidadPersona.Propietario);
+        var (svc, _, _) = Build(tenantId);
+        Assert.Equal(5, (await svc.GetConfigAsync(Ct)).PlazoCitacionDias);
+
+        // Ley 675 art. 39: la ordinaria a 10 dias no se cita (ni confirmando) aunque la copropiedad tenga 5 dias.
+        var ord = await svc.CrearSesionAsync(new CrearSesionRequest(TipoSesion.AsambleaOrdinaria, ModalidadSesion.Presencial, "Ordinaria",
+            DateTimeOffset.UtcNow.AddDays(10), "Salon", null, new[] { PuntoReq(1, "P1") }), Ct);
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.EnviarCitacionAsync(ord.Id, new EnviarCitacionRequest(null, true), Ct));
+        Assert.Contains("15 d\u00edas", ex.Message);
+
+        // La extraordinaria no tiene plazo legal: usa el configurado (5) y a 10 dias se cita sin confirmar.
+        var ext = await svc.CrearSesionAsync(new CrearSesionRequest(TipoSesion.AsambleaExtraordinaria, ModalidadSesion.Presencial, "Extra",
+            DateTimeOffset.UtcNow.AddDays(10), "Salon", null, new[] { PuntoReq(1, "P1") }), Ct);
+        Assert.True(await svc.EnviarCitacionAsync(ext.Id, new EnviarCitacionRequest(null), Ct));
+
+        // Si el reglamento pide mas (20 dias), manda el mayor: la ordinaria a 17 dias tampoco se cita.
+        await svc.ActualizarConfigAsync(new ActualizarAsambleaConfigRequest(20, null, null, null, null), Ct);
+        var ord2 = await svc.CrearSesionAsync(new CrearSesionRequest(TipoSesion.AsambleaOrdinaria, ModalidadSesion.Presencial, "Ordinaria 2",
+            DateTimeOffset.UtcNow.AddDays(17), "Salon", null, new[] { PuntoReq(1, "P1") }), Ct);
+        ex = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.EnviarCitacionAsync(ord2.Id, new EnviarCitacionRequest(null, true), Ct));
+        Assert.Contains("20 d\u00edas", ex.Message);
+
+        await LimpiarPersonasAsync(tenantId);
+        await CleanTenant(tenantId);
+    }
+
+    [Fact]
+    public async Task Segunda_convocatoria_conserva_los_poderes_aprobados_y_pendientes()
+    {
+        var tenantId = await SeedTenantAsync("Asam Poderes 2a");
+        await SeedPersonaConApplicationUser(tenantId);
+        var u = await SeedUnidadesAsync(tenantId, 4);
+        await DuenosAsync(tenantId);
+        var apoderado = await SeedPersonaEnUnidadAsync(tenantId, u[3], RolUnidadPersona.Residente);
+        var (svc, _, _) = Build(tenantId);
+        await svc.ActualizarConfigAsync(new ActualizarAsambleaConfigRequest(null, 0, null, null, null), Ct);
+        var s = await svc.CrearSesionAsync(new CrearSesionRequest(TipoSesion.AsambleaExtraordinaria, ModalidadSesion.Presencial, "Extra",
+            DateTimeOffset.UtcNow.AddDays(20), "Salon", null, new[] { PuntoReq(1, "P1") }), Ct);
+        await svc.EnviarCitacionAsync(s.Id, new EnviarCitacionRequest(null), Ct);
+
+        var aprobado = await svc.OtorgarPoderAsync(s.Id, new OtorgarPoderRequest(u[0], apoderado, TipoPoder.Digital, null), Ct);
+        var pendiente = await svc.OtorgarPoderAsync(s.Id, new OtorgarPoderRequest(u[1], apoderado, TipoPoder.Pdf, null), Ct);
+        var rechazado = await svc.OtorgarPoderAsync(s.Id, new OtorgarPoderRequest(u[2], apoderado, TipoPoder.Pdf, null), Ct);
+        Assert.Equal(EstadoPoder.Aprobado, aprobado.Estado);
+        Assert.Equal(EstadoPoder.Pendiente, pendiente.Estado);
+        Assert.True(await svc.DecidirPoderAsync(rechazado.Id, new DecidirPoderRequest(false, "Firma ilegible"), Ct));
+
+        // Sin quorum: la sesion queda QuorumFallido y se convoca la segunda.
+        await using (var o = new PropiaDbContext(new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options, new TenantContext()))
+            await o.Database.ExecuteSqlAsync($"UPDATE sesiones SET estado = {(int)EstadoSesion.QuorumFallido} WHERE id = {s.Id}");
+        (svc, _, _) = Build(tenantId);   // contexto nuevo: el anterior tiene la sesion en memoria con el estado viejo
+        var hija = (await svc.GetSesionAsync(await svc.ConvocarSegundaAsync(s.Id, Ct), Ct))!;
+
+        Assert.Equal(2, hija.Poderes.Count);
+        Assert.Equal(EstadoPoder.Aprobado, hija.Poderes.Single(p => p.OtorganteUnidadId == u[0]).Estado);
+        Assert.Equal(EstadoPoder.Pendiente, hija.Poderes.Single(p => p.OtorganteUnidadId == u[1]).Estado);
+        Assert.DoesNotContain(hija.Poderes, p => p.OtorganteUnidadId == u[2]);
+        Assert.All(hija.Poderes, p => Assert.Equal(apoderado, p.ApoderadoPersonaId));
+        // La primera convocatoria conserva los suyos (trazabilidad).
+        Assert.Equal(3, (await svc.GetSesionAsync(s.Id, Ct))!.Poderes.Count);
 
         await LimpiarPersonasAsync(tenantId);
         await CleanTenant(tenantId);

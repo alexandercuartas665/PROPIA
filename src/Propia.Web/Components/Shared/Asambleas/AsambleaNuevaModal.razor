@@ -186,7 +186,7 @@
         }
         catch { _plazoCitacion = 0; }
         // Fecha sugerida: respeta el plazo de citacion (+2 dias de margen) a las 7:00 p. m.
-        _fecha = DateTime.Today.AddDays(_plazoCitacion + 2).AddHours(19);
+        _fecha = DateTime.Today.AddDays(PlazoTipo + 2).AddHours(19);
     }
 
     // Dias completos entre ahora y la fecha (como A.diasHasta de la replica).
@@ -194,13 +194,16 @@
     private bool IdentificacionValida() =>
         !string.IsNullOrWhiteSpace(_titulo)
         && _fecha > DateTime.Now.AddMinutes(-1)
-        && (_tipo != TipoSesion.AsambleaOrdinaria || DiasHasta(_fecha) >= _plazoCitacion);
+        && (_tipo != TipoSesion.AsambleaOrdinaria || DiasHasta(_fecha) >= PlazoTipo);
+
+    // Ordinaria: nunca menos de 15 dias calendario (Ley 675 art. 39); las demas, el plazo configurado.
+    private int PlazoTipo => Propia.Application.Asambleas.PlazoCitacion.Efectivo(_tipo, _plazoCitacion);
 
     // Dice cual de las tres reglas falla (antes era un solo aviso generico con las tres).
     private string ErrorIdentificacion() =>
         string.IsNullOrWhiteSpace(_titulo) ? "Escribe el t\u00edtulo de la sesi\u00f3n."
         : _fecha <= DateTime.Now.AddMinutes(-1) ? "La fecha y hora ya pasaron: elige una fecha futura."
-        : $"Es una asamblea ordinaria: faltan {Math.Max(0, DiasHasta(_fecha))} d\u00edas y el plazo de citaci\u00f3n es de {_plazoCitacion} d\u00edas. Elige una fecha posterior.";
+        : $"Es una asamblea ordinaria: faltan {Math.Max(0, DiasHasta(_fecha))} d\u00edas y la Ley 675 (art. 39) pide citarla con al menos {PlazoTipo} d\u00edas calendario. Elige una fecha posterior.";
 
     private void AgregarPunto() => _puntos.Add(new PuntoForm { Numero = _puntos.Count + 1, Titulo = "", RequiereVotacion = true, MayoriaPct = 50m });
 

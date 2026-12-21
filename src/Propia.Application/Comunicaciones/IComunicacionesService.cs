@@ -32,6 +32,7 @@ public interface IComunicacionesService
     // ----- Segmentos -----
     Task<SegmentoDto> AgregarSegmentoAsync(Guid comunicadoId, AgregarSegmentoRequest req, CancellationToken ct);
     Task<bool> RemoverSegmentoAsync(Guid comunicadoId, Guid segmentoId, CancellationToken ct);
+    Task<SegmentoOpcionesDto> GetSegmentoOpcionesAsync(CancellationToken ct);
 
     /// <summary>Calcula destinatarios sin enviar - permite ver conteo antes de confirmar.</summary>
     Task<PreviewDestinatariosDto> PreviewDestinatariosAsync(Guid comunicadoId, CancellationToken ct);

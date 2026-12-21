@@ -338,7 +338,9 @@ public partial class AsambleaService : IAsambleaService
         if (s.FechaSesion < DateTimeOffset.UtcNow)
             throw new InvalidOperationException("La fecha de la sesi\u00f3n ya pas\u00f3: c\u00e1mbiala antes de citar.");
         // Plazo de citacion (Ley 675 art. 39). La segunda convocatoria tiene su propia fecha legal (art. 41).
-        var plazo = await _db.AsambleaConfigs.AsNoTracking().Select(c => (int?)c.PlazoCitacionDias).FirstOrDefaultAsync(ct) ?? s.PlazoCitacionDias;
+        // La ordinaria nunca baja de 15 dias calendario (art. 39); las demas usan el plazo configurado (reglamento).
+        var plazo = PlazoCitacion.Efectivo(s.Tipo,
+            await _db.AsambleaConfigs.AsNoTracking().Select(c => (int?)c.PlazoCitacionDias).FirstOrDefaultAsync(ct) ?? s.PlazoCitacionDias);
         if (!s.SegundaConvocatoria && dias < plazo)
         {
             if (s.Tipo == TipoSesion.AsambleaOrdinaria)

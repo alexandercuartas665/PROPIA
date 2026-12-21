@@ -53,12 +53,12 @@ public partial class AsambleaFlowTests : IAsyncLifetime
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             svc.CrearSesionAsync(new CrearSesionRequest(
-                TipoSesion.AsambleaOrdinaria, ModalidadSesion.Virtual, "", DateTimeOffset.UtcNow.AddDays(10),
+                TipoSesion.AsambleaOrdinaria, ModalidadSesion.Virtual, "", DateTimeOffset.UtcNow.AddDays(20),
                 null, null, new List<CrearPuntoRequest>()), CancellationToken.None));
 
         var s = await svc.CrearSesionAsync(new CrearSesionRequest(
             TipoSesion.AsambleaOrdinaria, ModalidadSesion.Virtual,
-            "Asamblea Ordinaria 2026", DateTimeOffset.UtcNow.AddDays(10),
+            "Asamblea Ordinaria 2026", DateTimeOffset.UtcNow.AddDays(20),
             null, "https://meet.test/abc",
             new[] { new CrearPuntoRequest(1, "Aprobacion presupuesto", null, true, TipoMayoria.Simple, 50m, ModalidadVoto.Publico, null) }),
             CancellationToken.None);
@@ -80,7 +80,7 @@ public partial class AsambleaFlowTests : IAsyncLifetime
 
         var s = await svc.CrearSesionAsync(new CrearSesionRequest(
             TipoSesion.AsambleaOrdinaria, ModalidadSesion.Virtual,
-            "Asamblea 2026", DateTimeOffset.UtcNow.AddDays(10), null, "https://meet/x",
+            "Asamblea 2026", DateTimeOffset.UtcNow.AddDays(20), null, "https://meet/x",
             new[] { new CrearPuntoRequest(1, "Punto unico", null, true, TipoMayoria.Simple, 50m, ModalidadVoto.Publico, null) }),
             CancellationToken.None);
 
@@ -105,7 +105,7 @@ public partial class AsambleaFlowTests : IAsyncLifetime
 
         var s = await svc.CrearSesionAsync(new CrearSesionRequest(
             TipoSesion.AsambleaOrdinaria, ModalidadSesion.Virtual,
-            "Asamblea 2026", DateTimeOffset.UtcNow.AddDays(10), null, null,
+            "Asamblea 2026", DateTimeOffset.UtcNow.AddDays(20), null, null,
             new[] { new CrearPuntoRequest(1, "P1", null, false, TipoMayoria.Simple, 50m, ModalidadVoto.Publico, null) }),
             CancellationToken.None);
 
@@ -168,7 +168,7 @@ public partial class AsambleaFlowTests : IAsyncLifetime
 
         var s = await svc.CrearSesionAsync(new CrearSesionRequest(
             TipoSesion.AsambleaOrdinaria, ModalidadSesion.Virtual,
-            "Asamblea con votacion", DateTimeOffset.UtcNow.AddDays(10), null, null,
+            "Asamblea con votacion", DateTimeOffset.UtcNow.AddDays(20), null, null,
             new[] { new CrearPuntoRequest(1, "Aprobar reglamento", null, true, TipoMayoria.Simple, 50m, ModalidadVoto.Publico, null) }),
             CancellationToken.None);
         await svc.EnviarCitacionAsync(s.Id, new EnviarCitacionRequest(null), CancellationToken.None);
@@ -208,7 +208,7 @@ public partial class AsambleaFlowTests : IAsyncLifetime
 
         var s = await svc.CrearSesionAsync(new CrearSesionRequest(
             TipoSesion.AsambleaOrdinaria, ModalidadSesion.Virtual, "X",
-            DateTimeOffset.UtcNow.AddDays(10), null, null,
+            DateTimeOffset.UtcNow.AddDays(20), null, null,
             new[] { new CrearPuntoRequest(1, "P", null, true, TipoMayoria.Simple, 50m, ModalidadVoto.Publico, null) }),
             CancellationToken.None);
         await svc.EnviarCitacionAsync(s.Id, new EnviarCitacionRequest(null), CancellationToken.None);
@@ -236,7 +236,7 @@ public partial class AsambleaFlowTests : IAsyncLifetime
 
         var s = await svc.CrearSesionAsync(new CrearSesionRequest(
             TipoSesion.AsambleaOrdinaria, ModalidadSesion.Virtual, "X",
-            DateTimeOffset.UtcNow.AddDays(10), null, null,
+            DateTimeOffset.UtcNow.AddDays(20), null, null,
             new[] { new CrearPuntoRequest(1, "P", null, false, TipoMayoria.Simple, 50m, ModalidadVoto.Publico, null) }),
             CancellationToken.None);
         await svc.EnviarCitacionAsync(s.Id, new EnviarCitacionRequest(null), CancellationToken.None);

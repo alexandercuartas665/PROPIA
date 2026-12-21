@@ -151,7 +151,7 @@ public partial class AsambleaService
     // ===================== Segunda convocatoria (Ley 675 art. 41) =====================
 
     /// <summary>Desde una sesion con Quorum fallido crea la segunda convocatoria para el TERCER dia habil siguiente a
-    /// las 8:00 p. m. (hora de Colombia), con el mismo orden del dia (sin votaciones). Queda en Borrador para citarla
+    /// las 8:00 p. m. (hora de Colombia), con el mismo orden del dia (sin votaciones) y los poderes aprobados y pendientes. Queda en Borrador para citarla
     /// (sin el plazo de la ordinaria) y sesiona con un numero plural de propietarios.</summary>
     public async Task<Guid> ConvocarSegundaAsync(Guid sesionId, CancellationToken ct)
     {
@@ -208,6 +208,28 @@ public partial class AsambleaService
                 ModalidadVoto = p.ModalidadVoto,
                 PresupuestoId = p.PresupuestoId,
                 OpcionesVoto = p.OpcionesVoto
+            });
+        }
+        // Los poderes de la primera convocatoria siguen valiendo para la segunda (es la misma asamblea): pasan los
+        // aprobados y los pendientes con su estado y su soporte; los rechazados, revocados y suspendidos no.
+        var poderes = await _db.SesionPoderes.AsNoTracking()
+            .Where(x => x.SesionId == s.Id && (x.Estado == EstadoPoder.Aprobado || x.Estado == EstadoPoder.Pendiente))
+            .ToListAsync(ct);
+        foreach (var pd in poderes)
+        {
+            _db.SesionPoderes.Add(new SesionPoder
+            {
+                Sesion = n,
+                OtorganteUsuarioPersonaId = pd.OtorganteUsuarioPersonaId,
+                OtorganteUnidadId = pd.OtorganteUnidadId,
+                ApoderadoPersonaId = pd.ApoderadoPersonaId,
+                TipoPoder = pd.TipoPoder,
+                Estado = pd.Estado,
+                DocumentoUrl = pd.DocumentoUrl,
+                HashPoder = pd.HashPoder,
+                TimestampFirma = pd.TimestampFirma,
+                FirmanteIp = pd.FirmanteIp,
+                AprobadoPorUsuarioId = pd.AprobadoPorUsuarioId
             });
         }
         await _db.SaveChangesAsync(ct);

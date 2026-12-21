@@ -414,6 +414,95 @@ public class ComunicacionesFlowTests : IAsyncLifetime
     }
 
     /// <summary>Crea Persona + vinculo Activo al tenant + opcionalmente contacto WhatsApp.</summary>
+    [Fact]
+    public async Task Segmentos_por_tipo_de_persona_unidad_torre_piso_y_estado_de_cuenta_filtran_destinatarios()
+    {
+        var tenantId = await SeedTenantAsync("Com Capas");
+        await SeedPersonaConApplicationUser(tenantId);
+        var ct = CancellationToken.None;
+
+        // 1-0101 (torre 1, piso 1, en mora) | 1-0102 (torre 1, piso 1, al dia) | 2-0201 (torre 2, piso 2, en mora con acuerdo).
+        var u1 = await SeedUnidadAsync(tenantId, "1-0101", 1);
+        var u2 = await SeedUnidadAsync(tenantId, "1-0102", 1);
+        var u3 = await SeedUnidadAsync(tenantId, "2-0201", 2);
+        var dueno1 = await SeedPersonaVinculadaAsync(tenantId, "Dueno", "Uno", autoriza: true, whatsapp: "+573001000001");
+        var arrendatario1 = await SeedPersonaVinculadaAsync(tenantId, "Arrendatario", "Uno", autoriza: true, whatsapp: "+573001000002");
+        var dueno2 = await SeedPersonaVinculadaAsync(tenantId, "Dueno", "Dos", autoriza: true, whatsapp: "+573001000003");
+        var dueno3 = await SeedPersonaVinculadaAsync(tenantId, "Dueno", "Tres", autoriza: true, whatsapp: "+573001000004");
+        await SeedPersonaVinculadaAsync(tenantId, "Vecino", "SinUnidad", autoriza: true, whatsapp: "+573001000005");
+        var opts = new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options;
+        await using (var o = new PropiaDbContext(opts, new TenantContext()))
+        {
+            o.UnidadPersonas.AddRange(
+                new UnidadPersona { TenantId = tenantId, UnidadId = u1, PersonaId = dueno1, Rol = RolUnidadPersona.Propietario, Habita = false, Activo = true },
+                new UnidadPersona { TenantId = tenantId, UnidadId = u1, PersonaId = arrendatario1, Rol = RolUnidadPersona.Arrendatario, Habita = true, Activo = true },
+                new UnidadPersona { TenantId = tenantId, UnidadId = u2, PersonaId = dueno2, Rol = RolUnidadPersona.Propietario, Habita = true, Activo = true },
+                new UnidadPersona { TenantId = tenantId, UnidadId = u3, PersonaId = dueno3, Rol = RolUnidadPersona.Propietario, Habita = true, Activo = true });
+            o.CarteraUnidades.AddRange(
+                new CarteraUnidad { TenantId = tenantId, UnidadPrivadaId = u1, SaldoCapital = 100000m },
+                new CarteraUnidad { TenantId = tenantId, UnidadPrivadaId = u3, SaldoCapital = 50000m, TieneAcuerdoVigente = true });
+            await o.SaveChangesAsync();
+        }
+
+        var (svc, _, _) = Build(tenantId);
+        async Task<int> Total(params (TipoSegmento Tipo, string Valor)[] segs)
+        {
+            var c = await svc.CrearBorradorAsync(new CrearBorradorRequest(null, TipoComunicadoBase.Circular, "Capas", "<p>Aviso de prueba para los filtros de audiencia</p>", null, false), ct);
+            foreach (var sg in segs) await svc.AgregarSegmentoAsync(c.Id, new AgregarSegmentoRequest(sg.Tipo, sg.Valor), ct);
+            return (await svc.PreviewDestinatariosAsync(c.Id, ct)).Total;
+        }
+
+        Assert.Equal(5, await Total((TipoSegmento.Broadcast, "{}")));
+        Assert.Equal(3, await Total((TipoSegmento.TipoPersona, "{\"tipoPersona\":1}")));   // los 3 propietarios
+        Assert.Equal(3, await Total((TipoSegmento.TipoPersona, "{\"tipoPersona\":2}")));   // quienes habitan
+        Assert.Equal(1, await Total((TipoSegmento.TipoPersona, "{\"tipoPersona\":3}")));   // el arrendatario
+        Assert.Equal(5, await Total((TipoSegmento.TipoPersona, "{\"tipoPersona\":4}")));   // todos: sin filtro
+        Assert.Equal(2, await Total((TipoSegmento.Unidad, "{\"unidadId\":\"" + u1 + "\",\"numero\":\"1-0101\"}")));
+        Assert.Equal(3, await Total((TipoSegmento.GrupoUnidad, "{\"torre\":\"1\"}")));
+        Assert.Equal(1, await Total((TipoSegmento.GrupoUnidad, "{\"piso\":2}")));
+        Assert.Equal(3, await Total((TipoSegmento.EstadoCuenta, "{\"estado\":\"en_mora\"}")));
+        Assert.Equal(1, await Total((TipoSegmento.EstadoCuenta, "{\"estado\":\"al_dia\"}")));
+        Assert.Equal(1, await Total((TipoSegmento.EstadoCuenta, "{\"estado\":\"con_acuerdo\"}")));
+        // Distinto tipo se cruza (propietarios en mora); mismo tipo se suma (torre 1 o piso 2).
+        Assert.Equal(2, await Total((TipoSegmento.TipoPersona, "{\"tipoPersona\":1}"), (TipoSegmento.EstadoCuenta, "{\"estado\":\"en_mora\"}")));
+        Assert.Equal(4, await Total((TipoSegmento.GrupoUnidad, "{\"torre\":\"1\"}"), (TipoSegmento.GrupoUnidad, "{\"piso\":2}")));
+
+        // Sin valor o con una unidad ajena: no se guarda el segmento.
+        var b = await svc.CrearBorradorAsync(new CrearBorradorRequest(null, TipoComunicadoBase.Circular, "Mal formado", "<p>Aviso de prueba para los filtros de audiencia</p>", null, false), ct);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.AgregarSegmentoAsync(b.Id, new AgregarSegmentoRequest(TipoSegmento.TipoPersona, "{}"), ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => svc.AgregarSegmentoAsync(b.Id,
+            new AgregarSegmentoRequest(TipoSegmento.Unidad, "{\"unidadId\":\"" + Guid.NewGuid() + "\"}"), ct));
+
+        // La bandeja muestra el valor de cada capa, no solo el tipo.
+        var resumenes = (await svc.ListarComunicadosAsync(null, null, null, ct)).Select(x => x.SegmentoResumen).ToList();
+        Assert.Contains("Propietarios, En mora", resumenes);
+        Assert.Contains("Piso 2, Torre 1", resumenes);
+
+        // Opciones para la pantalla: unidades en orden natural, torres y pisos.
+        var opc = await svc.GetSegmentoOpcionesAsync(ct);
+        Assert.Equal(new[] { "1-0101", "1-0102", "2-0201" }, opc.Unidades.Select(x => x.Numero).ToArray());
+        Assert.Equal(new[] { "1", "2" }, opc.Torres.ToArray());
+        Assert.Equal(new[] { 1, 2 }, opc.Pisos.ToArray());
+
+        await using (var o = new PropiaDbContext(opts, new TenantContext()))
+        {
+            await o.Database.ExecuteSqlAsync($"DELETE FROM cartera_unidades WHERE tenant_id = {tenantId}");
+            await o.Database.ExecuteSqlAsync($"DELETE FROM unidad_personas WHERE tenant_id = {tenantId}");
+            await o.Database.ExecuteSqlAsync($"DELETE FROM unidades_privadas WHERE tenant_id = {tenantId}");
+        }
+        await CleanTenant(tenantId);
+    }
+
+    private async Task<Guid> SeedUnidadAsync(Guid tenantId, string numero, int piso)
+    {
+        var opts = new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options;
+        await using var ctx = new PropiaDbContext(opts, new TenantContext());
+        var u = new UnidadPrivada { TenantId = tenantId, Numero = numero, Piso = piso, CoeficientePropiedad = 0.1m };
+        ctx.UnidadesPrivadas.Add(u);
+        await ctx.SaveChangesAsync();
+        return u.Id;
+    }
+
     private async Task<Guid> SeedPersonaVinculadaAsync(Guid tenantId, string nombres, string apellidos, bool autoriza, string? whatsapp)
     {
         var opts = new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options;
@@ -471,8 +560,11 @@ public class ComunicacionesFlowTests : IAsyncLifetime
 
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM directorio_etiquetas WHERE tenant_id = {tenantId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM directorio_contactos WHERE tenant_id = {tenantId}");
+        // Primero se leen las personas del tenant: despues de borrar los vinculos ya no se encuentran.
+        var personasTenant = await ctx.DirectorioVinculos.IgnoreQueryFilters().Where(v => v.TenantId == tenantId && v.EntidadId != _personaId)
+            .Select(v => v.EntidadId).ToListAsync();
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM directorio_vinculos WHERE tenant_id = {tenantId}");
-        await ctx.Database.ExecuteSqlAsync($"DELETE FROM personas WHERE id != {_personaId} AND id IN (SELECT entidad_id FROM directorio_vinculos WHERE tenant_id = {tenantId})");
+        foreach (var pid in personasTenant) await ctx.Database.ExecuteSqlAsync($"DELETE FROM personas WHERE id = {pid}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM asp_net_users WHERE id = {_userId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM personas WHERE id = {_personaId}");
         await ctx.Database.ExecuteSqlAsync($"DELETE FROM tenants WHERE id = {tenantId}");

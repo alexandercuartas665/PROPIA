@@ -162,7 +162,7 @@ public partial class AsambleaFlowTests
         var video = new VideoFalso(LkConfig());
         var (svc, db) = BuildSala(tenantId, video);
         var s = await svc.CrearSesionAsync(new CrearSesionRequest(TipoSesion.AsambleaOrdinaria, ModalidadSesion.Virtual, "Sala virtual",
-            DateTimeOffset.UtcNow.AddDays(10), null, null, new[] { PuntoReq(1, "Presupuesto") }, SalaPropia: true), Ct);
+            DateTimeOffset.UtcNow.AddDays(20), null, null, new[] { PuntoReq(1, "Presupuesto") }, SalaPropia: true), Ct);
         var sid = s.Id;
         await svc.EnviarCitacionAsync(sid, new EnviarCitacionRequest(null), Ct);
         await Assert.ThrowsAsync<InvalidOperationException>(() => svc.AccesoSalaAdminAsync(sid, Ct));   // sala cerrada

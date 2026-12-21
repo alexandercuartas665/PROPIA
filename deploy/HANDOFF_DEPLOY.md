@@ -1,5 +1,17 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **Ola C Asambleas + filtros de Comunicaciones (2026-12-21): SIN migracion, SOLO CODIGO. Cambia comportamiento.**
+> - Asamblea ORDINARIA: la citacion exige minimo 15 dias calendario (Ley 675 art. 39) aunque la copropiedad tenga 5
+>   configurado; la extraordinaria sigue con el plazo configurado. Una ordinaria en Borrador a menos de 15 dias ya NO se
+>   puede citar (hay que cambiar la fecha).
+> - Segunda convocatoria: copia los poderes aprobados y pendientes de la primera.
+> - Pagina publica del propietario: boton "Chat" en la sala virtual (CSS `asambleas.css?v=5`).
+> - Comunicaciones: los segmentos Tipo de persona / Unidad / Torre-piso / Estado de cuenta / Etiqueta AHORA filtran (antes
+>   todo iba a todo el directorio). Endpoint nuevo `GET /api/comunicaciones/segmentos/opciones`; CSS nuevo
+>   `comunicaciones.css?v=1`. Comunicados viejos con segmento `{}` en esas capas: se ignoran (sin valor = sin filtro).
+> - VERIFICAR en prod: Comunicaciones > Nuevo comunicado > paso 3 > "Por tipo de persona" > Propietarios: el conteo baja
+>   frente a "Toda la comunidad"; la bandeja muestra "Propietarios" en la columna Segmento.
+
 > **Paty - 6 consultas MCP de solo lectura (2026-12-21): SIN migracion, SOLO CODIGO.**
 > - Clase nueva `Mcp/AsistenteConsultaTools` registrada en el MCP de Api y Web: `listar_tareas` (vencidas/hoy/semana/abiertas,
 >   responsable "yo" o nombre, tablero), `pqrsd_por_vencer` (dias habiles), `mantenimientos_proximos`, `polizas_por_vencer`

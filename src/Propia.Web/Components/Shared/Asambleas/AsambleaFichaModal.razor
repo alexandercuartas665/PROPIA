@@ -529,7 +529,9 @@
 
     // Auditoria UX B-01 (2026-11-25): mismas reglas que EnviarCitacionAsync en el API. La fecha pasada y la ordinaria
     // dentro del plazo no se pueden citar; la extraordinaria dentro del plazo sigue con confirmacion (409).
-    private int PlazoCitacion => _cfg?.PlazoCitacionDias ?? _s?.PlazoCitacionDias ?? 0;
+    // La ordinaria nunca baja de 15 dias calendario (Ley 675 art. 39); las demas usan el plazo configurado.
+    private int PlazoCitacion => _s is null ? 0
+        : Propia.Application.Asambleas.PlazoCitacion.Efectivo(_s.Tipo, _cfg?.PlazoCitacionDias ?? _s.PlazoCitacionDias);
     private string? MotivoNoCitar()
     {
         if (_s is null || _s.Estado != EstadoSesion.Borrador) return null;
@@ -1084,7 +1086,7 @@
     private RenderFragment NotaPlazo()
     {
         if (_s!.Estado != EstadoSesion.Borrador) return __b => { };
-        var plazo = _cfg?.PlazoCitacionDias ?? _s.PlazoCitacionDias;
+        var plazo = PlazoCitacion;
         var dias = (int)Math.Floor((_s.FechaSesion - DateTimeOffset.UtcNow).TotalDays);
         var fuera = !_s.SegundaConvocatoria && dias < plazo;
         var bloquea = fuera && _s.Tipo == TipoSesion.AsambleaOrdinaria;
