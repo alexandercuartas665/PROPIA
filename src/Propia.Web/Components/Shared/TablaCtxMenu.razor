@@ -4,8 +4,11 @@
    el cursor (clamp al viewport con CSS min()). El padre controla Abierto/X/Y e Items.
 
    Uso: el padre guarda _ctxX/_ctxY/_ctxItems/_ctxOpen y renderiza
-   <TablaCtxMenu Abierto="_ctxOpen" X="_ctxX" Y="_ctxY" Items="_ctxItems" Cerrado="() => _ctxOpen=false" />
+   <TablaCtxMenu Abierto="_ctxOpen" X="_ctxX" Y="_ctxY" Items="_ctxItems" Cerrado="() => _ctxOpen=false" Padre="this" />
    Cada item = TablaCtxMenu.Item(Label, Icon, Danger, Sep, OnClick). Estilos ctx-* globales.
+   Padre (obligatorio) = el componente que arma los Items: la accion se ejecuta como un EventCallback suyo,
+   asi el padre se repinta tras el primer await y al terminar (antes solo se repintaba este menu y, p. ej.,
+   Eliminar borraba en la API pero la fila seguia visible hasta el siguiente evento; 2026-12-20).
    ============================================================================================ *@
 
 @if (Abierto && Items is not null)
@@ -40,6 +43,10 @@
     [Parameter] public List<Item>? Items { get; set; }
     [Parameter] public EventCallback Cerrado { get; set; }
 
+    /// <summary>Componente que arma los Items (pasar Padre="this"). Recibe la accion como EventCallback para que
+    /// Blazor lo repinte cuando la accion termina, igual que un @onclick propio.</summary>
+    [Parameter, EditorRequired] public IHandleEvent? Padre { get; set; }
+
     // Alto real del menu (36px por accion, 11px por separador, 12px de marco): con mas de 9 acciones (menu de columna con
     // totales) el tope fijo de 340px lo dejaba saliendose por debajo de la pantalla. Si aun asi no cabe, hace scroll.
     private int Alto => Items is null ? 0 : Items.Sum(i => i.Sep ? 11 : 36) + 12;
@@ -48,8 +55,12 @@
 
     private async Task EjecutarAsync(Item it)
     {
+        // Primero se cierra (repinta al padre): asi una accion que reabra el menu no queda pisada por el cierre.
         await Cerrado.InvokeAsync();
-        if (it.OnClick is not null) await it.OnClick();
+        if (it.OnClick is null) return;
+        // OnClick es un Func<Task> simple: ejecutado directo, el repintado al terminar solo alcanzaba a este
+        // menu. Como EventCallback del padre, el padre se repinta tras el primer await y al completar.
+        await new EventCallback(Padre, it.OnClick).InvokeAsync();
     }
 }
 

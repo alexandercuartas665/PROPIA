@@ -568,7 +568,7 @@ else
             }
             </div>
             @* Acciones de fila (clic derecho): menu contextual compartido. *@
-            <TablaCtxMenu Abierto="_ctxOpen" X="_ctxX" Y="_ctxY" Items="_ctxItems" Cerrado="() => _ctxOpen = false" />
+            <TablaCtxMenu Abierto="_ctxOpen" X="_ctxX" Y="_ctxY" Items="_ctxItems" Cerrado="() => _ctxOpen = false" Padre="this" />
         }
 
         @* ---------- CALENDARIO (mensual por fecha de vencimiento) ---------- *@
@@ -5088,8 +5088,8 @@ else
         // Recargar: el padre trae su contador de subtareas y su progreso del servidor, y las hijas de la
         // tarea eliminada (borradas en cascada) dejan de existir. Sin esto el chip "N" del padre quedaba viejo.
         await RecargarBoard();
-        // Se invoca desde el menu contextual (TablaCtxMenu ejecuta un Func<Task>, no un EventCallback): tras
-        // el await solo se repinta el menu, no este componente. Sin esto la fila borrada seguia visible.
+        // Parche de 2026-11-20 (la fila borrada desde el menu contextual seguia visible). Desde 2026-12-20
+        // TablaCtxMenu ejecuta la accion como EventCallback del padre (Padre="this"); se conserva por seguridad.
         StateHasChanged();
     }
 
