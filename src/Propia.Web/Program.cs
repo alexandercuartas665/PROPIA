@@ -271,6 +271,7 @@ builder.Services.AddMcpServer()
     .WithTools<Propia.Api.Mcp.VerificarResidenciaTools>(mcpJsonOptions)
     .WithTools<Propia.Api.Mcp.PqrsdAgenteTools>(mcpJsonOptions)
     .WithTools<Propia.Api.Mcp.TareasAgenteTools>(mcpJsonOptions)
+    .WithTools<Propia.Api.Mcp.AsistenteConsultaTools>(mcpJsonOptions)
     .WithTools<Propia.Api.Mcp.PlataformaBienvenidaTools>(mcpJsonOptions);
 
 var app = builder.Build();

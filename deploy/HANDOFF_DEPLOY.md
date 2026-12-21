@@ -1,5 +1,14 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **Paty - 6 consultas MCP de solo lectura (2026-12-21): SIN migracion, SOLO CODIGO.**
+> - Clase nueva `Mcp/AsistenteConsultaTools` registrada en el MCP de Api y Web: `listar_tareas` (vencidas/hoy/semana/abiertas,
+>   responsable "yo" o nombre, tablero), `pqrsd_por_vencer` (dias habiles), `mantenimientos_proximos`, `polizas_por_vencer`
+>   (+ siniestros abiertos), `reservas_proximas` (+ pendientes de aprobar) y `proxima_asamblea`. "Hoy" = fecha de Colombia.
+> - PASO MANUAL post-deploy: Super Admin > Plantillas de Agentes IA > plantilla del asistente de conversacion ("Asistente de
+>   {COPROPIEDAD_NOMBRE}") > marcar las 6 tools > guardar > "Actualizar copropiedades". Sin eso Paty no las tiene.
+> - VERIFICAR en prod: en IA > Agentes > Configurar > MCP Copropiedades aparecen las 6 (el contador sube en 6); a Paty:
+>   "¿Que tareas estan vencidas?" debe dar el mismo numero que la tarjeta "Tareas activas - N vencidas" del Inicio.
+
 > **MIGRACION `AddAsistentePatyCopropiedad` (2026-12-21, asistente Paty): 2 COLUMNAS NUEVAS en `tenants`, aditiva.**
 > `asistente_agent_id uuid NULL` (agente de IA que respalda a Paty en la copropiedad; null = el primer agente de
 > conversacion activo) y `asistente_nombre varchar(40) NULL` (null = "Paty"). `tenants` no tiene RLS: sin backfill ni
