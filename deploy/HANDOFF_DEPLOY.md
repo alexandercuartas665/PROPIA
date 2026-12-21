@@ -1,5 +1,15 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddEscrutinioSalaVotacion` (2026-12-21, Asambleas - voto secreto en el salon): 1 COLUMNA NUEVA, aditiva.**
+> `votaciones.escrutinio_sala text NULL` (JSON con los totales por opcion del escrutinio de papeletas). `votaciones` ya tiene
+> RLS; sin backfill (null = no hubo escrutinio). Aplicada en dev y en el sandbox asmsb.
+> - Cambia comportamiento: en una votacion SECRETA la administracion ya NO marca la opcion de cada unidad (voto asistido y
+>   "Registrar votos de la sala" se rechazan con 400). En su lugar, boton "Escrutinio de papeletas": se marcan las unidades
+>   que depositaron papeleta y se digitan papeletas + coeficiente por opcion; debe cuadrar (tolerancia 0,001). Esas unidades
+>   quedan como votantes con `votos.opcion = '(papeleta)'`, sin su opcion. El voto por enlace (celular) no cambia.
+>   Votaciones publicas: sin cambios. `asambleas.css?v=7`.
+> - VERIFICAR en prod: abrir una votacion secreta de prueba -> aparece "Escrutinio de papeletas" y no los botones por opcion.
+
 > **Asambleas - hallazgos restantes del manual (2026-12-21): SIN migracion, SOLO CODIGO.**
 > - Rechazar un poder exige motivo (dialogo con confirmacion; la API devuelve 400 sin motivo). `asambleas.css?v=6`.
 > - El acta nombra todas las unidades presentes del presidente; parqueadero/deposito solo si no tiene otra.

@@ -160,6 +160,15 @@ public class AsambleaController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    /// <summary>Voto secreto en el salon: quienes depositaron papeleta + totales por opcion del escrutinio.</summary>
+    [RequierePermiso(ModuloCodigo.Asambleas, AccionPermiso.Crear)]
+    [HttpPost("votaciones/{id:guid}/escrutinio-sala")]
+    public async Task<IActionResult> EscrutinioSala(Guid id, [FromBody] EscrutinioSalaRequest req, CancellationToken ct)
+    {
+        try { return await _svc.RegistrarEscrutinioSalaAsync(id, req, ct) ? NoContent() : NotFound(); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
     [RequierePermiso(ModuloCodigo.Asambleas, AccionPermiso.Eliminar)]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Eliminar(Guid id, CancellationToken ct)

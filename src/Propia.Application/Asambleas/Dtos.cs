@@ -97,7 +97,9 @@ public record VotacionDto(
     ResultadoVotacion? ResultadoFinal,
     IReadOnlyList<VotoDto> Votos,
     /// <summary>Al cerrar: votos y % por opcion sobre la base de la votacion (tambien en voto secreto, agregado).</summary>
-    IReadOnlyList<DesgloseOpcionDto>? Desglose = null);
+    IReadOnlyList<DesgloseOpcionDto>? Desglose = null,
+    /// <summary>Voto secreto: totales del escrutinio de papeletas del salon (null = no hay).</summary>
+    IReadOnlyList<EscrutinioOpcionDto>? EscrutinioSala = null);
 
 public record DesgloseOpcionDto(string Opcion, int Votos, decimal Coeficiente, decimal Pct);
 

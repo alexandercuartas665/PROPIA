@@ -23210,6 +23210,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("EscrutinioSala")
+                        .HasColumnType("text")
+                        .HasColumnName("escrutinio_sala");
+
                     b.Property<int>("Estado")
                         .HasColumnType("integer")
                         .HasColumnName("estado");

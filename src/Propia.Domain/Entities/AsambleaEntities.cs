@@ -222,6 +222,10 @@ public class Votacion : TenantEntity
     public decimal? ResultadoPct { get; set; }
     public ResultadoVotacion? ResultadoFinal { get; set; }
 
+    /// <summary>Voto secreto en el salon: JSON [{Opcion, Papeletas, Coeficiente}] con los totales de la comision
+    /// escrutadora. Las unidades que depositaron papeleta tienen Voto con Opcion = OpcionesVotoBase.Papeleta.</summary>
+    public string? EscrutinioSala { get; set; }
+
     public ICollection<Voto> Votos { get; set; } = new List<Voto>();
 }
 

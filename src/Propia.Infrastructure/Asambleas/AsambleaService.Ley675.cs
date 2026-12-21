@@ -387,6 +387,7 @@ public partial class AsambleaService
             catch (InvalidOperationException ex)
             {
                 var num = await _db.UnidadesPrivadas.AsNoTracking().Where(u => u.Id == v.UnidadPrivadaId).Select(u => u.Numero).FirstOrDefaultAsync(ct);
+                if (ex.Message == SecretoSoloEscrutinioMsg) { errores.Add(ex.Message); break; }
                 errores.Add($"{num ?? "Unidad"}: {ex.Message}");
                 _db.ChangeTracker.Clear();
                 if (ex.Message == VotacionCerradaMsg) break;
@@ -395,12 +396,66 @@ public partial class AsambleaService
         return new VotarBloqueResultado(ok, errores);
     }
 
+    public async Task<bool> RegistrarEscrutinioSalaAsync(Guid votacionId, EscrutinioSalaRequest req, CancellationToken ct)
+    {
+        var v = await _db.Votaciones.Include(x => x.Punto).FirstOrDefaultAsync(x => x.Id == votacionId, ct);
+        if (v is null) return false;
+        if (v.Estado != EstadoVotacion.Abierta) throw new InvalidOperationException(VotacionCerradaMsg);
+        if (v.Punto!.ModalidadVoto != ModalidadVoto.Secreto)
+            throw new InvalidOperationException("El escrutinio de papeletas es solo para votaciones secretas.");
+        var unidades = (req.Unidades ?? Array.Empty<Guid>()).Distinct().ToList();
+        if (unidades.Count > 5000) throw new InvalidOperationException("Demasiadas unidades en un solo escrutinio.");
+
+        var participantes = await _db.SesionParticipantes.AsNoTracking()
+            .Where(x => x.SesionId == v.SesionId && unidades.Contains(x.UnidadPrivadaId))
+            .Select(x => new { x.UnidadPrivadaId, x.PersonaId, x.Coeficiente, x.Presente, UnidadNumero = x.UnidadPrivada!.Numero })
+            .ToListAsync(ct);
+        if (participantes.Count != unidades.Count)
+            throw new InvalidOperationException("Hay unidades que no son participantes de esta sesi\u00f3n.");
+        var ausentes = participantes.Where(x => !x.Presente).Select(x => x.UnidadNumero).ToList();
+        if (ausentes.Count > 0)
+            throw new InvalidOperationException($"No est\u00e1n presentes en la sala: {string.Join(", ", ausentes.Take(10))}.");
+
+        // Quien ya voto por su enlace no deposita papeleta (un voto por unidad, RN-09). Las papeletas de un
+        // escrutinio anterior se reemplazan (correccion mientras la votacion siga abierta).
+        var votosPrevios = await _db.Votos.Where(x => x.VotacionId == votacionId).ToListAsync(ct);
+        var yaVotaron = votosPrevios.Where(x => x.Opcion != OpcionesVotoBase.Papeleta).Select(x => x.UnidadPrivadaId).ToHashSet();
+        var dobles = participantes.Where(x => yaVotaron.Contains(x.UnidadPrivadaId)).Select(x => x.UnidadNumero).ToList();
+        if (dobles.Count > 0)
+            throw new InvalidOperationException($"Ya votaron por su enlace: {string.Join(", ", dobles.Take(10))}.");
+
+        var error = EscrutinioSala.Validar(participantes.Count, participantes.Sum(x => x.Coeficiente),
+            req.Totales, OpcionesDe(v.Punto));
+        if (error is not null) throw new InvalidOperationException(error);
+
+        _db.Votos.RemoveRange(votosPrevios.Where(x => x.Opcion == OpcionesVotoBase.Papeleta));
+        foreach (var p in participantes)
+            _db.Votos.Add(new Voto
+            {
+                VotacionId = votacionId,
+                PersonaId = p.PersonaId,
+                UnidadPrivadaId = p.UnidadPrivadaId,
+                CoeficienteAportado = p.Coeficiente,
+                Opcion = OpcionesVotoBase.Papeleta,
+                EsSecreto = true
+            });
+        var correccion = !string.IsNullOrEmpty(v.EscrutinioSala);
+        v.EscrutinioSala = EscrutinioSala.Serializar(req.Totales.Where(t => t.Papeletas > 0).ToList());
+        v.UpdatedAt = DateTimeOffset.UtcNow;
+        Evento(v.SesionId, v.PuntoId, (correccion ? "Se corrige el escrutinio" : "Escrutinio")
+            + $" de papeletas del punto {v.Punto.Numero}: {participantes.Count} papeletas del sal\u00f3n.");
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
     /// <summary>Desglose de una votacion CERRADA: votos y % por opcion sobre la misma base del resultado
     /// (base = coeficiente ganador / % ganador). Agregado: no expone el voto de ninguna unidad.</summary>
     internal static IReadOnlyList<DesgloseOpcionDto>? Desglose(Votacion v, string[] opciones)
     {
         if (v.Estado != EstadoVotacion.Cerrada || v.Votos.Count == 0) return null;
-        var porOpcion = v.Votos.GroupBy(x => x.Opcion).ToDictionary(g => g.Key, g => (Votos: g.Count(), Coef: g.Sum(x => x.CoeficienteAportado)));
+        var porOpcion = EscrutinioSala.Conteo(v.Votos.Select(x => (x.Opcion, x.CoeficienteAportado)), EscrutinioSala.Leer(v.EscrutinioSala))
+            .ToDictionary(g => g.Opcion, g => (Votos: g.Papeletas, Coef: g.Coeficiente));
+        if (porOpcion.Count == 0) return null;
         var maxCoef = porOpcion.Values.Max(x => x.Coef);
         var baseCoef = v.ResultadoPct is > 0 ? maxCoef * 100m / v.ResultadoPct.Value : porOpcion.Values.Sum(x => x.Coef);
         return opciones.Concat(porOpcion.Keys.Except(opciones)).Select(o =>

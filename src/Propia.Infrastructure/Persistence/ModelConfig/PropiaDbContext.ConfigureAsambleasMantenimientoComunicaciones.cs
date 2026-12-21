@@ -132,6 +132,7 @@ public partial class PropiaDbContext
             b.Property(x => x.CoeficienteTotalSala).HasPrecision(10, 6);
             b.Property(x => x.ResultadoOpcion).HasMaxLength(100);
             b.Property(x => x.ResultadoPct).HasPrecision(5, 2);
+            b.Property(x => x.EscrutinioSala).HasColumnType("text");
             b.HasOne(x => x.Sesion).WithMany().HasForeignKey(x => x.SesionId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne(x => x.Punto).WithMany().HasForeignKey(x => x.PuntoId).OnDelete(DeleteBehavior.Cascade);
             b.HasIndex(x => x.TenantId);
