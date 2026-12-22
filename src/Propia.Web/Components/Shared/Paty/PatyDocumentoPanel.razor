@@ -1,0 +1,140 @@
+@using Propia.Application.InfraestructuraIa
+@inject IJSRuntime Js
+
+@* Paty Studio, pestana Documento: lo que Paty redacto, con versiones, edicion a mano, copiar, descargar y la accion final
+   (siempre un boton con confirmacion; nunca envia nada). El HTML llega saneado del servidor (lista blanca, sin estilos ni
+   scripts) y se vuelve a sanear al guardar. Maqueta: panelDoc() de js/mod-paty.js. *@
+
+@if (Doc is null)
+{
+    <div class="pst-pempty">@if (Cargando) { <div class="spinner-border" style="color: var(--propia-brand);"></div> } else { <span>Aún no hay documentos en esta conversación.</span> }</div>
+    return;
+}
+@{
+    var ultima = Doc.Versiones.Count == 0 ? Doc.Version : Doc.Versiones[^1].N;
+    var idx = Doc.Versiones.ToList().FindIndex(v => v.N == Doc.Version);
+    var nota = idx >= 0 ? Doc.Versiones[idx].Nota : "";
+    var hecha = Doc.AccionVersion == Doc.Version && Doc.AccionTexto is not null;
+}
+<div class="pst-doc-t"><i class="fi @Icono(Doc.Tipo)"></i> @Doc.Titulo</div>
+<div class="pst-doc-bar">
+    <div class="pst-vers">
+        <button type="button" class="pst-ib" title="Versión anterior" disabled="@(idx <= 0 || _editando)" @onclick="() => OnVersion.InvokeAsync(Doc.Versiones[idx - 1].N)"><i class="fi fi-rr-angle-small-left"></i></button>
+        <span>v@(Doc.Version) de @ultima · @nota</span>
+        <button type="button" class="pst-ib" title="Versión siguiente" disabled="@(idx < 0 || idx >= Doc.Versiones.Count - 1 || _editando)" @onclick="() => OnVersion.InvokeAsync(Doc.Versiones[idx + 1].N)"><i class="fi fi-rr-angle-small-right"></i></button>
+    </div>
+    <span class="pst-cbar-sp"></span>
+    <button type="button" class="pst-ib" title="Copiar" @onclick="() => OnCopiar.InvokeAsync()"><i class="fi fi-rr-copy"></i></button>
+    @if (_editando)
+    {
+        <button type="button" class="pst-ib" title="Descartar cambios" @onclick="() => _editando = false"><i class="fi fi-rr-cross-small"></i></button>
+        <button type="button" class="pst-ib on" title="Guardar como versión nueva" disabled="@_guardando" @onclick="GuardarAsync"><i class="fi fi-rr-check"></i></button>
+    }
+    else
+    {
+        <button type="button" class="pst-ib" title="Editar a mano" disabled="@(Ocupado || Doc.Version != ultima)" @onclick="EditarAsync"><i class="fi fi-rr-pencil"></i></button>
+    }
+    <button type="button" class="pst-ib" title="Descargar PDF con membrete" disabled="@(Descargando || _editando)" @onclick="() => OnDescargar.InvokeAsync()">
+        @if (Descargando) { <span class="spinner-border spinner-border-sm"></span> } else { <i class="fi fi-rr-download"></i> }
+    </button>
+</div>
+@if (_editando)
+{
+    <div class="pst-doc-edit-h"><i class="fi fi-rr-pencil"></i> Editando: tus cambios quedan como una versión nueva.</div>
+}
+<div class="pst-doc-scroll">
+    @if (_editando)
+    {
+        <article class="pst-doc is-edit" id="pst-doc-edit" contenteditable="true" @key="@($"e-{Doc.Id}-{Doc.Version}")">@((MarkupString)Doc.Html)</article>
+    }
+    else
+    {
+        <article class="pst-doc" id="pst-doc-ver" @key="@($"v-{Doc.Id}-{Doc.Version}")">@((MarkupString)Doc.Html)</article>
+    }
+</div>
+<div class="pst-doc-foot">
+    @if (Otros.Count > 1)
+    {
+        <select class="pst-doc-sel" title="Documentos de esta conversación" disabled="@_editando" value="@Doc.Id" @onchange="e => OnElegir.InvokeAsync(Guid.Parse((string)e.Value!))">
+            @foreach (var o in Otros) { <option value="@o.Id">@o.Titulo</option> }
+        </select>
+    }
+    else
+    {
+        <span class="pst-doc-hint">Pídele a @Nombre cambios en el chat: «hazlo más corto», «más formal»…</span>
+    }
+    @if (hecha)
+    {
+        <a class="paty-a pst-doc-ok" href="@Doc.AccionUrl"><i class="fi fi-rr-check"></i> @Doc.AccionTexto · Ver</a>
+    }
+    else
+    {
+        <button type="button" class="paty-btn paty-btn--brand" disabled="@(Ocupado || _editando)" @onclick="() => OnAccion.InvokeAsync()">
+            <i class="fi @Icono(Doc.Tipo)"></i> @TextoAccion(Doc.Tipo)
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public string Nombre { get; set; } = "Paty";
+    [Parameter] public PatyDocumentoDto? Doc { get; set; }
+    [Parameter] public IReadOnlyList<PatyDocumentoTarjetaDto> Otros { get; set; } = Array.Empty<PatyDocumentoTarjetaDto>();
+    [Parameter] public bool Cargando { get; set; }
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public bool Descargando { get; set; }
+    [Parameter] public EventCallback<int> OnVersion { get; set; }
+    [Parameter] public EventCallback<Guid> OnElegir { get; set; }
+    [Parameter] public EventCallback OnCopiar { get; set; }
+    [Parameter] public EventCallback OnDescargar { get; set; }
+    [Parameter] public EventCallback OnAccion { get; set; }
+    /// <summary>Guarda el HTML editado; devuelve si se pudo (si no, se sigue editando para no perder el trabajo).</summary>
+    [Parameter] public Func<string, Task<bool>>? Guardar { get; set; }
+
+    private bool _editando, _guardando;
+    private Guid _docId;
+
+    protected override void OnParametersSet()
+    {
+        if (Doc is not null && Doc.Id != _docId) (_docId, _editando) = (Doc.Id, false);
+    }
+
+    private async Task EditarAsync()
+    {
+        _editando = true;
+        StateHasChanged();
+        await Task.Yield();
+        try { await Js.InvokeVoidAsync("propiaUI.focusBySelector", "#pst-doc-edit"); } catch { }
+    }
+
+    private async Task GuardarAsync()
+    {
+        _guardando = true;
+        try
+        {
+            var html = await Js.InvokeAsync<string?>("propiaUI.htmlDe", "#pst-doc-edit");
+            if (html is not null && Guardar is not null && await Guardar(html)) _editando = false;
+        }
+        finally { _guardando = false; }
+    }
+
+    public static string Icono(string tipo) => tipo switch
+    {
+        PatyDocumentoTipo.Comunicado => "fi-rr-megaphone",
+        PatyDocumentoTipo.CartaCobro => "fi-rr-credit-card",
+        _ => "fi-rr-document",
+    };
+
+    public static string Etiqueta(string tipo) => tipo switch
+    {
+        PatyDocumentoTipo.CartaCobro => "Cartas de cobro",
+        PatyDocumentoTipo.Otro => "Documento",
+        _ => tipo,
+    };
+
+    public static string TextoAccion(string tipo) => tipo switch
+    {
+        PatyDocumentoTipo.Comunicado => "Crear borrador en Comunicaciones",
+        PatyDocumentoTipo.CartaCobro => "Guardar en cada unidad",
+        _ => "Guardar en Expedientes",
+    };
+}

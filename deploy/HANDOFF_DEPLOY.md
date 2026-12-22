@@ -1,5 +1,16 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddPatyDocumentos` (2026-12-21, Paty Studio - Ola 3): 2 TABLAS NUEVAS con RLS + 2 COLUMNAS, aditiva.**
+> `paty_documentos`, `paty_documento_versiones`; en `paty_mensajes`: `documento_id`, `documento_version`. Aplicada en dev; en asmsb NO.
+> - Paty entrega comunicados, cartas de cobro e informes como documentos con versiones, editables a mano, PDF con membrete.
+>   La accion final la pulsa el usuario y NUNCA envia: borrador en Comunicaciones (permiso Comunicaciones > Crear) o PDF en
+>   Expedientes (permiso Documentos > Crear; cartas: una por unidad, en la carpeta interna de su expediente).
+> - Tool MCP nueva de solo lectura `cartera_en_mora` (exige Cartera > Ver de quien pregunta). Sin ella las cartas no salen.
+>   **PASO MANUAL:** Super Admin > Plantillas de Agentes IA > plantilla del asistente > marcar `cartera_en_mora` > "Actualizar copropiedades".
+> - El tope de respuesta de Claude sube de 1024 a 8192 tokens en todos los agentes (cortaba textos largos). DeepSeek y Gemini sin cambio.
+> - `propia-ui.js?v=68`, `paty-studio.css?v=3`.
+> - VERIFICAR en prod: "Redacta un comunicado..." -> se abre a la derecha; "Hazlo mas corto" -> v2; descargar el PDF.
+
 > **MIGRACION `AddPatyContexto` (2026-12-21, Paty Studio - Ola 2): 2 TABLAS NUEVAS con RLS + 2 COLUMNAS, aditiva.**
 > `paty_memoria`, `paty_adjuntos`; en `paty_conversaciones`: `modo` y `tools_apagadas_json`. Aplicada en dev; en asmsb NO.
 > - Respuestas con pasos en vivo: `POST /api/ia/asistente/mensajes/stream` (text/event-stream). OJO si algun proxy acumula la

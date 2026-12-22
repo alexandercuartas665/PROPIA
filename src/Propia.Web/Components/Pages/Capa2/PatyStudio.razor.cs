@@ -28,7 +28,7 @@ public partial class PatyStudio
     private static readonly Habilidad[] Habilidades =
     {
         new("fi-rr-time-past", "Resumen del d\u00eda", "Lo pendiente y lo urgente", "\u00bfQu\u00e9 tengo pendiente hoy?"),
-        new("fi-rr-megaphone", "Redactar comunicado", "Para residentes, listo para copiar", "Redacta un comunicado sobre el corte de agua del s\u00e1bado"),
+        new("fi-rr-megaphone", "Redactar comunicado", "Para residentes, listo para publicar", "Redacta un comunicado sobre el corte de agua del s\u00e1bado"),
         new("fi-rr-document", "Informe al consejo", "Resumen mensual de la gesti\u00f3n", "Prepara el informe mensual para el consejo"),
         new("fi-rr-comment-alt", "PQRSD por vencer", "Plazos que se acercan", "\u00bfQu\u00e9 PQRSD vencen pronto?"),
         new("fi-rr-file-signature", "Contratos y p\u00f3lizas", "Vencimientos pr\u00f3ximos", "\u00bfQu\u00e9 contratos o p\u00f3lizas vencen pronto?"),
@@ -36,6 +36,8 @@ public partial class PatyStudio
     };
 
     private static readonly string[] SugerenciasBase = { "\u00bfQu\u00e9 tengo pendiente hoy?", "\u00bfQu\u00e9 PQRSD vencen pronto?", "Crear una tarea" };
+
+    private static readonly string[] SugerenciasDocumento = { "Hazlo m\u00e1s corto", "Hazlo m\u00e1s formal", "Hazlo m\u00e1s cercano" };
 
     private string? _jwt;
     private bool _listo, _cargando, _side = true, _sideMovil, _scrollPend, _disposed, _creando;
@@ -52,7 +54,13 @@ public partial class PatyStudio
     private HashSet<string> _apagadas = new(StringComparer.OrdinalIgnoreCase);
     private List<PatyAdjuntoDto> _adjuntos = new();
     private string? _leyendo;
-    private bool _panel, _picker;
+    private const string PanelContexto = "ctx", PanelDocumento = "doc";
+    private string? _panel;
+    private bool _picker, _docCargando, _descargando, _accionando;
+    private PatyDocumentoDto? _doc;
+    /// <summary>Documentos de la conversacion, del mas reciente al mas antiguo.</summary>
+    private IReadOnlyList<PatyDocumentoTarjetaDto> Documentos
+        => _mensajes.Where(m => m.Documento is not null).Select(m => m.Documento!).Reverse().DistinctBy(d => d.Id).ToList();
     private PatyContextoDto? _contexto;
     private List<ArchivoCentralFilaDto>? _expedientes;
     private string? _toast;
@@ -152,6 +160,7 @@ public partial class PatyStudio
     {
         (_actual, _titulo, _mensajes, _sideMovil, _cargando, _sugerencias) = (null, null, new(), false, false, SugerenciasBase);
         (_adjuntos, _modo, _apagadas) = (new(), PatyModo.Actuar, new(StringComparer.OrdinalIgnoreCase));
+        SoltarDocumento();
         StateHasChanged();
         await FijarUrlAsync();
         await EnfocarAsync();
@@ -163,10 +172,17 @@ public partial class PatyStudio
         if (id == _actual) return;
         (_actual, _titulo, _mensajes, _cargando, _sugerencias) = (id, _lista.FirstOrDefault(c => c.Id == id)?.Titulo, new(), true, SugerenciasBase);
         _adjuntos = new();
+        SoltarDocumento();
         StateHasChanged();
         await RecargarAsync(id, true);
         await FijarUrlAsync();
         await EnfocarAsync();
+    }
+
+    private void SoltarDocumento()
+    {
+        _doc = null;
+        if (_panel == PanelDocumento) _panel = null;
     }
 
     /// <summary>Trae la conversacion guardada (fuente de verdad) si sigue siendo la que esta en pantalla.</summary>
@@ -218,8 +234,8 @@ public partial class PatyStudio
         if (ancho < 900) { _sideMovil = !_sideMovil; return; }
         // Con el panel abierto y poco espacio, el CSS esconde el historial: pedirlo cierra el panel.
         var visible = _side;
-        if (_side && _panel) try { visible = await Js.InvokeAsync<int>("propiaUI.anchoDe", ".pst-side") > 0; } catch { }
-        if (_side && !visible) _panel = false; else _side = !_side;
+        if (_side && _panel is not null) try { visible = await Js.InvokeAsync<int>("propiaUI.anchoDe", ".pst-side") > 0; } catch { }
+        if (_side && !visible) _panel = null; else _side = !_side;
     }
 
     // =============================== conversar ===============================
@@ -293,7 +309,7 @@ public partial class PatyStudio
         using var cts = new CancellationTokenSource();
         _enCurso[id] = cts;
         _pasos[id] = new();
-        req = req with { Modo = _modo, ToolsApagadas = _apagadas.ToList() };
+        req = req with { Modo = _modo, ToolsApagadas = _apagadas.ToList(), DocumentoId = _doc?.Id ?? Documentos.FirstOrDefault()?.Id };
         _scrollPend = true;
         StateHasChanged();
         AsistenteRespuestaDto? r = null;
@@ -317,6 +333,11 @@ public partial class PatyStudio
             {
                 await RecargarAsync(id);
                 if (r is { Ok: true, Sugerencias.Count: > 0 }) _sugerencias = r.Sugerencias;
+                if (r?.Documento is { } doc)
+                {
+                    _sugerencias = SugerenciasDocumento;
+                    await AbrirDocumentoAsync(doc.Id, null);
+                }
             }
         }
         _scrollPend = true;
@@ -375,10 +396,100 @@ public partial class PatyStudio
         return ReintentarAsync();
     }
 
-    private async Task AlternarPanelAsync()
+    private async Task AlternarPanelAsync(string cual)
     {
-        _panel = !_panel;
-        if (_panel) await CargarContextoAsync();
+        if (_panel == cual) _panel = null; else await VerPanelAsync(cual);
+    }
+
+    private async Task VerPanelAsync(string cual)
+    {
+        _panel = cual;
+        if (cual == PanelContexto) await CargarContextoAsync();
+        else if ((_doc is null || Documentos.All(d => d.Id != _doc.Id)) && Documentos.Count > 0) await AbrirDocumentoAsync(Documentos[0].Id, null);
+    }
+
+    // =============================== documentos ===============================
+
+    /// <summary>Abre el documento en el panel. version null = la ultima.</summary>
+    private async Task AbrirDocumentoAsync(Guid id, int? version)
+    {
+        _panel = PanelDocumento;
+        if (_doc?.Id != id) _doc = null;
+        _docCargando = true;
+        StateHasChanged();
+        var conv = _actual;
+        var resp = await SendAsync(h => h.GetAsync($"{Api}/documentos/{id}" + (version is int v ? $"?version={v}" : "")));
+        _docCargando = false;
+        if (_actual != conv) return;
+        if (resp is { IsSuccessStatusCode: true }) _doc = await resp.Content.ReadFromJsonAsync<PatyDocumentoDto>();
+        else Toast(await ErrorAsync(resp, "No se pudo abrir el documento. Intenta de nuevo."));
+        StateHasChanged();
+    }
+
+    private async Task<bool> GuardarDocumentoAsync(string html)
+    {
+        if (_doc is not { } d) return false;
+        var resp = await SendAsync(h => h.PostAsJsonAsync($"{Api}/documentos/{d.Id}/versiones", new GuardarPatyDocumentoRequest(html)));
+        if (resp is not { IsSuccessStatusCode: true } || await resp.Content.ReadFromJsonAsync<PatyDocumentoDto>() is not { } nuevo)
+        {
+            Toast(await ErrorAsync(resp, "No se pudo guardar. Tus cambios siguen en pantalla; intenta de nuevo."));
+            return false;
+        }
+        if (nuevo.Version != d.Version) Toast($"Guardado como versi\u00f3n {nuevo.Version}.");
+        _doc = nuevo;
+        StateHasChanged();
+        return true;
+    }
+
+    private async Task CopiarDocumentoAsync()
+    {
+        var ok = false;
+        try { ok = await Js.InvokeAsync<bool>("propiaUI.copiarDe", ".pst-doc"); } catch { }
+        Toast(ok ? "Copiado." : "No se pudo copiar.");
+    }
+
+    private async Task DescargarDocumentoAsync()
+    {
+        if (_doc is not { } d || _descargando) return;
+        _descargando = true;
+        StateHasChanged();
+        try
+        {
+            var resp = await SendAsync(h => h.GetAsync($"{Api}/documentos/{d.Id}/pdf?version={d.Version}"));
+            if (resp is not { IsSuccessStatusCode: true }) { Toast(await ErrorAsync(resp, "No se pudo generar el PDF. Intenta de nuevo.")); return; }
+            var nombre = resp.Content.Headers.ContentDisposition?.FileNameStar ?? resp.Content.Headers.ContentDisposition?.FileName?.Trim('"') ?? "documento.pdf";
+            await Js.InvokeVoidAsync("propiaUI.downloadBase64", nombre, "application/pdf", Convert.ToBase64String(await resp.Content.ReadAsByteArrayAsync()));
+        }
+        finally { _descargando = false; StateHasChanged(); }
+    }
+
+    /// <summary>Accion final del documento: siempre con confirmacion y sin enviar nada.</summary>
+    private async Task AccionDocumentoAsync()
+    {
+        if (_doc is not { } d || _accionando) return;
+        var (ruta, texto, boton) = d.Tipo switch
+        {
+            PatyDocumentoTipo.Comunicado => ("comunicado", $"Se crea \u00ab{d.Titulo}\u00bb como borrador en Comunicaciones. No se env\u00eda: t\u00fa eliges los destinatarios y lo publicas all\u00e1.", "Crear borrador"),
+            PatyDocumentoTipo.CartaCobro => ("expedientes", "Se guarda un PDF por cada carta en el expediente de su unidad (carpeta interna). No se env\u00eda a nadie.", "Guardar cartas"),
+            _ => ("expedientes", $"Se guarda \u00ab{d.Titulo}\u00bb en PDF, con el membrete, en Expedientes > Documentos generales.", "Guardar PDF"),
+        };
+        var faltan = d.Html.Split("[por confirmar", StringSplitOptions.None).Length - 1;
+        if (faltan > 0) texto = $"OJO: el documento tiene {(faltan == 1 ? "1 dato" : $"{faltan} datos")} por confirmar. {texto}";
+        if (!await Modals.ConfirmAsync(texto, titulo: PatyDocumentoPanel.TextoAccion(d.Tipo), confirmar: boton, peligro: false)) return;
+        _accionando = true;
+        StateHasChanged();
+        try
+        {
+            var resp = await SendAsync(h => h.PostAsync($"{Api}/documentos/{d.Id}/versiones/{d.Version}/{ruta}", null));
+            if (resp is not { IsSuccessStatusCode: true } || await resp.Content.ReadFromJsonAsync<PatyAccionResultadoDto>() is not { } r)
+            {
+                Toast(await ErrorAsync(resp, "No se pudo completar. Intenta de nuevo."));
+                return;
+            }
+            Toast(r.Omitidos.Count == 0 ? r.Texto + "." : $"{r.Texto}. Sin guardar: {string.Join("; ", r.Omitidos)}.");
+            await AbrirDocumentoAsync(d.Id, d.Version);
+        }
+        finally { _accionando = false; StateHasChanged(); }
     }
 
     private async Task CargarContextoAsync()
@@ -545,7 +656,7 @@ public partial class PatyStudio
             return;
         }
         Paty.FijarConfig(cfg);
-        if (_panel) await CargarContextoAsync();
+        if (_panel == PanelContexto) await CargarContextoAsync();
         Toast($"{Paty.Nombre} ahora funciona con \u00ab{a.Nombre}\u00bb.");
     }
 

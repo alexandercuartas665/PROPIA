@@ -212,7 +212,7 @@ public sealed class AiProviderClient : IAiProviderClient
         var body = new
         {
             model,
-            max_tokens = 1024,
+            max_tokens = 8192,   // solo es un tope: 1024 cortaba respuestas y documentos largos
             system = string.IsNullOrWhiteSpace(systemPrompt) ? null : systemPrompt,
             tools = toolDefs,
             messages = msgs
@@ -543,7 +543,7 @@ public sealed class AiProviderClient : IAiProviderClient
         var body = new
         {
             model,
-            max_tokens = 1024,
+            max_tokens = 8192,   // solo es un tope: 1024 cortaba respuestas y documentos largos
             system = string.IsNullOrWhiteSpace(systemPrompt) ? null : systemPrompt,
             messages = msgsClaude
         };

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Propia.Api.Authorization;
 using Propia.Application.InfraestructuraIa;
 using Propia.Application.UsuariosAccesos;
+using Propia.Domain.Enums;
 
 namespace Propia.Api.Controllers;
 
@@ -22,10 +23,12 @@ public class AsistenteController : ControllerBase
     private readonly IAsistentePatyService _paty;
     private readonly IPatyConversacionesService _conversaciones;
     private readonly IPatyContextoService _contexto;
+    private readonly IPatyDocumentosService _documentos;
     private readonly IRolesService _roles;
 
-    public AsistenteController(IAsistentePatyService paty, IPatyConversacionesService conversaciones, IPatyContextoService contexto, IRolesService roles)
+    public AsistenteController(IAsistentePatyService paty, IPatyConversacionesService conversaciones, IPatyContextoService contexto, IPatyDocumentosService documentos, IRolesService roles)
     {
+        _documentos = documentos;
         _contexto = contexto;
         _paty = paty;
         _conversaciones = conversaciones;
@@ -92,6 +95,46 @@ public class AsistenteController : ControllerBase
     {
         await Response.WriteAsync($"event: {evento}\ndata: {JsonSerializer.Serialize(datos, JsonWeb)}\n\n", ct);
         await Response.Body.FlushAsync(ct);
+    }
+
+    // =============================== documentos ===============================
+    // Ver, editar y descargar: el dueno de la conversacion. La accion final exige el permiso del modulo donde escribe.
+
+    private const string SinDocumento = "Ese documento no existe o fue eliminado.";
+
+    [HttpGet("documentos/{id:guid}")]
+    public async Task<ActionResult<PatyDocumentoDto>> Documento(Guid id, [FromQuery] int? version, CancellationToken ct)
+    {
+        if (UsuarioId() is not Guid u) return Unauthorized();
+        return await _documentos.ObtenerAsync(u, id, version, ct) is { } d ? Ok(d) : NotFound(new { error = SinDocumento });
+    }
+
+    [HttpPost("documentos/{id:guid}/versiones")]
+    public Task<IActionResult> GuardarVersion(Guid id, [FromBody] GuardarPatyDocumentoRequest req, CancellationToken ct)
+        => DocumentoAsync(u => _documentos.GuardarVersionAsync(u, id, req.Html, ct));
+
+    [HttpGet("documentos/{id:guid}/pdf")]
+    public async Task<IActionResult> DocumentoPdf(Guid id, [FromQuery] int? version, CancellationToken ct)
+    {
+        if (UsuarioId() is not Guid u) return Unauthorized();
+        return await _documentos.PdfAsync(u, id, version, ct) is { } r ? File(r.Pdf, "application/pdf", r.Nombre) : NotFound(new { error = SinDocumento });
+    }
+
+    [RequierePermiso(ModuloCodigo.Comunicaciones, AccionPermiso.Crear)]
+    [HttpPost("documentos/{id:guid}/versiones/{version:int}/comunicado")]
+    public Task<IActionResult> DocumentoAComunicado(Guid id, int version, CancellationToken ct)
+        => DocumentoAsync(u => _documentos.CrearComunicadoAsync(u, id, version, ct));
+
+    [RequierePermiso(ModuloCodigo.Documentos, AccionPermiso.Crear)]
+    [HttpPost("documentos/{id:guid}/versiones/{version:int}/expedientes")]
+    public Task<IActionResult> DocumentoAExpedientes(Guid id, int version, CancellationToken ct)
+        => DocumentoAsync(u => _documentos.GuardarEnExpedientesAsync(u, id, version, ct));
+
+    private async Task<IActionResult> DocumentoAsync<T>(Func<Guid, Task<T?>> hacer) where T : class
+    {
+        if (UsuarioId() is not Guid u) return Unauthorized();
+        try { return await hacer(u) is { } r ? Ok(r) : NotFound(new { error = SinDocumento }); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
     // =============================== contexto: tools, memoria y adjuntos ===============================

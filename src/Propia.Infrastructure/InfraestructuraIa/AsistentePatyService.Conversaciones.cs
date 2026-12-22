@@ -37,7 +37,8 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         var c = await Mias(usuarioId).AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null) return null;
         var msgs = await _db.PatyMensajes.AsNoTracking().Where(m => m.ConversacionId == id).OrderBy(m => m.Orden).ToListAsync(ct);
-        return new PatyConversacionDetalleDto(c.Id, c.Titulo, c.Fijada, c.ActividadAt, msgs.Select(ADto).ToList(),
+        var docs = await TarjetasAsync(id, ct);
+        return new PatyConversacionDetalleDto(c.Id, c.Titulo, c.Fijada, c.ActividadAt, msgs.Select(m => ADto(m, docs)).ToList(),
             PatyModo.Normalizar(c.Modo), LeerLista(c.ToolsApagadasJson), await AdjuntosAsync(id, ct));
     }
 
@@ -131,7 +132,8 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         // El modo y las tools apagadas quedan en la conversacion: si el cliente no los manda, rigen los guardados.
         if (req.Modo is not null) c.Modo = PatyModo.Normalizar(req.Modo);
         if (req.ToolsApagadas is not null) c.ToolsApagadasJson = Json(req.ToolsApagadas.Distinct(StringComparer.OrdinalIgnoreCase).Take(100).ToList());
-        var op = new Opciones(PatyModo.Normalizar(c.Modo), LeerLista(c.ToolsApagadasJson), usuarioId, await TextoAdjuntosAsync(c.Id, ct));
+        var op = new Opciones(PatyModo.Normalizar(c.Modo), LeerLista(c.ToolsApagadasJson), usuarioId, await TextoAdjuntosAsync(c.Id, ct),
+            Documentos: true, DocumentoAbierto: await TextoDocumentoAsync(c.Id, req.DocumentoId, ct));
         if (req.ConfirmarAccion && op.Modo == PatyModo.Preguntar) return Falla(ConfirmarEnPreguntar, ctx);
 
         if (req.ConfirmarAccion)
@@ -149,7 +151,12 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
             var pregunta = ultimo?.Rol == RolPaty ? msgs.Count > 1 ? msgs[^2] : null : ultimo;
             if (pregunta is null || pregunta.Rol != RolUsuario || Leer(pregunta.PropuestaJson) is not null)
                 return Falla("No hay una pregunta para reintentar.", ctx);
-            if (ultimo!.Rol == RolPaty) { _db.PatyMensajes.Remove(ultimo); msgs.Remove(ultimo); }
+            if (ultimo!.Rol == RolPaty)
+            {
+                _db.PatyMensajes.Remove(ultimo);
+                msgs.Remove(ultimo);
+                await DescartarVersionAsync(ultimo, ct);
+            }
         }
         else
         {
@@ -167,10 +174,20 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         var historial = msgs.Where(m => !ReferenceEquals(m, boton)).Select(m => new AsistenteTurnoDto(m.Rol, !m.EsError ? m.Contenido
             : m.Contenido.StartsWith(Detenida, StringComparison.Ordinal) ? "(El usuario detuvo esta respuesta: no la retomes salvo que la pida de nuevo.)"
             : "(No se pudo responder por un error.)")).ToList();
+        if (msgs.Any(m => m.DocumentoId is not null))
+        {
+            // El documento no va en el historial (pesa y ya va el abierto): solo la constancia de que se entrego.
+            var tarjetas = await TarjetasAsync(c.Id, ct);
+            var conDoc = msgs.Where(m => !ReferenceEquals(m, boton)).ToList();
+            for (var i = 0; i < conDoc.Count; i++)
+                if (conDoc[i].DocumentoId is Guid did && tarjetas.TryGetValue(did, out var tj))
+                    historial[i] = historial[i] with { Texto = historial[i].Texto + $"\n(Entregaste el documento \u00ab{tj.Titulo}\u00bb, versi\u00f3n {conDoc[i].DocumentoVersion}.)" };
+        }
+        PatyDocumentoBloque? bloque = null;
         var reloj = Stopwatch.StartNew();
         AsistenteRespuestaDto r;
         IReadOnlyList<string> tools = Array.Empty<string>();
-        try { (r, tools) = await ConversarAsync(cfg, ctx, historial, req.ConfirmarAccion, permitidas, op, bearerToken, ct); }
+        try { (r, tools) = await ConversarAsync(cfg, ctx, historial, req.ConfirmarAccion, permitidas, op, bearerToken, ct, b => bloque = b); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { r = Falla(Detenida, ctx); }
         var ms = (int)reloj.ElapsedMilliseconds;
 
@@ -192,9 +209,58 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         var nuevas = r.Propuesta ? r.Herramientas.Where(h => h.EndsWith(AsistentePaty.SufijoPropuesta, StringComparison.Ordinal)).Select(SinSufijo).ToList() : null;
         var guardada = nuevas is not null ? new PropuestaGuardada(PatyPropuestaEstado.Pendiente, nuevas)
             : r.ToolApagada is not null ? new PropuestaGuardada(PatyPropuestaEstado.ToolApagada, new[] { r.ToolApagada }) : null;
-        Agregar(c, orden, RolPaty, r.Ok ? r.Texto! : r.Error!, tools, guardada, ms, !r.Ok);
+        var msg = Agregar(c, orden, RolPaty, r.Ok ? r.Texto! : r.Error!, tools, guardada, ms, !r.Ok);
+        if (r.Ok && bloque is not null) await GuardarDocumentoAsync(c.Id, bloque, req.DocumentoId, msg);
         await _db.SaveChangesAsync(CancellationToken.None);
-        return r with { DuracionMs = ms };
+        return r with { DuracionMs = ms, Documento = msg.DocumentoId is Guid d ? (await TarjetasAsync(c.Id, CancellationToken.None)).GetValueOrDefault(d) : null };
+    }
+
+    // =============================== documentos ===============================
+
+    private async Task<Dictionary<Guid, PatyDocumentoTarjetaDto>> TarjetasAsync(Guid conversacionId, CancellationToken ct)
+        => await _db.PatyDocumentos.AsNoTracking().Where(d => d.ConversacionId == conversacionId)
+            .Select(d => new { d.Id, d.Tipo, d.Titulo, N = _db.PatyDocumentoVersiones.Where(v => v.DocumentoId == d.Id).Max(v => (int?)v.N) ?? 0 })
+            .ToDictionaryAsync(d => d.Id, d => new PatyDocumentoTarjetaDto(d.Id, d.Tipo, d.Titulo, d.N, d.N), ct);
+
+    /// <summary>El documento abierto en el panel (su ultima version) para que el modelo lo ajuste. Null = ninguno de esta conversacion.</summary>
+    private async Task<string?> TextoDocumentoAsync(Guid conversacionId, Guid? documentoId, CancellationToken ct)
+    {
+        if (documentoId is not Guid id) return null;
+        var d = await _db.PatyDocumentos.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.ConversacionId == conversacionId, ct);
+        if (d is null) return null;
+        var v = await _db.PatyDocumentoVersiones.AsNoTracking().Where(x => x.DocumentoId == id).OrderByDescending(x => x.N).FirstOrDefaultAsync(ct);
+        return v is null ? null : $"Tipo: {d.Tipo}. Titulo: {d.Titulo}. Version {v.N}{(v.AutorEsUsuario ? ", editada a mano por el usuario: respeta sus cambios" : "")}.\n{v.Html}";
+    }
+
+    /// <summary>Guarda lo redactado: version nueva del documento abierto si el modelo lo ajusto; si no, documento nuevo.</summary>
+    private async Task GuardarDocumentoAsync(Guid conversacionId, PatyDocumentoBloque b, Guid? abierto, PatyMensaje msg)
+    {
+        string html;
+        try { html = PatyDocumentosService.Sanear(b.Html); } catch (InvalidOperationException) { return; }
+        if (PatyDocumentosService.TextoPlano(html).Length == 0) return;
+        var d = b.EsVersion && abierto is Guid id ? await _db.PatyDocumentos.FirstOrDefaultAsync(x => x.Id == id && x.ConversacionId == conversacionId, CancellationToken.None) : null;
+        var n = 1;
+        if (d is null)
+        {
+            d = new PatyDocumento { ConversacionId = conversacionId, Tipo = b.Tipo, Titulo = b.Titulo };
+            _db.PatyDocumentos.Add(d);
+        }
+        else
+        {
+            n = (await _db.PatyDocumentoVersiones.Where(v => v.DocumentoId == d.Id).MaxAsync(v => (int?)v.N, CancellationToken.None) ?? 0) + 1;
+            d.Titulo = b.Titulo;
+        }
+        _db.PatyDocumentoVersiones.Add(new PatyDocumentoVersion { DocumentoId = d.Id, N = n, Html = html, Nota = n == 1 ? "Primera versi\u00f3n" : b.Nota ?? "Ajuste" });
+        (msg.DocumentoId, msg.DocumentoVersion) = (d.Id, n);
+    }
+
+    /// <summary>Al reintentar, la version que creo la respuesta descartada se va con ella (si nadie edito encima ni se uso).</summary>
+    private async Task DescartarVersionAsync(PatyMensaje m, CancellationToken ct)
+    {
+        if (m.DocumentoId is not Guid id || m.DocumentoVersion is not int n) return;
+        if (await _db.PatyDocumentoVersiones.AnyAsync(v => v.DocumentoId == id && v.N > n, ct) || await _db.PatyDocumentos.AnyAsync(d => d.Id == id && d.AccionVersion == n, ct)) return;
+        await _db.PatyDocumentoVersiones.Where(v => v.DocumentoId == id && v.N == n).ExecuteDeleteAsync(ct);
+        if (n == 1) await _db.PatyDocumentos.Where(d => d.Id == id).ExecuteDeleteAsync(ct);
     }
 
     // =============================== utilidades ===============================
@@ -238,7 +304,7 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         return m;
     }
 
-    private static PatyMensajeDto ADto(PatyMensaje m)
+    private static PatyMensajeDto ADto(PatyMensaje m, IReadOnlyDictionary<Guid, PatyDocumentoTarjetaDto> docs)
     {
         var tools = LeerLista(m.HerramientasJson);
         var g = Leer(m.PropuestaJson);
@@ -246,7 +312,8 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         var chips = tools.Select(t => falta is null && g?.Tools?.Contains(t, StringComparer.OrdinalIgnoreCase) == true ? t + AsistentePaty.SufijoPropuesta : t).ToList();
         var deBoton = g?.Estado == PatyPropuestaEstado.Boton;
         return new PatyMensajeDto(m.Id, m.Rol == RolUsuario, m.Contenido, chips, deBoton || falta is not null ? null : g?.Estado,
-            m.Rol == RolUsuario || m.EsError ? Array.Empty<AsistenteEnlaceDto>() : Enlaces(tools, null), m.DuracionMs, m.EsError, deBoton, falta);
+            m.Rol == RolUsuario || m.EsError ? Array.Empty<AsistenteEnlaceDto>() : Enlaces(tools, null), m.DuracionMs, m.EsError, deBoton, falta,
+            m.DocumentoId is Guid d && docs.TryGetValue(d, out var t) ? t with { Version = m.DocumentoVersion ?? t.Versiones } : null);
     }
 
     private static string SinSufijo(string chip)

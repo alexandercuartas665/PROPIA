@@ -31,6 +31,28 @@ public partial class PropiaDbContext
             b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
         });
 
+        modelBuilder.Entity<PatyDocumento>(b =>
+        {
+            b.ToTable("paty_documentos");
+            b.Property(x => x.Tipo).IsRequired().HasMaxLength(20);
+            b.Property(x => x.Titulo).IsRequired().HasMaxLength(150);
+            b.Property(x => x.AccionTexto).HasMaxLength(300);
+            b.Property(x => x.AccionUrl).HasMaxLength(300);
+            b.HasIndex(x => x.ConversacionId);
+            b.HasOne(x => x.Conversacion).WithMany().HasForeignKey(x => x.ConversacionId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
+        });
+
+        modelBuilder.Entity<PatyDocumentoVersion>(b =>
+        {
+            b.ToTable("paty_documento_versiones");
+            b.Property(x => x.Html).IsRequired().HasColumnType("text");
+            b.Property(x => x.Nota).IsRequired().HasMaxLength(80);
+            b.HasIndex(x => new { x.DocumentoId, x.N }).IsUnique();
+            b.HasOne(x => x.Documento).WithMany().HasForeignKey(x => x.DocumentoId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
+        });
+
         modelBuilder.Entity<PatyMemoria>(b =>
         {
             b.ToTable("paty_memoria");

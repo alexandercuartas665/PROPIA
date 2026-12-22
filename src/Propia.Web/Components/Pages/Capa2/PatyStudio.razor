@@ -34,7 +34,7 @@
     return;
 }
 
-<div class="pst @(_side ? "" : "pst--side-off") @(_sideMovil ? "pst--side-mv" : "") @(_panel ? "pst--panel" : "")">
+<div class="pst @(_side ? "" : "pst--side-off") @(_sideMovil ? "pst--side-mv" : "") @(_panel is not null ? "pst--panel" : "")">
     <PatyHistorial Nombre="@Paty.Nombre" Agente="Paty.Config!.Agente" Conversaciones="_lista" Actual="_actual"
                    OnAlternar="AlternarHistorialAsync" OnNueva="NuevaAsync" OnAbrir="AbrirAsync" OnFijar="FijarAsync" OnEliminar="EliminarAsync" />
 
@@ -47,7 +47,11 @@
             {
                 <span class="pst-top-cop" title="@Paty.Nombre solo ve esta copropiedad"><i class="fi fi-rr-building"></i> @Paty.Config.Copropiedad</span>
             }
-            <button type="button" class="pst-ib @(_panel ? "on" : "")" title="Contexto: herramientas, memoria e instrucciones" @onclick="AlternarPanelAsync"><i class="fi fi-rr-settings-sliders"></i></button>
+            <button type="button" class="pst-ib @(_panel == PanelContexto ? "on" : "")" title="Contexto: herramientas, memoria e instrucciones" @onclick="() => AlternarPanelAsync(PanelContexto)"><i class="fi fi-rr-settings-sliders"></i></button>
+            @if (Documentos.Count > 0)
+            {
+                <button type="button" class="pst-ib @(_panel == PanelDocumento ? "on" : "")" title="Documentos de esta conversación" @onclick="() => AlternarPanelAsync(PanelDocumento)"><i class="fi fi-rr-document"></i><span class="pst-ib-n">@Documentos.Count</span></button>
+            }
         </div>
         <div class="pst-scroll">
             <div class="pst-col">
@@ -60,12 +64,13 @@
                     <div class="pst-hello">
                         <img class="pst-hello-img" src="img/paty/paty.webp" alt="@Paty.Nombre, asistente de IA de PROPIA" />
                         <h1>@Saludo</h1>
-                        <p>Soy @Paty.Nombre. Trabajemos juntos en <b>@(Paty.Config.Copropiedad ?? "tu copropiedad")</b>: pregunta, pídeme un texto o que gestione algo por ti.</p>
+                        <p>Soy @Paty.Nombre. Trabajemos juntos en <b>@(Paty.Config.Copropiedad ?? "tu copropiedad")</b>: pregunta, pídeme un documento o que gestione algo por ti.</p>
                     </div>
                 }
                 else
                 {
                     <PatyHilo Nombre="@Paty.Nombre" Mensajes="_mensajes" Sugerencias="_sugerencias" Ocupado="Ocupado" Pasos="PasosActuales" OnEncender="EncenderYReintentarAsync"
+                              DocumentoAbierto="@(_panel == PanelDocumento ? _doc?.Id : null)" OnDocumento="d => AbrirDocumentoAsync(d.Id, d.Version)"
                               OnPreguntar="EnviarAsync" OnCopiar="CopiarAsync" OnReintentar="ReintentarAsync" OnConfirmar="ConfirmarAsync" OnCancelar="CancelarAsync" />
                 }
             </div>
@@ -92,15 +97,30 @@
             </div>
         </div>
     </section>
-    @if (_panel)
+    @if (_panel is not null)
     {
-        <aside class="pst-panel" aria-label="Contexto">
+        <aside class="pst-panel" aria-label="@(_panel == PanelDocumento ? "Documento" : "Contexto")">
             <div class="pst-ph">
-                <div class="pst-ptabs"><button type="button" class="on"><i class="fi fi-rr-settings-sliders"></i> Contexto</button></div>
-                <button type="button" class="pst-ib" title="Cerrar panel" @onclick="AlternarPanelAsync"><i class="fi fi-rr-cross-small"></i></button>
+                <div class="pst-ptabs">
+                    @if (Documentos.Count > 0)
+                    {
+                        <button type="button" class="@(_panel == PanelDocumento ? "on" : "")" @onclick="() => VerPanelAsync(PanelDocumento)"><i class="fi fi-rr-document"></i> Documento</button>
+                    }
+                    <button type="button" class="@(_panel == PanelContexto ? "on" : "")" @onclick="() => VerPanelAsync(PanelContexto)"><i class="fi fi-rr-settings-sliders"></i> Contexto</button>
+                </div>
+                <button type="button" class="pst-ib" title="Cerrar panel" @onclick="() => _panel = null"><i class="fi fi-rr-cross-small"></i></button>
             </div>
-            <PatyContextoPanel Nombre="@Paty.Nombre" Datos="_contexto" Modo="@_modo" Apagadas="_apagadas" PuedeConfigurar="Paty.Config.PuedeCambiar"
-                               OnTool="CambiarTool" OnRecordar="RecordarAsync" OnOlvidar="OlvidarAsync" />
+            @if (_panel == PanelDocumento)
+            {
+                <PatyDocumentoPanel Nombre="@Paty.Nombre" Doc="_doc" Otros="Documentos" Cargando="_docCargando" Ocupado="@(Ocupado || _accionando)" Descargando="_descargando"
+                                    OnVersion="v => AbrirDocumentoAsync(_doc!.Id, v)" OnElegir="id => AbrirDocumentoAsync(id, null)" OnCopiar="CopiarDocumentoAsync"
+                                    OnDescargar="DescargarDocumentoAsync" OnAccion="AccionDocumentoAsync" Guardar="GuardarDocumentoAsync" />
+            }
+            else
+            {
+                <PatyContextoPanel Nombre="@Paty.Nombre" Datos="_contexto" Modo="@_modo" Apagadas="_apagadas" PuedeConfigurar="Paty.Config.PuedeCambiar"
+                                   OnTool="CambiarTool" OnRecordar="RecordarAsync" OnOlvidar="OlvidarAsync" />
+            }
         </aside>
     }
     <div class="pst-veil" @onclick="() => _sideMovil = false"></div>

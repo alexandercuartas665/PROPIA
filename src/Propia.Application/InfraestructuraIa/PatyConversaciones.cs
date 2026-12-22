@@ -49,7 +49,7 @@ public sealed record PatyConversacionDto(Guid Id, string Titulo, bool Fijada, Da
 
 /// <summary>Propuesta = estado de la propuesta de la respuesta (null = no propuso nada).</summary>
 public sealed record PatyMensajeDto(Guid Id, bool Yo, string Texto, IReadOnlyList<string> Herramientas, string? Propuesta,
-    IReadOnlyList<AsistenteEnlaceDto> Enlaces, int? DuracionMs, bool Error, bool DeBoton, string? ToolApagada = null);
+    IReadOnlyList<AsistenteEnlaceDto> Enlaces, int? DuracionMs, bool Error, bool DeBoton, string? ToolApagada = null, PatyDocumentoTarjetaDto? Documento = null);
 
 public sealed record PatyConversacionDetalleDto(Guid Id, string Titulo, bool Fijada, DateTimeOffset ActividadAt, IReadOnlyList<PatyMensajeDto> Mensajes,
     string Modo, IReadOnlyList<string> ToolsApagadas, IReadOnlyList<PatyAdjuntoDto> Adjuntos);

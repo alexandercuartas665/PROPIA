@@ -13,6 +13,7 @@ public static class PatyHerramientas
         ["crear_pqr"] = "Radica una PQRSD",
         ["mantenimientos_proximos"] = "Mantenimientos programados",
         ["polizas_por_vencer"] = "P\u00f3lizas y su vigencia",
+        ["cartera_en_mora"] = "Unidades en mora, saldos y d\u00edas",
         ["reservas_proximas"] = "Reservas de zonas comunes",
         ["proxima_asamblea"] = "Pr\u00f3xima asamblea citada",
         ["verificar_residencia"] = "Verifica si una persona reside en la copropiedad",

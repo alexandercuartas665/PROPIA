@@ -145,6 +145,7 @@ public static class DependencyInjection
         services.AddScoped<InfraestructuraIa.AsistentePatyService>();  // asistente Paty (panel) + conversaciones guardadas (Paty Studio)
         services.AddScoped<Application.InfraestructuraIa.IAsistentePatyService>(sp => sp.GetRequiredService<InfraestructuraIa.AsistentePatyService>());
         services.AddScoped<Application.InfraestructuraIa.IPatyConversacionesService>(sp => sp.GetRequiredService<InfraestructuraIa.AsistentePatyService>());
+        services.AddScoped<Application.InfraestructuraIa.IPatyDocumentosService, InfraestructuraIa.PatyDocumentosService>();
         services.AddScoped<Application.InfraestructuraIa.IPatyContextoService>(sp => sp.GetRequiredService<InfraestructuraIa.AsistentePatyService>());
         services.AddScoped<Application.InfraestructuraIa.IAsistenteCamposService, InfraestructuraIa.AsistenteCamposService>();
         services.AddScoped<Application.Cierre.IMotivosCierreService, Cierre.MotivosCierreService>();

@@ -108,12 +108,12 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
     private const string ConfirmarEnPreguntar = "Est\u00e1s en modo Preguntar: no creo ni cambio nada. Cambia a Actuar y pulsa el bot\u00f3n otra vez.";
 
     /// <summary>Lo que el usuario fijo para la conversacion.</summary>
-    private sealed record Opciones(string Modo, IReadOnlyList<string>? ToolsApagadas, Guid? UsuarioId, string? Adjuntos = null);
+    private sealed record Opciones(string Modo, IReadOnlyList<string>? ToolsApagadas, Guid? UsuarioId, string? Adjuntos = null, bool Documentos = false, string? DocumentoAbierto = null);
 
     /// <summary>Un turno con la IA. confirmar = el usuario pulso el boton de la propuesta; permitidas = las unicas tools
     /// que pueden escribir en ese caso (null = no se sabe cuales propuso: cualquiera del agente).</summary>
     private async Task<(AsistenteRespuestaDto Respuesta, IReadOnlyList<string> Tools)> ConversarAsync(AsistenteConfigDto cfg, AsistenteContextoDto ctx,
-        IReadOnlyList<AsistenteTurnoDto>? historial, bool confirmar, IReadOnlyList<string>? permitidas, Opciones op, string? bearerToken, CancellationToken ct)
+        IReadOnlyList<AsistenteTurnoDto>? historial, bool confirmar, IReadOnlyList<string>? permitidas, Opciones op, string? bearerToken, CancellationToken ct, Action<PatyDocumentoBloque>? alRedactar = null)
     {
         var sinTools = Array.Empty<string>();
         var turnos = (historial ?? Array.Empty<AsistenteTurnoDto>())
@@ -147,7 +147,13 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         bool Propone(string t) => AsistentePaty.EsEscritura(t) && (!confirmar || permitidas?.Contains(t, StringComparer.OrdinalIgnoreCase) == false);
         var propuesta = tools.Any(Propone);
         var chips = tools.Select(t => Propone(t) ? t + AsistentePaty.SufijoPropuesta : t).ToList();
-        var texto = (res.Text ?? "").Replace("**", "").Trim();
+        var texto = (res.Text ?? "").Trim();
+        var cortado = false;
+        var documento = op.Documentos ? PatyDocumentos.Extraer(ref texto, out cortado) : null;
+        texto = texto.Replace("**", "").Trim();
+        if (cortado) texto = (texto + "\n\nEl documento qued\u00f3 muy largo y se cort\u00f3, as\u00ed que no lo guard\u00e9. P\u00eddemelo m\u00e1s corto o por partes.").Trim();
+        if (texto.Length == 0 && documento is not null) texto = "Te dej\u00e9 el documento a la derecha. Rev\u00edsalo antes de usarlo.";
+        if (documento is not null) alRedactar?.Invoke(documento);
         var falta = ToolQueFalta(ref texto, apagadas);
         if (texto.Length == 0) texto = falta is null ? "No tengo una respuesta para eso." : $"Para responder eso necesito \u00ab{PatyHerramientas.Descripcion(falta)}\u00bb, que est\u00e1 apagada en Contexto.";
         return (new AsistenteRespuestaDto(true, texto, null, chips, propuesta, Enlaces(tools, ctx.Modulo), Sugerencias(ctx, propuesta), ToolApagada: falta), tools);

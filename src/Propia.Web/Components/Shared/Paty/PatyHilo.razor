@@ -48,6 +48,14 @@
                     else { <p>@string.Join('\n', b.Lineas)</p> }
                 }
             </div>
+            @if (m.Documento is { } doc)
+            {
+                <button type="button" class="pst-artcard @(DocumentoAbierto == doc.Id ? "on" : "")" @onclick="() => OnDocumento.InvokeAsync(doc)">
+                    <span class="pst-artcard-ic"><i class="fi @PatyDocumentoPanel.Icono(doc.Tipo)"></i></span>
+                    <span class="pst-artcard-tx"><b>@doc.Titulo</b><small>v@(doc.Version) · @PatyDocumentoPanel.Etiqueta(doc.Tipo)</small></span>
+                    <span class="pst-artcard-go">Abrir</span>
+                </button>
+            }
             @if (m.Propuesta == PatyPropuestaEstado.Pendiente && ultimo)
             {
                 <div class="paty-acts">
@@ -116,6 +124,8 @@
     /// <summary>Herramientas de la respuesta en curso, en vivo.</summary>
     [Parameter] public IReadOnlyList<PatyPasoDto> Pasos { get; set; } = Array.Empty<PatyPasoDto>();
     [Parameter] public EventCallback<string> OnEncender { get; set; }
+    [Parameter] public Guid? DocumentoAbierto { get; set; }
+    [Parameter] public EventCallback<PatyDocumentoTarjetaDto> OnDocumento { get; set; }
     [Parameter] public EventCallback<string> OnPreguntar { get; set; }
     [Parameter] public EventCallback<string> OnCopiar { get; set; }
     [Parameter] public EventCallback OnReintentar { get; set; }

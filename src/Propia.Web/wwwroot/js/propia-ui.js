@@ -985,6 +985,17 @@ window.propiaUI.guardarSesionEIr = function (token, tenantId, coproNombre, url, 
 window.propiaUI.urlSilenciosa = function (url) {
     try { history.replaceState(history.state, '', url); } catch (e) { }
 };
+// Copia el contenido de un elemento con su formato (se pega bien en Word o en un correo) y como texto plano.
+window.propiaUI.copiarDe = async function (sel) {
+    var el = document.querySelector(sel);
+    if (!el) return false;
+    try {
+        await navigator.clipboard.write([new ClipboardItem({
+            'text/html': new Blob([el.innerHTML], { type: 'text/html' }), 'text/plain': new Blob([el.innerText], { type: 'text/plain' })
+        })]);
+        return true;
+    } catch (e) { return window.propiaUI.copiarTexto(el.innerText); }
+};
 // Paty Studio: teclado del compositor. Enter envia (Shift+Enter = salto de linea); Esc cierra el menu de agente, luego
 // el historial en celular y, si no hay nada abierto, detiene la respuesta. Un solo listener delegado para toda la app.
 document.addEventListener('keydown', function (e) {
