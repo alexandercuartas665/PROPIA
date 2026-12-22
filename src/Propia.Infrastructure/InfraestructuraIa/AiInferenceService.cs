@@ -316,54 +316,63 @@ public sealed class AiInferenceService : IAiInferenceService
         // Tools que pidio el modelo en todas las rondas (la UI de Paty las muestra como chips).
         var llamadas = new List<AiToolCall>();
 
-        for (var ronda = 0; ronda < MaxToolRounds; ronda++)
+        var exito = false;
+        try
         {
-            var comp = await _client.CompleteWithToolsAsync(agent.Provider, apiKey, baseUrl, model, systemPrompt, msgs, toolSpecs, ct);
-            inTok += comp.InputTokens;
-            outTok += comp.OutputTokens;
-
-            if (!comp.Ok)
+            for (var ronda = 0; ronda < MaxToolRounds; ronda++)
             {
-                debug.Insert(0, new AiDebugPrompt("Prompt principal del agente (con herramientas MCP)", DateTimeOffset.UtcNow, systemPrompt, comp.Error));
-                return new AiChatResult(false, null, comp.Error, inTok, outTok, null, debug, llamadas);
+                var comp = await _client.CompleteWithToolsAsync(agent.Provider, apiKey, baseUrl, model, systemPrompt, msgs, toolSpecs, ct);
+                inTok += comp.InputTokens;
+                outTok += comp.OutputTokens;
+
+                if (!comp.Ok)
+                {
+                    debug.Insert(0, new AiDebugPrompt("Prompt principal del agente (con herramientas MCP)", DateTimeOffset.UtcNow, systemPrompt, comp.Error));
+                    return new AiChatResult(false, null, comp.Error, inTok, outTok, null, debug, llamadas);
+                }
+
+                if (comp.ToolCalls.Count == 0)
+                {
+                    exito = true;
+                    var (clean, attachments) = ExtractAttachments(comp.Text ?? "", resources);
+                    debug.Insert(0, new AiDebugPrompt("Prompt principal del agente (con herramientas MCP)", DateTimeOffset.UtcNow, systemPrompt,
+                        string.IsNullOrWhiteSpace(comp.Text) ? "(el LLM devolvio texto vacio)" : comp.Text));
+                    return new AiChatResult(true, clean, null, inTok, outTok, attachments, debug, llamadas);
+                }
+
+                // El modelo pidio ejecutar tools: registramos su turno y ejecutamos cada una.
+                msgs.Add(new AiToolMessage("assistant", comp.Text, comp.ToolCalls));
+                var pasoSb = new StringBuilder();
+                var resSb = new StringBuilder();
+                foreach (var call in comp.ToolCalls)
+                {
+                    // El usuario detuvo la respuesta: no se ejecuta ninguna tool pendiente.
+                    ct.ThrowIfCancellationRequested();
+                    llamadas.Add(call);
+                    string resultado;
+                    var ok = true;
+                    var reloj = System.Diagnostics.Stopwatch.StartNew();
+                    AsistentePaty.EmitirPaso(call.Name);
+                    try { resultado = await ejecutar(call); }
+                    catch (Exception ex) when (ex is not OperationCanceledException) { resultado = $"Error ejecutando '{call.Name}': {ex.Message}"; ok = false; }
+                    AsistentePaty.EmitirPaso(call.Name, (int)reloj.ElapsedMilliseconds, ok);
+
+                    pasoSb.AppendLine($"{call.Name}({call.ArgumentsJson})");
+                    resSb.AppendLine($"{call.Name} -> {resultado}");
+                    msgs.Add(new AiToolMessage("tool", resultado, null, call.Id, call.Name));
+                }
+                debug.Add(new AiDebugPrompt($"Herramientas ejecutadas (ronda {ronda + 1})", DateTimeOffset.UtcNow, pasoSb.ToString().TrimEnd(), resSb.ToString().TrimEnd()));
             }
 
-            if (comp.ToolCalls.Count == 0)
-            {
-                await _usage.RecordAsync(agent.Id, agent.Provider, model, inTok, outTok, IaOrigen.Actual ?? IaOrigen.SinMarcar, true, ct);
-                var (clean, attachments) = ExtractAttachments(comp.Text ?? "", resources);
-                debug.Insert(0, new AiDebugPrompt("Prompt principal del agente (con herramientas MCP)", DateTimeOffset.UtcNow, systemPrompt,
-                    string.IsNullOrWhiteSpace(comp.Text) ? "(el LLM devolvio texto vacio)" : comp.Text));
-                return new AiChatResult(true, clean, null, inTok, outTok, attachments, debug, llamadas);
-            }
-
-            // El modelo pidio ejecutar tools: registramos su turno y ejecutamos cada una.
-            msgs.Add(new AiToolMessage("assistant", comp.Text, comp.ToolCalls));
-            var pasoSb = new StringBuilder();
-            var resSb = new StringBuilder();
-            foreach (var call in comp.ToolCalls)
-            {
-                // El usuario detuvo la respuesta: no se ejecuta ninguna tool pendiente.
-                ct.ThrowIfCancellationRequested();
-                llamadas.Add(call);
-                string resultado;
-                var ok = true;
-                var reloj = System.Diagnostics.Stopwatch.StartNew();
-                AsistentePaty.EmitirPaso(call.Name);
-                try { resultado = await ejecutar(call); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { resultado = $"Error ejecutando '{call.Name}': {ex.Message}"; ok = false; }
-                AsistentePaty.EmitirPaso(call.Name, (int)reloj.ElapsedMilliseconds, ok);
-
-                pasoSb.AppendLine($"{call.Name}({call.ArgumentsJson})");
-                resSb.AppendLine($"{call.Name} -> {resultado}");
-                msgs.Add(new AiToolMessage("tool", resultado, null, call.Id, call.Name));
-            }
-            debug.Add(new AiDebugPrompt($"Herramientas ejecutadas (ronda {ronda + 1})", DateTimeOffset.UtcNow, pasoSb.ToString().TrimEnd(), resSb.ToString().TrimEnd()));
+            debug.Insert(0, new AiDebugPrompt("Prompt principal del agente (con herramientas MCP)", DateTimeOffset.UtcNow, systemPrompt, $"Supero el maximo de pasos ({MaxToolRounds})."));
+            return new AiChatResult(false, null, $"El agente supero el maximo de pasos de herramientas ({MaxToolRounds}).", inTok, outTok, null, debug, llamadas);
         }
-
-        await _usage.RecordAsync(agent.Id, agent.Provider, model, inTok, outTok, IaOrigen.Actual ?? IaOrigen.SinMarcar, false, ct);
-        debug.Insert(0, new AiDebugPrompt("Prompt principal del agente (con herramientas MCP)", DateTimeOffset.UtcNow, systemPrompt, $"Supero el maximo de pasos ({MaxToolRounds})."));
-        return new AiChatResult(false, null, $"El agente supero el maximo de pasos de herramientas ({MaxToolRounds}).", inTok, outTok, null, debug, llamadas);
+        finally
+        {
+            // Lo gastado se anota siempre: tambien si el usuario detuvo la respuesta o el proveedor fallo a mitad.
+            if (exito || inTok + outTok > 0)
+                await _usage.RecordAsync(agent.Id, agent.Provider, model, inTok, outTok, IaOrigen.Actual ?? IaOrigen.SinMarcar, exito, CancellationToken.None);
+        }
     }
 
     /// <summary>Argumentos de la tool. Con el asistente Paty en modo "solo propuestas" (el usuario no pulso el boton),

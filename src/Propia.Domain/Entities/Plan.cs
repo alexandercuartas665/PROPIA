@@ -42,6 +42,12 @@ public class Plan : BaseEntity
     /// <summary>Maximo de llamadas a la IA por mes. null = ilimitado.</summary>
     public int? LimiteLlamadasIaMensual { get; set; }
 
+    /// <summary>El plan trae a la asistente Paty (pagina, panel y @Paty en Canales).</summary>
+    public bool IncluyePaty { get; set; } = true;
+
+    /// <summary>Tope mensual de tokens de Paty POR COPROPIEDAD. null = sin tope.</summary>
+    public long? LimiteTokensPatyMensual { get; set; }
+
     /// <summary>Dias de trial antes del primer cobro. 0 = sin trial.</summary>
     public int DiasTrial { get; set; }
 

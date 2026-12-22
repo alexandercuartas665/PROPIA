@@ -36,6 +36,12 @@
                 <div class="col-md-3 form-check ms-3 mt-4"><input type="checkbox" class="form-check-input" id="cm" @bind="_form.CicloMensual" /><label class="form-check-label" for="cm">Ciclo mensual</label></div>
                 <div class="col-md-3 form-check ms-3 mt-4"><input type="checkbox" class="form-check-input" id="ca" @bind="_form.CicloAnual" /><label class="form-check-label" for="ca">Ciclo anual</label></div>
                 <div class="col-md-3 form-check ms-3 mt-4"><input type="checkbox" class="form-check-input" id="promo" @bind="_form.EsPromocional" /><label class="form-check-label" for="promo">Promocional (cortesia, no se factura)</label></div>
+                <div class="col-md-3 form-check ms-3 mt-4"><input type="checkbox" class="form-check-input" id="paty" @bind="_form.IncluyePaty" /><label class="form-check-label" for="paty">Incluye a Paty (asistente de IA)</label></div>
+                @if (_form.IncluyePaty)
+                {
+                    <div class="col-md-5"><label class="form-label" for="topepaty">Tope de tokens de Paty al mes</label><input type="number" min="0" step="100000" class="form-control" id="topepaty" @bind="_form.LimiteTokensPatyMensual" placeholder="vacío = sin tope" />
+                        <div class="form-text">Por cada copropiedad. Mira el gasto real en <a href="/admin/paty/consumo">Consumo de Paty</a>.</div></div>
+                }
                 @if (_editId is not null)
                 {
                     <div class="col-md-3">
@@ -90,6 +96,7 @@ else
                     <li><i class="fi fi-rr-check plan-check"></i> @(p.LimiteUsuarios is int us ? $"{us} usuarios" : "Usuarios ilimitados")</li>
                     <li><i class="fi fi-rr-check plan-check"></i> @(p.LimiteLineasWhatsapp is int lw ? $"{lw} lineas WhatsApp" : "WhatsApp ilimitado")</li>
                     <li><i class="fi fi-rr-check plan-check"></i> @(p.LimiteLlamadasIaMensual is int ia ? $"{ia} llamadas IA/mes" : "IA ilimitada")</li>
+                    <li class="@(p.IncluyePaty ? "" : "plan-no")"><i class="fi @(p.IncluyePaty ? "fi-rr-check" : "fi-rr-cross-small") plan-check"></i> @(!p.IncluyePaty ? "Sin Paty" : p.LimiteTokensPatyMensual is long tp ? $"Paty: {tp:N0} tokens/mes por copropiedad" : "Paty sin tope")</li>
                     <li><i class="fi fi-rr-check plan-check"></i> @(p.DiasTrial > 0 ? $"{p.DiasTrial} dias de prueba" : "Sin trial")</li>
                     <li>
                         <i class="fi fi-rr-check plan-check"></i>
@@ -125,7 +132,7 @@ else
     .plan-card { background: var(--propia-bg-card); border: 1px solid #e6e6ee; border-radius: 14px; padding: 1.25rem; display: flex; flex-direction: column; box-shadow: 0 1px 3px rgba(0,0,0,0.04); transition: transform .12s, box-shadow .12s; }
     .plan-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(89,85,209,0.12); }
     .plan-card-off { opacity: .65; }
-    .plan-name { font-weight: 700; color: var(--propia-bg-app); }
+    .plan-name { font-weight: 700; color: var(--propia-text-h1); }
     .plan-desc { color: #6e6e85; font-size: .85rem; margin: .4rem 0 0; }
     .plan-price { margin-top: .9rem; display: flex; align-items: baseline; gap: .35rem; }
     .plan-price-amount { font-size: 1.9rem; font-weight: 700; background: linear-gradient(135deg, var(--propia-primary,var(--propia-brand)), var(--propia-brand-hover)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
@@ -133,6 +140,7 @@ else
     .plan-price-extra { color: #6e6e85; font-size: .8rem; margin-top: .15rem; }
     .plan-features { list-style: none; padding: 0; margin: 1rem 0; flex: 1; }
     .plan-features li { display: flex; align-items: center; gap: .5rem; padding: .3rem 0; font-size: .88rem; color: var(--propia-text-body); }
+    .plan-features li.plan-no, .plan-features li.plan-no .plan-check { color: var(--propia-text-muted); }
     .plan-check { color: var(--propia-primary,var(--propia-brand)); font-size: .8rem; }
     .plan-card-foot { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #eef0f5; padding-top: .85rem; }
     .plan-subs { font-size: .8rem; color: #6e6e85; }
@@ -169,6 +177,8 @@ else
         public int DiasTrial { get; set; }
         public EstadoPlan Estado { get; set; } = EstadoPlan.Activo;
         public bool EsPromocional { get; set; }
+        public bool IncluyePaty { get; set; } = true;
+        public long? LimiteTokensPatyMensual { get; set; }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -204,7 +214,8 @@ else
             LimiteCopropiedades = p.LimiteCopropiedades,
             LimiteUnidades = p.LimiteUnidades, LimiteUsuarios = p.LimiteUsuarios, LimiteStorageGb = p.LimiteStorageGb,
             LimiteLineasWhatsapp = p.LimiteLineasWhatsapp, LimiteLlamadasIaMensual = p.LimiteLlamadasIaMensual,
-            DiasTrial = p.DiasTrial, Estado = p.Estado, EsPromocional = p.EsPromocional
+            DiasTrial = p.DiasTrial, Estado = p.Estado, EsPromocional = p.EsPromocional,
+            IncluyePaty = p.IncluyePaty, LimiteTokensPatyMensual = p.LimiteTokensPatyMensual
         };
         _error = null; _mostrarForm = true;
     }
@@ -224,7 +235,7 @@ else
                     _form.CicloMensual, _form.CicloAnual, _form.DescuentoAnualPct,
                     _form.LimiteUnidades, _form.LimiteUsuarios, _form.LimiteStorageGb,
                     _form.LimiteLineasWhatsapp, _form.LimiteLlamadasIaMensual, _form.DiasTrial,
-                    _form.LimiteCopropiedades, _form.EsPromocional);
+                    _form.LimiteCopropiedades, _form.EsPromocional, _form.IncluyePaty, _form.LimiteTokensPatyMensual);
                 resp = await Auth().PostAsJsonAsync("/api/admin/billing/planes", req);
             }
             else
@@ -233,7 +244,7 @@ else
                     _form.CicloMensual, _form.CicloAnual, _form.DescuentoAnualPct,
                     _form.LimiteUnidades, _form.LimiteUsuarios, _form.LimiteStorageGb,
                     _form.LimiteLineasWhatsapp, _form.LimiteLlamadasIaMensual, _form.DiasTrial, _form.Estado,
-                    _form.LimiteCopropiedades, _form.EsPromocional);
+                    _form.LimiteCopropiedades, _form.EsPromocional, _form.IncluyePaty, _form.LimiteTokensPatyMensual ?? 0);   // 0 = quitar el tope
                 resp = await Auth().PutAsJsonAsync($"/api/admin/billing/planes/{_editId}", req);
             }
             if (!resp.IsSuccessStatusCode) { _error = $"Error {(int)resp.StatusCode}: {await resp.Content.ReadAsStringAsync()}"; return; }

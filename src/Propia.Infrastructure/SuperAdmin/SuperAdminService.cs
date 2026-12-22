@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Propia.Application.Auth;
+using Propia.Application.InfraestructuraIa;
 using Propia.Application.SuperAdmin;
 using Propia.Domain.Entities;
 using Propia.Domain.Enums;
+using Propia.Infrastructure.InfraestructuraIa;
 using Propia.Infrastructure.Persistence;
 
 namespace Propia.Infrastructure.SuperAdmin;
@@ -332,15 +334,27 @@ public class SuperAdminService : ISuperAdminService
 
     public async Task<IReadOnlyList<TenantDto>> ListTenantsAsync(CancellationToken ct)
     {
-        return await _db.Tenants
+        var filas = await _db.Tenants
             .AsNoTracking()
             .Include(t => t.Organizacion)
             .OrderBy(t => t.Nombre)
             .Select(t => new TenantDto(
                 t.Id, t.Nombre, t.Nit, t.CodigoPropia, t.Estado, t.EstadoCustodia,
                 t.OrganizacionId, t.Organizacion != null ? t.Organizacion.Nombre : null,
-                t.FechaActivacion, t.CodigoCorto, t.ModeloExpediente))
+                t.FechaActivacion, t.CodigoCorto, t.ModeloExpediente, t.AccesoPaty, true, null))
             .ToListAsync(ct);
+        return await ConPatyAsync(filas, ct);
+    }
+
+    /// <summary>Completa el plan vigente y si, con el, la copropiedad tiene a Paty.</summary>
+    private async Task<IReadOnlyList<TenantDto>> ConPatyAsync(IReadOnlyList<TenantDto> filas, CancellationToken ct)
+    {
+        var planes = await PatyAccesoService.PlanesAsync(_db, filas.Select(f => (f.Id, f.OrganizacionId)).ToList(), ct);
+        return filas.Select(f =>
+        {
+            var p = planes.GetValueOrDefault(f.Id);
+            return f with { Plan = p?.Nombre, PatyIncluida = PatyAcceso.Incluida(f.AccesoPaty, p?.Incluye) };
+        }).ToList();
     }
 
     public async Task<TenantDto> CrearTenantAsync(CrearTenantRequest req, Guid actorId, string actorEmail, string? ip, CancellationToken ct)
@@ -402,6 +416,23 @@ public class SuperAdminService : ISuperAdminService
             await _db.SaveChangesAsync(ct);
         }
         return new TenantDto(tenant.Id, tenant.Nombre, tenant.Nit, tenant.CodigoPropia, tenant.Estado, tenant.EstadoCustodia, tenant.OrganizacionId, tenant.Organizacion?.Nombre, tenant.FechaActivacion, tenant.CodigoCorto, tenant.ModeloExpediente);
+    }
+
+    public async Task<TenantDto?> CambiarAccesoPatyAsync(Guid tenantId, AccesoPaty acceso, Guid actorId, string actorEmail, string? ip, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(acceso)) throw new InvalidOperationException("Opcion de Paty no valida.");
+        var tenant = await _db.Tenants.Include(t => t.Organizacion).FirstOrDefaultAsync(t => t.Id == tenantId, ct);
+        if (tenant is null) return null;
+        var anterior = tenant.AccesoPaty;
+        if (anterior != acceso)
+        {
+            // No borra nada: conversaciones, documentos e integraciones vuelven al encenderla.
+            tenant.AccesoPaty = acceso;
+            _db.SuperAdminLogs.Add(NewLog(actorId, actorEmail, "CHANGE_TENANT_PATY", $"Tenant:{tenant.Id}", $"De {anterior} a {acceso}", ip));
+            await _db.SaveChangesAsync(ct);
+        }
+        return (await ConPatyAsync(new[] { new TenantDto(tenant.Id, tenant.Nombre, tenant.Nit, tenant.CodigoPropia, tenant.Estado, tenant.EstadoCustodia, tenant.OrganizacionId, tenant.Organizacion?.Nombre,
+            tenant.FechaActivacion, tenant.CodigoCorto, tenant.ModeloExpediente, tenant.AccesoPaty) }, ct))[0];
     }
 
     // ---------------------------------- Equipo A&D GROUP ----------------------------------

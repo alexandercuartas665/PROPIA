@@ -28,9 +28,11 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
     private readonly IFolderChatService? _expedientes;
     private readonly IAccesoFolders? _acceso;
     private readonly IIntegracionesService? _integraciones;
+    private readonly IPatyAccesoService? _control;
 
     public AsistentePatyService(PropiaDbContext db, ITenantContext tenant, IAiInferenceService ia, IAiDocumentExtractor? extractor = null,
-        IFolderChatService? expedientes = null, IAccesoFolders? acceso = null, IIntegracionesService? integraciones = null)
+        IFolderChatService? expedientes = null, IAccesoFolders? acceso = null, IIntegracionesService? integraciones = null,
+        IPatyAccesoService? control = null)
     {
         _db = db;
         _tenant = tenant;
@@ -39,6 +41,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         _expedientes = expedientes;
         _acceso = acceso;
         _integraciones = integraciones;
+        _control = control;
     }
 
     // =============================== configuracion ===============================
@@ -49,6 +52,8 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
             return new AsistenteConfigDto(AsistentePaty.NombrePorDefecto, null, Array.Empty<AsistenteAgenteDto>(), false);
         var t = await _db.Tenants.AsNoTracking().Where(x => x.Id == tid)
             .Select(x => new { x.AsistenteAgentId, x.AsistenteNombre, x.Nombre }).FirstOrDefaultAsync(ct);
+        if (_control is not null && !await _control.IncluidaAsync(ct))
+            return new AsistenteConfigDto(AsistentePaty.NombrePorDefecto, null, Array.Empty<AsistenteAgenteDto>(), false, t?.Nombre, Incluida: false);
         var agentes = await CandidatosAsync(ct);
         var elegido = Elegir(agentes, t?.AsistenteAgentId);
         var nombre = string.IsNullOrWhiteSpace(t?.AsistenteNombre) ? AsistentePaty.NombrePorDefecto : t!.AsistenteNombre!.Trim();
@@ -99,7 +104,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
     {
         var cfg = await ConfigAsync(false, ct);
         var ctx = req.Contexto ?? new AsistenteContextoDto();
-        if (cfg.Agente is null) return Falla(SinAgente, ctx);
+        if (cfg.Agente is null) return Falla(cfg.Incluida ? SinAgente : PatyAcceso.NoIncluida, ctx);
         // Sin el boton (ConfirmarAccion) toda tool que escribe corre en dry-run: solo se propone.
         var modo = PatyModo.Normalizar(req.Modo);
         if (req.ConfirmarAccion && modo == PatyModo.Preguntar) return Falla(ConfirmarEnPreguntar, ctx);
@@ -133,6 +138,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         if (confirmar) turnos.Add(new AiChatTurn("user", AsistentePaty.TextoConfirmar));
         if (turnos.Count == 0 || turnos[^1].Role != "user")
             return (Falla("Escribe tu pregunta.", ctx), sinTools);
+        if (_control is not null && await _control.MotivoBloqueoAsync(ct) is { } bloqueo) return (Falla(bloqueo, ctx), sinTools);
 
         var prompt = new StringBuilder(AsistentePaty.Persona(cfg.Nombre, cfg.Copropiedad ?? "la copropiedad"));
         var donde = await ContextoAsync(ctx, ct);

@@ -106,6 +106,8 @@ public class Tenant : BaseEntity
     public Guid? AsistenteAgentId { get; set; }
     /// <summary>Nombre visible del asistente (null = "Paty").</summary>
     public string? AsistenteNombre { get; set; }
+    /// <summary>Ajuste del Super Admin para esta copropiedad: manda sobre lo que diga su plan.</summary>
+    public Enums.AccesoPaty AccesoPaty { get; set; } = Enums.AccesoPaty.SegunPlan;
 
     public DateTimeOffset? FechaActivacion { get; set; }
     public DateTimeOffset? FechaCancelacion { get; set; }

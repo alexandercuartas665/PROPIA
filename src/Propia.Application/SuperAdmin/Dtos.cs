@@ -48,11 +48,14 @@ public record AdminOrganizacionDto(Guid UsuarioId, Guid PersonaId, string Nombre
 public record CrearOrganizacionRequest(string Nombre, TipoOrganizacion Tipo, string? Nit, string? Email, string? Telefono);
 
 // ----- Tenants (Copropiedades) -----
-public record TenantDto(Guid Id, string Nombre, string? Nit, string? CodigoPropia, EstadoCopropiedad Estado, EstadoCustodia EstadoCustodia, Guid? OrganizacionId, string? OrganizacionNombre, DateTimeOffset? FechaActivacion, string? CodigoCorto = null, ModeloExpediente ModeloExpediente = ModeloExpediente.Carpetas);
+public record TenantDto(Guid Id, string Nombre, string? Nit, string? CodigoPropia, EstadoCopropiedad Estado, EstadoCustodia EstadoCustodia, Guid? OrganizacionId, string? OrganizacionNombre, DateTimeOffset? FechaActivacion, string? CodigoCorto = null, ModeloExpediente ModeloExpediente = ModeloExpediente.Carpetas,
+    AccesoPaty AccesoPaty = AccesoPaty.SegunPlan, bool PatyIncluida = true, string? Plan = null);
 public record CrearTenantRequest(string Nombre, string? Nit, string? Direccion, string? CodigoPropia, Guid? OrganizacionId);
 public record CambiarEstadoTenantRequest(EstadoCopropiedad NuevoEstado, string Justificacion);
 /// <summary>Vista de Documentos/expedientes de la copropiedad: Carpetas (arbol) o Plano (lista con ACCESO).</summary>
 public record CambiarModeloExpedienteRequest(ModeloExpediente Modelo);
+/// <summary>Paty en esta copropiedad: SegunPlan, Encendida o Apagada (estas dos mandan sobre el plan).</summary>
+public record CambiarAccesoPatyRequest(AccesoPaty Acceso);
 
 // ----- Equipo A&D GROUP -----
 public record SuperAdminUsuarioDto(Guid Id, string Email, RolSuperAdmin Rol, bool Activo, DateTimeOffset? UltimoAcceso);

@@ -1,5 +1,20 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddPatyPorPlan` (2026-12-22, Paty por plan y por copropiedad): 3 COLUMNAS, aditiva, sin backfill.**
+> `planes.incluye_paty` (NOT NULL default true), `planes.limite_tokens_paty_mensual` (null = sin tope), `tenants.acceso_paty`
+> (0 segun plan, 1 encendida, 2 apagada; default 0). Aplicada en dev; en asmsb NO. Sin config nueva.
+> - Al desplegar NADIE pierde a Paty: los planes actuales quedan con ella incluida, y una copropiedad sin plan tambien la conserva.
+> - Super Admin > Planes: casilla "Incluye a Paty" y tope mensual de tokens (por copropiedad). Super Admin > Copropiedades: columna
+>   Paty (Segun el plan / Encendida / Apagada; el ajuste de la copropiedad manda). Plan vigente = suscripcion de la copropiedad o,
+>   si no tiene, la de su organizacion.
+> - Apagada: sin menu, pagina, panel, tarjeta ni @Paty en Canales, la API responde 403 y las integraciones quedan quietas. No borra nada.
+> - Super Admin > Billing > "Consumo de Paty" (`/admin/paty/consumo`): tokens, consultas y costo estimado por copropiedad y mes, Excel.
+>   Tambien por API con token pak_: `GET /api/admin/paty/consumo?anio=&mes=`, `PUT /admin/tenants/{id}/paty`.
+> - Los tokens se anotan tambien cuando el usuario detiene la respuesta o el proveedor falla a mitad (antes se perdian). Aplica a
+>   todos los agentes, asi que el consumo registrado puede subir un poco.
+> - VERIFICAR en prod: en Copropiedades todas salen "Segun el plan (si)"; Consumo de Paty abre; apagar una copropiedad de prueba,
+>   recargar con un usuario suyo -> Paty desaparece; volver a "Segun el plan".
+
 > **MIGRACION `AddIntegraciones` (2026-12-22, Paty Studio - Ola 5): 4 TABLAS NUEVAS con RLS + 1 COLUMNA, aditiva.**
 > `integraciones`, `integracion_ejecuciones`, `integracion_dominios`, `pagos_por_confirmar`; en `paty_mensajes`: `integracion_id`.
 > Aplicada en dev; en asmsb NO. Sin config nueva obligatoria. NO definir `Integraciones__PermitirRedLocal` en prod (solo
