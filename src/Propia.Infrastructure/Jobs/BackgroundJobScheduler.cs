@@ -162,7 +162,7 @@ public class BackgroundJobScheduler : BackgroundService
             ejecucion.Estado = EstadoEjecucionJob.Exitoso;
             ejecucion.CompletadoAt = DateTimeOffset.UtcNow;
             ejecucion.ResultadoJson = resultado is null ? null : JsonSerializer.Serialize(resultado);
-            await db.SaveChangesAsync(ct);
+            await CerrarAsync(db, ejecucion, ct);
             _log.LogInformation("Job {Nombre} OK en {Ms}ms - resultado: {Resultado}",
                 job.Nombre, (ejecucion.CompletadoAt - ejecucion.IniciadoAt)?.TotalMilliseconds,
                 ejecucion.ResultadoJson);
@@ -173,8 +173,16 @@ public class BackgroundJobScheduler : BackgroundService
             ejecucion.CompletadoAt = DateTimeOffset.UtcNow;
             var msg = ex.ToString();
             ejecucion.Error = msg.Length > 4000 ? msg.Substring(0, 4000) : msg;
-            await db.SaveChangesAsync(ct);
+            await CerrarAsync(db, ejecucion, ct);
             _log.LogError(ex, "Job {Nombre} FALLIDO", job.Nombre);
         }
+    }
+
+    /// <summary>El job comparte este contexto y varios lo limpian (ChangeTracker.Clear) entre copropiedades: la fila queda
+    /// suelta y guardar no hacia nada, asi que seguia "Ejecutando" y bloqueaba el job 30 minutos.</summary>
+    private static async Task CerrarAsync(PropiaDbContext db, JobEjecucion ejecucion, CancellationToken ct)
+    {
+        if (db.Entry(ejecucion).State == EntityState.Detached) db.JobEjecuciones.Update(ejecucion);
+        await db.SaveChangesAsync(ct);
     }
 }
