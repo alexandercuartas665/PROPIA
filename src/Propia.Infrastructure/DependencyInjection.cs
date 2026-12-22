@@ -142,7 +142,9 @@ public static class DependencyInjection
         services.AddScoped<Application.InfraestructuraIa.IAiAgentCacheService, InfraestructuraIa.AiAgentCacheService>();
         services.AddScoped<Application.InfraestructuraIa.IAiUsageService, InfraestructuraIa.AiUsageService>();
         services.AddScoped<Application.InfraestructuraIa.IAiInferenceService, InfraestructuraIa.AiInferenceService>();
-        services.AddScoped<Application.InfraestructuraIa.IAsistentePatyService, InfraestructuraIa.AsistentePatyService>();  // asistente Paty
+        services.AddScoped<InfraestructuraIa.AsistentePatyService>();  // asistente Paty (panel) + conversaciones guardadas (Paty Studio)
+        services.AddScoped<Application.InfraestructuraIa.IAsistentePatyService>(sp => sp.GetRequiredService<InfraestructuraIa.AsistentePatyService>());
+        services.AddScoped<Application.InfraestructuraIa.IPatyConversacionesService>(sp => sp.GetRequiredService<InfraestructuraIa.AsistentePatyService>());
         services.AddScoped<Application.InfraestructuraIa.IAsistenteCamposService, InfraestructuraIa.AsistenteCamposService>();
         services.AddScoped<Application.Cierre.IMotivosCierreService, Cierre.MotivosCierreService>();
         services.AddScoped<Application.InfraestructuraIa.IAiAgentTemplateService, InfraestructuraIa.AiAgentTemplateService>();

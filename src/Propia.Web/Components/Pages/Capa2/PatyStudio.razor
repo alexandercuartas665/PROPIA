@@ -1,0 +1,98 @@
+@page "/paty"
+@page "/paty/{ConversacionId:guid}"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using Propia.Application.InfraestructuraIa
+@using Propia.Web.Components.Shared.Paty
+@using Propia.Web.Services
+@inject IHttpClientFactory HttpFactory
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+@inject IModalService Modals
+@inject PatyEstado Paty
+@implements IDisposable
+
+<PageTitle>@Paty.Nombre - PROPIA</PageTitle>
+
+@* Paty Studio (2026-12-21): pagina dedicada para trabajar con la asistente de IA. Historial guardado + conversacion
+   amplia. Logica en PatyStudio.razor.cs; estilos .pst-* en css/modules/paty-studio.css. Maqueta: replica/paty.html.
+   Comparte configuracion con el panel lateral (PatyEstado); sin agente activo solo explica como encenderlo. *@
+
+<ModalHost />
+
+@if (!_listo)
+{
+    <div class="text-center py-5"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
+    return;
+}
+@if (!Paty.Disponible)
+{
+    <div class="pst-off">
+        <i class="fi fi-rr-sparkles"></i>
+        <b>La asistente de IA no está disponible</b>
+        <span>Esta copropiedad no tiene un agente de conversación encendido. El administrador lo enciende en Agentes de IA.</span>
+    </div>
+    return;
+}
+
+<div class="pst @(_side ? "" : "pst--side-off") @(_sideMovil ? "pst--side-mv" : "")">
+    <PatyHistorial Nombre="@Paty.Nombre" Agente="Paty.Config!.Agente" Conversaciones="_lista" Actual="_actual"
+                   OnAlternar="AlternarHistorialAsync" OnNueva="NuevaAsync" OnAbrir="AbrirAsync" OnFijar="FijarAsync" OnEliminar="EliminarAsync" />
+
+    <section class="pst-main @(Vacio ? "is-empty" : "")">
+        <div class="pst-top">
+            <button type="button" class="pst-ib pst-top-side" title="Historial" @onclick="AlternarHistorialAsync"><i class="fi fi-rr-sidebar"></i></button>
+            <button type="button" class="pst-ib pst-top-new" title="Nueva conversación" @onclick="NuevaAsync"><i class="fi fi-rr-edit"></i></button>
+            <div class="pst-top-t">@(_titulo ?? PatyConversaciones.TituloVacio)</div>
+            @if (!string.IsNullOrEmpty(Paty.Config.Copropiedad))
+            {
+                <span class="pst-top-cop" title="@Paty.Nombre solo ve esta copropiedad"><i class="fi fi-rr-building"></i> @Paty.Config.Copropiedad</span>
+            }
+        </div>
+        <div class="pst-scroll">
+            <div class="pst-col">
+                @if (_cargando)
+                {
+                    <div class="text-center py-5"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
+                }
+                else if (Vacio)
+                {
+                    <div class="pst-hello">
+                        <img class="pst-hello-img" src="img/paty/paty.webp" alt="@Paty.Nombre, asistente de IA de PROPIA" />
+                        <h1>@Saludo</h1>
+                        <p>Soy @Paty.Nombre. Trabajemos juntos en <b>@(Paty.Config.Copropiedad ?? "tu copropiedad")</b>: pregunta, pídeme un texto o que gestione algo por ti.</p>
+                    </div>
+                }
+                else
+                {
+                    <PatyHilo Nombre="@Paty.Nombre" Mensajes="_mensajes" Sugerencias="_sugerencias" Ocupado="Ocupado"
+                              OnPreguntar="EnviarAsync" OnCopiar="CopiarAsync" OnReintentar="ReintentarAsync" OnConfirmar="ConfirmarAsync" OnCancelar="CancelarAsync" />
+                }
+            </div>
+        </div>
+        <div class="pst-dock">
+            <div class="pst-col">
+                <PatyCompositor @ref="_compositor" Nombre="@Paty.Nombre" Config="Paty.Config" Ocupado="Ocupado"
+                                OnEnviar="EnviarAsync" OnDetener="Detener" OnCambiarAgente="CambiarAgenteAsync" />
+                <div class="pst-disc">@Paty.Nombre puede equivocarse. Revisa antes de confirmar acciones.</div>
+                @if (Vacio && !_cargando)
+                {
+                    <div class="pst-skills">
+                        @foreach (var h in Habilidades)
+                        {
+                            var hh = h;
+                            <button type="button" class="pst-skill" @onclick="() => EnviarAsync(hh.Pregunta)">
+                                <i class="fi @h.Icono"></i><span><b>@h.Titulo</b><small>@h.Detalle</small></span>
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+    <div class="pst-veil" @onclick="() => _sideMovil = false"></div>
+</div>
+
+@if (!string.IsNullOrEmpty(_toast))
+{
+    <div class="pst-toast" role="status">@_toast</div>
+}

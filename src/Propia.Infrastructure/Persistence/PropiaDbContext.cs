@@ -119,6 +119,9 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
     public DbSet<FirmanteSolicitud> FirmantesSolicitud => Set<FirmanteSolicitud>();
     public DbSet<EventoFirma> EventosFirma => Set<EventoFirma>();
     public DbSet<FirmaConfiguracion> FirmaConfiguraciones => Set<FirmaConfiguracion>();
+    // Paty Studio (2026-12-21): conversaciones guardadas, privadas de cada usuario
+    public DbSet<PatyConversacion> PatyConversaciones => Set<PatyConversacion>();
+    public DbSet<PatyMensaje> PatyMensajes => Set<PatyMensaje>();
     // Informes de gestion (plantillas inteligentes + generacion IA)
     public DbSet<InformePlantilla> InformePlantillas => Set<InformePlantilla>();
     public DbSet<InformePlantillaSeccion> InformePlantillaSecciones => Set<InformePlantillaSeccion>();
@@ -480,6 +483,7 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
         ConfigureSiniestros(modelBuilder);
         ConfigureCanales(modelBuilder);
         ConfigureFirmas(modelBuilder);
+        ConfigurePaty(modelBuilder);
         ConfigureCorreosRecibidos(modelBuilder);
 
     }

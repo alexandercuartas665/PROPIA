@@ -12293,6 +12293,131 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.ToTable("panel_snapshot_copropiedades", (string)null);
                 });
 
+            modelBuilder.Entity("Propia.Domain.Entities.PatyConversacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ActividadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("actividad_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTimeOffset?>("EliminadaAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("eliminada_at");
+
+                    b.Property<bool>("Fijada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("fijada");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("titulo");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "UsuarioId", "ActividadAt");
+
+                    b.ToTable("paty_conversaciones", (string)null);
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.PatyMensaje", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("contenido");
+
+                    b.Property<Guid>("ConversacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversacion_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int?>("DuracionMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duracion_ms");
+
+                    b.Property<bool>("EsError")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_error");
+
+                    b.Property<string>("HerramientasJson")
+                        .HasColumnType("text")
+                        .HasColumnName("herramientas_json");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<string>("PropuestaJson")
+                        .HasColumnType("text")
+                        .HasColumnName("propuesta_json");
+
+                    b.Property<string>("Rol")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("rol");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversacionId", "Orden");
+
+                    b.ToTable("paty_mensajes", (string)null);
+                });
+
             modelBuilder.Entity("Propia.Domain.Entities.PazSalvoEmitido", b =>
                 {
                     b.Property<Guid>("Id")
@@ -25656,6 +25781,17 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("Propia.Domain.Entities.PatyMensaje", b =>
+                {
+                    b.HasOne("Propia.Domain.Entities.PatyConversacion", "Conversacion")
+                        .WithMany("Mensajes")
+                        .HasForeignKey("ConversacionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Conversacion");
+                });
+
             modelBuilder.Entity("Propia.Domain.Entities.PazSalvoEmitido", b =>
                 {
                     b.HasOne("Propia.Domain.Entities.UnidadPrivada", "UnidadPrivada")
@@ -27194,6 +27330,11 @@ namespace Propia.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Propia.Domain.Entities.Organizacion", b =>
                 {
                     b.Navigation("Copropiedades");
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.PatyConversacion", b =>
+                {
+                    b.Navigation("Mensajes");
                 });
 
             modelBuilder.Entity("Propia.Domain.Entities.Persona", b =>

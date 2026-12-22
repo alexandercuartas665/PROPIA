@@ -10,9 +10,10 @@ namespace Propia.Infrastructure.InfraestructuraIa;
 /// <summary>
 /// Asistente Paty (ver AsistentePaty). Resuelve el agente que la respalda en la copropiedad activa, arma el
 /// contexto de donde esta el usuario (modulo + registro en foco) y llama a la IA con el token del usuario
-/// (las tools MCP heredan sus permisos). No guarda historial: la conversacion vive en el circuito del usuario.
+/// (las tools MCP heredan sus permisos). El panel lateral no guarda historial (vive en el circuito del usuario);
+/// las conversaciones guardadas de Paty Studio estan en AsistentePatyService.Conversaciones.cs.
 /// </summary>
-public sealed class AsistentePatyService : IAsistentePatyService
+public sealed partial class AsistentePatyService : IAsistentePatyService
 {
     private static readonly TimeSpan Colombia = TimeSpan.FromHours(-5);
 
@@ -34,11 +35,11 @@ public sealed class AsistentePatyService : IAsistentePatyService
         if (_tenant.CurrentTenantId is not Guid tid)
             return new AsistenteConfigDto(AsistentePaty.NombrePorDefecto, null, Array.Empty<AsistenteAgenteDto>(), false);
         var t = await _db.Tenants.AsNoTracking().Where(x => x.Id == tid)
-            .Select(x => new { x.AsistenteAgentId, x.AsistenteNombre }).FirstOrDefaultAsync(ct);
+            .Select(x => new { x.AsistenteAgentId, x.AsistenteNombre, x.Nombre }).FirstOrDefaultAsync(ct);
         var agentes = await CandidatosAsync(ct);
         var elegido = Elegir(agentes, t?.AsistenteAgentId);
         var nombre = string.IsNullOrWhiteSpace(t?.AsistenteNombre) ? AsistentePaty.NombrePorDefecto : t!.AsistenteNombre!.Trim();
-        return new AsistenteConfigDto(nombre, elegido, agentes, esAdmin);
+        return new AsistenteConfigDto(nombre, elegido, agentes, esAdmin, t?.Nombre);
     }
 
     public async Task<AsistenteConfigDto> ActualizarAsync(ActualizarAsistenteRequest req, CancellationToken ct = default)
@@ -85,42 +86,50 @@ public sealed class AsistentePatyService : IAsistentePatyService
     {
         var cfg = await ConfigAsync(false, ct);
         var ctx = req.Contexto ?? new AsistenteContextoDto();
-        if (cfg.Agente is null)
-            return Falla("No hay un agente de IA activo para el asistente. Enciende uno en IA > Agentes.", ctx);
+        if (cfg.Agente is null) return Falla(SinAgente, ctx);
+        // Sin el boton (ConfirmarAccion) toda tool que escribe corre en dry-run: solo se propone.
+        return (await ConversarAsync(cfg, ctx, req.Turnos, req.ConfirmarAccion, null, bearerToken, ct)).Respuesta;
+    }
 
-        var turnos = (req.Turnos ?? Array.Empty<AsistenteTurnoDto>())
+    private const string SinAgente = "No hay un agente de IA activo para el asistente. Enciende uno en IA > Agentes.";
+
+    /// <summary>Un turno con la IA. confirmar = el usuario pulso el boton de la propuesta; permitidas = las unicas tools
+    /// que pueden escribir en ese caso (null = no se sabe cuales propuso: cualquiera del agente).</summary>
+    private async Task<(AsistenteRespuestaDto Respuesta, IReadOnlyList<string> Tools)> ConversarAsync(AsistenteConfigDto cfg, AsistenteContextoDto ctx,
+        IReadOnlyList<AsistenteTurnoDto>? historial, bool confirmar, IReadOnlyList<string>? permitidas, string? bearerToken, CancellationToken ct)
+    {
+        var sinTools = Array.Empty<string>();
+        var turnos = (historial ?? Array.Empty<AsistenteTurnoDto>())
             .Where(x => !string.IsNullOrWhiteSpace(x.Texto))
             .TakeLast(AsistentePaty.MaxTurnos)
             .Select(x => new AiChatTurn(x.Rol == "assistant" ? "assistant" : "user",
                 x.Texto.Length > AsistentePaty.MaxTextoTurno ? x.Texto[..AsistentePaty.MaxTextoTurno] : x.Texto))
             .ToList();
-        if (req.ConfirmarAccion) turnos.Add(new AiChatTurn("user", AsistentePaty.TextoConfirmar));
+        if (confirmar) turnos.Add(new AiChatTurn("user", AsistentePaty.TextoConfirmar));
         if (turnos.Count == 0 || turnos[^1].Role != "user")
-            return Falla("Escribe tu pregunta.", ctx);
+            return (Falla("Escribe tu pregunta.", ctx), sinTools);
 
-        var copropiedad = await _db.Tenants.AsNoTracking().Where(x => x.Id == _tenant.CurrentTenantId)
-            .Select(x => x.Nombre).FirstOrDefaultAsync(ct) ?? "la copropiedad";
-        var prompt = new StringBuilder(AsistentePaty.Persona(cfg.Nombre, copropiedad));
+        var prompt = new StringBuilder(AsistentePaty.Persona(cfg.Nombre, cfg.Copropiedad ?? "la copropiedad"));
         var donde = await ContextoAsync(ctx, ct);
         if (donde.Length > 0) prompt.Append("\n\nDONDE ESTA EL USUARIO AHORA:\n").Append(donde);
-        var agentePrompt = await _db.AiAgents.AsNoTracking().Where(a => a.Id == cfg.Agente.Id)
+        var agentePrompt = await _db.AiAgents.AsNoTracking().Where(a => a.Id == cfg.Agente!.Id)
             .Select(a => a.SystemPrompt).FirstOrDefaultAsync(ct);
         if (!string.IsNullOrWhiteSpace(agentePrompt)) prompt.Append("\n\nINSTRUCCIONES DEL AGENTE:\n").Append(agentePrompt);
 
         AiChatResult res;
-        // Sin el boton (ConfirmarAccion) toda tool que escribe corre en dry-run: solo se propone.
         using (IaOrigen.Fijar(IaOrigen.AsistentePaty))
-        using (req.ConfirmarAccion ? null : AsistentePaty.FijarSoloPropuestas())
-            res = await _ia.TestChatAsync(cfg.Agente.Id, turnos, prompt.ToString(), bearerToken, ct: ct);
+        using (confirmar && permitidas is null ? null : AsistentePaty.FijarSoloPropuestas(confirmar ? permitidas : null))
+            res = await _ia.TestChatAsync(cfg.Agente!.Id, turnos, prompt.ToString(), bearerToken, ct: ct);
 
-        if (!res.Ok) return Falla(res.Error ?? $"{cfg.Nombre} no pudo responder. Intenta de nuevo.", ctx);
+        var tools = (res.Llamadas ?? Array.Empty<AiToolCall>()).Select(c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (!res.Ok) return (Falla(res.Error ?? $"{cfg.Nombre} no pudo responder. Intenta de nuevo.", ctx), tools);
 
-        var llamadas = res.Llamadas ?? Array.Empty<AiToolCall>();
-        var propuesta = !req.ConfirmarAccion && llamadas.Any(c => AsistentePaty.EsEscritura(c.Name));
-        var chips = llamadas.Select(c => propuesta && AsistentePaty.EsEscritura(c.Name) ? c.Name + AsistentePaty.SufijoPropuesta : c.Name).Distinct().ToList();
+        bool Propone(string t) => AsistentePaty.EsEscritura(t) && (!confirmar || permitidas?.Contains(t, StringComparer.OrdinalIgnoreCase) == false);
+        var propuesta = tools.Any(Propone);
+        var chips = tools.Select(t => Propone(t) ? t + AsistentePaty.SufijoPropuesta : t).ToList();
         var texto = (res.Text ?? "").Replace("**", "").Trim();
         if (texto.Length == 0) texto = "No tengo una respuesta para eso.";
-        return new AsistenteRespuestaDto(true, texto, null, chips, propuesta, Enlaces(llamadas, ctx), Sugerencias(ctx, propuesta));
+        return (new AsistenteRespuestaDto(true, texto, null, chips, propuesta, Enlaces(tools, ctx.Modulo), Sugerencias(ctx, propuesta)), tools);
     }
 
     private static AsistenteRespuestaDto Falla(string error, AsistenteContextoDto ctx)
@@ -177,13 +186,13 @@ public sealed class AsistentePatyService : IAsistentePatyService
     private static string Corto(string s, int max) => s.Length <= max ? s : s[..max] + "...";
 
     /// <summary>Accesos directos a los modulos segun las tools que uso (la UI los muestra como enlaces).</summary>
-    private static IReadOnlyList<AsistenteEnlaceDto> Enlaces(IReadOnlyList<AiToolCall> llamadas, AsistenteContextoDto ctx)
+    private static IReadOnlyList<AsistenteEnlaceDto> Enlaces(IEnumerable<string> tools, string? modulo)
     {
         var res = new List<AsistenteEnlaceDto>();
         void Add(string texto, string url) { if (!res.Any(e => e.Url == url)) res.Add(new AsistenteEnlaceDto(texto, url)); }
-        foreach (var n in llamadas.Select(c => c.Name.ToLowerInvariant()))
+        foreach (var n in tools.Select(t => t.ToLowerInvariant()))
         {
-            if (n.Contains("tarea") && ctx.Modulo != "tareas") Add("Ir a Tareas", "/tareas");
+            if (n.Contains("tarea") && modulo != "tareas") Add("Ir a Tareas", "/tareas");
             else if (n.Contains("pqr")) Add("Ir a PQRSD", "/pqrs");
             else if (n.Contains("contrato")) Add("Ir a Contratos", "/contratos");
             else if (n.Contains("poliza") || n.Contains("seguro")) Add("Ir a Seguros", "/seguros");

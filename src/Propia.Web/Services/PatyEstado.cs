@@ -4,7 +4,7 @@ namespace Propia.Web.Services;
 
 /// <summary>
 /// Estado del asistente Paty en el circuito del usuario (scoped): configuracion (nombre + agente), la
-/// conversacion (vive en memoria; "Nueva conversacion" la borra), si el panel esta abierto y el contexto que
+/// conversacion del panel lateral (vive en memoria hasta que pasa a pantalla completa, ver ConversacionId), si el panel esta abierto y el contexto que
 /// fija la pagina actual (modulo + registro en foco). La isla PatyAsistente (MainLayout) hace las llamadas al
 /// API; las paginas (PatyCard, Tareas) solo piden cosas por aqui y escuchan Cambio.
 /// </summary>
@@ -27,6 +27,8 @@ public sealed class PatyEstado
 
     public AsistenteConfigDto? Config { get; private set; }
     public List<Mensaje> Mensajes { get; } = new();
+    /// <summary>La conversacion del panel ya esta guardada (paso a /paty): sigue guardandose. Null = solo en memoria.</summary>
+    public Guid? ConversacionId { get; set; }
     public bool Abierto { get; private set; }
     public bool Ocupado { get; set; }
     /// <summary>La copropiedad tiene un agente activo para Paty (si no, no se muestra nada).</summary>
@@ -55,7 +57,7 @@ public sealed class PatyEstado
     public void Abrir() { Abierto = true; Avisar(); }
     public void Cerrar() { Abierto = false; Avisar(); }
 
-    public void NuevaConversacion() { Mensajes.Clear(); Avisar(); }
+    public void NuevaConversacion() { Mensajes.Clear(); ConversacionId = null; Avisar(); }
 
     public void FijarContexto(string? modulo, string? registroTipo = null, Guid? registroId = null, Guid? tableroId = null,
         string? foco = null, Func<string, Task>? usarEnChat = null)

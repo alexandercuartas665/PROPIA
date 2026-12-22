@@ -341,6 +341,8 @@ public sealed class AiInferenceService : IAiInferenceService
             var resSb = new StringBuilder();
             foreach (var call in comp.ToolCalls)
             {
+                // El usuario detuvo la respuesta: no se ejecuta ninguna tool pendiente.
+                ct.ThrowIfCancellationRequested();
                 llamadas.Add(call);
                 string resultado;
                 try { resultado = await ejecutar(call); }

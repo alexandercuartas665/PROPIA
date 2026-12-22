@@ -1,0 +1,123 @@
+@using System.Globalization
+@using Propia.Application.InfraestructuraIa
+
+@* Paty Studio, conversacion: preguntas, respuestas con sus pasos (tools MCP), propuestas con Crear / Cancelar,
+   sugerencias y acciones Copiar / Reintentar. Maqueta: msgHtml() de js/mod-paty.js. *@
+
+@for (var i = 0; i < Mensajes.Count; i++)
+{
+    var m = Mensajes[i];
+    var ultimo = i == Mensajes.Count - 1;
+    if (m.Yo)
+    {
+        <div class="pst-m pst-m--yo" @key="m.Id"><div class="pst-yo">@m.Texto</div></div>
+        @if (ultimo && !Ocupado && !m.DeBoton)
+        {
+            <div class="pst-m"><span class="paty-ava"><img src="img/paty/paty-avatar.png" alt="@Nombre" /></span>
+                <div class="pst-mb">
+                    <div class="pst-tx pst-tx--err"><p>Esta pregunta quedó sin respuesta.</p></div>
+                    <div class="paty-acts"><button type="button" class="paty-btn" @onclick="OnReintentar">Reintentar</button></div>
+                </div>
+            </div>
+        }
+        continue;
+    }
+    <div class="pst-m" @key="m.Id">
+        <span class="paty-ava"><img src="img/paty/paty-avatar.png" alt="@Nombre" /></span>
+        <div class="pst-mb">
+            @if (m.Herramientas.Count > 0)
+            {
+                <details class="pst-steps">
+                    <summary>
+                        <i class="fi fi-rr-settings-sliders"></i> Usó @(m.Herramientas.Count == 1 ? "1 herramienta" : $"{m.Herramientas.Count} herramientas")
+                        @if (m.DuracionMs is int ms) { <span class="pst-steps-ms">· @Segundos(ms)</span> }
+                        <i class="fi fi-rr-angle-small-down pst-steps-chev"></i>
+                    </summary>
+                    <ul>
+                        @foreach (var t in m.Herramientas)
+                        {
+                            <li><i class="fi fi-rr-check"></i><code class="pst-code">@t</code><span>@PatyHerramientas.Descripcion(t)</span></li>
+                        }
+                    </ul>
+                </details>
+            }
+            <div class="pst-tx @(m.Error ? "pst-tx--err" : "")">
+                @foreach (var b in Bloques(m.Texto))
+                {
+                    if (b.Lista) { <ul class="paty-ul">@foreach (var li in b.Lineas) { <li>@li</li> }</ul> }
+                    else { <p>@string.Join('\n', b.Lineas)</p> }
+                }
+            </div>
+            @if (m.Propuesta == PatyPropuestaEstado.Pendiente && ultimo)
+            {
+                <div class="paty-acts">
+                    <button type="button" class="paty-btn paty-btn--brand" disabled="@Ocupado" @onclick="OnConfirmar">@AsistentePaty.BotonConfirmar(m.Herramientas)</button>
+                    <button type="button" class="paty-btn" disabled="@Ocupado" @onclick="OnCancelar">Cancelar</button>
+                </div>
+            }
+            @if (m.Enlaces.Count > 0)
+            {
+                <div class="pst-links">@foreach (var e in m.Enlaces) { <a class="paty-a" href="@e.Url">@e.Texto</a> }</div>
+            }
+            @if (ultimo && !Ocupado && m.Propuesta != PatyPropuestaEstado.Pendiente && Sugerencias.Count > 0)
+            {
+                <div class="paty-sugs pst-sugs">
+                    @foreach (var s in Sugerencias)
+                    {
+                        var ss = s;
+                        <button type="button" class="paty-sug" @onclick="() => OnPreguntar.InvokeAsync(ss)">@ss</button>
+                    }
+                </div>
+            }
+            <div class="pst-macts">
+                @if (!m.Error)
+                {
+                    <button type="button" class="pst-ma" title="Copiar" @onclick="() => OnCopiar.InvokeAsync(m.Texto)"><i class="fi fi-rr-copy"></i></button>
+                }
+                @if (ultimo && !Ocupado && i > 0 && Mensajes[i - 1] is { Yo: true, DeBoton: false })
+                {
+                    <button type="button" class="pst-ma" title="Reintentar" @onclick="OnReintentar"><i class="fi fi-rr-rotate-right"></i></button>
+                }
+            </div>
+        </div>
+    </div>
+}
+@if (Ocupado)
+{
+    <div class="pst-m" @key="@("pensando")" aria-live="polite">
+        <span class="paty-ava"><img src="img/paty/paty-avatar.png" alt="@Nombre" /></span>
+        <div class="pst-mb"><div class="pst-think"><span class="pst-think-dots"><span></span><span></span><span></span></span> Pensando…</div></div>
+    </div>
+}
+
+@code {
+    [Parameter] public string Nombre { get; set; } = "Paty";
+    [Parameter] public IReadOnlyList<PatyMensajeDto> Mensajes { get; set; } = Array.Empty<PatyMensajeDto>();
+    [Parameter] public IReadOnlyList<string> Sugerencias { get; set; } = Array.Empty<string>();
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public EventCallback<string> OnPreguntar { get; set; }
+    [Parameter] public EventCallback<string> OnCopiar { get; set; }
+    [Parameter] public EventCallback OnReintentar { get; set; }
+    [Parameter] public EventCallback OnConfirmar { get; set; }
+    [Parameter] public EventCallback OnCancelar { get; set; }
+
+    private static string Segundos(int ms) => (ms / 1000d).ToString("0.0", CultureInfo.GetCultureInfo("es-CO")) + " s";
+
+    /// <summary>Separa el texto en parrafos y listas: lineas seguidas que empiezan por "- " (o una vineta) forman una lista.</summary>
+    private static List<(bool Lista, List<string> Lineas)> Bloques(string texto)
+    {
+        var res = new List<(bool Lista, List<string> Lineas)>();
+        var corte = true;
+        foreach (var cruda in texto.Replace("\r", "").Split('\n'))
+        {
+            var l = cruda.TrimEnd();
+            if (l.Length == 0) { corte = true; continue; }
+            var t = l.TrimStart();
+            var item = t.StartsWith("- ", StringComparison.Ordinal) || t.StartsWith("\u2022 ", StringComparison.Ordinal);
+            if (corte && !(item && res.Count > 0 && res[^1].Lista) || res.Count == 0 || res[^1].Lista != item) res.Add((item, new List<string>()));
+            res[^1].Lineas.Add(item ? t[2..].Trim() : l);
+            corte = false;
+        }
+        return res;
+    }
+}

@@ -1,0 +1,41 @@
+namespace Propia.Application.InfraestructuraIa;
+
+/// <summary>Descripcion para el usuario de las tools MCP que usa Paty (pasos de cada respuesta).</summary>
+public static class PatyHerramientas
+{
+    private static readonly Dictionary<string, string> Textos = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["listar_tareas"] = "Tareas por estado, responsable y vencimiento",
+        ["estado_tarea"] = "Avance y responsable de una tarea",
+        ["crear_tarea"] = "Crea tareas en un tablero",
+        ["pqrsd_por_vencer"] = "PQRSD abiertas y sus plazos",
+        ["estado_pqr"] = "Estado de una PQRSD",
+        ["crear_pqr"] = "Radica una PQRSD",
+        ["mantenimientos_proximos"] = "Mantenimientos programados",
+        ["polizas_por_vencer"] = "P\u00f3lizas y su vigencia",
+        ["reservas_proximas"] = "Reservas de zonas comunes",
+        ["proxima_asamblea"] = "Pr\u00f3xima asamblea citada",
+        ["verificar_residencia"] = "Verifica si una persona reside en la copropiedad",
+        ["micopropiedad_resumen"] = "Resumen de la copropiedad",
+        ["micopropiedad_identidad"] = "Datos de identidad de la copropiedad",
+        ["micopropiedad_finanzas"] = "Par\u00e1metros financieros",
+        ["micopropiedad_bitacora"] = "\u00daltimos cambios registrados",
+        ["micopropiedad_contratos_por_vencer"] = "Contratos pr\u00f3ximos a vencer",
+        ["micopropiedad_revisor_fiscal"] = "Revisor fiscal",
+        ["micopropiedad_set_coeficiente_unidad"] = "Cambia el coeficiente de una unidad",
+        ["serviciospublicos_registrar_consumo"] = "Registra el consumo de un servicio p\u00fablico",
+        ["serviciospublicos_agregar_reclamacion"] = "Radica una reclamaci\u00f3n de servicio p\u00fablico",
+    };
+
+    /// <summary>Texto propio o, para el resto, el nombre legible ("micopropiedad_listar_zonas" -> "Listar zonas").</summary>
+    public static string Descripcion(string tool)
+    {
+        if (tool.EndsWith(AsistentePaty.SufijoPropuesta, StringComparison.Ordinal)) tool = tool[..^AsistentePaty.SufijoPropuesta.Length];
+        if (Textos.TryGetValue(tool, out var t)) return t;
+        var n = tool;
+        foreach (var pre in new[] { "micopropiedad_", "serviciospublicos_", "servicios_", "plataforma_" })
+            if (n.StartsWith(pre, StringComparison.OrdinalIgnoreCase)) { n = n[pre.Length..]; break; }
+        n = n.Replace('_', ' ').Trim();
+        return n.Length == 0 ? tool : char.ToUpperInvariant(n[0]) + n[1..];
+    }
+}

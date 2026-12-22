@@ -1,0 +1,32 @@
+using Microsoft.EntityFrameworkCore;
+using Propia.Domain.Entities;
+
+namespace Propia.Infrastructure.Persistence;
+
+// Paty Studio (2026-12-21). El bloque RLS (ENABLE + FORCE + policy + GRANT propia_app) va en la migracion
+// AddPatyConversaciones; RlsCoverageTests lo exige. El aislamiento por USUARIO lo aplica AsistentePatyService.
+public partial class PropiaDbContext
+{
+    private void ConfigurePaty(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<PatyConversacion>(b =>
+        {
+            b.ToTable("paty_conversaciones");
+            b.Property(x => x.Titulo).IsRequired().HasMaxLength(120);
+            b.HasIndex(x => new { x.TenantId, x.UsuarioId, x.ActividadAt });
+            b.HasMany(x => x.Mensajes).WithOne(x => x.Conversacion).HasForeignKey(x => x.ConversacionId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
+        });
+
+        modelBuilder.Entity<PatyMensaje>(b =>
+        {
+            b.ToTable("paty_mensajes");
+            b.Property(x => x.Rol).IsRequired().HasMaxLength(20);
+            b.Property(x => x.Contenido).IsRequired().HasColumnType("text");
+            b.Property(x => x.HerramientasJson).HasColumnType("text");
+            b.Property(x => x.PropuestaJson).HasColumnType("text");
+            b.HasIndex(x => new { x.ConversacionId, x.Orden });
+            b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
+        });
+    }
+}

@@ -17,6 +17,7 @@ public static class AsistentePaty
     public static string Persona(string nombre, string copropiedad) => $"""
         Te llamas {nombre}. Eres la asistente de IA del equipo de administracion de {copropiedad} dentro de PROPIA.
         Hablas en espanol de Colombia, con tono cercano y profesional, y respuestas cortas (maximo 10 lineas).
+        Escribe SIEMPRE con tildes, enies y signos de apertura, aunque estas instrucciones no los lleven.
         Responde con DATOS REALES usando tus herramientas; nunca inventes cifras, nombres, fechas ni radicados.
         Cuando te pidan crear, cambiar o registrar algo, usa la herramienta en modo dry-run (propuesta) y muestra
         el resumen de lo que harias; NO digas que ya lo hiciste. El usuario confirma SOLO con el boton que aparece
@@ -56,26 +57,28 @@ public static class AsistentePaty
         => herramientas.Where(h => h.EndsWith(SufijoPropuesta, StringComparison.Ordinal))
             .Select(h => h[..^SufijoPropuesta.Length]).All(EsCreacion) ? "Crear" : "Confirmar";
 
-    private static readonly AsyncLocal<bool> _soloPropuestas = new();
+    // Tools que SI pueden escribir en la ejecucion actual. Null = sin candado; vacio = solo propuestas.
+    private static readonly AsyncLocal<HashSet<string>?> _candado = new();
 
     /// <summary>
     /// true mientras Paty conversa sin que el usuario haya pulsado el boton: el motor de IA fuerza dryRun=true en
     /// toda tool que escribe, diga lo que diga el modelo (un "si, hazlo" escrito NO ejecuta; solo el boton).
     /// </summary>
-    public static bool SoloPropuestas => _soloPropuestas.Value;
+    public static bool SoloPropuestas => _candado.Value is not null;
 
-    public static IDisposable FijarSoloPropuestas()
+    /// <param name="permitidas">Tools que el usuario acaba de confirmar con el boton: solo esas pueden escribir.</param>
+    public static IDisposable FijarSoloPropuestas(IEnumerable<string>? permitidas = null)
     {
-        var previo = _soloPropuestas.Value;
-        _soloPropuestas.Value = true;
-        return new Restaurar(() => _soloPropuestas.Value = previo);
+        var previo = _candado.Value;
+        _candado.Value = new HashSet<string>(permitidas ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        return new Restaurar(() => _candado.Value = previo);
     }
 
     /// <summary>Argumentos con los que el motor llama la tool: en "solo propuestas", toda tool que escribe (por nombre o
     /// porque su esquema trae dryRun) va con dryRun=true, pida lo que pida el modelo.</summary>
     public static IReadOnlyDictionary<string, object?> ForzarPropuesta(string tool, IReadOnlyDictionary<string, object?> args, bool tieneDryRun)
     {
-        if (!SoloPropuestas || !(tieneDryRun || EsEscritura(tool))) return args;
+        if (_candado.Value is not { } permitidas || permitidas.Contains(tool) || !(tieneDryRun || EsEscritura(tool))) return args;
         // Se quita cualquier variante de mayusculas que mande el modelo ("DryRun": false) antes de fijar la propia.
         var forzados = args.Where(a => !a.Key.Equals("dryRun", StringComparison.OrdinalIgnoreCase)).ToDictionary(a => a.Key, a => a.Value);
         forzados["dryRun"] = true;
@@ -92,7 +95,8 @@ public sealed record AsistenteAgenteDto(Guid Id, string Nombre, string Proveedor
 
 /// <summary>Configuracion del asistente en la copropiedad activa. Agente = el que la respalda (null = ninguno
 /// disponible: Paty no se muestra). PuedeCambiar = el usuario es administrador.</summary>
-public sealed record AsistenteConfigDto(string Nombre, AsistenteAgenteDto? Agente, IReadOnlyList<AsistenteAgenteDto> Agentes, bool PuedeCambiar);
+public sealed record AsistenteConfigDto(string Nombre, AsistenteAgenteDto? Agente, IReadOnlyList<AsistenteAgenteDto> Agentes, bool PuedeCambiar,
+    string? Copropiedad = null, string? UsuarioNombre = null);
 
 /// <summary>PUT es MERGE: solo cambia lo que se envia. Nombre vacio = vuelve a "Paty".</summary>
 public sealed record ActualizarAsistenteRequest(Guid? AgentId = null, string? Nombre = null);
@@ -102,7 +106,10 @@ public sealed record AsistenteContextoDto(string? Modulo = null, string? Registr
 
 public sealed record AsistenteTurnoDto(string Rol, string Texto);
 
-public sealed record AsistenteMensajeRequest(IReadOnlyList<AsistenteTurnoDto> Turnos, AsistenteContextoDto? Contexto = null, bool ConfirmarAccion = false);
+/// <summary>Con ConversacionId (conversacion guardada) el historial sale de la BD: de Turnos solo se usa el ultimo del
+/// usuario (la pregunta nueva) y Reintentar repite la ultima pregunta. Sin ConversacionId, Turnos es el historial.</summary>
+public sealed record AsistenteMensajeRequest(IReadOnlyList<AsistenteTurnoDto>? Turnos, AsistenteContextoDto? Contexto = null, bool ConfirmarAccion = false,
+    Guid? ConversacionId = null, bool Reintentar = false);
 
 public sealed record AsistenteEnlaceDto(string Texto, string Url);
 
@@ -115,7 +122,8 @@ public sealed record AsistenteRespuestaDto(
     IReadOnlyList<string> Herramientas,
     bool Propuesta,
     IReadOnlyList<AsistenteEnlaceDto> Enlaces,
-    IReadOnlyList<string> Sugerencias);
+    IReadOnlyList<string> Sugerencias,
+    int? DuracionMs = null);
 
 public interface IAsistentePatyService
 {

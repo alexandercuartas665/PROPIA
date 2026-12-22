@@ -1,0 +1,84 @@
+@using Propia.Application.InfraestructuraIa
+
+@* Paty Studio, compositor: Enter envia, Shift+Enter hace salto de linea y Esc detiene o cierra menus (el teclado lo
+   atiende propia-ui.js, "Paty Studio", porque Blazor Server no puede frenar el Enter solo a veces). *@
+
+<form class="pst-compose" @onsubmit="AccionAsync" @onsubmit:preventDefault="true">
+    <textarea class="pst-in" rows="1" maxlength="@AsistentePaty.MaxTextoTurno" placeholder="Escríbele a @Nombre…" aria-label="Mensaje para @Nombre"
+              @bind="_texto" @bind:event="oninput"></textarea>
+    <div class="pst-cbar">
+        <span class="pst-cbar-sp"></span>
+        @if (Config is { PuedeCambiar: true, Agente: { } ag })
+        {
+            <div class="pst-agwrap">
+                <button type="button" class="pst-agsel" title="Cambiar agente" @onclick="() => _menu = !_menu">
+                    <span class="paty-prov-dot" style="@ProvStyle(ag.Proveedor)"></span><span class="pst-agsel-n">@ag.Nombre</span><i class="fi fi-rr-angle-small-down"></i>
+                </button>
+                @if (_menu)
+                {
+                    <div class="pst-menu-bd" @onclick="() => _menu = false"></div>
+                    <div class="paty-menu pst-menu">
+                        <div class="paty-menu-h">Agente que respalda a @Nombre</div>
+                        @foreach (var a in Config.Agentes)
+                        {
+                            var aa = a;
+                            <button type="button" class="paty-menu-i @(a.Id == ag.Id ? "on" : "")" disabled="@(!a.Activo)" @onclick="() => ElegirAsync(aa)">
+                                <span class="paty-prov-dot" style="@ProvStyle(a.Proveedor)"></span>
+                                <span class="paty-menu-n">@a.Nombre<small>@a.Proveedor@(a.Activo ? "" : " \u00b7 Apagado")</small></span>
+                                @if (a.Id == ag.Id) { <i class="fi fi-rr-check"></i> }
+                            </button>
+                        }
+                        <a class="paty-menu-foot" href="/ia/agentes"><i class="fi fi-rr-settings"></i> Configurar agentes de IA</a>
+                    </div>
+                }
+            </div>
+        }
+        @if (Ocupado)
+        {
+            <button type="submit" class="pst-send is-stop" title="Detener"><i class="fi fi-rr-stop"></i></button>
+        }
+        else
+        {
+            <button type="submit" class="pst-send" title="Enviar" disabled="@(string.IsNullOrWhiteSpace(_texto))"><i class="fi fi-rr-arrow-small-up"></i></button>
+        }
+    </div>
+</form>
+
+@code {
+    [Parameter] public string Nombre { get; set; } = "Paty";
+    [Parameter] public AsistenteConfigDto? Config { get; set; }
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public EventCallback<string> OnEnviar { get; set; }
+    [Parameter] public EventCallback OnDetener { get; set; }
+    [Parameter] public EventCallback<AsistenteAgenteDto> OnCambiarAgente { get; set; }
+
+    private string _texto = "";
+    private bool _menu;
+
+    /// <summary>Devuelve el texto a la caja (la pregunta no se pudo enviar).</summary>
+    public void Restaurar(string texto) { if (_texto.Length == 0) { _texto = texto; StateHasChanged(); } }
+
+    private async Task AccionAsync()
+    {
+        if (Ocupado) { await OnDetener.InvokeAsync(); return; }
+        var t = _texto.Trim();
+        if (t.Length == 0) return;
+        _texto = "";
+        await OnEnviar.InvokeAsync(t);
+    }
+
+    private async Task ElegirAsync(AsistenteAgenteDto a)
+    {
+        _menu = false;
+        if (a.Id != Config?.Agente?.Id) await OnCambiarAgente.InvokeAsync(a);
+    }
+
+    /// <summary>Color del punto del proveedor (mismos colores de marca que el panel lateral).</summary>
+    public static string ProvStyle(string proveedor) => proveedor switch
+    {
+        "Gemini" => "background:var(--propia-info, var(--propia-brand))",
+        "Claude" => "background:var(--propia-warning)",
+        "DeepSeek" => "background:var(--propia-brand)",
+        _ => "background:var(--propia-ok, var(--propia-brand))",
+    };
+}

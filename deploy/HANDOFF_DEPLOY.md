@@ -1,5 +1,17 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddPatyConversaciones` (2026-12-21, Paty Studio - Ola 1): 2 TABLAS NUEVAS con RLS, aditiva.**
+> `paty_conversaciones` y `paty_mensajes` (ENABLE + FORCE + policy tenant_isolation + GRANT propia_app). No toca tablas existentes.
+> Aplicada en dev; en el sandbox asmsb NO.
+> - Pagina nueva `/paty` (menu Inicio > Paty, debajo de Dashboard): historial guardado, privado de cada usuario por copropiedad.
+>   El orden del menu base cambia (Paty 2, Canales 3, Calendario 4); el Super Admin puede moverla en "Menu del sistema".
+> - El panel lateral gana "Abrir en pantalla completa" (guarda la conversacion y la abre en /paty) y la tarjeta "Abrir Paty".
+> - Sin agente de conversacion activo, la copropiedad no ve la entrada del menu.
+> - Al confirmar una propuesta guardada solo pueden escribir las tools que se propusieron, y una sola vez (doble clic incluido).
+> - `propia-ui.js?v=66`, `paty.css?v=3`, `paty-studio.css?v=1`. Sin config nueva.
+> - VERIFICAR en prod: entrar a /paty, preguntar algo, recargar (sigue ahi), eliminarla. Con otro usuario de la misma
+>   copropiedad el historial sale vacio.
+
 > **Paty - candado de escritura (2026-12-21): SIN migracion, SOLO CODIGO. Arreglo de seguridad, conviene desplegarlo pronto.**
 > - Antes el "solo propone hasta que pulses el boton" cubria las tools crear_*; quedaban por fuera 9 que tambien escriben
 >   (micopropiedad_actualizar_contrato / _finanzas / _identidad, _cambiar_estado_zona / _equipo, _set_coeficiente_unidad,

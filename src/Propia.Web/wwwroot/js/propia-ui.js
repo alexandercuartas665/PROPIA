@@ -981,6 +981,28 @@ window.propiaUI.guardarSesionEIr = function (token, tenantId, coproNombre, url, 
     setTimeout(function () { window.location.href = url; }, demoraMs || 0);
 };
 
+// Paty Studio (/paty): cambia la URL sin navegar (la conversacion abierta queda en la barra de direcciones).
+window.propiaUI.urlSilenciosa = function (url) {
+    try { history.replaceState(history.state, '', url); } catch (e) { }
+};
+// Paty Studio: teclado del compositor. Enter envia (Shift+Enter = salto de linea); Esc cierra el menu de agente, luego
+// el historial en celular y, si no hay nada abierto, detiene la respuesta. Un solo listener delegado para toda la app.
+document.addEventListener('keydown', function (e) {
+    if (!document.querySelector('.pst')) return;
+    var t = e.target;
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && t && t.classList && t.classList.contains('pst-in')) {
+        e.preventDefault();
+        // Con una respuesta en curso, Enter no hace nada (el mismo boton seria Detener). requestSubmit no depende de que
+        // el servidor ya haya habilitado el boton de enviar.
+        if (t.value.trim() && !t.form.querySelector('.pst-send.is-stop')) t.form.requestSubmit();
+        return;
+    }
+    if (e.key === 'Escape' && !document.querySelector('.modal.show, .modal-backdrop')) {
+        var c = document.querySelector('.pst-menu-bd') || document.querySelector('.pst--side-mv .pst-veil') || document.querySelector('.pst-send.is-stop');
+        if (c) c.click();
+    }
+});
+
 // Ancho del viewport (la CSP no permite eval desde la interop). Lo usa el explorador de folders para que en
 // tablet/celular el chat arranque cerrado.
 window.propiaUI.anchoVentana = function () { return window.innerWidth; };
