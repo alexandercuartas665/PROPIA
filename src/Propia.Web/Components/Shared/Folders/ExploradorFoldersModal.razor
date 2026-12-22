@@ -52,8 +52,8 @@
             </div>
             @if (MostrarChat)
             {
-                <button type="button" class="doc-btn-ghost sm xf-chat-tog" @onclick="ToggleChat" title="@(ChatOculto ? "Mostrar chat" : "Ocultar chat")">
-                    <i class="fi @(ChatOculto ? "fi-rr-comment-alt" : "fi-rr-angle-double-small-right")"></i> @(ChatOculto ? "Mostrar chat" : "Ocultar chat")
+                <button type="button" class="doc-btn-ghost sm xf-chat-tog" @onclick="ToggleChat" title="@(ChatVisible ? "Ocultar chat" : "Mostrar chat")">
+                    <i class="fi @(ChatVisible ? "fi-rr-angle-double-small-right" : "fi-rr-comment-alt")"></i> @(ChatVisible ? "Ocultar chat" : "Mostrar chat")
                 </button>
             }
             <button type="button" class="doc-x" @onclick="Cerrar" aria-label="Cerrar"><i class="fi fi-rr-cross-small"></i></button>
@@ -165,7 +165,7 @@
         </div>
 
         @* ---------------- Col 3: chat (ocultable; en celular se pinta si su pestana esta activa) ---------------- *@
-        @if (MostrarChat && (!ChatOculto || _panel == "chat"))
+        @if (MostrarChat && ChatVisible)
         {
             <div class="exp-split" data-resize="chat" data-side="right" title="Arrastra para cambiar el ancho" role="separator" aria-orientation="vertical"><span class="exp-split-grip"><i class="fi fi-rr-grip-dots-vertical"></i></span></div>
             <div class="exp-col exp-col-chat" style="flex:0 0 322px">
@@ -1127,9 +1127,13 @@
         => _faltan = (_esquema ?? new()).Where(c => c.Obligatorio && string.IsNullOrWhiteSpace(ValorDe(c.Id))).Select(c => c.Label).ToList();
 
     // ===================== Chat =====================
+    /// <summary>El chat se pinta si no esta oculto o si es la pestana activa del celular (que sigue activa al agrandar la ventana).</summary>
+    private bool ChatVisible => !ChatOculto || _panel == "chat";
+
     private async Task ToggleChat()
     {
-        ChatOculto = !ChatOculto;
+        ChatOculto = ChatVisible;
+        if (ChatOculto && _panel == "chat") _panel = "docs";
         await ChatOcultoChanged.InvokeAsync(ChatOculto);
         _chatScroll = !ChatOculto;
     }
