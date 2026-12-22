@@ -64,6 +64,14 @@
                     <span class="pst-artcard-go">Abrir</span>
                 </button>
             }
+            @if (m.Integracion is { } integ)
+            {
+                <button type="button" class="pst-artcard @(IntegracionAbierta == integ.Id ? "on" : "")" @onclick="() => OnIntegracion.InvokeAsync(integ)">
+                    <span class="pst-artcard-ic"><i class="fi @integ.Icono"></i></span>
+                    <span class="pst-artcard-tx"><b>@integ.Nombre</b><small>Integración · @PatyIntegracionPanel.NombreEstado(integ.Estado)</small></span>
+                    <span class="pst-artcard-go">Abrir</span>
+                </button>
+            }
             @if (m.Propuesta == PatyPropuestaEstado.Pendiente && ultimo)
             {
                 <div class="paty-acts">
@@ -135,6 +143,8 @@
     [Parameter] public Guid? DocumentoAbierto { get; set; }
     [Parameter] public EventCallback<PatyDocumentoTarjetaDto> OnDocumento { get; set; }
     [Parameter] public Guid? WidgetAbierto { get; set; }
+    [Parameter] public Guid? IntegracionAbierta { get; set; }
+    [Parameter] public EventCallback<Propia.Application.Integraciones.IntegracionTarjetaDto> OnIntegracion { get; set; }
     [Parameter] public EventCallback<PatyWidgetTarjetaDto> OnWidget { get; set; }
     [Parameter] public EventCallback<string> OnPreguntar { get; set; }
     [Parameter] public EventCallback<string> OnCopiar { get; set; }

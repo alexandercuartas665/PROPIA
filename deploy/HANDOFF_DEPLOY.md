@@ -1,5 +1,24 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddIntegraciones` (2026-12-22, Paty Studio - Ola 5): 4 TABLAS NUEVAS con RLS + 1 COLUMNA, aditiva.**
+> `integraciones`, `integracion_ejecuciones`, `integracion_dominios`, `pagos_por_confirmar`; en `paty_mensajes`: `integracion_id`.
+> Aplicada en dev; en asmsb NO. Sin config nueva obligatoria. NO definir `Integraciones__PermitirRedLocal` en prod (solo
+> desarrollo; fuera de Development se ignora).
+> - Paty deja BORRADORES de dos integraciones: pagos del banco -> Cartera (consulta programada) y PQRSD radicada -> otro sistema
+>   (aviso firmado con HMAC). Ciclo: borrador -> prueba en seco -> solicitud -> un Administrador la activa. Cambiar la conexion la
+>   devuelve a borrador; cambiar de dominio borra la credencial.
+> - La credencial se escribe en un formulario aparte, queda cifrada (misma llave de los demas secretos) y ninguna respuesta la
+>   devuelve. Lo que parezca una clave en el chat de Paty se tapa antes de guardarlo o mandarlo al modelo.
+> - Llamadas salientes solo a dominios autorizados por un Administrador, por https, sin redirecciones y nunca a la red interna.
+> - Los pagos traidos quedan en Cartera > "Pagos por confirmar". Ningun saldo cambia hasta que alguien con Cartera > Editar
+>   confirma: se aplica a la cuota mas antigua y lo que sobre queda como excedente.
+> - JOB NUEVO `Integraciones` (cada 2 min): sin integraciones activas no hace nada.
+> - ARREGLO del planificador de jobs: `FirmasPendientes` y `PlantillasWhatsAppSync` quedaban siempre "Ejecutando" y a los 30 min se
+>   marcaban como colgados aunque hubieran terminado bien. Ahora cierran como Exitoso.
+> - `paty-studio.css?v=5`, `pagos-por-confirmar.css?v=1` (nuevo).
+> - VERIFICAR en prod: las 4 tablas con RLS forzado; en /paty aparece "Conectar otro sistema" y Paty explica los 2 casos; en
+>   Monitoria los jobs Integraciones, FirmasPendientes y PlantillasWhatsAppSync salen Exitoso. No crear integraciones de prueba.
+
 > **MIGRACION `AddPatyWidgets` (2026-12-22, Paty Studio - Ola 4): 1 TABLA NUEVA con RLS + 2 COLUMNAS, aditiva.**
 > `paty_widgets`; en `paty_mensajes`: `widget_id`, `widget_version`. Aplicada en dev; en asmsb NO.
 > - Paty arma widgets de datos (barras, tabla, cifra) que se pueden fijar en la tarjeta del Inicio y de Mi Copropiedad. Se guarda la

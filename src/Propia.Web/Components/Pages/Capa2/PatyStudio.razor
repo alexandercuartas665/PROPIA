@@ -37,7 +37,7 @@
 <div class="pst @(_side ? "" : "pst--side-off") @(_sideMovil ? "pst--side-mv" : "") @(_panel is not null ? "pst--panel" : "")">
     <PatyHistorial Nombre="@Paty.Nombre" Agente="Paty.Config!.Agente" Conversaciones="_lista" Actual="_actual"
                    OnAlternar="AlternarHistorialAsync" OnNueva="NuevaAsync" OnAbrir="AbrirAsync" OnFijar="FijarAsync" OnEliminar="EliminarAsync"
-                   EnGaleria="_galeria" Artefactos="@((_galWidgets?.Count ?? 0) + (_galDocs?.Count ?? 0))" OnGaleria="VerGaleriaAsync" />
+                   EnGaleria="_galeria" Artefactos="@((_galWidgets?.Count ?? 0) + (_galDocs?.Count ?? 0) + (_galInteg?.Count ?? 0))" OnGaleria="VerGaleriaAsync" />
 
     <section class="pst-main @(_galeria ? "is-gal" : Vacio ? "is-empty" : "")">
         <div class="pst-top">
@@ -59,7 +59,7 @@
                 @if (_galeria)
                 {
                     <PatyArtefactos Nombre="@Paty.Nombre" Widgets="_galWidgets" Documentos="_galDocs" Datos="_galDatos" OnNuevo="NuevoArtefactoAsync"
-                                    OnWidget="AbrirDesdeGaleriaAsync" OnDocumento="AbrirDesdeGaleriaAsync" />
+                                    OnWidget="AbrirDesdeGaleriaAsync" OnDocumento="AbrirDesdeGaleriaAsync" Integraciones="_galInteg" OnIntegracion="AbrirDesdeGaleriaAsync" />
                 }
                 else if (_cargando)
                 {
@@ -78,6 +78,7 @@
                     <PatyHilo Nombre="@Paty.Nombre" Mensajes="_mensajes" Sugerencias="_sugerencias" Ocupado="Ocupado" Pasos="PasosActuales" OnEncender="EncenderYReintentarAsync"
                               DocumentoAbierto="@(_panel == PanelDocumento ? _doc?.Id : null)" OnDocumento="d => AbrirDocumentoAsync(d.Id, d.Version)"
                               WidgetAbierto="@(_panel == PanelDocumento ? _widget?.Id : null)" OnWidget="w => AbrirWidgetAsync(w.Id, w.Version)"
+                              IntegracionAbierta="@(_panel == PanelDocumento ? _integracion?.Id : null)" OnIntegracion="i => AbrirIntegracionAsync(i.Id)"
                               OnPreguntar="EnviarAsync" OnCopiar="CopiarAsync" OnReintentar="ReintentarAsync" OnConfirmar="ConfirmarAsync" OnCancelar="CancelarAsync" />
                 }
             </div>
@@ -106,18 +107,23 @@
     </section>
     @if (_panel is not null)
     {
-        <aside class="pst-panel" aria-label="@(_panel == PanelDocumento ? "Documento" : "Contexto")">
+        <aside class="pst-panel" aria-label="@(_panel == PanelDocumento ? "Artefacto" : "Contexto")">
             <div class="pst-ph">
                 <div class="pst-ptabs">
-                    @if (Artefactos.Count > 0)
+                    @if (Artefactos.Count > 0 || _integracion is not null || _widget is not null)
                     {
-                        <button type="button" class="@(_panel == PanelDocumento ? "on" : "")" @onclick="() => VerPanelAsync(PanelDocumento)"><i class="fi @(_widget is null ? "fi-rr-document" : _widget.Icono)"></i> @(_widget is null ? "Documento" : "Widget")</button>
+                        <button type="button" class="@(_panel == PanelDocumento ? "on" : "")" @onclick="() => VerPanelAsync(PanelDocumento)"><i class="fi @(_integracion?.Icono ?? _widget?.Icono ?? "fi-rr-document")"></i> @(_integracion is not null ? "Integraci\u00f3n" : _widget is not null ? "Widget" : "Documento")</button>
                     }
                     <button type="button" class="@(_panel == PanelContexto ? "on" : "")" @onclick="() => VerPanelAsync(PanelContexto)"><i class="fi fi-rr-settings-sliders"></i> Contexto</button>
                 </div>
                 <button type="button" class="pst-ib" title="Cerrar panel" @onclick="() => _panel = null"><i class="fi fi-rr-cross-small"></i></button>
             </div>
-            @if (_panel == PanelDocumento && _widget is not null)
+            @if (_panel == PanelDocumento && _integracion is not null)
+            {
+                <PatyIntegracionPanel Dato="_integracion" Otros="ParaElegir" Ocupado="@(Ocupado || _accionando)" Guardar="GuardarIntegracionAsync"
+                                      OnAccion="AccionIntegracionAsync" OnElegir="AbrirArtefactoAsync" />
+            }
+            else if (_panel == PanelDocumento && _widget is not null)
             {
                 <PatyWidgetPanel Widget="_widget" Version="_widgetVersion" Datos="_widgetDatos" Otros="ParaElegir" Ocupado="@(Ocupado || _accionando)"
                                  OnVersion="v => AbrirWidgetAsync(_widget.Id, v)" OnActualizar="() => CargarDatosWidgetAsync(true)" OnVista="CambiarVistaAsync" OnFijar="FijarWidgetAsync" OnElegir="AbrirArtefactoAsync" />

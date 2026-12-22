@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Propia.Application.Common;
 using Propia.Application.Documentos;
 using Propia.Application.InfraestructuraIa;
+using Propia.Application.Integraciones;
 using Propia.Application.Ocr;
 using Propia.Infrastructure.Persistence;
 
@@ -26,9 +27,10 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
     private readonly IAiDocumentExtractor? _extractor;
     private readonly IFolderChatService? _expedientes;
     private readonly IAccesoFolders? _acceso;
+    private readonly IIntegracionesService? _integraciones;
 
     public AsistentePatyService(PropiaDbContext db, ITenantContext tenant, IAiInferenceService ia, IAiDocumentExtractor? extractor = null,
-        IFolderChatService? expedientes = null, IAccesoFolders? acceso = null)
+        IFolderChatService? expedientes = null, IAccesoFolders? acceso = null, IIntegracionesService? integraciones = null)
     {
         _db = db;
         _tenant = tenant;
@@ -36,6 +38,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         _extractor = extractor;
         _expedientes = expedientes;
         _acceso = acceso;
+        _integraciones = integraciones;
     }
 
     // =============================== configuracion ===============================
@@ -108,10 +111,11 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
     private const string ConfirmarEnPreguntar = "Est\u00e1s en modo Preguntar: no creo ni cambio nada. Cambia a Actuar y pulsa el bot\u00f3n otra vez.";
 
     /// <summary>Lo que el usuario fijo para la conversacion.</summary>
-    private sealed record Opciones(string Modo, IReadOnlyList<string>? ToolsApagadas, Guid? UsuarioId, string? Adjuntos = null, bool Documentos = false, string? DocumentoAbierto = null, string? WidgetAbierto = null, Guid? AgenteId = null);
+    private sealed record Opciones(string Modo, IReadOnlyList<string>? ToolsApagadas, Guid? UsuarioId, string? Adjuntos = null, bool Documentos = false, string? DocumentoAbierto = null, string? WidgetAbierto = null, Guid? AgenteId = null,
+        IReadOnlyCollection<string>? Integraciones = null, string? IntegracionAbierta = null);
 
     /// <summary>Lo que la respuesta creo ademas del texto.</summary>
-    private sealed class Artefactos { public PatyDocumentoBloque? Documento; public PatyWidgetBloque? Widget; }
+    private sealed class Artefactos { public PatyDocumentoBloque? Documento; public PatyWidgetBloque? Widget; public IntegracionBloque? Integracion; }
 
     /// <summary>Un turno con la IA. confirmar = el usuario pulso el boton de la propuesta; permitidas = las unicas tools
     /// que pueden escribir en ese caso (null = no se sabe cuales propuso: cualquiera del agente).</summary>
@@ -122,6 +126,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         var turnos = (historial ?? Array.Empty<AsistenteTurnoDto>())
             .Where(x => !string.IsNullOrWhiteSpace(x.Texto))
             .TakeLast(AsistentePaty.MaxTurnos)
+            .Select(x => x.Rol == "assistant" ? x : x with { Texto = PatyConversaciones.OcultarCredenciales(x.Texto) })
             .Select(x => new AiChatTurn(x.Rol == "assistant" ? "assistant" : "user",
                 x.Texto.Length > AsistentePaty.MaxTextoTurno ? x.Texto[..AsistentePaty.MaxTextoTurno] : x.Texto))
             .ToList();
@@ -158,12 +163,17 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         // El widget solo puede apuntar a un indicador que el agente tiene y que el usuario no apago.
         if (widget is not null && !(await ToolsDelAgenteAsync(cfg.Agente!.Id, ct)).Except(apagadas, StringComparer.OrdinalIgnoreCase).Contains(widget.Config.Tool, StringComparer.OrdinalIgnoreCase))
             (widget, invalido) = (null, true);
+        var sinCaso = false;
+        var integracion = op.Documentos ? IntegracionesCatalogo.Extraer(ref texto, out sinCaso) : null;
+        if (integracion is not null && op.Integraciones?.Contains(integracion.Caso) != true) (integracion, sinCaso) = (null, true);
         texto = texto.Replace("**", "").Trim();
         if (invalido) texto = (texto + "\n\nNo pude armar ese widget: a\u00fan no tengo un indicador para esos datos.").Trim();
+        if (sinCaso) texto = (texto + "\n\nNo pude armar esa integraci\u00f3n: ese tipo de conexi\u00f3n no existe o no tienes permiso sobre ese m\u00f3dulo.").Trim();
+        if (texto.Length == 0 && integracion is not null) texto = "Te dej\u00e9 el borrador de la integraci\u00f3n a la derecha. Completa la conexi\u00f3n y pru\u00e9bala.";
         if (texto.Length == 0 && widget is not null) texto = "Te dej\u00e9 el widget a la derecha.";
         if (cortado) texto = (texto + "\n\nEl documento qued\u00f3 muy largo y se cort\u00f3, as\u00ed que no lo guard\u00e9. P\u00eddemelo m\u00e1s corto o por partes.").Trim();
         if (texto.Length == 0 && documento is not null) texto = "Te dej\u00e9 el documento a la derecha. Rev\u00edsalo antes de usarlo.";
-        if (creados is not null) (creados.Documento, creados.Widget) = (documento, widget);
+        if (creados is not null) (creados.Documento, creados.Widget, creados.Integracion) = (documento, widget, integracion);
         var falta = ToolQueFalta(ref texto, apagadas);
         if (texto.Length == 0) texto = falta is null ? "No tengo una respuesta para eso." : $"Para responder eso necesito \u00ab{PatyHerramientas.Descripcion(falta)}\u00bb, que est\u00e1 apagada en Contexto.";
         return (new AsistenteRespuestaDto(true, texto, null, chips, propuesta, Enlaces(tools, ctx.Modulo), Sugerencias(ctx, propuesta), ToolApagada: falta), tools);

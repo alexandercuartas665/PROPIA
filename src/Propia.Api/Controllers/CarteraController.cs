@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using Propia.Application.Cartera;
+using Propia.Application.Integraciones;
 using Propia.Api.Authorization;
 using Propia.Domain.Enums;
 
@@ -16,10 +18,35 @@ public class CarteraController : ControllerBase
 {
     private readonly ICarteraService _svc;
     private readonly IComprobantePdfService _comprobantes;
-    public CarteraController(ICarteraService svc, IComprobantePdfService comprobantes)
+    private readonly IIntegracionesService _integraciones;
+    public CarteraController(ICarteraService svc, IComprobantePdfService comprobantes, IIntegracionesService integraciones)
     {
+        _integraciones = integraciones;
         _svc = svc;
         _comprobantes = comprobantes;
+    }
+
+    /// <summary>Pagos que trajo una integracion y que aun no mueven ningun saldo.</summary>
+    [HttpGet("pagos-por-confirmar")]
+    public async Task<IActionResult> PagosPorConfirmar(CancellationToken ct) => Ok(await _integraciones.PagosPorConfirmarAsync(ct));
+
+    /// <summary>Registra el pago y baja la deuda de la unidad, de la cuota mas antigua a la mas nueva.</summary>
+    [HttpPost("pagos-por-confirmar/{id:guid}/confirmar")]
+    [RequierePermiso(ModuloCodigo.Cartera, AccionPermiso.Editar)]
+    public async Task<IActionResult> ConfirmarPago(Guid id, [FromBody] ConfirmarPagoRequest req, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue("user_id"), out var u)) return Unauthorized();
+        try { return await _integraciones.ConfirmarPagoAsync(u, id, req.UnidadId, ct) is { } r ? Ok(r) : NotFound(new { error = "Ese pago no existe." }); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
+    [HttpPost("pagos-por-confirmar/{id:guid}/descartar")]
+    [RequierePermiso(ModuloCodigo.Cartera, AccionPermiso.Editar)]
+    public async Task<IActionResult> DescartarPago(Guid id, [FromBody] MotivoIntegracionRequest req, CancellationToken ct)
+    {
+        if (!Guid.TryParse(User.FindFirstValue("user_id"), out var u)) return Unauthorized();
+        try { return await _integraciones.DescartarPagoAsync(u, id, req.Motivo, ct) ? NoContent() : NotFound(new { error = "Ese pago ya fue confirmado o descartado." }); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
     /// <summary>

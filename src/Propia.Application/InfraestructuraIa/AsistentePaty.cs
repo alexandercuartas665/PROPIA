@@ -139,7 +139,7 @@ public sealed record AsistenteTurnoDto(string Rol, string Texto);
 /// DocumentoId / WidgetId = lo que esta abierto en el panel: "hazlo mas corto" o "muestralo como tabla" crea una version
 /// nueva de ese.</summary>
 public sealed record AsistenteMensajeRequest(IReadOnlyList<AsistenteTurnoDto>? Turnos, AsistenteContextoDto? Contexto = null, bool ConfirmarAccion = false,
-    Guid? ConversacionId = null, bool Reintentar = false, string? Modo = null, IReadOnlyList<string>? ToolsApagadas = null, Guid? DocumentoId = null, Guid? WidgetId = null);
+    Guid? ConversacionId = null, bool Reintentar = false, string? Modo = null, IReadOnlyList<string>? ToolsApagadas = null, Guid? DocumentoId = null, Guid? WidgetId = null, Guid? IntegracionId = null);
 
 /// <summary>Modo de la conversacion. Preguntar = solo consulta (el modelo ni recibe las tools que escriben).</summary>
 public static class PatyModo
@@ -167,7 +167,7 @@ public sealed record AsistenteRespuestaDto(
     int? DuracionMs = null,
     string? ToolApagada = null,
     PatyDocumentoTarjetaDto? Documento = null,
-    PatyWidgetTarjetaDto? Widget = null);
+    PatyWidgetTarjetaDto? Widget = null, Integraciones.IntegracionTarjetaDto? Integracion = null);
 
 public interface IAsistentePatyService
 {

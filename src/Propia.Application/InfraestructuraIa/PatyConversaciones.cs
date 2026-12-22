@@ -2,8 +2,22 @@ namespace Propia.Application.InfraestructuraIa;
 
 /// <summary>Contratos de las conversaciones guardadas de Paty (Paty Studio, /paty). Todas las operaciones reciben
 /// el usuario: cada quien ve y cambia SOLO sus conversaciones de la copropiedad activa.</summary>
-public static class PatyConversaciones
+public static partial class PatyConversaciones
 {
+    public const string CredencialOculta = "[credencial oculta]";
+
+    // "clave: x9...", "token = abc123..." (el valor debe traer un numero: "la clave es importante" no cuenta).
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b(contrase(?:\u00f1|n)a|clave|password|token|secreto|secret|api[ _-]?key|credencial)\b(\s*(?:es|son|:|=)+\s*[""']?)(?=[^\s""']*\d)[^\s""']{6,}",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex ClaveNombrada();
+    // Formas conocidas de llaves: Bearer xxx, sk_..., pak_..., ghp_..., AKIA..., JWT.
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}|\b(?:sk|pk|pak|rk|ghp|gho|xox[abp]|glpat|whsec)[-_][A-Za-z0-9_-]{10,}|\bAKIA[A-Z0-9]{12,}|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9._-]{10,}")]
+    private static partial System.Text.RegularExpressions.Regex LlaveConocida();
+
+    /// <summary>Tapa lo que parece una clave o un token antes de guardarlo o mandarlo al modelo.</summary>
+    public static string OcultarCredenciales(string texto)
+        => ClaveNombrada().Replace(LlaveConocida().Replace(texto, CredencialOculta), m => m.Groups[1].Value + m.Groups[2].Value + CredencialOculta);
+
     public const int MaxTitulo = 120;
     public const int LargoTituloAutomatico = 60;
     public const int MaxLista = 500;
@@ -13,7 +27,7 @@ public static class PatyConversaciones
     /// <summary>Titulo automatico: la primera pregunta en una linea, cortada en una palabra completa.</summary>
     public static string TituloDe(string? pregunta)
     {
-        var t = string.Join(' ', (pregunta ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var t = string.Join(' ', OcultarCredenciales(pregunta ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (t.Length == 0) return TituloVacio;
         if (t.Length <= LargoTituloAutomatico) return t;
         var corte = t.LastIndexOf(' ', LargoTituloAutomatico - 1);
@@ -49,7 +63,8 @@ public sealed record PatyConversacionDto(Guid Id, string Titulo, bool Fijada, Da
 
 /// <summary>Propuesta = estado de la propuesta de la respuesta (null = no propuso nada).</summary>
 public sealed record PatyMensajeDto(Guid Id, bool Yo, string Texto, IReadOnlyList<string> Herramientas, string? Propuesta,
-    IReadOnlyList<AsistenteEnlaceDto> Enlaces, int? DuracionMs, bool Error, bool DeBoton, string? ToolApagada = null, PatyDocumentoTarjetaDto? Documento = null, PatyWidgetTarjetaDto? Widget = null);
+    IReadOnlyList<AsistenteEnlaceDto> Enlaces, int? DuracionMs, bool Error, bool DeBoton, string? ToolApagada = null, PatyDocumentoTarjetaDto? Documento = null, PatyWidgetTarjetaDto? Widget = null,
+    Integraciones.IntegracionTarjetaDto? Integracion = null);
 
 public sealed record PatyConversacionDetalleDto(Guid Id, string Titulo, bool Fijada, DateTimeOffset ActividadAt, IReadOnlyList<PatyMensajeDto> Mensajes,
     string Modo, IReadOnlyList<string> ToolsApagadas, IReadOnlyList<PatyAdjuntoDto> Adjuntos);
@@ -78,5 +93,6 @@ public interface IPatyConversacionesService
     Task<bool> CancelarPropuestaAsync(Guid usuarioId, Guid id, CancellationToken ct = default);
     /// <summary>Pregunta, reintento o confirmacion sobre una conversacion guardada: el historial sale de la BD y se
     /// guardan la pregunta y la respuesta. Null = la conversacion no existe o no es del usuario.</summary>
-    Task<AsistenteRespuestaDto?> ResponderAsync(Guid usuarioId, AsistenteMensajeRequest req, string? bearerToken, CancellationToken ct = default);
+    Task<AsistenteRespuestaDto?> ResponderAsync(Guid usuarioId, AsistenteMensajeRequest req, string? bearerToken, CancellationToken ct = default,
+        IReadOnlyCollection<string>? integraciones = null);
 }

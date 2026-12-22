@@ -1,0 +1,292 @@
+@using System.Globalization
+@using System.Text.Json
+@using Propia.Application.Integraciones
+
+@* Paty Studio: integracion abierta en el panel. Paty solo deja el borrador; aqui se completa la conexion (la credencial se
+   escribe en este formulario y viaja directo al API, nunca al chat), se prueba en seco y un Administrador la activa.
+   Maqueta: integracionHtml() de js/rp-paty-art.js (.pig-*). *@
+
+@if (Dato is null)
+{
+    <div class="pst-pempty"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
+    return;
+}
+@{
+    var i = Dato;
+    var borrador = i.Estado is IntegracionEstado.Borrador or IntegracionEstado.Probada;
+}
+<div class="pst-doc-t"><i class="fi @i.Icono"></i> @i.Nombre</div>
+<div class="pst-doc-bar">
+    <span class="pig-est @ClaseEstado(i.Estado)">@NombreEstado(i.Estado)</span>
+    <span class="pst-cbar-sp"></span>
+    @if (i.PuedeEditar && !_editando)
+    {
+        <button type="button" class="pst-ib" title="Editar la conexión" disabled="@Ocupado" @onclick="Editar"><i class="fi fi-rr-edit"></i></button>
+        <button type="button" class="pst-ib" title="Eliminar la integración" disabled="@(Ocupado || i.Estado == IntegracionEstado.Activa)" @onclick="@(() => OnAccion.InvokeAsync(("eliminar", null)))"><i class="fi fi-rr-trash"></i></button>
+    }
+</div>
+<div class="pst-doc-scroll">
+    <article class="pst-doc pst-doc--vivo">
+        <div class="pig">
+            <div class="pig-flow">
+                <span class="pig-node"><i class="fi @(i.Entrada ? i.Icono : "fi-rr-building")"></i>@(i.Entrada ? i.Sistema : $"PROPIA \u00b7 {i.Modulo}")</span>
+                <span class="pig-arrow"><i class="fi fi-rr-arrow-right"></i><small>@(i.Entrada ? "consulta" : "env\u00eda")</small></span>
+                <span class="pig-node"><i class="fi @(i.Entrada ? "fi-rr-building" : i.Icono)"></i>@(i.Entrada ? $"PROPIA \u00b7 {i.Modulo}" : i.Sistema)</span>
+            </div>
+            @if (!string.IsNullOrEmpty(i.MotivoEstado))
+            {
+                <div class="pig-aviso"><i class="fi fi-rr-exclamation"></i><span>@i.MotivoEstado</span></div>
+            }
+
+            @if (_editando)
+            {
+                <div class="pig-sec">
+                    <h4>Conexión</h4>
+                    @if (!borrador) { <div class="pig-aviso"><i class="fi fi-rr-exclamation"></i><span>Si cambias algo de la conexión, vuelve a borrador: habrá que probarla y aprobarla otra vez.</span></div> }
+                    <label class="pig-f"><span>Nombre</span><input class="pig-in" maxlength="120" @bind="_nombre" @bind:event="oninput" /></label>
+                    <label class="pig-f"><span>Otro sistema</span><input class="pig-in" maxlength="80" @bind="_sistema" @bind:event="oninput" /></label>
+                    <label class="pig-f"><span>Dirección (URL)</span><input class="pig-in" maxlength="500" placeholder="https://" autocomplete="off" @bind="_url" @bind:event="oninput" />
+                        @if (i.Entrada) { <small>Puedes usar {desde} y {hasta}: PROPIA pone las fechas de los últimos 7 días.</small> }</label>
+                    @if (!i.Entrada)
+                    {
+                        <label class="pig-f"><span>Método</span><select class="pig-in" @bind="_metodo"><option value="POST">POST</option><option value="PUT">PUT</option></select></label>
+                    }
+                    <label class="pig-f"><span>Autenticación</span>
+                        <select class="pig-in" @bind="_auth">@foreach (var a in i.AuthPosibles) { <option value="@a">@NombreAuth(a)</option> }</select></label>
+                    @if (_auth == IntegracionAuth.ApiKey)
+                    {
+                        <label class="pig-f"><span>Nombre de la cabecera</span><input class="pig-in" maxlength="60" placeholder="X-Api-Key" @bind="_cabecera" @bind:event="oninput" /></label>
+                    }
+                    @if (_auth != IntegracionAuth.Ninguna)
+                    {
+                        <label class="pig-f"><span>@(_auth == IntegracionAuth.Basic ? "Credencial (usuario:clave)" : _auth == IntegracionAuth.Hmac ? "Secreto compartido" : "Credencial")</span>
+                            <input class="pig-in" type="password" autocomplete="new-password" maxlength="2000" placeholder="@(i.TieneSecreto ? "Guardada. Escribe otra solo para cambiarla" : "Escr\u00edbela aqu\u00ed, no en el chat")" @bind="_secreto" @bind:event="oninput" />
+                            <small class="pig-vault"><i class="fi fi-rr-lock"></i> Se guarda cifrada: ni Paty ni nadie la vuelve a ver</small></label>
+                    }
+                    @if (i.Entrada)
+                    {
+                        <label class="pig-f"><span>Frecuencia</span>
+                            <select class="pig-in" @bind="_frecuencia">
+                                @foreach (var (m, t) in Frecuencias.Append((i.FrecuenciaMinutos, i.Disparador)).DistinctBy(x => x.Item1).OrderBy(x => x.Item1)) { <option value="@m">@t</option> }
+                            </select></label>
+                        <label class="pig-f"><span>Dónde viene la lista</span><input class="pig-in" maxlength="200" placeholder="data.movimientos (vacío si la respuesta es la lista)" @bind="_ruta" @bind:event="oninput" /></label>
+                    }
+                </div>
+                <div class="pig-sec">
+                    <h4>Mapeo de campos</h4>
+                    @foreach (var c in i.Campos)
+                    {
+                        var cc = c;
+                        <label class="pig-f pig-f--fila"><span>@c.Etiqueta@(c.Obligatorio ? " *" : "")</span>
+                            <input class="pig-in" maxlength="100" placeholder="@(i.Entrada ? "Campo en el otro sistema" : "Vac\u00edo = no se env\u00eda")" value="@_mapeo.GetValueOrDefault(c.Nombre)" @oninput="e => _mapeo[cc.Nombre] = (string?)e.Value ?? string.Empty" /></label>
+                    }
+                </div>
+                <div class="pig-acts">
+                    <button type="button" class="paty-btn" disabled="@Ocupado" @onclick="CerrarEdicion">Cancelar</button>
+                    <button type="button" class="paty-btn paty-btn--brand" disabled="@Ocupado" @onclick="GuardarAsync">Guardar</button>
+                </div>
+            }
+            else
+            {
+                <div class="pig-sec">
+                    <h4>Conexión</h4>
+                    <dl class="pig-dl">
+                        <dt>Sistema</dt><dd>@i.Sistema</dd>
+                        <dt>Autenticación</dt>
+                        <dd>@NombreAuth(i.AuthTipo)
+                            @if (i.AuthTipo != IntegracionAuth.Ninguna)
+                            {
+                                if (i.TieneSecreto) { <span class="pig-vault"><i class="fi fi-rr-lock"></i> Credencial en la bóveda: Paty no la ve</span> }
+                                else { <span class="pig-falta">Falta la credencial</span> }
+                            }</dd>
+                    </dl>
+                </div>
+                <div class="pig-sec">
+                    <h4>@(i.Entrada ? "Consulta" : "Env\u00edo")</h4>
+                    <pre class="pig-code"><b>@i.Metodo</b> @(i.Url.Length > 0 ? i.Url : "(falta la direcci\u00f3n)")@Ejemplo(i)</pre>
+                    @if (i.Dominio is not null && !i.DominioAutorizado)
+                    {
+                        <div class="pig-aviso"><i class="fi fi-rr-shield-exclamation"></i>
+                            <span>El dominio <b>@i.Dominio</b> no está autorizado. @(i.PuedeAprobar ? "Autor\u00edzalo solo si conoces ese sistema." : "Pide a un Administrador que lo autorice para poder probar.")</span>
+                            @if (i.PuedeAprobar) { <button type="button" class="paty-btn" disabled="@Ocupado" @onclick="@(() => OnAccion.InvokeAsync(("autorizar-dominio", null)))">Autorizar</button> }
+                        </div>
+                    }
+                </div>
+                <div class="pig-sec">
+                    <h4>Mapeo de campos</h4>
+                    <table class="pwg-tb pig-tb">
+                        <thead><tr><th>Campo de PROPIA</th><th>Campo en @i.Sistema</th></tr></thead>
+                        <tbody>
+                            @foreach (var c in i.Campos.Where(c => !string.IsNullOrWhiteSpace(i.Mapeo.GetValueOrDefault(c.Nombre))))
+                            {
+                                <tr><td>@c.Etiqueta</td><td><code class="pst-code">@i.Mapeo[c.Nombre]</code></td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pig-sec">
+                    <h4>Qué hace en PROPIA</h4>
+                    <p>@i.Efecto</p>
+                    <dl class="pig-dl"><dt>Programación</dt><dd>@i.Disparador</dd></dl>
+                </div>
+                <div class="pig-sec">
+                    <h4>Prueba @if (i.Prueba is not null) { <small>· @Fecha(i.Prueba.Fecha)</small> }</h4>
+                    @if (i.Prueba is { } p)
+                    {
+                        <p class="pig-res @(p.Ok ? "pig-res--ok" : "pig-res--warn")"><i class="fi @(p.Ok ? "fi-rr-check" : "fi-rr-exclamation")"></i> @p.Mensaje</p>
+                        @if (p.Filas.Count > 0)
+                        {
+                            <div class="pig-tscroll">
+                                <table class="pwg-tb pig-tb">
+                                    <thead><tr>@foreach (var c in p.Columnas) { <th>@c</th> }<th>Resultado</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var f in p.Filas)
+                                        {
+                                            <tr>@foreach (var c in f.Celdas) { <td>@c</td> }<td><span class="pig-res @(f.Ok ? "pig-res--ok" : "pig-res--warn")"><i class="fi @(f.Ok ? "fi-rr-check" : "fi-rr-exclamation")"></i> @f.Resultado</span></td></tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        <p class="pig-nota">Prueba en seco: @(i.Entrada ? "no se registr\u00f3 ning\u00fan pago" : "se envi\u00f3 un ejemplo inventado, sin datos personales").</p>
+                    }
+                    else
+                    {
+                        <p class="pig-nota">Aún no se ha probado. La prueba @(i.Entrada ? "trae datos reales pero no registra nada" : "env\u00eda un ejemplo sin datos personales").</p>
+                    }
+                    @if (i.PuedeEditar && i.Estado is IntegracionEstado.Borrador or IntegracionEstado.Probada or IntegracionEstado.Pausada)
+                    {
+                        <button type="button" class="paty-btn" disabled="@(Ocupado || !Lista(i))" title="@(Lista(i) ? "" : "Completa la conexi\u00f3n primero")" @onclick="@(() => OnAccion.InvokeAsync(("probar", null)))"><i class="fi fi-rr-play"></i> @(Ocupado ? "Un momento..." : i.Prueba is null ? "Probar conexi\u00f3n" : "Probar de nuevo")</button>
+                    }
+                </div>
+                @if (i.Ejecuciones.Any(e => !e.EsPrueba))
+                {
+                    <div class="pig-sec">
+                        <h4>Últimas ejecuciones</h4>
+                        <ul class="pig-log">
+                            @foreach (var e in i.Ejecuciones.Where(e => !e.EsPrueba))
+                            {
+                                <li><span class="pig-res @(e.Estado == "Ok" ? "pig-res--ok" : e.Estado == "Error" ? "pig-res--warn" : "")"><i class="fi @(e.Estado == "Ok" ? "fi-rr-check" : e.Estado == "Error" ? "fi-rr-exclamation" : "fi-rr-clock")"></i></span>
+                                    <span>@(e.Detalle ?? "En espera de env\u00edo.")@(e.Estado == "Pendiente" && e.Intentos > 0 ? $" Intento {e.Intentos} de 5; se reintenta solo." : "")</span><small>@Fecha(e.Fecha)</small></li>
+                            }
+                        </ul>
+                    </div>
+                }
+            }
+        </div>
+    </article>
+</div>
+<div class="pst-doc-foot">
+    @if (Otros.Count > 1 && !_rechazando)
+    {
+        <select class="pst-doc-sel" title="Artefactos de esta conversación" value="@i.Id" @onchange="e => OnElegir.InvokeAsync(Guid.Parse((string)e.Value!))">
+            @foreach (var o in Otros) { <option value="@o.Id">@o.Titulo</option> }
+        </select>
+    }
+    @if (_rechazando)
+    {
+        <input class="pig-in" maxlength="250" placeholder="¿Por qué la rechazas?" aria-label="Motivo del rechazo" @bind="_motivo" @bind:event="oninput" />
+        <button type="button" class="paty-btn" @onclick="() => _rechazando = false">Volver</button>
+        <button type="button" class="paty-btn paty-btn--brand" disabled="@(Ocupado || _motivo.Trim().Length == 0)" @onclick="RechazarAsync">Rechazar</button>
+    }
+    else if (_editando) { <span class="pst-doc-hint">Guarda para poder probar la conexión.</span> }
+    else if (i.Estado == IntegracionEstado.Probada && i.PuedeEditar)
+    {
+        <button type="button" class="paty-btn paty-btn--brand" disabled="@Ocupado" @onclick="@(() => OnAccion.InvokeAsync(("solicitar-activacion", null)))"><i class="fi fi-rr-paper-plane"></i> Solicitar activación</button>
+    }
+    else if (i.Estado == IntegracionEstado.PendienteAprobacion && i.PuedeAprobar)
+    {
+        <button type="button" class="paty-btn" disabled="@Ocupado" @onclick="@(() => (_rechazando, _motivo) = (true, string.Empty))">Rechazar</button>
+        <button type="button" class="paty-btn paty-btn--brand pig-junto" disabled="@Ocupado" @onclick="@(() => OnAccion.InvokeAsync(("aprobar", null)))"><i class="fi fi-rr-check"></i> Aprobar y activar</button>
+    }
+    else if (i.Estado == IntegracionEstado.PendienteAprobacion) { <span class="pst-doc-hint">Esperando a que un Administrador la apruebe.</span> }
+    else if (i.Estado == IntegracionEstado.Activa && i.PuedeAprobar)
+    {
+        <button type="button" class="paty-btn" disabled="@Ocupado" @onclick="@(() => OnAccion.InvokeAsync(("pausar", null)))"><i class="fi fi-rr-pause"></i> Pausar</button>
+    }
+    else if (i.Estado == IntegracionEstado.Pausada && i.PuedeAprobar)
+    {
+        <button type="button" class="paty-btn paty-btn--brand" disabled="@Ocupado" @onclick="@(() => OnAccion.InvokeAsync(("aprobar", null)))"><i class="fi fi-rr-play"></i> Reactivar</button>
+    }
+    else { <span class="pst-doc-hint">@(i.Estado == IntegracionEstado.Activa ? "Est\u00e1 activa. Solo un Administrador puede pausarla." : i.Estado == IntegracionEstado.Pausada ? "Est\u00e1 en pausa. Un Administrador puede reactivarla." : "Completa la conexi\u00f3n y pru\u00e9bala para pedir su activaci\u00f3n.")</span> }
+</div>
+
+@code {
+    [Parameter] public IntegracionDto? Dato { get; set; }
+    [Parameter] public IReadOnlyList<(Guid Id, string Titulo)> Otros { get; set; } = Array.Empty<(Guid, string)>();
+    [Parameter] public bool Ocupado { get; set; }
+    /// <summary>true = guardado.</summary>
+    [Parameter] public Func<GuardarIntegracionRequest, Task<bool>>? Guardar { get; set; }
+    [Parameter] public EventCallback<(string Accion, string? Motivo)> OnAccion { get; set; }
+    [Parameter] public EventCallback<Guid> OnElegir { get; set; }
+
+    private static readonly (int, string)[] Frecuencias = { (60, "Cada hora"), (360, "Cada 6 horas"), (1440, "Una vez al d\u00eda"), (10080, "Cada 7 d\u00edas") };
+
+    private Guid? _id;
+    private bool _editando, _rechazando;
+    private string _nombre = "", _sistema = "", _url = "", _metodo = "POST", _auth = "", _cabecera = "", _secreto = "", _ruta = "", _motivo = "";
+    private int _frecuencia = 1440;
+    private Dictionary<string, string> _mapeo = new();
+
+    protected override void OnParametersSet()
+    {
+        if (_id == Dato?.Id) return;
+        _id = Dato?.Id;
+        CerrarEdicion();
+        _rechazando = false;
+        // Un borrador sin direccion no sirve de nada: se abre directo en el formulario.
+        if (Dato is { Url.Length: 0, PuedeEditar: true, Estado: IntegracionEstado.Borrador }) Editar();
+    }
+
+    private void Editar()
+    {
+        if (Dato is not { } i) return;
+        (_nombre, _sistema, _url, _metodo, _auth, _cabecera, _secreto) = (i.Nombre, i.Sistema, i.Url, i.Metodo, i.AuthTipo, i.AuthCabecera ?? "", "");
+        (_ruta, _frecuencia, _mapeo, _editando) = (i.RutaDatos ?? "", i.FrecuenciaMinutos, new(i.Mapeo), true);
+    }
+
+    private void CerrarEdicion() => (_editando, _secreto) = (false, "");
+
+    private async Task GuardarAsync()
+    {
+        if (Dato is not { } i || Guardar is null) return;
+        var req = new GuardarIntegracionRequest(_nombre, _sistema, i.Entrada ? null : _metodo, _url == i.Url ? null : _url, _auth, _auth == IntegracionAuth.ApiKey ? _cabecera : null,
+            string.IsNullOrWhiteSpace(_secreto) ? null : _secreto, _mapeo, i.Entrada ? _ruta : null, i.Entrada ? _frecuencia : null);
+        if (await Guardar(req)) CerrarEdicion();
+    }
+
+    private async Task RechazarAsync()
+    {
+        await OnAccion.InvokeAsync(("rechazar", _motivo.Trim()));
+        _rechazando = false;
+    }
+
+    private static bool Lista(IntegracionDto i) => i.DominioAutorizado && (i.AuthTipo == IntegracionAuth.Ninguna || i.TieneSecreto) && (i.AuthTipo != IntegracionAuth.ApiKey || i.AuthCabecera is not null);
+
+    public static string NombreEstado(string e) => e switch
+    {
+        IntegracionEstado.Probada => "Probada", IntegracionEstado.PendienteAprobacion => "Por aprobar",
+        IntegracionEstado.Activa => "Activa", IntegracionEstado.Pausada => "En pausa", _ => "Borrador",
+    };
+
+    public static string ClaseEstado(string e) => e switch
+    {
+        IntegracionEstado.Activa or IntegracionEstado.Probada => "pig-est--ok", IntegracionEstado.PendienteAprobacion or IntegracionEstado.Pausada => "pig-est--warn", _ => "",
+    };
+
+    private static string NombreAuth(string a) => a switch
+    {
+        IntegracionAuth.Bearer => "Token (Bearer)", IntegracionAuth.ApiKey => "Llave en una cabecera", IntegracionAuth.Basic => "Usuario y clave",
+        IntegracionAuth.Hmac => "Firma HMAC", _ => "Sin autenticaci\u00f3n",
+    };
+
+    private static string Fecha(DateTimeOffset f) => f.ToOffset(TimeSpan.FromHours(-5)).ToString("d MMM", CultureInfo.GetCultureInfo("es-CO")).TrimEnd('.') + ", " + PatyWidgetPanel.Hora(f);
+
+    /// <summary>Salida: la forma exacta del cuerpo que recibe el otro sistema.</summary>
+    private static string Ejemplo(IntegracionDto i)
+    {
+        if (i.Entrada) return "";
+        var datos = i.Campos.Where(c => !string.IsNullOrWhiteSpace(i.Mapeo.GetValueOrDefault(c.Nombre))).ToDictionary(c => i.Mapeo[c.Nombre], c => "...");
+        return "\n\n" + JsonSerializer.Serialize(new { evento = "pqrsd.radicada", prueba = false, datos }, new JsonSerializerOptions { WriteIndented = true });
+    }
+}

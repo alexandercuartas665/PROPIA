@@ -1,5 +1,6 @@
 @using System.Globalization
 @using Propia.Application.InfraestructuraIa
+@using Propia.Application.Integraciones
 
 @* Paty Studio: galeria de artefactos (documentos y widgets) de todas las conversaciones del usuario. Abrir uno lleva a su
    conversacion con el panel abierto. Maqueta: galeriaHtml() de js/mod-paty.js. *@
@@ -7,29 +8,31 @@
 <div class="pst-gal-h">
     <div>
         <h2>Artefactos</h2>
-        <p>Lo que @Nombre ha creado contigo: <b>widgets</b> con datos vivos del sistema y <b>documentos</b>.</p>
+        <p>Lo que @Nombre ha creado contigo: <b>widgets</b> con datos vivos del sistema, <b>documentos</b> e <b>integraciones</b> con otros sistemas.</p>
     </div>
     <div class="pst-gal-new">
         <button type="button" class="paty-btn" @onclick="@(() => OnNuevo.InvokeAsync("Hazme un widget de tareas por responsable"))"><i class="fi fi-rr-chart-histogram"></i> Nuevo widget</button>
         <button type="button" class="paty-btn" @onclick="@(() => OnNuevo.InvokeAsync("Redacta un comunicado para los residentes"))"><i class="fi fi-rr-document"></i> Nuevo documento</button>
+        <button type="button" class="paty-btn" @onclick="@(() => OnNuevo.InvokeAsync("Quiero conectar PROPIA con otro sistema"))"><i class="fi fi-rr-plug-connection"></i> Nueva integración</button>
     </div>
 </div>
 <div class="pst-gal-f">
-    @foreach (var (k, l) in new[] { ("todos", "Todos"), ("widget", "Widgets"), ("doc", "Documentos") })
+    @foreach (var (k, l) in new[] { ("todos", "Todos"), ("widget", "Widgets"), ("doc", "Documentos"), ("integ", "Integraciones") })
     {
         <button type="button" class="@(_filtro == k ? "on" : "")" @onclick="() => _filtro = k">@l</button>
     }
     <label class="pst-hsearch pst-gal-q"><i class="fi fi-rr-search"></i><input placeholder="Buscar artefactos" aria-label="Buscar artefactos" @bind="_q" @bind:event="oninput" /></label>
 </div>
-@if (Widgets is null || Documentos is null)
+@if (Widgets is null || Documentos is null || Integraciones is null)
 {
     <div class="text-center py-5"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
 }
 else
 {
-    var ws = _filtro == "doc" ? new() : Widgets.Where(w => Coincide(w.Titulo)).ToList();
-    var ds = _filtro == "widget" ? new() : Documentos.Where(d => Coincide(d.Titulo)).ToList();
-    if (ws.Count + ds.Count == 0)
+    var ws = _filtro is not ("todos" or "widget") ? new() : Widgets.Where(w => Coincide(w.Titulo)).ToList();
+    var ds = _filtro is not ("todos" or "doc") ? new() : Documentos.Where(d => Coincide(d.Titulo)).ToList();
+    var ins = _filtro is not ("todos" or "integ") ? new() : Integraciones.Where(i => Coincide(i.Nombre) || Coincide(i.Sistema)).ToList();
+    if (ws.Count + ds.Count + ins.Count == 0)
     {
         <div class="pst-pempty">@(_q.Trim().Length > 0 ? "Ning\u00fan artefacto coincide con la b\u00fasqueda." : "Todav\u00eda no hay artefactos de este tipo.")</div>
     }
@@ -43,6 +46,21 @@ else
                     <span class="pst-gal-t"><i class="fi @w.Icono"></i> @w.Titulo</span>
                     <span class="pst-gal-m">Widget · @w.Config.Tool</span>
                     @if (w.Fijado) { <span class="pst-gal-chip"><i class="fi fi-rr-thumbtack"></i> En el Inicio</span> }
+                </div>
+            </button>
+        }
+        @foreach (var i in ins)
+        {
+            var ii = i;
+            <button type="button" class="pst-gal-card" @key="i.Id" @onclick="() => OnIntegracion.InvokeAsync(ii)">
+                <div class="pst-gal-prev pst-gal-prev--integracion">
+                    <div class="pst-gal-flow"><span>@(i.Entrada ? i.Sistema : "PROPIA")</span><i class="fi fi-rr-arrow-right"></i><span>@(i.Entrada ? "PROPIA" : i.Sistema)</span></div>
+                    <small>@i.Modulo · @i.Disparador</small>
+                </div>
+                <div class="pst-gal-b">
+                    <span class="pst-gal-t"><i class="fi @i.Icono"></i> @i.Nombre</span>
+                    <span class="pst-gal-m">Integración · @(i.Entrada ? "trae datos" : "envía avisos")</span>
+                    <span class="pig-est @PatyIntegracionPanel.ClaseEstado(i.Estado)">@PatyIntegracionPanel.NombreEstado(i.Estado)</span>
                 </div>
             </button>
         }
@@ -65,6 +83,8 @@ else
     [Parameter] public IReadOnlyList<PatyWidgetDto>? Widgets { get; set; }
     [Parameter] public IReadOnlyList<PatyDocumentoResumenDto>? Documentos { get; set; }
     [Parameter] public IReadOnlyDictionary<Guid, PatyWidgetDatosDto> Datos { get; set; } = new Dictionary<Guid, PatyWidgetDatosDto>();
+    [Parameter] public IReadOnlyList<IntegracionDto>? Integraciones { get; set; }
+    [Parameter] public EventCallback<IntegracionDto> OnIntegracion { get; set; }
     [Parameter] public EventCallback<string> OnNuevo { get; set; }
     [Parameter] public EventCallback<PatyWidgetDto> OnWidget { get; set; }
     [Parameter] public EventCallback<PatyDocumentoResumenDto> OnDocumento { get; set; }

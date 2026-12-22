@@ -55,7 +55,7 @@ public class AsistenteController : ControllerBase
     {
         if (req.ConversacionId is null) return Ok(await _paty.ResponderAsync(req, BearerToken(), ct, UsuarioId()));
         if (UsuarioId() is not Guid u) return Unauthorized();
-        return await _conversaciones.ResponderAsync(u, req, BearerToken(), ct) is { } r ? Ok(r) : NotFound(new { error = NoExiste });
+        return await _conversaciones.ResponderAsync(u, req, BearerToken(), ct, (await IntegracionesController.PermisosAsync(User, _roles, ct)).Casos) is { } r ? Ok(r) : NotFound(new { error = NoExiste });
     }
 
     /// <summary>Igual que POST mensajes sobre una conversacion guardada, pero contando los pasos en vivo (SSE):
@@ -69,12 +69,13 @@ public class AsistenteController : ControllerBase
         Response.Headers.CacheControl = "no-cache";
         Response.Headers["X-Accel-Buffering"] = "no";   // proxies: no acumular los eventos
         await Response.StartAsync(ct);
+        var casos = (await IntegracionesController.PermisosAsync(User, _roles, ct)).Casos;
         var pasos = Channel.CreateUnbounded<PatyPasoDto>(new UnboundedChannelOptions { SingleReader = true });
 
         async Task<AsistenteRespuestaDto?> TrabajarAsync()
         {
             using (AsistentePaty.FijarPasos(p => pasos.Writer.TryWrite(p)))
-                try { return await _conversaciones.ResponderAsync(u, req, BearerToken(), ct); }
+                try { return await _conversaciones.ResponderAsync(u, req, BearerToken(), ct, casos); }
                 finally { pasos.Writer.TryComplete(); }
         }
 

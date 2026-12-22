@@ -9034,6 +9034,284 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.ToTable("informe_secciones");
                 });
 
+            modelBuilder.Entity("Propia.Domain.Entities.Integracion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ActivadaAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("activada_at");
+
+                    b.Property<DateTimeOffset?>("AprobadaAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aprobada_at");
+
+                    b.Property<Guid?>("AprobadaPorUsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("aprobada_por_usuario_id");
+
+                    b.Property<string>("AuthCabecera")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("auth_cabecera");
+
+                    b.Property<string>("AuthTipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("auth_tipo");
+
+                    b.Property<string>("Caso")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("caso");
+
+                    b.Property<Guid?>("ConversacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversacion_id");
+
+                    b.Property<Guid>("CreadaPorUsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creada_por_usuario_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("estado");
+
+                    b.Property<int>("FallosSeguidos")
+                        .HasColumnType("integer")
+                        .HasColumnName("fallos_seguidos");
+
+                    b.Property<int>("FrecuenciaMinutos")
+                        .HasColumnType("integer")
+                        .HasColumnName("frecuencia_minutos");
+
+                    b.Property<string>("MapeoJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("mapeo_json");
+
+                    b.Property<string>("Metodo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("metodo");
+
+                    b.Property<string>("MotivoEstado")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("motivo_estado");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nombre");
+
+                    b.Property<DateTimeOffset?>("ProbadaAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("probada_at");
+
+                    b.Property<DateTimeOffset?>("ProximaAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proxima_at");
+
+                    b.Property<string>("PruebaJson")
+                        .HasColumnType("text")
+                        .HasColumnName("prueba_json");
+
+                    b.Property<string>("RutaDatos")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("ruta_datos");
+
+                    b.Property<string>("SecretoCifrado")
+                        .HasColumnType("text")
+                        .HasColumnName("secreto_cifrado");
+
+                    b.Property<string>("Sistema")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("sistema");
+
+                    b.Property<DateTimeOffset?>("SolicitadaAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("solicitada_at");
+
+                    b.Property<Guid?>("SolicitadaPorUsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("solicitada_por_usuario_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UltimaEjecucionAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ultima_ejecucion_at");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Estado");
+
+                    b.ToTable("integraciones", (string)null);
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.IntegracionDominio", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AutorizadoPorUsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("autorizado_por_usuario_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Dominio")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("dominio");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Dominio")
+                        .IsUnique();
+
+                    b.ToTable("integracion_dominios", (string)null);
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.IntegracionEjecucion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Correctos")
+                        .HasColumnType("integer")
+                        .HasColumnName("correctos");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Detalle")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("detalle");
+
+                    b.Property<int>("DuracionMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duracion_ms");
+
+                    b.Property<Guid?>("EntidadId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entidad_id");
+
+                    b.Property<bool>("EsPrueba")
+                        .HasColumnType("boolean")
+                        .HasColumnName("es_prueba");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<Guid>("IntegracionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("integracion_id");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("integer")
+                        .HasColumnName("intentos");
+
+                    b.Property<DateTimeOffset?>("ProximoIntentoAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proximo_intento_at");
+
+                    b.Property<int>("Registros")
+                        .HasColumnType("integer")
+                        .HasColumnName("registros");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IntegracionId", "CreatedAt");
+
+                    b.HasIndex("IntegracionId", "EntidadId")
+                        .IsUnique()
+                        .HasFilter("entidad_id IS NOT NULL");
+
+                    b.ToTable("integracion_ejecuciones", (string)null);
+                });
+
             modelBuilder.Entity("Propia.Domain.Entities.IntentoCobro", b =>
                 {
                     b.Property<Guid>("Id")
@@ -12063,6 +12341,98 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.ToTable("pagos_cuotas");
                 });
 
+            modelBuilder.Entity("Propia.Domain.Entities.PagoPorConfirmar", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ClaveExterna")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("clave_externa");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<Guid>("IntegracionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("integracion_id");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("Referencia")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("referencia");
+
+                    b.Property<DateTimeOffset?>("ResueltoAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resuelto_at");
+
+                    b.Property<Guid?>("ResueltoPorUsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resuelto_por_usuario_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("UnidadPrivadaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unidad_privada_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UnidadPrivadaId");
+
+                    b.HasIndex("IntegracionId", "ClaveExterna")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Estado");
+
+                    b.ToTable("pagos_por_confirmar", (string)null);
+                });
+
             modelBuilder.Entity("Propia.Domain.Entities.PanelConfiguracionUsuario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -12623,6 +12993,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.Property<string>("HerramientasJson")
                         .HasColumnType("text")
                         .HasColumnName("herramientas_json");
+
+                    b.Property<Guid?>("IntegracionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("integracion_id");
 
                     b.Property<int>("Orden")
                         .HasColumnType("integer")
@@ -25666,6 +26040,17 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.Navigation("Informe");
                 });
 
+            modelBuilder.Entity("Propia.Domain.Entities.IntegracionEjecucion", b =>
+                {
+                    b.HasOne("Propia.Domain.Entities.Integracion", "Integracion")
+                        .WithMany()
+                        .HasForeignKey("IntegracionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Integracion");
+                });
+
             modelBuilder.Entity("Propia.Domain.Entities.IntentoCobro", b =>
                 {
                     b.HasOne("Propia.Domain.Entities.Factura", "Factura")
@@ -26060,6 +26445,24 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.Navigation("CuotaExtraordinaria");
 
                     b.Navigation("LiquidacionUnidad");
+
+                    b.Navigation("UnidadPrivada");
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.PagoPorConfirmar", b =>
+                {
+                    b.HasOne("Propia.Domain.Entities.Integracion", "Integracion")
+                        .WithMany()
+                        .HasForeignKey("IntegracionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Propia.Domain.Entities.UnidadPrivada", "UnidadPrivada")
+                        .WithMany()
+                        .HasForeignKey("UnidadPrivadaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Integracion");
 
                     b.Navigation("UnidadPrivada");
                 });

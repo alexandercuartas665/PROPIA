@@ -489,6 +489,7 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
         ConfigureCanales(modelBuilder);
         ConfigureFirmas(modelBuilder);
         ConfigurePaty(modelBuilder);
+        ConfigureIntegraciones(modelBuilder);
         ConfigureCorreosRecibidos(modelBuilder);
 
     }

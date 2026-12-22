@@ -47,6 +47,8 @@ public class PatyMensaje : TenantEntity
     /// <summary>Widget (y version) que creo esta respuesta.</summary>
     public Guid? WidgetId { get; set; }
     public int? WidgetVersion { get; set; }
+    /// <summary>Borrador de integracion que armo esta respuesta.</summary>
+    public Guid? IntegracionId { get; set; }
 }
 
 /// <summary>Algo que Paty recuerda de un usuario entre conversaciones (lo agrega y lo olvida el propio usuario).</summary>

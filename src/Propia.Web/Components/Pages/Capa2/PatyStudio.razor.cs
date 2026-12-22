@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.JSInterop;
 using Propia.Application.Documentos;
 using Propia.Application.InfraestructuraIa;
+using Propia.Application.Integraciones;
 using Propia.Web.Components.Shared.Modals;
 using Propia.Web.Components.Shared.Paty;
 using Propia.Web.Services;
@@ -24,20 +25,21 @@ public partial class PatyStudio
 
     private sealed record Habilidad(string Icono, string Titulo, string Detalle, string Pregunta);
 
-    // "Conectar otro sistema" (maqueta) entra con su ola; mientras, una consulta real.
     private static readonly Habilidad[] Habilidades =
     {
         new("fi-rr-time-past", "Resumen del d\u00eda", "Lo pendiente y lo urgente", "\u00bfQu\u00e9 tengo pendiente hoy?"),
         new("fi-rr-megaphone", "Redactar comunicado", "Para residentes, listo para publicar", "Redacta un comunicado sobre el corte de agua del s\u00e1bado"),
         new("fi-rr-document", "Informe al consejo", "Resumen mensual de la gesti\u00f3n", "Prepara el informe mensual para el consejo"),
         new("fi-rr-chart-histogram", "Crear un widget", "Datos del sistema, fijable en el Inicio", "Hazme un widget de PQRSD por estado"),
-        new("fi-rr-file-signature", "Contratos y p\u00f3lizas", "Vencimientos pr\u00f3ximos", "\u00bfQu\u00e9 contratos o p\u00f3lizas vencen pronto?"),
+        new("fi-rr-plug-connection", "Conectar otro sistema", "Banco o PQRSD, con aprobaci\u00f3n", "Quiero conectar PROPIA con otro sistema"),
         new("fi-rr-list-check", "Crear una tarea", "La propone, t\u00fa la confirmas", "Crea una tarea para revisar la bomba de agua"),
     };
 
     private static readonly string[] SugerenciasBase = { "\u00bfQu\u00e9 tengo pendiente hoy?", "\u00bfQu\u00e9 PQRSD vencen pronto?", "Crear una tarea" };
 
     private static readonly string[] SugerenciasDocumento = { "Hazlo m\u00e1s corto", "Hazlo m\u00e1s formal", "Hazlo m\u00e1s cercano" };
+
+    private static readonly string[] SugerenciasIntegracion = { "\u00bfQu\u00e9 datos se env\u00edan?", "\u00bfQu\u00e9 me falta para activarla?" };
 
     private static readonly string[] SugerenciasWidget = { "Mu\u00e9stralo como tabla", "Mu\u00e9stralo como cifra", "Hazme un widget de tareas por responsable" };
 
@@ -60,7 +62,9 @@ public partial class PatyStudio
     private string? _panel;
     private bool _picker, _docCargando, _descargando, _accionando;
     private PatyDocumentoDto? _doc;
-    // Un artefacto abierto a la vez: documento (_doc) o widget (_widget).
+    // Un artefacto abierto a la vez: documento (_doc), widget (_widget) o integracion (_integracion).
+    private IntegracionDto? _integracion;
+    private List<IntegracionDto>? _galInteg;
     private PatyWidgetDto? _widget;
     private PatyWidgetDatosDto? _widgetDatos;
     private int _widgetVersion;
@@ -70,10 +74,12 @@ public partial class PatyStudio
     private List<PatyDocumentoResumenDto>? _galDocs;
     private Dictionary<Guid, PatyWidgetDatosDto> _galDatos = new();
 
-    private sealed record Artefacto(Guid Id, string Titulo, bool EsWidget);
-    /// <summary>Documentos y widgets de la conversacion, del mas reciente al mas antiguo.</summary>
+    private enum Clase { Documento, Widget, Integracion }
+    private sealed record Artefacto(Guid Id, string Titulo, Clase Clase);
+    /// <summary>Documentos, widgets e integraciones de la conversacion, del mas reciente al mas antiguo.</summary>
     private IReadOnlyList<Artefacto> Artefactos => _mensajes
-        .SelectMany(m => new[] { m.Documento is { } d ? new Artefacto(d.Id, d.Titulo, false) : null, m.Widget is { } w ? new Artefacto(w.Id, w.Titulo, true) : null })
+        .SelectMany(m => new[] { m.Documento is { } d ? new Artefacto(d.Id, d.Titulo, Clase.Documento) : null, m.Widget is { } w ? new Artefacto(w.Id, w.Titulo, Clase.Widget) : null,
+            m.Integracion is { } i ? new Artefacto(i.Id, i.Nombre, Clase.Integracion) : null })
         .OfType<Artefacto>().Reverse().DistinctBy(a => a.Id).ToList();
     private IReadOnlyList<(Guid Id, string Titulo)> ParaElegir => Artefactos.Select(a => (a.Id, a.Titulo)).ToList();
     private PatyContextoDto? _contexto;
@@ -201,7 +207,7 @@ public partial class PatyStudio
 
     private void SoltarDocumento()
     {
-        (_doc, _widget, _widgetDatos) = (null, null, null);
+        (_doc, _widget, _widgetDatos, _integracion) = (null, null, null, null);
         if (_panel == PanelDocumento) _panel = null;
     }
 
@@ -333,8 +339,10 @@ public partial class PatyStudio
         {
             Modo = _modo,
             ToolsApagadas = _apagadas.ToList(),
-            DocumentoId = _doc?.Id ?? (_widget is null && Artefactos.FirstOrDefault() is { EsWidget: false } ud ? ud.Id : null),
-            WidgetId = _widget?.Id ?? (_doc is null && Artefactos.FirstOrDefault() is { EsWidget: true } uw ? uw.Id : null)
+            // Lo abierto en el panel; con el panel cerrado, lo ultimo que se creo.
+            DocumentoId = _doc?.Id ?? UltimoDe(Clase.Documento),
+            WidgetId = _widget?.Id ?? UltimoDe(Clase.Widget),
+            IntegracionId = _integracion?.Id ?? UltimoDe(Clase.Integracion)
         };
         _scrollPend = true;
         StateHasChanged();
@@ -370,7 +378,12 @@ public partial class PatyStudio
                     _widget = null;   // la version cambio: se relee
                     await AbrirWidgetAsync(wid.Id, null);
                 }
-                if (r?.Documento is not null || r?.Widget is not null) await CargarGaleriaAsync();
+                else if (r?.Integracion is { } ig)
+                {
+                    _sugerencias = SugerenciasIntegracion;
+                    await AbrirIntegracionAsync(ig.Id);
+                }
+                if (r?.Documento is not null || r?.Widget is not null || r?.Integracion is not null) await CargarGaleriaAsync();
             }
         }
         _scrollPend = true;
@@ -438,11 +451,101 @@ public partial class PatyStudio
     {
         _panel = cual;
         if (cual == PanelContexto) await CargarContextoAsync();
-        else if (_doc is null && _widget is null && Artefactos.Count > 0) await AbrirArtefactoAsync(Artefactos[0].Id);
+        else if (_doc is null && _widget is null && _integracion is null && Artefactos.Count > 0) await AbrirArtefactoAsync(Artefactos[0].Id);
     }
 
     private Task AbrirArtefactoAsync(Guid id)
-        => Artefactos.FirstOrDefault(a => a.Id == id) is { EsWidget: true } ? AbrirWidgetAsync(id, null) : AbrirDocumentoAsync(id, null);
+        => Artefactos.FirstOrDefault(a => a.Id == id)?.Clase switch
+        {
+            Clase.Widget => AbrirWidgetAsync(id, null),
+            Clase.Integracion => AbrirIntegracionAsync(id),
+            _ => AbrirDocumentoAsync(id, null),
+        };
+
+    private Guid? UltimoDe(Clase clase)
+        => _doc is null && _widget is null && _integracion is null && Artefactos.FirstOrDefault() is { } a && a.Clase == clase ? a.Id : null;
+
+    // =============================== integraciones ===============================
+
+    private const string ApiInteg = "/api/integraciones";
+
+    private async Task AbrirIntegracionAsync(Guid id)
+    {
+        _panel = PanelDocumento;
+        var conv = _actual;
+        var resp = await SendAsync(h => h.GetAsync($"{ApiInteg}/{id}"));
+        if (_actual != conv) return;
+        if (resp is not { IsSuccessStatusCode: true } || await resp.Content.ReadFromJsonAsync<IntegracionDto>() is not { } i)
+        {
+            Toast(await ErrorAsync(resp, "No se pudo abrir la integraci\u00f3n. Intenta de nuevo."));
+            if (_doc is null && _widget is null && _integracion is null) _panel = null;
+            StateHasChanged();
+            return;
+        }
+        (_doc, _widget, _widgetDatos, _integracion) = (null, null, null, i);
+        StateHasChanged();
+    }
+
+    /// <summary>Llama al API de integraciones y deja en pantalla lo que devuelve. false = fallo (ya se aviso).</summary>
+    private async Task<bool> IntegracionAsync(Func<HttpClient, Task<HttpResponseMessage>> llamada, string? listo = null)
+    {
+        if (_accionando) return false;
+        _accionando = true;
+        StateHasChanged();
+        try
+        {
+            var resp = await SendAsync(llamada);
+            if (resp is not { IsSuccessStatusCode: true } || await resp.Content.ReadFromJsonAsync<IntegracionDto>() is not { } i)
+            {
+                Toast(await ErrorAsync(resp, "No se pudo completar. Intenta de nuevo."));
+                return false;
+            }
+            if (_integracion?.Id == i.Id) _integracion = i;
+            for (var n = 0; n < _mensajes.Count; n++)
+                if (_mensajes[n].Integracion?.Id == i.Id) _mensajes[n] = _mensajes[n] with { Integracion = new IntegracionTarjetaDto(i.Id, i.Nombre, i.Icono, i.Estado) };
+            if (listo is not null) Toast(listo);
+            return true;
+        }
+        finally { _accionando = false; StateHasChanged(); }
+    }
+
+    private Task<bool> GuardarIntegracionAsync(GuardarIntegracionRequest req)
+        => _integracion is { } i ? IntegracionAsync(h => h.PutAsJsonAsync($"{ApiInteg}/{i.Id}", req), "Guardado.") : Task.FromResult(false);
+
+    private async Task AccionIntegracionAsync((string Accion, string? Motivo) a)
+    {
+        if (_integracion is not { } i) return;
+        var (pregunta, titulo, boton, listo) = a.Accion switch
+        {
+            "autorizar-dominio" => ($"PROPIA podr\u00e1 llamar a {i.Dominio} desde esta copropiedad. Autor\u00edzalo solo si conoces ese sistema.", "Autorizar dominio", "Autorizar", "Dominio autorizado."),
+            "aprobar" => ($"\u00ab{i.Nombre}\u00bb empieza a funcionar de una vez. {i.Efecto}", i.Estado == IntegracionEstado.Pausada ? "Reactivar integraci\u00f3n" : "Activar integraci\u00f3n", "Activar", "Integraci\u00f3n activa."),
+            "pausar" => ($"\u00ab{i.Nombre}\u00bb deja de {(i.Entrada ? "traer pagos" : "enviar avisos")} hasta que un Administrador la reactive.", "Pausar integraci\u00f3n", "Pausar", "Integraci\u00f3n en pausa."),
+            "eliminar" => ($"Se elimina \u00ab{i.Nombre}\u00bb con su credencial y su historial de ejecuciones. No se puede deshacer.", "Eliminar integraci\u00f3n", "Eliminar", "Integraci\u00f3n eliminada."),
+            "solicitar-activacion" => (null, "", "", "Solicitud enviada. Un Administrador debe aprobarla."),
+            "rechazar" => (null, "", "", "Integraci\u00f3n rechazada: volvi\u00f3 a borrador."),
+            _ => ((string?)null, "", "", (string?)null),
+        };
+        if (pregunta is not null && !await Modals.ConfirmAsync(pregunta, titulo: titulo, confirmar: boton, peligro: a.Accion == "eliminar")) return;
+        if (a.Accion == "eliminar")
+        {
+            var resp = await SendAsync(h => h.DeleteAsync($"{ApiInteg}/{i.Id}"));
+            if (resp is not { IsSuccessStatusCode: true }) { Toast(await ErrorAsync(resp, "No se pudo eliminar. Intenta de nuevo.")); return; }
+            SoltarDocumento();
+            if (_actual is Guid c) await RecargarAsync(c);
+            Toast(listo!);
+        }
+        else if (!await IntegracionAsync(h => a.Accion is "rechazar" or "pausar"
+            ? h.PostAsJsonAsync($"{ApiInteg}/{i.Id}/{a.Accion}", new MotivoIntegracionRequest(a.Motivo)) : h.PostAsync($"{ApiInteg}/{i.Id}/{a.Accion}", null), listo)) return;
+        await CargarGaleriaAsync();
+        StateHasChanged();
+    }
+
+    private async Task AbrirDesdeGaleriaAsync(IntegracionDto i)
+    {
+        // El Administrador tambien ve las que creo otra persona: esas se abren sin hilo.
+        if (i.ConversacionId is Guid c && _lista.Any(x => x.Id == c)) await AbrirAsync(c); else await NuevaAsync();
+        await AbrirIntegracionAsync(i.Id);
+    }
 
     // =============================== widgets ===============================
 
@@ -461,7 +564,7 @@ public partial class PatyStudio
             }
             _widget = w;
         }
-        _doc = null;
+        (_doc, _integracion) = (null, null);
         _widgetVersion = version ?? _widget.Version;
         await CargarDatosWidgetAsync(false);
     }
@@ -534,7 +637,9 @@ public partial class PatyStudio
         if (ws is { IsSuccessStatusCode: true }) _galWidgets = await ws.Content.ReadFromJsonAsync<List<PatyWidgetDto>>();
         var ds = await SendAsync(h => h.GetAsync(Api + "/documentos"));
         if (ds is { IsSuccessStatusCode: true }) _galDocs = await ds.Content.ReadFromJsonAsync<List<PatyDocumentoResumenDto>>();
-        (_galWidgets, _galDocs, _galDatos) = (_galWidgets ?? new(), _galDocs ?? new(), new());
+        var ins = await SendAsync(h => h.GetAsync(ApiInteg));
+        if (ins is { IsSuccessStatusCode: true }) _galInteg = await ins.Content.ReadFromJsonAsync<List<IntegracionDto>>();
+        (_galWidgets, _galDocs, _galInteg, _galDatos) = (_galWidgets ?? new(), _galDocs ?? new(), _galInteg ?? new(), new());
     }
 
     private async Task NuevoArtefactoAsync(string pregunta)
@@ -563,7 +668,7 @@ public partial class PatyStudio
     {
         _panel = PanelDocumento;
         if (_doc?.Id != id) _doc = null;
-        (_widget, _widgetDatos) = (null, null);
+        (_widget, _widgetDatos, _integracion) = (null, null, null);
         _docCargando = true;
         StateHasChanged();
         var conv = _actual;
