@@ -234,6 +234,9 @@ public partial class CanalesFlowTests
         public List<(string Tool, IReadOnlyDictionary<string, object?> Args)> Ejecutadas { get; } = new();
         public string Prompt { get; private set; } = "";
         public string Texto { get; init; } = "Listo.";
+        public Action? AlEjecutar { get; init; }
+        public List<(AiProvider Proveedor, string Modelo)> Usados { get; } = new();
+        public List<(int Entrada, int Salida, bool Exito)> Anotados { get; } = new();
 
         public Motor(CanalesFlowTests f, Guid tenant, params (string Tool, string Args)[] pide)
         {
@@ -249,7 +252,7 @@ public partial class CanalesFlowTests
             s.Metodos["Unprotect"] = a => a![0];
             var (uso, u) = Falso<IAiUsageService>.Crear();
             u.Metodos["GetQuotaAsync"] = _ => Task.FromResult(new AiQuotaDto(false, 0, 0));
-            u.Metodos["RecordAsync"] = _ => Task.CompletedTask;
+            u.Metodos["RecordAsync"] = a => { Anotados.Add(((int)a![3]!, (int)a[4]!, (bool)a[6]!)); return Task.CompletedTask; };
             var (mcp, m) = Falso<IMcpGateway>.Crear();
             m.Metodos["ListToolsAsync"] = _ => Task.FromResult<IReadOnlyList<McpToolInfo>>(new[]
             {
@@ -257,12 +260,13 @@ public partial class CanalesFlowTests
                 new McpToolInfo("crear_tarea", null, Escribe), new McpToolInfo("herramienta_rara", null, Escribe),
                 new McpToolInfo("plataforma_estado_cuenta", null, "{}"),
             });
-            m.Metodos["CallToolAsync"] = a => { Ejecutadas.Add(((string)a![1]!, (IReadOnlyDictionary<string, object?>)a[2]!)); return Task.FromResult("{}"); };
+            m.Metodos["CallToolAsync"] = a => { Ejecutadas.Add(((string)a![1]!, (IReadOnlyDictionary<string, object?>)a[2]!)); AlEjecutar?.Invoke(); return Task.FromResult("{}"); };
             var (modelo, c) = Falso<IAiProviderClient>.Crear();
             var ronda = 0;
             c.Metodos["CompleteWithToolsAsync"] = a =>
             {
                 Prompt = (string)a![4]!;
+                Usados.Add(((AiProvider)a[0]!, (string)a[3]!));
                 Expuestas.Clear();
                 Expuestas.AddRange(((IReadOnlyList<AiToolSpec>)a[6]!).Select(x => x.Name));
                 var llamadas = ronda++ == 0 ? pide.Select((p, i) => new AiToolCall(i.ToString(), p.Tool, p.Args)).ToArray() : Array.Empty<AiToolCall>();

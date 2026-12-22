@@ -146,6 +146,7 @@ public static class DependencyInjection
         services.AddScoped<Application.InfraestructuraIa.IAsistentePatyService>(sp => sp.GetRequiredService<InfraestructuraIa.AsistentePatyService>());
         services.AddScoped<Application.InfraestructuraIa.IPatyConversacionesService>(sp => sp.GetRequiredService<InfraestructuraIa.AsistentePatyService>());
         services.AddScoped<Application.InfraestructuraIa.IPatyDocumentosService, InfraestructuraIa.PatyDocumentosService>();
+        services.AddScoped<Application.InfraestructuraIa.IPatyAccesoService, InfraestructuraIa.PatyAccesoService>();
         services.AddScoped<Application.InfraestructuraIa.IPatyWidgetsService, InfraestructuraIa.PatyWidgetsService>();
         services.AddSingleton<Integraciones.ClienteIntegraciones>(sp => new Integraciones.ClienteIntegraciones(sp.GetRequiredService<Application.Common.ISecretProtector>(),
             sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>(), sp.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()));

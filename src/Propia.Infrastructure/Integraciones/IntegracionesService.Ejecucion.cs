@@ -173,6 +173,8 @@ public sealed partial class IntegracionesService
     {
         int enviados = 0, recibidos = 0, errores = 0;
         var activas = await _db.Integraciones.AsNoTracking().Where(i => i.Estado == IntegracionEstado.Activa).Select(i => new { i.Id, i.Caso }).ToListAsync(ct);
+        // Sin Paty nadie podria verlas ni pausarlas: quedan quietas hasta que vuelva.
+        if (activas.Count > 0 && _paty is not null && !await _paty.IncluidaAsync(ct)) return (0, 0, 0);
         foreach (var a in activas)
         {
             try
@@ -247,7 +249,8 @@ public sealed partial class IntegracionesService
             .OrderBy(e => e.CreatedAt).Select(e => e.Id).Take(50).ToListAsync(ct);
         if (nuevas.Count > 0)
         {
-            var filas = nuevas.Select(e => new IntegracionEjecucion { IntegracionId = id, EntidadId = e, Registros = 1, ProximoIntentoAt = ahora }).ToList();
+            // Se guardan juntas (misma CreatedAt): el orden de radicacion queda en la hora del intento.
+            var filas = nuevas.Select((e, n) => new IntegracionEjecucion { IntegracionId = id, EntidadId = e, Registros = 1, ProximoIntentoAt = ahora.AddMilliseconds(n - nuevas.Count) }).ToList();
             _db.IntegracionEjecuciones.AddRange(filas);
             try { await _db.SaveChangesAsync(ct); }
             catch (DbUpdateException) { foreach (var f in filas) _db.Entry(f).State = EntityState.Detached; return (0, false); }   // otro proceso ya las encolo
@@ -256,7 +259,7 @@ public sealed partial class IntegracionesService
 
         // 2. Enviar. Al primer fallo se corta la ronda: si el otro sistema esta caido no se espera por cada caso.
         var pendientes = await _db.IntegracionEjecuciones.AsNoTracking()
-            .Where(x => x.IntegracionId == id && !x.EsPrueba && x.Estado == "Pendiente" && x.ProximoIntentoAt <= ahora).OrderBy(x => x.CreatedAt).Select(x => x.Id).Take(20).ToListAsync(ct);
+            .Where(x => x.IntegracionId == id && !x.EsPrueba && x.Estado == "Pendiente" && x.ProximoIntentoAt <= ahora).OrderBy(x => x.CreatedAt).ThenBy(x => x.ProximoIntentoAt).Select(x => x.Id).Take(20).ToListAsync(ct);
         var bien = 0;
         foreach (var pid in pendientes)
         {

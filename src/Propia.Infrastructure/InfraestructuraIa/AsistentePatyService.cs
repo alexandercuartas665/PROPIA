@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Propia.Application.Common;
 using Propia.Application.Documentos;
 using Propia.Application.InfraestructuraIa;
@@ -28,9 +29,12 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
     private readonly IFolderChatService? _expedientes;
     private readonly IAccesoFolders? _acceso;
     private readonly IIntegracionesService? _integraciones;
+    private readonly IPatyAccesoService? _control;
+    private readonly ILogger<AsistentePatyService>? _log;
 
     public AsistentePatyService(PropiaDbContext db, ITenantContext tenant, IAiInferenceService ia, IAiDocumentExtractor? extractor = null,
-        IFolderChatService? expedientes = null, IAccesoFolders? acceso = null, IIntegracionesService? integraciones = null)
+        IFolderChatService? expedientes = null, IAccesoFolders? acceso = null, IIntegracionesService? integraciones = null,
+        IPatyAccesoService? control = null, ILogger<AsistentePatyService>? log = null)
     {
         _db = db;
         _tenant = tenant;
@@ -39,6 +43,8 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         _expedientes = expedientes;
         _acceso = acceso;
         _integraciones = integraciones;
+        _control = control;
+        _log = log;
     }
 
     // =============================== configuracion ===============================
@@ -49,6 +55,8 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
             return new AsistenteConfigDto(AsistentePaty.NombrePorDefecto, null, Array.Empty<AsistenteAgenteDto>(), false);
         var t = await _db.Tenants.AsNoTracking().Where(x => x.Id == tid)
             .Select(x => new { x.AsistenteAgentId, x.AsistenteNombre, x.Nombre }).FirstOrDefaultAsync(ct);
+        if (_control is not null && !await _control.IncluidaAsync(ct))
+            return new AsistenteConfigDto(AsistentePaty.NombrePorDefecto, null, Array.Empty<AsistenteAgenteDto>(), false, t?.Nombre, Incluida: false);
         var agentes = await CandidatosAsync(ct);
         var elegido = Elegir(agentes, t?.AsistenteAgentId);
         var nombre = string.IsNullOrWhiteSpace(t?.AsistenteNombre) ? AsistentePaty.NombrePorDefecto : t!.AsistenteNombre!.Trim();
@@ -84,9 +92,9 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         var filas = await _db.AiAgents.AsNoTracking()
             .Where(a => a.TemplateId == null || a.Template!.Clave == null || a.Template.Clave == "")
             .OrderBy(a => a.SortOrder).ThenBy(a => a.CreatedAt)
-            .Select(a => new { a.Id, a.Name, a.Provider, a.IsActive })
+            .Select(a => new { a.Id, a.Name, a.IsActive })
             .ToListAsync(ct);
-        return filas.Select(a => new AsistenteAgenteDto(a.Id, a.Name, a.Provider.ToString(), a.IsActive)).ToList();
+        return filas.Select(a => new AsistenteAgenteDto(a.Id, a.Name, PatyAcceso.Proveedor.ToString(), a.IsActive)).ToList();
     }
 
     /// <summary>El configurado si existe y esta activo; si no, el primero activo. Null = Paty no esta disponible.</summary>
@@ -99,7 +107,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
     {
         var cfg = await ConfigAsync(false, ct);
         var ctx = req.Contexto ?? new AsistenteContextoDto();
-        if (cfg.Agente is null) return Falla(SinAgente, ctx);
+        if (cfg.Agente is null) return Falla(cfg.Incluida ? SinAgente : PatyAcceso.NoIncluida, ctx);
         // Sin el boton (ConfirmarAccion) toda tool que escribe corre en dry-run: solo se propone.
         var modo = PatyModo.Normalizar(req.Modo);
         if (req.ConfirmarAccion && modo == PatyModo.Preguntar) return Falla(ConfirmarEnPreguntar, ctx);
@@ -133,6 +141,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         if (confirmar) turnos.Add(new AiChatTurn("user", AsistentePaty.TextoConfirmar));
         if (turnos.Count == 0 || turnos[^1].Role != "user")
             return (Falla("Escribe tu pregunta.", ctx), sinTools);
+        if (_control is not null && await _control.MotivoBloqueoAsync(ct) is { } bloqueo) return (Falla(bloqueo, ctx), sinTools);
 
         var prompt = new StringBuilder(AsistentePaty.Persona(cfg.Nombre, cfg.Copropiedad ?? "la copropiedad"));
         var donde = await ContextoAsync(ctx, ct);
@@ -150,6 +159,11 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
             res = await _ia.TestChatAsync(cfg.Agente!.Id, turnos, prompt.ToString(), bearerToken, ct: ct);
 
         var tools = (res.Llamadas ?? Array.Empty<AiToolCall>()).Select(c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (!res.Ok && ErroresIa.Amable(res.Error, cfg.Nombre) is { } amable)
+        {
+            _log?.LogWarning("Paty: fallo del proveedor de IA (agente {Agente}, {Proveedor}): {Error}", cfg.Agente!.Id, cfg.Agente.Proveedor, res.Error);
+            return (Falla(amable, ctx), tools);
+        }
         if (!res.Ok) return (Falla(res.Error ?? $"{cfg.Nombre} no pudo responder. Intenta de nuevo.", ctx), tools);
 
         bool Propone(string t) => AsistentePaty.EsEscritura(t) && (!confirmar || permitidas?.Contains(t, StringComparer.OrdinalIgnoreCase) == false);

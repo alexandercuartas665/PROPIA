@@ -15,6 +15,7 @@ namespace Propia.Api.Controllers;
 [ApiController]
 [Route("api/integraciones")]
 [Authorize]
+[RequierePaty]
 public class IntegracionesController : ControllerBase
 {
     private readonly IIntegracionesService _svc;

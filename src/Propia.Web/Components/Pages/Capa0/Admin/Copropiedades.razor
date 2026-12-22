@@ -81,7 +81,7 @@ else
         <div class="table-responsive">
             <table class="table table-hover mb-0">
                 <thead class="table-light">
-                    <tr><th>Nombre</th><th>NIT</th><th>Código</th><th>Código corto</th><th>Estado</th><th>Custodia</th><th>Organización</th><th>Activada</th><th title="Cómo ve la copropiedad sus documentos y expedientes">Documentos</th><th>Acciones</th></tr>
+                    <tr><th>Nombre</th><th>NIT</th><th>Código</th><th>Código corto</th><th>Estado</th><th>Custodia</th><th>Organización</th><th>Activada</th><th title="Cómo ve la copropiedad sus documentos y expedientes">Documentos</th><th title="Asistente de IA: página, panel y @@Paty en Canales">Paty</th><th>Acciones</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var t in _tenants)
@@ -105,12 +105,21 @@ else
                                     <option value="@ModeloExpediente.Plano">Plano</option>
                                 </select>
                             </td>
+                            <td>
+                                @* Paty: el ajuste de la copropiedad manda sobre su plan. Apagarla no borra nada. *@
+                                <select class="form-select form-select-sm" style="min-width:215px" aria-label="Paty en @t.Nombre" title="@($"Plan: {t.Plan ?? "sin plan"}")"
+                                        value="@t.AccesoPaty" disabled="@(_modeloBusy == t.Id)" @onchange="e => CambiarPatyAsync(tn, e)">
+                                    <option value="@AccesoPaty.SegunPlan">@(t.AccesoPaty == AccesoPaty.SegunPlan ? $"Seg\u00fan el plan ({(t.PatyIncluida ? "s\u00ed" : "no")})" : "Seg\u00fan el plan")</option>
+                                    <option value="@AccesoPaty.Encendida">Encendida</option>
+                                    <option value="@AccesoPaty.Apagada">Apagada</option>
+                                </select>
+                            </td>
                             <td><button class="btn btn-sm btn-outline-warning" @onclick="() => MostrarFormEstado(tn)">Cambiar estado</button></td>
                         </tr>
                     }
                     @if (_tenants.Count == 0)
                     {
-                        <tr><td colspan="10" class="text-center text-muted py-4">Sin copropiedades aún.</td></tr>
+                        <tr><td colspan="11" class="text-center text-muted py-4">Sin copropiedades aún.</td></tr>
                     }
                 </tbody>
             </table>
@@ -221,6 +230,20 @@ else
         {
             var resp = await Auth().PutAsJsonAsync($"/admin/tenants/{t.Id}/modelo-expediente", new CambiarModeloExpedienteRequest(modelo));
             if (!resp.IsSuccessStatusCode) _modeloError = $"No se pudo cambiar la vista de documentos de {t.Nombre} (error {(int)resp.StatusCode}).";
+            await CargarAsync();
+        }
+        finally { _modeloBusy = null; }
+    }
+
+    // Paty por copropiedad (PUT /admin/tenants/{id}/paty). Se aplica al instante; el usuario la ve al recargar.
+    private async Task CambiarPatyAsync(TenantDto t, ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<AccesoPaty>(e.Value?.ToString(), out var acceso) || acceso == t.AccesoPaty) return;
+        _modeloBusy = t.Id; _modeloError = null;
+        try
+        {
+            var resp = await Auth().PutAsJsonAsync($"/admin/tenants/{t.Id}/paty", new CambiarAccesoPatyRequest(acceso));
+            if (!resp.IsSuccessStatusCode) _modeloError = $"No se pudo cambiar a Paty en {t.Nombre} (error {(int)resp.StatusCode}).";
             await CargarAsync();
         }
         finally { _modeloBusy = null; }

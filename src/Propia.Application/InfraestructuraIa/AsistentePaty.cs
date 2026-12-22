@@ -122,9 +122,10 @@ public static class AsistentePaty
 public sealed record AsistenteAgenteDto(Guid Id, string Nombre, string Proveedor, bool Activo);
 
 /// <summary>Configuracion del asistente en la copropiedad activa. Agente = el que la respalda (null = ninguno
-/// disponible: Paty no se muestra). PuedeCambiar = el usuario es administrador.</summary>
+/// disponible: Paty no se muestra). PuedeCambiar = el usuario es administrador. Incluida = el plan o el ajuste del Super Admin
+/// se la da a esta copropiedad.</summary>
 public sealed record AsistenteConfigDto(string Nombre, AsistenteAgenteDto? Agente, IReadOnlyList<AsistenteAgenteDto> Agentes, bool PuedeCambiar,
-    string? Copropiedad = null, string? UsuarioNombre = null);
+    string? Copropiedad = null, string? UsuarioNombre = null, bool Incluida = true);
 
 /// <summary>PUT es MERGE: solo cambia lo que se envia. Nombre vacio = vuelve a "Paty".</summary>
 public sealed record ActualizarAsistenteRequest(Guid? AgentId = null, string? Nombre = null);

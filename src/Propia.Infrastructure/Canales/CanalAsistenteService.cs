@@ -39,13 +39,14 @@ public sealed class CanalAsistenteService : ICanalAsistenteService
     private readonly IMiCopropiedadService _mico;
     private readonly IPqrsdService _pqrsd;
     private readonly ILogger<CanalAsistenteService> _logger;
+    private readonly IPatyAccesoService? _paty;
 
     public CanalAsistenteService(PropiaDbContext db, IHttpContextAccessor http, ITenantContext tenant, ICanalesService canales,
         ICanalAccionesService acciones, IAgentesSistema agentes, IAiInferenceService ia, IMiCopropiedadService mico,
-        IPqrsdService pqrsd, ILogger<CanalAsistenteService> logger)
+        IPqrsdService pqrsd, ILogger<CanalAsistenteService> logger, IPatyAccesoService? paty = null)
     {
         _db = db; _http = http; _tenant = tenant; _canales = canales; _acciones = acciones; _agentes = agentes; _ia = ia;
-        _mico = mico; _pqrsd = pqrsd; _logger = logger;
+        _mico = mico; _pqrsd = pqrsd; _logger = logger; _paty = paty;
     }
 
     // =============================== Preguntar ===============================
@@ -59,6 +60,7 @@ public sealed class CanalAsistenteService : ICanalAsistenteService
             ?? throw new InvalidOperationException("No encontr\u00e9 el mensaje para Propia.");
         if (pregunta.Tipo != TipoMensajeCanal.Normal || pregunta.AutorClase != ClaseMiembroCanal.Interno || !AsistenteCanalAgente.EsMencion(pregunta.Texto))
             throw new InvalidOperationException("Ese mensaje no le habla a @Propia.");
+        if (_paty is not null && await _paty.MotivoBloqueoAsync(ct) is { } bloqueo) throw new InvalidOperationException(bloqueo);
 
         var agente = await _agentes.AsegurarAsync(PlantillaAgente.ClaveAsistenteCanal, ct)
             ?? throw new InvalidOperationException("No hay un agente \u00abPropia\u00bb disponible. P\u00eddelo al Super Admin (Plantillas de agentes IA).");
@@ -78,6 +80,11 @@ public sealed class CanalAsistenteService : ICanalAsistenteService
         {
             _logger.LogError(ex, "[Canales] Error del asistente en el canal {CanalId}", canalId);
             throw new InvalidOperationException("Propia no pudo responder. Intenta de nuevo.");
+        }
+        if (!res.Ok && ErroresIa.Amable(res.Error, "Paty") is { } amable)
+        {
+            _logger.LogWarning("[Canales] Fallo del proveedor de IA en el canal {CanalId}: {Error}", canalId, res.Error);
+            throw new InvalidOperationException(amable);
         }
         if (!res.Ok) throw new InvalidOperationException(res.Error ?? "Propia no est\u00e1 disponible en este momento.");
 

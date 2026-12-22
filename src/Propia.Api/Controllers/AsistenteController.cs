@@ -18,6 +18,7 @@ namespace Propia.Api.Controllers;
 [ApiController]
 [Route("api/ia/asistente")]
 [Authorize]
+[RequierePaty]
 public class AsistenteController : ControllerBase
 {
     private readonly IAsistentePatyService _paty;
@@ -39,6 +40,7 @@ public class AsistenteController : ControllerBase
     }
 
     [HttpGet]
+    [SinRequerirPaty]   // la app pregunta aqui si debe mostrarla
     public async Task<ActionResult<AsistenteConfigDto>> Config(CancellationToken ct)
         => Ok(await ConNombreAsync(await _paty.ConfigAsync(await EsAdminAsync(ct), ct), ct));
 

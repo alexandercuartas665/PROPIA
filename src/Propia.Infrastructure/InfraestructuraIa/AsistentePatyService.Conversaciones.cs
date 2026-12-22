@@ -126,7 +126,7 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         var c = req.ConversacionId is Guid cid ? await Mias(usuarioId).FirstOrDefaultAsync(x => x.Id == cid, ct) : null;
         if (c is null) return null;
         var cfg = await ConfigAsync(false, ct);
-        if (cfg.Agente is null) return Falla(SinAgente, ctx);
+        if (cfg.Agente is null) return Falla(cfg.Incluida ? SinAgente : PatyAcceso.NoIncluida, ctx);
 
         var msgs = await UltimosAsync(c.Id, 3 * AsistentePaty.MaxTurnos, ct);
         var ultimo = msgs.Count > 0 ? msgs[^1] : null;

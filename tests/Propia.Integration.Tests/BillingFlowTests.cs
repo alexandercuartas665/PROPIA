@@ -106,6 +106,42 @@ public class BillingFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Paty_por_plan_y_por_copropiedad_desde_la_consola()
+    {
+        async Task<T> Leer<T>(HttpResponseMessage r) { Assert.True(r.IsSuccessStatusCode, await r.Content.ReadAsStringAsync()); return (await r.Content.ReadFromJsonAsync<T>())!; }
+        ActualizarPlanRequest Editar(PlanDto x) => new(x.Nombre, null, x.FeeBase, x.FeeVariablePorUnidad, true, false, 0, null, null, null, null, null, 0, EstadoPlan.Activo);
+
+        var p = await Leer<PlanDto>(await _client.PostAsJsonAsync("/api/admin/billing/planes", new CrearPlanRequest("Plan Paty", null, 1m, 0m, true, false, 0m, null, null, null, null, null, 0)));
+        Assert.Equal((true, (long?)null), (p.IncluyePaty, p.LimiteTokensPatyMensual));
+        var ruta = $"/api/admin/billing/planes/{p.Id}";
+        p = await Leer<PlanDto>(await _client.PutAsJsonAsync(ruta, Editar(p) with { IncluyePaty = false, LimiteTokensPatyMensual = 2000000 }));
+        Assert.Equal((false, 2000000L), (p.IncluyePaty, p.LimiteTokensPatyMensual));
+        p = await Leer<PlanDto>(await _client.PutAsJsonAsync(ruta, Editar(p)));                              // MERGE: lo que no se manda no se toca
+        Assert.Equal((false, 2000000L), (p.IncluyePaty, p.LimiteTokensPatyMensual));
+        Assert.False((await _client.PutAsJsonAsync(ruta, Editar(p) with { LimiteTokensPatyMensual = -1 })).IsSuccessStatusCode);
+        p = await Leer<PlanDto>(await _client.PutAsJsonAsync(ruta, Editar(p) with { LimiteTokensPatyMensual = 0 }));   // 0 = quitar el tope
+        Assert.Null(p.LimiteTokensPatyMensual);
+
+        var t = await Leer<TenantDto>(await _client.PostAsJsonAsync("/admin/tenants", new CrearTenantRequest($"[TEST] Paty {Guid.NewGuid():N}", null, null, null, null)));
+        await Leer<SuscripcionDto>(await _client.PostAsJsonAsync("/api/admin/billing/suscripciones", new CrearSuscripcionRequest(null, t.Id, p.Id, CicloFacturacion.Mensual)));
+        t = (await _client.GetFromJsonAsync<List<TenantDto>>("/admin/tenants"))!.Single(x => x.Id == t.Id);
+        Assert.Equal((AccesoPaty.SegunPlan, false, "Plan Paty"), (t.AccesoPaty, t.PatyIncluida, t.Plan));
+        t = await Leer<TenantDto>(await _client.PutAsJsonAsync($"/admin/tenants/{t.Id}/paty", new CambiarAccesoPatyRequest(AccesoPaty.Encendida)));
+        Assert.Equal((AccesoPaty.Encendida, true), (t.AccesoPaty, t.PatyIncluida));
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.PutAsJsonAsync($"/admin/tenants/{t.Id}/paty", new CambiarAccesoPatyRequest((AccesoPaty)9))).StatusCode);
+        var consumo = await _client.GetFromJsonAsync<Propia.Application.InfraestructuraIa.PatyConsumoDto>("/api/admin/paty/consumo?anio=2026&mes=12");
+        Assert.True(consumo!.Filas.Single(f => f.TenantId == t.Id).Incluida);
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/api/admin/paty/consumo.xlsx")).StatusCode);
+
+        // Solo el Super Admin.
+        var anonimo = _factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonimo.GetAsync("/api/admin/paty/consumo")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonimo.PutAsJsonAsync($"/admin/tenants/{t.Id}/paty", new CambiarAccesoPatyRequest(AccesoPaty.Apagada))).StatusCode);
+        await using var scope = _factory.Services.CreateAsyncScope();
+        Assert.True(await scope.ServiceProvider.GetRequiredService<PropiaDbContext>().SuperAdminLogs.AnyAsync(l => l.Accion == "CHANGE_TENANT_PATY" && l.EntidadAfectada == $"Tenant:{t.Id}"));
+    }
+
+    [Fact]
     public async Task No_se_puede_desactivar_plan_con_suscripciones_activas()
     {
         // Crear plan

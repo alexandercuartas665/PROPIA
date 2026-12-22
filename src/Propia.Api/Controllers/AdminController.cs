@@ -193,6 +193,16 @@ public class AdminController : ControllerBase
         }
     }
 
+    /// <summary>Paty en la copropiedad: SegunPlan | Encendida | Apagada. Se aplica al instante y no borra nada.</summary>
+    [HttpPut("tenants/{tenantId:guid}/paty")]
+    [Authorize(Policy = SuperAdminPolicy)]
+    public async Task<IActionResult> CambiarAccesoPaty(Guid tenantId, [FromBody] CambiarAccesoPatyRequest req, CancellationToken ct)
+    {
+        var (id, email) = Actor();
+        try { return await _svc.CambiarAccesoPatyAsync(tenantId, req.Acceso, id, email, Ip(), ct) is { } t ? Ok(t) : NotFound(); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
     /// <summary>Vista de Documentos/expedientes de la copropiedad (Carpetas | Plano). Solo cambia la vista: no mueve datos.</summary>
     [HttpPut("tenants/{tenantId:guid}/modelo-expediente")]
     [Authorize(Policy = SuperAdminPolicy)]

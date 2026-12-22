@@ -26,6 +26,14 @@ public enum EstadoSuscripcion
     Archivada = 6
 }
 
+/// <summary>Asistente Paty en una copropiedad, segun el Super Admin. Se persiste como entero: no reordenar.</summary>
+public enum AccesoPaty
+{
+    SegunPlan = 0,
+    Encendida = 1,
+    Apagada = 2
+}
+
 /// <summary>Estado de una Factura.</summary>
 public enum EstadoFactura
 {

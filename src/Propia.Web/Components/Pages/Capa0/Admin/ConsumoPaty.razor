@@ -1,0 +1,183 @@
+@page "/admin/paty/consumo"
+@layout AdminLayout
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using System.Globalization
+@using Propia.Application.InfraestructuraIa
+@using Propia.Application.SuperAdmin
+@using Propia.Domain.Enums
+@inject IHttpClientFactory HttpFactory
+@inject IJSRuntime Js
+@inject NavigationManager Nav
+
+@* Super Admin: consumo de tokens de Paty por copropiedad y mes, con el interruptor de cada una al lado. *@
+
+<PageTitle>Consumo de Paty - Plataforma</PageTitle>
+
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Consumo de Paty</h1>
+        <p class="text-muted small mb-0">Tokens de su página, su panel y las menciones @@Paty en Canales. El resto de la IA (recibos, correos, WhatsApp) no se cuenta aquí.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <select class="form-select" style="width:auto" aria-label="Mes" value="@_periodo" disabled="@_cargando" @onchange="CambiarMesAsync">
+            @foreach (var (v, t) in Meses()) { <option value="@v">@t</option> }
+        </select>
+        <button class="btn btn-outline-dark text-nowrap" disabled="@(_cargando || _datos is null || _descargando)" @onclick="DescargarAsync"><i class="fi fi-rr-download"></i> Excel</button>
+    </div>
+</div>
+
+@if (_error is not null) { <div class="alert alert-danger py-2">@_error</div> }
+
+@if (_jwt is null || (_cargando && _datos is null))
+{
+    <div class="text-center py-5"><div class="spinner-border"></div></div>
+}
+else if (_datos is { } d)
+{
+    <div class="cpa-tot">
+        <div><small>Tokens del mes</small><b>@N(d.Filas.Sum(f => f.Tokens))</b></div>
+        <div><small>Consultas</small><b>@N(d.Filas.Sum(f => f.Consultas))</b></div>
+        <div><small>Costo estimado</small><b>US$ @d.Filas.Sum(f => f.CostoUsd).ToString("N2", Co)</b></div>
+        <div><small>Con Paty encendida</small><b>@d.Filas.Count(f => f.Incluida) de @d.Filas.Count</b></div>
+    </div>
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 cpa-tb">
+                <thead class="table-light">
+                    <tr><th>Copropiedad</th><th>Plan</th><th>Paty</th><th class="text-end">Consultas</th><th class="text-end">Entrada</th><th class="text-end">Salida</th><th class="text-end">Tokens</th><th>Tope del mes</th><th class="text-end">Costo est.</th><th>Último uso</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in d.Filas)
+                    {
+                        var ff = f;
+                        <tr @key="f.TenantId">
+                            <td><strong>@f.Copropiedad</strong></td>
+                            <td><small>@(f.Plan ?? "Sin plan")</small></td>
+                            <td>
+                                <select class="form-select form-select-sm" style="min-width:215px" aria-label="Paty en @f.Copropiedad" value="@f.Acceso" disabled="@(_guardando == f.TenantId)" @onchange="e => CambiarAccesoAsync(ff, e)">
+                                    <option value="@AccesoPaty.SegunPlan">@(f.Acceso == AccesoPaty.SegunPlan ? $"Seg\u00fan el plan ({(f.Incluida ? "s\u00ed" : "no")})" : "Seg\u00fan el plan")</option>
+                                    <option value="@AccesoPaty.Encendida">Encendida</option>
+                                    <option value="@AccesoPaty.Apagada">Apagada</option>
+                                </select>
+                            </td>
+                            <td class="text-end" title="@($"{N(f.ConsultasPagina)} en su p\u00e1gina y panel, {N(f.ConsultasCanales)} en Canales")">@N(f.Consultas)</td>
+                            <td class="text-end">@N(f.TokensEntrada)</td>
+                            <td class="text-end">@N(f.TokensSalida)</td>
+                            <td class="text-end" title="@($"{N(f.TokensPagina)} en su p\u00e1gina y panel, {N(f.TokensCanales)} en Canales")"><strong>@N(f.Tokens)</strong></td>
+                            <td>
+                                @if (f.Tope is long t)
+                                {
+                                    var pct = (int)Math.Min(999, f.Tokens * 100 / t);
+                                    <div class="cpa-bar @(pct >= 100 ? "is-full" : pct >= 80 ? "is-warn" : "")"><span style="width:@(Math.Min(100, pct))%"></span></div>
+                                    <small class="text-muted">@pct% de @N(t)</small>
+                                }
+                                else { <small class="text-muted">Sin tope</small> }
+                            </td>
+                            <td class="text-end"><small>US$ @f.CostoUsd.ToString("N3", Co)</small></td>
+                            <td><small>@(f.UltimoUso?.ToOffset(TimeSpan.FromHours(-5)).ToString("yyyy-MM-dd HH:mm") ?? "-")</small></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <p class="text-muted small mt-2">El costo es una estimación con tarifas aproximadas de cada proveedor. El tope se define en <a href="/admin/billing/planes">Planes</a> y aplica a cada copropiedad por separado. Los meses van en hora de Colombia.</p>
+}
+
+<style>
+    .cpa-tot { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .cpa-tot > div { background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 12px; padding: 12px 16px; }
+    .cpa-tot small { display: block; color: var(--propia-text-muted); font-size: .78rem; }
+    .cpa-tot b { font-size: 1.3rem; color: var(--propia-text-h1); font-variant-numeric: tabular-nums; }
+    .cpa-tb th, .cpa-tb td:not(:first-child) { white-space: nowrap; }
+    .cpa-tb td:first-child { min-width: 180px; }
+    .cpa-bar { height: 6px; min-width: 110px; border-radius: 6px; background: var(--propia-border-divider); overflow: hidden; }
+    .cpa-bar span { display: block; height: 100%; background: var(--propia-brand); }
+    .cpa-bar.is-warn span { background: var(--propia-warning); }
+    .cpa-bar.is-full span { background: var(--propia-error-strong); }
+</style>
+
+@code {
+    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private string? _jwt, _error;
+    private bool _cargando = true, _descargando;
+    private Guid? _guardando;
+    private string _periodo = "";
+    private PatyConsumoDto? _datos;
+
+    private static string N(long v) => v.ToString("N0", Co);
+
+    // Paty registra su consumo desde diciembre de 2026: no se ofrecen meses que saldrian vacios.
+    private static IEnumerable<(string, string)> Meses()
+    {
+        var hoy = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5));
+        for (var m = new DateOnly(hoy.Year, hoy.Month, 1); m >= new DateOnly(2026, 12, 1); m = m.AddMonths(-1))
+            yield return ($"{m:yyyy-MM}", m.ToString("MMMM yyyy", Co));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _jwt is not null) return;
+        try
+        {
+            var jwt = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_admin_jwt");
+            if (string.IsNullOrWhiteSpace(jwt)) { Nav.NavigateTo("/login", forceLoad: true); return; }
+            _jwt = jwt;
+            _periodo = Meses().Select(m => m.Item1).FirstOrDefault() ?? $"{DateTime.UtcNow:yyyy-MM}";
+            await CargarAsync();
+        }
+        catch (JSException) { _cargando = false; }
+        StateHasChanged();
+    }
+
+    private string Query => $"anio={_periodo[..4]}&mes={int.Parse(_periodo[5..])}";
+
+    private async Task CargarAsync()
+    {
+        (_cargando, _error) = (true, null);
+        try { _datos = await Auth().GetFromJsonAsync<PatyConsumoDto>($"/api/admin/paty/consumo?{Query}"); }
+        catch (HttpRequestException) { _error = "No se pudo cargar el consumo. Intenta de nuevo."; }
+        finally { _cargando = false; }
+    }
+
+    private async Task CambiarMesAsync(ChangeEventArgs e)
+    {
+        _periodo = (string)e.Value!;
+        await CargarAsync();
+    }
+
+    private async Task CambiarAccesoAsync(PatyConsumoFilaDto f, ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<AccesoPaty>(e.Value?.ToString(), out var acceso) || acceso == f.Acceso) return;
+        _guardando = f.TenantId;
+        try
+        {
+            using var resp = await Auth().PutAsJsonAsync($"/admin/tenants/{f.TenantId}/paty", new CambiarAccesoPatyRequest(acceso));
+            var error = resp.IsSuccessStatusCode ? null : $"No se pudo cambiar a Paty en {f.Copropiedad} (error {(int)resp.StatusCode}).";
+            await CargarAsync();
+            _error ??= error;
+        }
+        catch (HttpRequestException) { _error = $"No se pudo cambiar a Paty en {f.Copropiedad}. Intenta de nuevo."; }
+        finally { _guardando = null; }
+    }
+
+    private async Task DescargarAsync()
+    {
+        _descargando = true;
+        try
+        {
+            using var resp = await Auth().GetAsync($"/api/admin/paty/consumo.xlsx?{Query}");
+            if (!resp.IsSuccessStatusCode) { _error = "No se pudo generar el Excel. Intenta de nuevo."; return; }
+            await Js.InvokeVoidAsync("propiaUI.downloadBase64", $"consumo-paty-{_periodo}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", Convert.ToBase64String(await resp.Content.ReadAsByteArrayAsync()));
+        }
+        catch (HttpRequestException) { _error = "No se pudo generar el Excel. Intenta de nuevo."; }
+        finally { _descargando = false; }
+    }
+
+    private HttpClient Auth()
+    {
+        var http = HttpFactory.CreateClient("PropiaApi");
+        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _jwt!);
+        return http;
+    }
+}

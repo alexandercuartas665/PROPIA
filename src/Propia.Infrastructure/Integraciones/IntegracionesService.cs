@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Propia.Application.Cartera;
 using Propia.Application.Common;
+using Propia.Application.InfraestructuraIa;
 using Propia.Application.Integraciones;
 using Propia.Application.Notificaciones;
 using Propia.Domain.Entities;
@@ -27,9 +28,10 @@ public sealed partial class IntegracionesService : IIntegracionesService
     private readonly ICarteraService _cartera;
     private readonly INotificacionDispatcher _noti;
     private readonly ILogger<IntegracionesService> _log;
+    private readonly IPatyAccesoService? _paty;
 
     public IntegracionesService(PropiaDbContext db, ITenantContext tenant, ISecretProtector secreto, ClienteIntegraciones cliente,
-        ICarteraService cartera, INotificacionDispatcher noti, ILogger<IntegracionesService> log)
+        ICarteraService cartera, INotificacionDispatcher noti, ILogger<IntegracionesService> log, IPatyAccesoService? paty = null)
     {
         _db = db;
         _tenant = tenant;
@@ -38,6 +40,7 @@ public sealed partial class IntegracionesService : IIntegracionesService
         _cartera = cartera;
         _noti = noti;
         _log = log;
+        _paty = paty;
     }
 
     // =============================== consulta ===============================

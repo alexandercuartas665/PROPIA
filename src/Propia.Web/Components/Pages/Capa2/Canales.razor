@@ -6,6 +6,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime Js
 @inject IModalService Modals
+@inject Propia.Web.Services.PatyEstado Paty
 @implements IAsyncDisposable
 
 <PageTitle>Canales - PROPIA</PageTitle>
@@ -410,7 +411,7 @@ else
                                     </div>
                                 }
                             </button>
-                            <textarea id="cnx-input" class="cnx-input" rows="1" maxlength="4000" placeholder="@(RegistroHilo is { } rph ? $"Mensaje en {rph.Codigo}... (@Paty para preguntar)" : "Mensaje al canal... (escribe @Paty para preguntarle)")"
+                            <textarea id="cnx-input" class="cnx-input" rows="1" maxlength="4000" placeholder="@((RegistroHilo is { } rph ? $"Mensaje en {rph.Codigo}..." : "Mensaje al canal...") + (SinPaty ? "" : RegistroHilo is null ? " (escribe @Paty para preguntarle)" : " (@Paty para preguntar)"))"
                                       @bind="_texto" @bind:event="oninput"></textarea>
                             <button type="button" id="cnx-send" class="cnx-send" title="Enviar" disabled="@_enviando" @onclick="EnviarAsync"><i class="fi fi-rr-paper-plane"></i></button>
                         </div>
@@ -795,12 +796,16 @@ else
         }
     }
 
+    /// <summary>La copropiedad no tiene a Paty (plan o Super Admin): no se ofrece la mencion.</summary>
+    private bool SinPaty => Paty.Config is { Incluida: false };
+
     private List<Sugerencia>? Sugerencias
     {
         get
         {
             if (_detalle is null || _detalle.Archivado || MencionQuery is not { } q) return null;
-            var todas = new List<Sugerencia> { new("Paty", "Asistente: pregunta o pide algo", null, true) };
+            var todas = new List<Sugerencia>();
+            if (!SinPaty) todas.Add(new("Paty", "Asistente: pregunta o pide algo", null, true));
             todas.AddRange(_detalle.Miembros
                 .Where(x => x.Clase == ClaseMiembroCanal.Interno && x.PersonaId is not null && x.PersonaId != _miPersonaId)
                 .OrderBy(x => x.Nombre)

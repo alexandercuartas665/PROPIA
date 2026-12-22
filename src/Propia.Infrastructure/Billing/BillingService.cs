@@ -27,7 +27,7 @@ public class BillingService : IBillingService
                 p.LimiteLineasWhatsapp, p.LimiteLlamadasIaMensual,
                 p.DiasTrial, p.Estado,
                 _db.Suscripciones.Count(s => s.PlanId == p.Id && s.Estado != EstadoSuscripcion.Cancelada && s.Estado != EstadoSuscripcion.Archivada),
-                p.CreatedAt, p.LimiteCopropiedades, p.EsPromocional))
+                p.CreatedAt, p.LimiteCopropiedades, p.EsPromocional, p.IncluyePaty, p.LimiteTokensPatyMensual))
             .ToListAsync(ct);
     }
 
@@ -52,6 +52,8 @@ public class BillingService : IBillingService
             LimiteCopropiedades = req.LimiteCopropiedades,
             DiasTrial = req.DiasTrial,
             EsPromocional = req.EsPromocional,
+            IncluyePaty = req.IncluyePaty,
+            LimiteTokensPatyMensual = TopePaty(req.LimiteTokensPatyMensual),
             Estado = EstadoPlan.Activo
         };
         _db.Planes.Add(plan);
@@ -94,9 +96,11 @@ public class BillingService : IBillingService
         plan.LimiteCopropiedades = req.LimiteCopropiedades;
         plan.DiasTrial = req.DiasTrial;
         plan.EsPromocional = req.EsPromocional;
+        if (req.IncluyePaty is bool paty) plan.IncluyePaty = paty;
+        if (req.LimiteTokensPatyMensual is not null) plan.LimiteTokensPatyMensual = TopePaty(req.LimiteTokensPatyMensual);
         plan.Estado = req.Estado;
 
-        _db.SuperAdminLogs.Add(SuperLog(actorId, actorEmail, "UPDATE_PLAN", $"Plan:{plan.Id}", $"Estado={req.Estado}", ip));
+        _db.SuperAdminLogs.Add(SuperLog(actorId, actorEmail, "UPDATE_PLAN", $"Plan:{plan.Id}", $"Estado={req.Estado} Paty={plan.IncluyePaty} TopePaty={plan.LimiteTokensPatyMensual}", ip));
         await _db.SaveChangesAsync(ct);
 
         var count = await _db.Suscripciones.CountAsync(s => s.PlanId == plan.Id && s.Estado != EstadoSuscripcion.Cancelada && s.Estado != EstadoSuscripcion.Archivada, ct);
@@ -120,6 +124,8 @@ public class BillingService : IBillingService
         await _db.SaveChangesAsync(ct);
         return true;
     }
+
+    private static long? TopePaty(long? v) => v is null or 0 ? null : v > 0 ? v : throw new InvalidOperationException("El tope de tokens de Paty no puede ser negativo.");
 
     private static void ValidatePlanRequest(string nombre, decimal feeBase, decimal feeVariable, bool cm, bool ca)
     {
@@ -451,7 +457,8 @@ public class BillingService : IBillingService
             p.CicloMensual, p.CicloAnual, p.DescuentoAnualPct,
             p.LimiteUnidades, p.LimiteUsuarios, p.LimiteStorageGb,
             p.LimiteLineasWhatsapp, p.LimiteLlamadasIaMensual,
-            p.DiasTrial, p.Estado, suscripcionesActivas, p.CreatedAt, p.LimiteCopropiedades, p.EsPromocional);
+            p.DiasTrial, p.Estado, suscripcionesActivas, p.CreatedAt, p.LimiteCopropiedades, p.EsPromocional,
+            p.IncluyePaty, p.LimiteTokensPatyMensual);
 
     private static FacturaDto ToFacturaDto(Factura f) =>
         new(f.Id, f.SuscripcionId, f.NumeroFactura, f.Cufe,

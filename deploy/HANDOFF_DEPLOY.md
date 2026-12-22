@@ -1,5 +1,34 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.372 (2026-12-22): ARREGLO URGENTE de Paty (siempre DeepSeek; agentes Gemini 3 devuelven su firma), Paty por plan y por copropiedad con tope y consumo de tokens, y orden de los avisos de PQRSD en integraciones (commits 7b6a784d, 59c73139, 87bedcfe). 1 MIGRACION aditiva: `20261222111100_AddPatyPorPlan` (planes.incluye_paty, planes.limite_tokens_paty_mensual, tenants.acceso_paty). Sin config nueva. REQUISITO: DeepSeek habilitado y con clave (verificado antes del deploy). Detalle y verificacion en los bloques de abajo. API y Web.**
+
+> **ARREGLO URGENTE: Paty siempre con DeepSeek, y agentes con Gemini (2026-12-22): SIN migracion, SOLO CODIGO.**
+> - Paty (pagina, panel y @Paty en Canales) usa SIEMPRE DeepSeek, con el modelo de Super Admin > Servidores de IA. Del agente que la
+>   respalda toma instrucciones y herramientas; ese agente conserva su proveedor para WhatsApp, fotos y audios.
+>   REQUISITO: DeepSeek habilitado y con clave valida en prod (ya lo usan correos y Canales). Sin eso Paty no responde.
+> - Con los modelos Gemini 3 y posteriores, toda respuesta que usaba herramientas fallaba con HTTP 400 "missing a thought_signature".
+>   Ahora la llamada vuelve a Google intacta, con su firma. DeepSeek, OpenAI y Claude no cambian. Aplica a los
+>   agentes que siguen en Gemini (p. ej. WhatsApp).
+> - El usuario ya no ve el error tecnico del proveedor: ve una frase clara. El detalle queda en el log ("fallo del proveedor de IA").
+> - NO probado contra el Gemini real en dev (la clave guardada alli no se puede leer); si con un servidor que rechaza igual que Google.
+> - VERIFICAR en prod: en la copropiedad que fallaba, /paty > "Que tengo pendiente hoy?" -> responde usando herramientas y dice DeepSeek
+>   en Contexto; en Consumo de Paty suben los tokens.
+
+> **MIGRACION `AddPatyPorPlan` (2026-12-22, Paty por plan y por copropiedad): 3 COLUMNAS, aditiva, sin backfill.**
+> `planes.incluye_paty` (NOT NULL default true), `planes.limite_tokens_paty_mensual` (null = sin tope), `tenants.acceso_paty`
+> (0 segun plan, 1 encendida, 2 apagada; default 0). Aplicada en dev; en asmsb NO. Sin config nueva.
+> - Al desplegar NADIE pierde a Paty: los planes actuales quedan con ella incluida, y una copropiedad sin plan tambien la conserva.
+> - Super Admin > Planes: casilla "Incluye a Paty" y tope mensual de tokens (por copropiedad). Super Admin > Copropiedades: columna
+>   Paty (Segun el plan / Encendida / Apagada; el ajuste de la copropiedad manda). Plan vigente = suscripcion de la copropiedad o,
+>   si no tiene, la de su organizacion.
+> - Apagada: sin menu, pagina, panel, tarjeta ni @Paty en Canales, la API responde 403 y las integraciones quedan quietas. No borra nada.
+> - Super Admin > Billing > "Consumo de Paty" (`/admin/paty/consumo`): tokens, consultas y costo estimado por copropiedad y mes, Excel.
+>   Tambien por API con token pak_: `GET /api/admin/paty/consumo?anio=&mes=`, `PUT /admin/tenants/{id}/paty`.
+> - Los tokens se anotan tambien cuando el usuario detiene la respuesta o el proveedor falla a mitad (antes se perdian). Aplica a
+>   todos los agentes, asi que el consumo registrado puede subir un poco.
+> - VERIFICAR en prod: en Copropiedades todas salen "Segun el plan (si)"; Consumo de Paty abre; apagar una copropiedad de prueba,
+>   recargar con un usuario suyo -> Paty desaparece; volver a "Segun el plan".
+
 > **v0.0.371 (2026-12-22): Paty Studio completo (/paty, documentos, widgets e integraciones), candado de escritura de Paty y arreglo del planificador de jobs (commits 087c482a..1c4469c3). 5 MIGRACIONES aditivas, en orden: `20261222021635_AddPatyConversaciones`, `20261222030939_AddPatyContexto`, `20261222041620_AddPatyDocumentos`, `20261222053340_AddPatyWidgets` y `20261222091415_AddIntegraciones` (11 tablas nuevas con RLS; columnas nuevas solo en tablas paty_). Sin config nueva; NO definir Integraciones__PermitirRedLocal en prod. PASO MANUAL de Super Admin: marcar cartera_en_mora + las 5 tools de widgets. Detalle y verificacion en los bloques de abajo. API y Web.**
 
 > **MIGRACION `AddIntegraciones` (2026-12-22, Paty Studio - Ola 5): 4 TABLAS NUEVAS con RLS + 1 COLUMNA, aditiva.**

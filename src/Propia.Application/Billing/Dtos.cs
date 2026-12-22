@@ -10,7 +10,8 @@ public record PlanDto(
     int? LimiteUnidades, int? LimiteUsuarios, int? LimiteStorageGb,
     int? LimiteLineasWhatsapp, int? LimiteLlamadasIaMensual,
     int DiasTrial, EstadoPlan Estado, int SuscripcionesActivas, DateTimeOffset CreatedAt,
-    int? LimiteCopropiedades = null, bool EsPromocional = false);
+    int? LimiteCopropiedades = null, bool EsPromocional = false,
+    bool IncluyePaty = true, long? LimiteTokensPatyMensual = null);
 
 public record CrearPlanRequest(
     string Nombre, string? Descripcion,
@@ -18,15 +19,18 @@ public record CrearPlanRequest(
     bool CicloMensual, bool CicloAnual, decimal DescuentoAnualPct,
     int? LimiteUnidades, int? LimiteUsuarios, int? LimiteStorageGb,
     int? LimiteLineasWhatsapp, int? LimiteLlamadasIaMensual,
-    int DiasTrial, int? LimiteCopropiedades = null, bool EsPromocional = false);
+    int DiasTrial, int? LimiteCopropiedades = null, bool EsPromocional = false,
+    bool IncluyePaty = true, long? LimiteTokensPatyMensual = null);
 
+/// <summary>IncluyePaty y LimiteTokensPatyMensual: null = no se tocan. Para quitar el tope de Paty se manda 0.</summary>
 public record ActualizarPlanRequest(
     string Nombre, string? Descripcion,
     decimal FeeBase, decimal FeeVariablePorUnidad,
     bool CicloMensual, bool CicloAnual, decimal DescuentoAnualPct,
     int? LimiteUnidades, int? LimiteUsuarios, int? LimiteStorageGb,
     int? LimiteLineasWhatsapp, int? LimiteLlamadasIaMensual,
-    int DiasTrial, EstadoPlan Estado, int? LimiteCopropiedades = null, bool EsPromocional = false);
+    int DiasTrial, EstadoPlan Estado, int? LimiteCopropiedades = null, bool EsPromocional = false,
+    bool? IncluyePaty = null, long? LimiteTokensPatyMensual = null);
 
 // ----- Suscripciones -----
 public record SuscripcionDto(

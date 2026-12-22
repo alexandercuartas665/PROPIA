@@ -13618,6 +13618,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,2)")
                         .HasColumnName("fee_variable_por_unidad");
 
+                    b.Property<bool>("IncluyePaty")
+                        .HasColumnType("boolean")
+                        .HasColumnName("incluye_paty");
+
                     b.Property<int?>("LimiteCopropiedades")
                         .HasColumnType("integer")
                         .HasColumnName("limite_copropiedades");
@@ -13633,6 +13637,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.Property<int?>("LimiteStorageGb")
                         .HasColumnType("integer")
                         .HasColumnName("limite_storage_gb");
+
+                    b.Property<long?>("LimiteTokensPatyMensual")
+                        .HasColumnType("bigint")
+                        .HasColumnName("limite_tokens_paty_mensual");
 
                     b.Property<int?>("LimiteUnidades")
                         .HasColumnType("integer")
@@ -21268,6 +21276,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<int>("AccesoPaty")
+                        .HasColumnType("integer")
+                        .HasColumnName("acceso_paty");
 
                     b.Property<Guid?>("AsistenteAgentId")
                         .HasColumnType("uuid")
