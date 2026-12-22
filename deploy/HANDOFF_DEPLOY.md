@@ -1,5 +1,16 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.374 (2026-12-22): el cliente ya no ve que proveedor de IA usa PROPIA (Paty, Canales, Agentes de IA, chat de Expedientes, errores y manuales; la copropiedad ya no elige proveedor ni modelo) (commit cdbc0b0c). SIN migracion, sin config nueva. Detalle y verificacion en el bloque de abajo. API y Web.**
+
+> **El cliente ya no ve que proveedor de IA se usa (2026-12-22): SIN migracion, SOLO CODIGO.**
+> - Fuera el nombre y el modelo en Paty (panel, tarjeta, pagina y Contexto), Canales > Agentes PROPIA, chat de Expedientes, Agentes
+>   de IA y los mensajes de error. Los agentes tienen la regla de no decirlo si les preguntan (`MarcaIa.Regla`).
+> - Agentes de IA: la copropiedad ya no elige proveedor ni modelo. Al editar se conserva el del agente; uno nuevo toma el habilitado
+>   mas reciente. Se cambia en Super Admin > Plantillas de Agentes IA (agentes vinculados) o por `PUT /admin/tenants/{id}/agents/{agentId}`.
+> - El detalle del fallo del proveedor queda SOLO en el log ("IA: fallo de ..."). En la bitacora de WhatsApp sale neutro, tambien lo viejo.
+> - `propia-tokens.css?v=18`, `canales.css?v=19`, `paty.css?v=4`. Manuales limpios tambien.
+> - VERIFICAR en prod: Paty no muestra proveedor; preguntarle "Eres DeepSeek?" -> no lo dice; Super Admin > Consumo de Paty igual.
+
 > **v0.0.373 (2026-12-22): ARREGLO de Paty - trae siempre sus 17 herramientas propias (tareas, PQRSD, mantenimientos, polizas, reservas, asamblea, cartera e indicadores) aunque el agente de la copropiedad no las tenga marcadas (commit 278a98c7). SIN migracion, sin config nueva. El paso manual de marcar herramientas para Paty ya no hace falta. Detalle y verificacion en el bloque de abajo. API y Web.**
 
 > **ARREGLO: Paty trae sus propias herramientas (2026-12-22): SIN migracion, SOLO CODIGO.**

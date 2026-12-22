@@ -109,6 +109,7 @@ public class AsistenteBienvenidaService : IAsistenteBienvenidaService
         AiAgentTemplate? template, Domain.Enums.AiProvider provider, string apiKey, string? baseUrl, string model,
         string system, List<AiChatTurn> turns, string? bearerToken, CancellationToken ct)
     {
+        system += "\n\n" + MarcaIa.Regla;
         try
         {
             var toolSpecs = await BuildToolSpecsAsync(template, bearerToken, ct);
@@ -118,7 +119,7 @@ public class AsistenteBienvenidaService : IAsistenteBienvenidaService
             }
 
             var res = await _client.CompleteAsync(provider, apiKey, baseUrl, model, system, turns, ct);
-            return new BienvenidaChatDto(res.Ok, res.Text, res.Error);
+            return new BienvenidaChatDto(res.Ok, res.Text, MarcaIa.Neutral(res.Error));
         }
         catch (Exception ex)
         {
@@ -151,7 +152,7 @@ public class AsistenteBienvenidaService : IAsistenteBienvenidaService
             var res = await _client.CompleteAsync(provider, apiKey, baseUrl, model,
                 BienvenidaPrompts.Descripcion,
                 new List<AiChatTurn> { new("user", datos) }, ct);
-            return new BienvenidaChatDto(res.Ok, res.Text?.Trim(), res.Error);
+            return new BienvenidaChatDto(res.Ok, res.Text?.Trim(), MarcaIa.Neutral(res.Error));
         }
         catch (Exception ex)
         {
@@ -286,7 +287,7 @@ public class AsistenteBienvenidaService : IAsistenteBienvenidaService
         {
             var comp = await _client.CompleteWithToolsAsync(provider, apiKey, baseUrl, model, systemPrompt, msgs, toolSpecs, ct);
             if (!comp.Ok)
-                return new BienvenidaChatDto(false, null, comp.Error);
+                return new BienvenidaChatDto(false, null, MarcaIa.Neutral(comp.Error));
             if (comp.ToolCalls.Count == 0)
                 return new BienvenidaChatDto(true, comp.Text, null);
 

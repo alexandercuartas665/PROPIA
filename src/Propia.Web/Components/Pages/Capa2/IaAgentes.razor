@@ -16,7 +16,7 @@
 <div class="ai-head">
     <div>
         <h1 class="ai-title">Agentes <span>IA</span></h1>
-        <p class="ai-sub">Configura cada agente: proveedor, comportamiento, recursos y ponlo en produccion</p>
+        <p class="ai-sub">Configura cada agente: comportamiento, recursos y ponlo en producción</p>
     </div>
     @if (!_sinPermiso) { <button class="ai-btn-primary" @onclick="AbrirNuevo">+ Nuevo agente</button> }
 </div>
@@ -112,7 +112,6 @@ else
                     <span class="ai-state @(agent.IsActive ? "on" : "off")">@(agent.IsActive ? "En produccion" : "Apagado")</span>
                 </div>
                 <div class="ai-card-meta">
-                    <span class="ai-chip">@ProviderLabel(agent.Provider)</span>
                     <span class="ai-chip ghost">@agent.ResourceCount recurso(s)</span>
                 </div>
                 <div class="ai-card-actions">
@@ -149,15 +148,6 @@ else
                 <div class="row g-2 mb-2">
                     <div class="col-7"><label class="form-label small">Nombre *</label><input class="form-control" @bind="_form.Name" @bind:event="oninput" /></div>
                     <div class="col-5"><label class="form-label small">Rol / función</label><input class="form-control" @bind="_form.Role" @bind:event="oninput" placeholder="copiloto" /></div>
-                </div>
-                <div class="row g-2 mb-2">
-                    <div class="col-7">
-                        <label class="form-label small">Servicio de IA *</label>
-                        <select class="form-select" @bind="_form.Provider">
-                            @foreach (var p in Enum.GetValues<AiProvider>()) { <option value="@p">@ProviderLabel(p)</option> }
-                        </select>
-                    </div>
-                    <div class="col-5"><label class="form-label small">Modelo</label><input class="form-control" @bind="_form.Model" @bind:event="oninput" placeholder="(por defecto)" /></div>
                 </div>
 
                 @if (_plantilla is { } pl)
@@ -1195,8 +1185,8 @@ else
         {
             _form = new AgentForm
             {
-                Name = _detalle.Agent.Name, Role = _detalle.Agent.Role, Provider = _detalle.Agent.Provider,
-                Model = _detalle.Agent.Model, SystemPrompt = _detalle.Agent.SystemPrompt,
+                Name = _detalle.Agent.Name, Role = _detalle.Agent.Role,
+                SystemPrompt = _detalle.Agent.SystemPrompt,
                 ReactionsEnabled = _detalle.Agent.ReactionsEnabled, ReactionRatioN = _detalle.Agent.ReactionRatioN,
                 ReactionRatioM = _detalle.Agent.ReactionRatioM, ReactionEmojis = _detalle.Agent.ReactionEmojis,
                 SaludarConLogo = _detalle.Agent.SaludarConLogo
@@ -1276,7 +1266,7 @@ else
             if (_editId is null)
             {
                 var resp = await Auth().PostAsJsonAsync("/api/ia/agentes",
-                    new CreateAiAgentRequest(_form.Name, _form.Role, _form.Provider, _form.Model, _form.SystemPrompt));
+                    new CreateAiAgentRequest(_form.Name, _form.Role, null, null, _form.SystemPrompt));
                 if (!resp.IsSuccessStatusCode) { _editError = $"HTTP {(int)resp.StatusCode}"; return; }
                 var dto = await resp.Content.ReadFromJsonAsync<AiAgentDto>();
                 if (dto is not null) { _editId = dto.Id; await CargarDetalleAsync(dto.Id); }  // pasa a modo edicion
@@ -1284,7 +1274,7 @@ else
             else
             {
                 var resp = await Auth().PutAsJsonAsync($"/api/ia/agentes/{_editId}",
-                    new UpdateAiAgentRequest(_form.Name, _form.Role, _form.Provider, _form.Model, _form.SystemPrompt,
+                    new UpdateAiAgentRequest(_form.Name, _form.Role, null, null, _form.SystemPrompt,
                         _form.ReactionsEnabled, _form.ReactionRatioN, _form.ReactionRatioM, _form.ReactionEmojis,
                         _form.SaludarConLogo));
                 if (!resp.IsSuccessStatusCode) { _editError = $"HTTP {(int)resp.StatusCode}"; return; }
@@ -1917,21 +1907,10 @@ else
         return http;
     }
 
-    private static string ProviderLabel(AiProvider p) => p switch
-    {
-        AiProvider.Claude => "Anthropic Claude",
-        AiProvider.Gemini => "Google Gemini",
-        AiProvider.ChatGpt => "OpenAI ChatGPT",
-        AiProvider.DeepSeek => "DeepSeek",
-        _ => p.ToString()
-    };
-
     private sealed class AgentForm
     {
         public string Name { get; set; } = "";
         public string? Role { get; set; }
-        public AiProvider Provider { get; set; } = AiProvider.Claude;
-        public string? Model { get; set; }
         public string SystemPrompt { get; set; } = "";
         public bool ReactionsEnabled { get; set; }
         public int ReactionRatioN { get; set; } = 3;

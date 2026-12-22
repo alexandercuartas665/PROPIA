@@ -186,7 +186,6 @@ public partial class CanalesFlowTests
                 await db.SaveChangesAsync();
             }
             var paty = new AsistentePatyService(AppDb(t), Ctx(t), motor.Ia, control: Control(t));
-            Assert.Equal("DeepSeek", (await paty.ConfigAsync(true, Ct)).Agente!.Proveedor);
             Assert.True((await paty.ResponderAsync(new AsistenteMensajeRequest(new[] { new AsistenteTurnoDto("user", "hola") }), "tok", Ct)).Ok);
             AiToolSpec[] tools = { new("x", null, "{}") };
             using (IaOrigen.Fijar(IaOrigen.AsistenteCanal))
@@ -206,6 +205,49 @@ public partial class CanalesFlowTests
             await LimpiarProveedorAsync();
             await LimpiarPatyAsync(t);
         }
+    }
+
+    [Fact]
+    public async Task La_copropiedad_edita_sus_agentes_sin_ver_ni_cambiar_el_proveedor_de_IA()
+    {
+        var t = await SeedPatyAsync("[PACC] marca");
+        try
+        {
+            Guid agente;
+            await using (var db = AppDb(t))
+            {
+                var a = await db.AiAgents.SingleAsync();
+                (a.Provider, a.Model, agente) = (AiProvider.Gemini, "gemini-x", a.Id);
+                await db.SaveChangesAsync();
+            }
+            var api = new IaControllerPrueba(new AiAgentService(AppDb(t), Ctx(t)));
+            // Aunque el cliente mande otro proveedor, el agente conserva el suyo y la respuesta no lo dice.
+            var dto = await api.Editar(agente, new UpdateAiAgentRequest("Nuevo nombre", null, AiProvider.Claude, "otro", "p"));
+            Assert.Equal(("Nuevo nombre", null, null), (dto.Name, dto.Provider, dto.Model));
+            await using (var db = AppDb(t))
+            {
+                var a = await db.AiAgents.AsNoTracking().SingleAsync();
+                Assert.Equal(("Nuevo nombre", AiProvider.Gemini, "gemini-x"), (a.Name, a.Provider, a.Model));
+            }
+            Assert.All(await api.Listar(), a => Assert.Null(a.Provider));
+            var nuevo = await api.Crear(new CreateAiAgentRequest("Otro", null, null, null, "p"));
+            Assert.Null(nuevo.Provider);
+            // La regla de no decirlo va en el prompt de todos los agentes.
+            var motor = new Motor(this, t);
+            await Paty(t, motor.Ia).ResponderAsync(new AsistenteMensajeRequest(new[] { new AsistenteTurnoDto("user", "\u00bfEres DeepSeek?") }), "tok", Ct);
+            Assert.Contains(MarcaIa.Regla, motor.Prompt);
+        }
+        finally { await LimpiarProveedorAsync(); await LimpiarPatyAsync(t); }
+    }
+
+    // El controlador real; solo usa el servicio de agentes.
+    private sealed class IaControllerPrueba(IAiAgentService agentes)
+    {
+        private readonly Propia.Api.Controllers.IaController _c = new(null!, null!, agentes, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
+        private static T De<T>(Microsoft.AspNetCore.Mvc.IActionResult r) => (T)((Microsoft.AspNetCore.Mvc.ObjectResult)r).Value!;
+        public async Task<List<AiAgentDto>> Listar() => De<IEnumerable<AiAgentDto>>(await _c.ListAgentes(Ct)).ToList();
+        public async Task<AiAgentDto> Editar(Guid id, UpdateAiAgentRequest r) => De<AiAgentDto>(await _c.ActualizarAgente(id, r, Ct));
+        public async Task<AiAgentDto> Crear(CreateAiAgentRequest r) => De<AiAgentDto>(await _c.CrearAgente(r, Ct));
     }
 
     // =============================== ayudas ===============================

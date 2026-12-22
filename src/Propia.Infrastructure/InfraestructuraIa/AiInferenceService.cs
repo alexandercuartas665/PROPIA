@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Propia.Application.Common;
 using Propia.Application.Integraciones;
 using Propia.Application.InfraestructuraIa;
@@ -26,12 +27,14 @@ public sealed class AiInferenceService : IAiInferenceService
     private readonly ITenantContext _tenant;
     private readonly IListaNegraService _listaNegra;
     private readonly IAiAgentCacheService _cache;
+    private readonly ILogger<AiInferenceService>? _log;
 
     /// <summary>Maximo de rondas de tool-calling para evitar bucles infinitos del modelo.</summary>
     private const int MaxToolRounds = 6;
 
-    public AiInferenceService(PropiaDbContext db, ISecretProtector secret, IAiProviderClient client, IAiUsageService usage, IMcpGateway mcp, ITenantContext tenant, IListaNegraService listaNegra, IAiAgentCacheService cache)
+    public AiInferenceService(PropiaDbContext db, ISecretProtector secret, IAiProviderClient client, IAiUsageService usage, IMcpGateway mcp, ITenantContext tenant, IListaNegraService listaNegra, IAiAgentCacheService cache, ILogger<AiInferenceService>? log = null)
     {
+        _log = log;
         _db = db;
         _secret = secret;
         _client = client;
@@ -78,7 +81,7 @@ public sealed class AiInferenceService : IAiInferenceService
         var providerCfg = await _db.AiProviderConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.Provider == agent.Provider, ct);
         if (providerCfg is null || !providerCfg.IsEnabled || string.IsNullOrWhiteSpace(providerCfg.ApiKeyEncrypted))
         {
-            return new AiChatResult(false, null, $"El proveedor {agent.Provider} no est\u00e1 habilitado en la plataforma.");
+            return new AiChatResult(false, null, "El proveedor de IA no est\u00e1 habilitado en la plataforma.");
         }
 
         string apiKey;
@@ -144,6 +147,7 @@ public sealed class AiInferenceService : IAiInferenceService
         else
         {
             var raw = await _client.CompleteAsync(agent.Provider, apiKey, providerCfg.BaseUrl, model, systemPrompt, turns, ct);
+            if (!raw.Ok) raw = raw with { Error = SinMarca(agent, raw.Error) };
 
             // Bitacora de depuracion: registra el prompt exacto que se envio al LLM + su respuesta cruda.
             var mainResponse = raw.Ok
@@ -193,7 +197,7 @@ public sealed class AiInferenceService : IAiInferenceService
         var providerCfg = await _db.AiProviderConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.Provider == agent.Provider, ct);
         if (providerCfg is null || !providerCfg.IsEnabled || string.IsNullOrWhiteSpace(providerCfg.ApiKeyEncrypted))
         {
-            return new AiChatResult(false, null, $"El proveedor {agent.Provider} no est\u00e1 habilitado en la plataforma.");
+            return new AiChatResult(false, null, "El proveedor de IA no est\u00e1 habilitado en la plataforma.");
         }
         string apiKey;
         try { apiKey = _secret.Unprotect(providerCfg.ApiKeyEncrypted); }
@@ -220,6 +224,7 @@ public sealed class AiInferenceService : IAiInferenceService
         if (herramientas.Count == 0)
         {
             var raw = await _client.CompleteAsync(agent.Provider, apiKey, providerCfg.BaseUrl, model, systemPrompt, turns, ct);
+            if (!raw.Ok) raw = raw with { Error = SinMarca(agent, raw.Error) };
             if (raw.Ok) await _usage.RecordAsync(agent.Id, agent.Provider, model, raw.InputTokens, raw.OutputTokens, IaOrigen.Actual ?? IaOrigen.SinMarcar, true, ct);
             return raw;
         }
@@ -234,6 +239,13 @@ public sealed class AiInferenceService : IAiInferenceService
         if (!PatyAcceso.Origenes.Contains(IaOrigen.Actual) || agente.Provider == PatyAcceso.Proveedor) return;
         agente.Provider = PatyAcceso.Proveedor;
         agente.Model = null;
+    }
+
+    /// <summary>El error tal cual lo manda el proveedor va al log; hacia afuera (pantallas y bitacora) sale sin su nombre.</summary>
+    private string? SinMarca(Domain.Entities.AiAgent agente, string? error)
+    {
+        _log?.LogWarning("IA: fallo de {Proveedor} (agente {Agente}, origen {Origen}): {Error}", agente.Provider, agente.Id, IaOrigen.Actual, error);
+        return MarcaIa.Neutral(error);
     }
 
     public async Task<string?> DescribeInboundMediaAsync(Guid agentId, string mimeType, string base64, string instruction, CancellationToken ct = default)
@@ -343,6 +355,7 @@ public sealed class AiInferenceService : IAiInferenceService
 
                 if (!comp.Ok)
                 {
+                    comp = comp with { Error = SinMarca(agent, comp.Error) };
                     debug.Insert(0, new AiDebugPrompt("Prompt principal del agente (con herramientas MCP)", DateTimeOffset.UtcNow, systemPrompt, comp.Error));
                     return new AiChatResult(false, null, comp.Error, inTok, outTok, null, debug, llamadas);
                 }
@@ -426,6 +439,7 @@ public sealed class AiInferenceService : IAiInferenceService
         if (t.TipoCopropiedad.HasValue) { sb.AppendLine($"- Tipo: {t.TipoCopropiedad}"); }
         sb.AppendLine("Todas tus herramientas operan sobre esta copropiedad. Si el usuario pregunta por otra, aclara que solo puedes ver la activa.");
         sb.AppendLine("NUNCA inventes datos de la copropiedad (cifras, montos, cantidades, estados). Si no tienes una herramienta para consultar algo concreto, dilo con honestidad en vez de suponer.");
+        sb.AppendLine(MarcaIa.Regla);
         sb.AppendLine();
         sb.Append(systemPrompt);
         return sb.ToString();

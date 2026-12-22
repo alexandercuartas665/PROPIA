@@ -61,13 +61,14 @@ public class FolderChatService : IFolderChatService
     {
         if (!await _db.Folders.AnyAsync(f => f.Id == folderRaizId, ct)) return null;
         var uid = UsuarioActual();
-        var msgs = await _db.FolderChatMensajes.AsNoTracking()
+        var msgs = (await _db.FolderChatMensajes.AsNoTracking()
             .Where(m => m.FolderId == folderRaizId && m.UsuarioId == uid)
             .OrderBy(m => m.CreatedAt)
             .Select(m => new FolderChatMensajeDto(m.Id, m.Rol, m.Texto, m.CreatedAt, m.Error))
-            .ToListAsync(ct);
+            .ToListAsync(ct))
+            .Select(m => m.Error ? m with { Texto = MarcaIa.Neutral(m.Texto)! } : m).ToList();
         var prov = await ResolverProveedorAsync(ct);
-        return new FolderChatDto(folderRaizId, prov is not null, prov?.provider.ToString(), prov?.model, msgs);
+        return new FolderChatDto(folderRaizId, prov is not null, msgs);
     }
 
     public async Task<bool> LimpiarAsync(Guid folderRaizId, CancellationToken ct)
@@ -123,8 +124,9 @@ public class FolderChatService : IFolderChatService
                 catch (Exception ex) { _logger.LogError(ex, "Fallo el chat de folders"); r = new AiChatResult(false, null, ex.Message); }
                 tin = r.InputTokens; tout = r.OutputTokens;
                 try { await _usage.RecordAsync(null, provider, model, tin, tout, "folders-chat", r.Ok, ct); } catch { }
+                if (!r.Ok) _logger.LogWarning("Chat de folders: fallo de {Proveedor}: {Error}", provider, r.Error);
                 if (r.Ok && !string.IsNullOrWhiteSpace(r.Text)) respuesta = r.Text!.Trim();
-                else { respuesta = "No pude consultar la IA en este momento" + (string.IsNullOrWhiteSpace(r.Error) ? "." : ": " + r.Error); error = true; }
+                else { respuesta = "No pude consultar la IA en este momento" + (string.IsNullOrWhiteSpace(r.Error) ? "." : ": " + MarcaIa.Neutral(r.Error)); error = true; }
             }
         }
 
@@ -243,6 +245,7 @@ public class FolderChatService : IFolderChatService
         sb.AppendLine("Eres el asistente documental de una copropiedad (propiedad horizontal en Colombia) dentro de la plataforma PROPIA.");
         sb.AppendLine("Respondes en español, de forma breve y concreta, SOLO con base en los documentos y metadatos que te doy abajo. Si algo no está en ellos, dilo claramente.");
         sb.AppendLine("Cuando cites información, nombra el documento y el folder donde está. Las fechas, valores y nombres deben salir de los documentos o de sus metadatos, nunca inventados.");
+        sb.AppendLine(MarcaIa.Regla);
         sb.AppendLine("Si te piden qué falta, revisa las casillas SIN archivo y las marcadas como obligatorias.");
         sb.AppendLine();
         sb.AppendLine($"FOLDER RAÍZ: {raiz.Nombre}" + (ctx.Actual is not null && ctx.Actual.Id != raiz.Id ? $"  |  FOLDER SELECCIONADO POR EL USUARIO: {ctx.Actual.Nombre}" : ""));

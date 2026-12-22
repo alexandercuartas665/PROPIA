@@ -32,7 +32,7 @@
             <div class="paty-dh-id">
                 <div class="paty-dh-t">@Paty.Nombre <span class="paty-badge">IA</span></div>
                 <div class="paty-dh-s">
-                    <span class="paty-agent"><span class="paty-prov-dot" style="@ProvStyle(cfg.Agente!.Proveedor)"></span>@cfg.Agente.Nombre &middot; @cfg.Agente.Proveedor</span>
+                    <span class="paty-agent"><span class="paty-prov-dot"></span>@cfg.Agente!.Nombre</span>
                 </div>
             </div>
             @if (cfg.PuedeCambiar)
@@ -146,8 +146,8 @@
                 var aa = a;
                 var on = a.Id == cfg.Agente!.Id;
                 <button type="button" class="paty-menu-i @(on ? "on" : "")" disabled="@(!a.Activo || _guardando)" @onclick="() => CambiarAgenteAsync(aa)">
-                    <span class="paty-prov-dot" style="@ProvStyle(a.Proveedor)"></span>
-                    <span class="paty-menu-n">@a.Nombre<small>@a.Proveedor@(a.Activo ? "" : " \u00b7 Apagado")</small></span>
+                    <span class="paty-prov-dot"></span>
+                    <span class="paty-menu-n">@a.Nombre@if (!a.Activo) { <small>Apagado</small> }</span>
                     @if (on) { <i class="fi fi-rr-check"></i> }
                 </button>
             }
@@ -413,15 +413,6 @@
         }
         finally { _guardando = false; _menu = false; Paty.Avisar(); }
     }
-
-    /// <summary>Color del punto del proveedor (mismos colores de marca que la maqueta).</summary>
-    private static string ProvStyle(string proveedor) => proveedor switch
-    {
-        "Gemini" => "background:var(--propia-info, var(--propia-brand))",
-        "Claude" => "background:var(--propia-warning)",
-        "DeepSeek" => "background:var(--propia-brand)",
-        _ => "background:var(--propia-ok, var(--propia-brand))",
-    };
 
     private async Task<HttpResponseMessage?> SendAsync(Func<HttpClient, Task<HttpResponseMessage>> call)
     {

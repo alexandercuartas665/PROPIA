@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Propia.Application.Common;
 using Propia.Application.InfraestructuraIa;
 using Propia.Domain.Entities;
+using Propia.Domain.Enums;
 using Propia.Infrastructure.Persistence;
 
 namespace Propia.Infrastructure.InfraestructuraIa;
@@ -56,8 +57,8 @@ public sealed class AiAgentService : IAiAgentService
             TenantId = tenantId,
             Name = (request.Name ?? "Agente").Trim(),
             Role = request.Role?.Trim(),
-            Provider = request.Provider,
-            Model = string.IsNullOrWhiteSpace(request.Model) ? null : request.Model.Trim(),
+            Provider = request.Provider ?? await ProveedorPorDefectoAsync(ct),
+            Model = request.Provider is null || string.IsNullOrWhiteSpace(request.Model) ? null : request.Model.Trim(),
             SystemPrompt = request.SystemPrompt ?? "",
             IsActive = false,
             SortOrder = nextOrder,
@@ -74,8 +75,11 @@ public sealed class AiAgentService : IAiAgentService
         if (agent is null) { return null; }
         agent.Name = (request.Name ?? agent.Name).Trim();
         agent.Role = request.Role?.Trim();
-        agent.Provider = request.Provider;
-        agent.Model = string.IsNullOrWhiteSpace(request.Model) ? null : request.Model.Trim();
+        if (request.Provider is { } proveedor)
+        {
+            agent.Provider = proveedor;
+            agent.Model = string.IsNullOrWhiteSpace(request.Model) ? null : request.Model.Trim();
+        }
         agent.SystemPrompt = request.SystemPrompt ?? "";
 
         // Reacciones automaticas (emoji). Saneo: M>=1 y 0<=N<=M; emojis vacios -> null. Portado de CUBOT.travels.
@@ -244,6 +248,11 @@ public sealed class AiAgentService : IAiAgentService
         await _db.SaveChangesAsync(ct);
         return true;
     }
+
+    /// <summary>El que A&amp;D tiene habilitado (el guardado mas recientemente, igual que las semillas).</summary>
+    private async Task<AiProvider> ProveedorPorDefectoAsync(CancellationToken ct)
+        => await _db.AiProviderConfigs.AsNoTracking().Where(c => c.IsEnabled)
+            .OrderByDescending(c => c.UpdatedAt ?? c.CreatedAt).Select(c => (AiProvider?)c.Provider).FirstOrDefaultAsync(ct) ?? PatyAcceso.Proveedor;
 
     private static AiAgentDto Map(AiAgent a, int resourceCount, string? claveSistema = null) =>
         new(a.Id, a.Name, a.Role, a.Provider, a.Model, a.SystemPrompt, a.IsActive, a.SortOrder, resourceCount,

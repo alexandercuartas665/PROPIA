@@ -47,7 +47,7 @@ public sealed class GeminiDocumentExtractionService : IAiDocumentExtractor
     {
         var cfg = await EnabledIaConfigAsync(ct);
         if (cfg is null)
-            return DocumentExtractionResult.Falla("El motor de extraccion configurado en Super Admin no es de IA (Gemini).");
+            return DocumentExtractionResult.Falla("El motor de extraccion configurado en Super Admin no es de IA.");
 
         // Gate: un PDF cifrado no lo puede leer ni la IA ni el OCR. Mensaje claro en vez de un fallo opaco.
         if (EsPdf(mimeType) && PdfPareceCifrado(documento))

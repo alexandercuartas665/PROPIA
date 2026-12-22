@@ -2476,7 +2476,7 @@
         var mime = string.IsNullOrEmpty(file.ContentType) ? "application/pdf" : file.ContentType;
         var res = await IaIngestaLector.LeerAsync(_ocrDoc, bytes, mime, file.Name, "poliza", Js, Auth, AuthLong,
             campos => AplicarCamposPoliza(campos, _f), EtiquetaCampoPoliza,
-            "El Agente Documental (DeepSeek) solo lee texto: sube un PDF con texto, no una imagen.", guardarPdfOrigen: true);
+            "El Agente Documental solo lee texto: sube un PDF con texto, no una imagen.", guardarPdfOrigen: true);
         if (res is not null)
         {
             if (!string.IsNullOrEmpty(res.PdfOrigenKey)) { _f.PdfOrigenKey = res.PdfOrigenKey; _f.TienePdfOrigen = true; }

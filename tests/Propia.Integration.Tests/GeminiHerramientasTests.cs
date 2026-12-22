@@ -55,6 +55,22 @@ public class GeminiHerramientasTests
         Assert.DoesNotContain("HTTP", t);
     }
 
+    [Theory]
+    [InlineData("El proveedor respondio HTTP 400. {\"error\":{\"message\":\"deepseek-chat\"}}\nx", "El proveedor de IA respondi\u00f3 HTTP 400.")]
+    [InlineData("Gemini respondio HTTP 429. {}", "El proveedor de IA respondi\u00f3 HTTP 429.")]
+    [InlineData("El proveedor respondio 200 sin contenido (finish_reason=x). {\"model\":\"gemini\"}", "El proveedor de IA respondi\u00f3 HTTP 200.")]
+    [InlineData("No se pudo contactar al proveedor: Host desconocido. (api.deepseek.com:443)", "No se pudo contactar el servicio de IA.")]
+    [InlineData("Azure Vision respondio 401: {}", "El proveedor de IA respondi\u00f3 HTTP 401.")]
+    [InlineData("Gemini no devolvio contenido (documento ilegible).", "El servicio de IA no devolvio contenido (documento ilegible).")]
+    [InlineData("No pude consultar la IA en este momento: Gemini respondio HTTP 500. {}", "No pude consultar la IA en este momento: El proveedor de IA respondi\u00f3 HTTP 500.")]
+    [InlineData("Alcanzaste el limite de llamadas de IA de tu plan", "Alcanzaste el limite de llamadas de IA de tu plan")]
+    public void El_cliente_no_ve_que_proveedor_de_IA_se_usa(string error, string esperado)
+    {
+        Assert.Equal(esperado, MarcaIa.Neutral(error));
+        Assert.Null(ErroresIa.Amable("Alcanzaste", "Paty"));
+        if (error.Contains("HTTP 429")) Assert.Contains("saturado", ErroresIa.Amable(MarcaIa.Neutral(error), "Paty"));
+    }
+
     [Fact]
     public void Lo_que_ya_es_claro_no_se_toca() => Assert.Null(ErroresIa.Amable("Alcanzaste el limite de llamadas de IA de tu plan", "Paty"));
 

@@ -40,9 +40,6 @@
                         </div>
                         <span class="rpa-state rpa-state--@a.Estado">@EstadoLbl(a.Estado)</span>
                     </div>
-                    <div class="rpa-meta">
-                        <span class="rpa-prov"><span class="rpa-prov-dot rpa-prov-dot--@a.Proveedor.ToString().ToLowerInvariant()"></span>@ProvLbl(a.Proveedor)@if (!string.IsNullOrWhiteSpace(a.Modelo)) { <span class="rpa-prov-mod">@a.Modelo</span> }</span>
-                    </div>
                     @if (off)
                     {
                         <div class="rpa-off-note"><i class="fi fi-rr-power"></i><span>Agente apagado. Puedes encenderlo en <b>Agentes de IA</b>.</span></div>
@@ -87,12 +84,6 @@
         "trabajando" => "Trabajando",
         "apagado" => "Apagado",
         _ => "En espera",
-    };
-
-    private static string ProvLbl(AiProvider p) => p switch
-    {
-        AiProvider.ChatGpt => "ChatGPT",
-        _ => p.ToString(),
     };
 
     private static string LowerFirst(string? s)
