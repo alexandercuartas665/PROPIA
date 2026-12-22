@@ -28,8 +28,10 @@ public sealed partial class AsistentePatyService : IPatyContextoService
         return new PatyContextoDto(cfg.Copropiedad, cfg.Agente, tools, memoria, string.IsNullOrWhiteSpace(instrucciones) ? null : instrucciones.Trim());
     }
 
+    /// <summary>Las tools del agente mas las propias de Paty (misma union que arma el motor de IA).</summary>
     private async Task<List<string>> ToolsDelAgenteAsync(Guid agenteId, CancellationToken ct)
-        => await _db.AiAgentMcpTools.AsNoTracking().Where(t => t.AgentId == agenteId).Select(t => t.ToolName).Distinct().ToListAsync(ct);
+        => (await _db.AiAgentMcpTools.AsNoTracking().Where(t => t.AgentId == agenteId).Select(t => t.ToolName).ToListAsync(ct))
+            .Union(PatyHerramientas.Propias, StringComparer.OrdinalIgnoreCase).ToList();
 
     // =============================== memoria ===============================
 
@@ -210,7 +212,7 @@ public sealed partial class AsistentePatyService : IPatyContextoService
     {
         var agente = op.AgenteId is Guid a ? await ToolsDelAgenteAsync(a, ct) : new List<string>();
         var disponibles = PatyWidgets.Catalogo.Where(i => agente.Contains(i.Tool, StringComparer.OrdinalIgnoreCase) && !apagadas.Contains(i.Tool, StringComparer.OrdinalIgnoreCase)).ToList();
-        if (disponibles.Count == 0) return "\n\nWIDGETS: si te piden un widget o una gr\u00e1fica para el Inicio, di que el administrador debe activar los indicadores en Agentes de IA.";
+        if (disponibles.Count == 0) return "\n\nWIDGETS: si te piden un widget o una gr\u00e1fica para el Inicio, di que los indicadores est\u00e1n apagados en Contexto y que los encienda ah\u00ed.";
         var sb = new StringBuilder("\n\nWIDGETS: si te piden un widget, una gr\u00e1fica o un indicador para ver o fijar en el Inicio, consulta primero el indicador y entrega un solo bloque exacto ")
             .Append("(guarda la CONSULTA, no los datos; no escribas cifras dentro del bloque):\n")
             .Append("[WIDGET tool=\"pqrsd_por_estado\" vista=\"BarrasH\" titulo=\"PQRSD por estado\" accion=\"nuevo\" nota=\"Primera versi\u00f3n\"]{\"dias\":90}[/WIDGET]\n")

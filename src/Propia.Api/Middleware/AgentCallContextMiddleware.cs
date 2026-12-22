@@ -46,7 +46,8 @@ public sealed class AgentCallContextMiddleware
         await _next(context);
     }
 
-    private static bool EsPrincipalDispatcher(ClaimsPrincipal? user)
+    /// <summary>Quien llama es el agente que atiende WhatsApp (principal de servicio), no una persona.</summary>
+    public static bool EsPrincipalDispatcher(ClaimsPrincipal? user)
     {
         if (user?.Identity?.IsAuthenticated != true) return false;
         var sub = user.FindFirstValue("user_id")

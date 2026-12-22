@@ -1,11 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Propia.Api.Mcp;
 using Propia.Application.Auth;
+using Propia.Application.Common;
+using Propia.Application.Tareas;
+using Propia.Application.UsuariosAccesos;
 using Propia.Domain.Entities;
 using Propia.Domain.Enums;
+using Propia.Infrastructure.InfraestructuraIa;
 using Propia.Infrastructure.Persistence;
 using Xunit;
 
@@ -76,8 +83,28 @@ public class TareasRbacFlowTests : IAsyncLifetime
             new { titulo = "Tarea Admin", prioridad = 1 });
         Assert.NotEqual(HttpStatusCode.Forbidden, tareaAdm.StatusCode);
 
+        // ----- La tool crear_tarea (Paty) exige el mismo permiso; el agente de WhatsApp corre como servicio, sin rol -----
+        async Task<bool> PorTool(params Claim[] claims)
+        {
+            await using var s = _factory.Services.CreateAsyncScope();
+            s.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant(tenant.Id);
+            var http = new HttpFijo { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "prueba")) } };
+            var res = await TareasAgenteTools.CrearTarea(s.ServiceProvider.GetRequiredService<ITareasService>(), s.ServiceProvider.GetRequiredService<PropiaDbContext>(),
+                s.ServiceProvider.GetRequiredService<ITenantContext>(), s.ServiceProvider.GetRequiredService<IAgentCallContext>(),
+                s.ServiceProvider.GetRequiredService<IRolesService>(), http, "Tarea por Paty", CancellationToken.None);
+            Assert.True(res.DryRun);
+            if (!res.Exito) Assert.Contains("no tiene permiso para crear tareas", res.Mensaje);
+            return res.Exito;
+        }
+        Assert.False(await PorTool(new Claim("persona_id", consPersona.Id.ToString())));
+        Assert.False(await PorTool());
+        Assert.True(await PorTool(new Claim("persona_id", admPersona.Id.ToString())));
+        Assert.True(await PorTool(new Claim("sub", AgentDispatcher.DispatcherServiceUserId.ToString())));
+
         await CleanAsync(tenant.Id, new[] { consPersona.Id, admPersona.Id });
     }
+
+    private sealed class HttpFijo : IHttpContextAccessor { public HttpContext? HttpContext { get; set; } }
 
     // ---- Helpers de setup (duplicados de RbacFlowTests a proposito: no tocar el test transversal) ----
 

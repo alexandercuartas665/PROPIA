@@ -1,5 +1,16 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **ARREGLO: Paty trae sus propias herramientas (2026-12-22): SIN migracion, SOLO CODIGO.**
+> - En prod "Crear una tarea" respondia "No tengo una herramienta..." (Edificio Santa Ines): el agente "ASISTENTE MI PROPIEDAD" solo
+>   tiene marcadas las de Mi Copropiedad. Ahora Paty suma siempre 17 propias (`PatyHerramientas.Propias`: crear y consultar tareas,
+>   PQRSD, mantenimientos, polizas, reservas, asamblea, cartera e indicadores) a las del agente que la respalda.
+> - El PASO MANUAL de marcar herramientas en la plantilla + "Actualizar copropiedades" YA NO HACE FALTA para Paty. Ademas no servia para
+>   esos agentes viejos: no estan vinculados a la plantilla.
+> - WhatsApp no cambia: el agente sigue solo con las suyas. No se escribe nada en `ai_agent_mcp_tools`.
+> - `crear_tarea` exige ahora Tareas > Crear de quien pregunta (antes la tool no lo revisaba). El agente de WhatsApp corre como servicio
+>   y sigue igual.
+> - VERIFICAR en prod: en Edificio Santa Ines, Paty > "Crear una tarea" -> pide los datos y propone con Crear/Cancelar. Pulsar Cancelar.
+
 > **ARREGLO URGENTE: Paty siempre con DeepSeek, y agentes con Gemini (2026-12-22): SIN migracion, SOLO CODIGO.**
 > - Paty (pagina, panel y @Paty en Canales) usa SIEMPRE DeepSeek, con el modelo de Super Admin > Servidores de IA. Del agente que la
 >   respalda toma instrucciones y herramientas; ese agente conserva su proveedor para WhatsApp, fotos y audios.

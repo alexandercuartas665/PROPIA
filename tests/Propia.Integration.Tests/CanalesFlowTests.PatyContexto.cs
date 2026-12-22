@@ -91,6 +91,42 @@ public partial class CanalesFlowTests
     }
 
     [Fact]
+    public async Task Paty_trae_sus_herramientas_aunque_el_agente_no_las_tenga_y_WhatsApp_sigue_con_las_del_agente()
+    {
+        var t = await SeedPatyAsync("[PATY] propias");
+        var ana = Guid.NewGuid();
+        try
+        {
+            Guid agente;
+            await using (var db = AppDb(t))
+            {
+                agente = (await db.AiAgents.SingleAsync()).Id;
+                db.AiAgentMcpTools.Add(new AiAgentMcpTool { AgentId = agente, ConnectionCode = "copropiedades", ToolName = "herramienta_rara" });
+                await db.SaveChangesAsync();
+            }
+            // "Crear una tarea" con un agente que no la tiene marcada: Paty la propone (en dry-run), no dice que no puede.
+            var m = new Motor(this, t, ("crear_tarea", """{"titulo":"x","dryRun":false}"""));
+            var r = await Paty(t, m.Ia).ResponderAsync(new AsistenteMensajeRequest(new[] { new AsistenteTurnoDto("user", "Crear una tarea") }), "tok", Ct, ana);
+            Assert.True(r.Ok);
+            Assert.True(r.Propuesta);
+            Assert.Equal(new[] { "crear_tarea", "herramienta_rara", "listar_tareas", "pqrsd_por_vencer" }, m.Expuestas.Order(StringComparer.Ordinal).ToArray());
+            Assert.Equal(true, Assert.Single(m.Ejecutadas).Args["dryRun"]);
+            // Contexto las muestra, y se pueden apagar.
+            Assert.Contains((await Paty(t).ContextoAsync(ana, Ct)).Tools, x => x is { Nombre: "crear_tarea", Escribe: true });
+            var m2 = new Motor(this, t);
+            await Paty(t, m2.Ia).ResponderAsync(new AsistenteMensajeRequest(new[] { new AsistenteTurnoDto("user", "Hola") }, ToolsApagadas: new[] { "crear_tarea" }), "tok", Ct, ana);
+            Assert.DoesNotContain("crear_tarea", m2.Expuestas);
+
+            // El mismo agente por WhatsApp: solo lo que tiene marcado.
+            var wa = new Motor(this, t);
+            using (IaOrigen.Fijar(IaOrigen.WhatsApp))
+                await wa.Ia.TestChatAsync(agente, new[] { new AiChatTurn("user", "hola") }, "p", "tok", ct: Ct);
+            Assert.Equal(new[] { "herramienta_rara" }, wa.Expuestas.ToArray());
+        }
+        finally { await LimpiarProveedorAsync(); await LimpiarPatyAsync(t); }
+    }
+
+    [Fact]
     public async Task PatyStudio_memoria_es_de_cada_usuario_y_llega_a_la_siguiente_respuesta()
     {
         var t = await SeedPatyAsync("[PATY] memoria");

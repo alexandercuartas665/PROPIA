@@ -1,9 +1,12 @@
 using System.ComponentModel;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
+using Propia.Api.Middleware;
 using Propia.Application.Common;
 using Propia.Application.InfraestructuraIa;
 using Propia.Application.Tareas;
+using Propia.Application.UsuariosAccesos;
 using Propia.Domain.Enums;
 using Propia.Infrastructure.Persistence;
 
@@ -24,7 +27,7 @@ public sealed class TareasAgenteTools
     [McpServerTool(Name = "crear_tarea")]
     [Description("Crea una tarea del modulo de Tareas y Proyectos. Resuelve el tablero destino por su nombre (o usa el tablero por defecto si no se indica) y deja la tarea en la primera columna (estado inicial). La prioridad por defecto es Normal. El asignado (opcional) se resuelve por nombre contra el directorio de la copropiedad; si no se resuelve, la tarea queda sin asignar y se avisa. Algunos agentes solo pueden crear tareas en ciertos tableros y/o reparten automaticamente el responsable; en ese caso la herramienta lo aplica sola. Es dry-run por defecto: propone la tarea para confirmar; vuelve a llamar con dryRun=false para crearla y devolver su numero.")]
     public static async Task<ResultadoCreacionMcp> CrearTarea(
-        ITareasService tareas, PropiaDbContext db, ITenantContext tenant, IAgentCallContext call,
+        ITareasService tareas, PropiaDbContext db, ITenantContext tenant, IAgentCallContext call, IRolesService roles, IHttpContextAccessor http,
         [Description("Titulo de la tarea (obligatorio).")] string titulo,
         CancellationToken ct,
         [Description("Descripcion / detalle de la tarea (opcional).")] string? descripcion = null,
@@ -34,6 +37,11 @@ public sealed class TareasAgenteTools
         [Description("Si true (por defecto) solo propone sin crear. Pasa false para crear la tarea.")] bool dryRun = true)
     {
         if (tenant.CurrentTenantId is null) { return Fail(dryRun, "No hay copropiedad activa en el contexto."); }
+
+        // Mismo permiso que POST /api/tareas cuando pregunta una persona. El agente de WhatsApp corre como servicio, sin rol.
+        if (!AgentCallContextMiddleware.EsPrincipalDispatcher(http.HttpContext?.User)
+            && !await AsistenteCarteraTools.PuedeAsync(http, roles, ModuloCodigo.Tareas, AccionPermiso.Crear, ct))
+            return Fail(dryRun, "Tu rol no tiene permiso para crear tareas. P\u00eddelo al administrador.");
 
         var tit = (titulo ?? "").Trim();
         if (tit.Length < 3) { return Fail(dryRun, "El titulo de la tarea es obligatorio (minimo 3 caracteres)."); }

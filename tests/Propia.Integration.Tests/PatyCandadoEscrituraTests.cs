@@ -55,6 +55,15 @@ public class PatyCandadoEscrituraTests
         => Assert.Empty(Tools.Where(t => !PatyHerramientas.TieneTexto(t.Nombre)).Select(t => t.Nombre));
 
     [Fact]
+    public void Las_herramientas_propias_de_Paty_existen_en_el_servidor()
+    {
+        Assert.Empty(PatyHerramientas.Propias.Except(Tools.Select(t => t.Nombre)));
+        Assert.All(PatyHerramientas.Propias, t => Assert.True(McpConnectionCatalog.ToolBelongsTo(McpConnectionCatalog.Find(McpConnectionCatalog.Copropiedades)!, t)));
+        // Lo unico que escribe es crear_tarea, que valida el permiso de quien pregunta.
+        Assert.Equal(new[] { "crear_tarea" }, PatyHerramientas.Propias.Where(AsistentePaty.EsEscritura).ToArray());
+    }
+
+    [Fact]
     public void En_modo_Preguntar_no_se_expone_ninguna_tool_que_escribe()
     {
         using (AsistentePaty.FijarFiltro(soloLectura: true, apagadas: new[] { "LISTAR_TAREAS" }))
