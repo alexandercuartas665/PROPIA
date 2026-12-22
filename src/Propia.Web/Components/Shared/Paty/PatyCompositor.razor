@@ -4,9 +4,44 @@
    atiende propia-ui.js, "Paty Studio", porque Blazor Server no puede frenar el Enter solo a veces). *@
 
 <form class="pst-compose" @onsubmit="AccionAsync" @onsubmit:preventDefault="true">
+    @if (Adjuntos.Count > 0 || Leyendo is not null)
+    {
+        <div class="pst-adj">
+            @foreach (var a in Adjuntos)
+            {
+                var aa = a;
+                <span class="pst-adj-i" @key="a.Id" title="@a.Nombre"><i class="fi @(a.DeExpediente ? "fi-rr-folder" : "fi-rr-document")"></i><span>@a.Nombre</span>
+                    <button type="button" title="Quitar" @onclick="() => OnQuitarAdjunto.InvokeAsync(aa)"><i class="fi fi-rr-cross-small"></i></button></span>
+            }
+            @if (Leyendo is not null)
+            {
+                <span class="pst-adj-i is-load"><span class="spinner-border spinner-border-sm"></span><span>Leyendo @Leyendo…</span></span>
+            }
+        </div>
+    }
     <textarea class="pst-in" rows="1" maxlength="@AsistentePaty.MaxTextoTurno" placeholder="Escríbele a @Nombre…" aria-label="Mensaje para @Nombre"
               @bind="_texto" @bind:event="oninput"></textarea>
     <div class="pst-cbar">
+        <div class="pst-agwrap">
+            <button type="button" class="pst-cb" title="Adjuntar un archivo o un documento de Expedientes" disabled="@(Leyendo is not null)" @onclick="() => _adjuntar = !_adjuntar"><i class="fi fi-rr-clip"></i></button>
+            @if (_adjuntar)
+            {
+                <div class="pst-menu-bd" @onclick="() => _adjuntar = false"></div>
+                <div class="paty-menu pst-menu pst-menu--izq">
+                    <label class="paty-menu-i">
+                        <i class="fi fi-rr-upload"></i><span class="paty-menu-n">Subir archivo<small>PDF, Word, Excel, texto o imagen · hasta 25 MB</small></span>
+                        <InputFile class="pst-file" accept=".pdf,.docx,.xlsx,.xlsm,.txt,.csv,.md,.png,.jpg,.jpeg,.webp" OnChange="ArchivoAsync" />
+                    </label>
+                    <button type="button" class="paty-menu-i" @onclick="ExpedientesAsync">
+                        <i class="fi fi-rr-folder"></i><span class="paty-menu-n">De Expedientes<small>Un documento que ya está en la copropiedad</small></span>
+                    </button>
+                </div>
+            }
+        </div>
+        <div class="pst-modo" role="group" aria-label="Modo">
+            <button type="button" class="@(Modo == PatyModo.Preguntar ? "on" : "")" aria-pressed="@(Modo == PatyModo.Preguntar ? "true" : "false")" title="Solo consulta: no crea ni cambia nada" @onclick="() => OnModo.InvokeAsync(PatyModo.Preguntar)">Preguntar</button>
+            <button type="button" class="@(Modo == PatyModo.Actuar ? "on" : "")" aria-pressed="@(Modo == PatyModo.Actuar ? "true" : "false")" title="Puede proponer acciones; tú las confirmas" @onclick="() => OnModo.InvokeAsync(PatyModo.Actuar)">Actuar</button>
+        </div>
         <span class="pst-cbar-sp"></span>
         @if (Config is { PuedeCambiar: true, Agente: { } ag })
         {
@@ -51,9 +86,26 @@
     [Parameter] public EventCallback<string> OnEnviar { get; set; }
     [Parameter] public EventCallback OnDetener { get; set; }
     [Parameter] public EventCallback<AsistenteAgenteDto> OnCambiarAgente { get; set; }
+    [Parameter] public string Modo { get; set; } = PatyModo.Actuar;
+    [Parameter] public EventCallback<string> OnModo { get; set; }
+    [Parameter] public IReadOnlyList<PatyAdjuntoDto> Adjuntos { get; set; } = Array.Empty<PatyAdjuntoDto>();
+    /// <summary>Nombre del archivo que se esta leyendo ahora (null = ninguno).</summary>
+    [Parameter] public string? Leyendo { get; set; }
+    [Parameter] public EventCallback<InputFileChangeEventArgs> OnArchivo { get; set; }
+    [Parameter] public EventCallback OnExpedientes { get; set; }
+    [Parameter] public EventCallback<PatyAdjuntoDto> OnQuitarAdjunto { get; set; }
 
     private string _texto = "";
-    private bool _menu;
+    private bool _menu, _adjuntar;
+
+    // El menu se cierra DESPUES de que la pagina bufferiza el archivo: desmontar el InputFile antes rompe la lectura.
+    private async Task ArchivoAsync(InputFileChangeEventArgs e)
+    {
+        try { await OnArchivo.InvokeAsync(e); }
+        finally { _adjuntar = false; }
+    }
+
+    private Task ExpedientesAsync() { _adjuntar = false; return OnExpedientes.InvokeAsync(); }
 
     /// <summary>Devuelve el texto a la caja (la pregunta no se pudo enviar).</summary>
     public void Restaurar(string texto) { if (_texto.Length == 0) { _texto = texto; StateHasChanged(); } }

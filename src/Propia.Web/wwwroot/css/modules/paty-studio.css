@@ -258,3 +258,48 @@
     .pst-side { box-shadow: none; visibility: hidden; transition: transform .2s ease, visibility 0s .2s; }
     .pst--side-mv .pst-side { box-shadow: var(--propia-shadow-modal); visibility: visible; transition: transform .2s ease; }
 }
+/* Ola 2: adjuntos, menu de adjuntar, tools sin efecto en modo Preguntar y selector de Expedientes */
+.pst-adj { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 8px; }
+.pst-adj-i { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; border: 1px solid var(--propia-border-card); background: var(--propia-bg-card-soft); border-radius: 9px;
+    padding: 3px 4px 3px 9px; font-size: .76rem; font-weight: 600; color: var(--propia-text-body); }
+.pst-adj-i > .fi { color: var(--propia-brand); }
+.pst-adj-i > span:not(.spinner-border) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pst-adj-i button { flex: 0 0 auto; width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--propia-text-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.pst-adj-i button:hover { background: var(--propia-bg-hover); color: var(--propia-text-h1); }
+.pst-adj-i.is-load { padding-right: 10px; color: var(--propia-text-muted); }
+.pst-cb[disabled] { opacity: .5; cursor: default; }
+.pst-menu--izq { right: auto; left: 0; }
+.pst-menu--izq .paty-menu-i { cursor: pointer; margin: 0; position: relative; }
+.pst-file { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.pst-live code + span { color: var(--propia-text-faint); }
+.pst-tool.is-off { opacity: .5; }
+.pst-instr { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow-y: auto; }
+.pst-pick-bd { position: fixed; inset: 0; z-index: 1120; background: var(--propia-bg-overlay); }
+.pst-pick { position: fixed; z-index: 1121; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 24px)); height: min(600px, calc(100dvh - 48px)); display: flex; flex-direction: column;
+    background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 14px; box-shadow: var(--propia-shadow-modal); }
+.pst-pick-h { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 10px 18px; color: var(--propia-text-h1); }
+.pst-pick-q { margin: 0 14px 8px; }
+.pst-pick-l { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; }
+.pst-pick-i { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; border-radius: 9px; padding: 8px 10px; text-align: left; cursor: pointer; }
+.pst-pick-i:hover { background: var(--propia-bg-hover); }
+.pst-pick-i > .fi { color: var(--propia-brand); }
+.pst-pick-i span { min-width: 0; display: flex; flex-direction: column; }
+.pst-pick-i b { font-size: .84rem; color: var(--propia-text-h1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pst-pick-i small { font-size: .72rem; color: var(--propia-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* El ancho util depende del menu de la app (abierto o angosto) y del panel derecho, no solo de la ventana: por eso se
+   mide el contenedor. Con el panel abierto y poco espacio, el historial le cede el lugar a la conversacion. */
+.pst { container: pst / inline-size; }
+.pst-main { container: pstmain / inline-size; }
+.pst-tool .pst-code { align-self: flex-start; }
+@container pst (min-width: 900px) and (max-width: 1240px) {
+    .pst--panel .pst-side { display: none; }
+    .pst--panel .pst-top-side, .pst--panel .pst-top-new { display: inline-flex; }
+}
+@container pstmain (max-width: 620px) {
+    .pst-skills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pst-top-cop { display: none; }
+}
+@container pstmain (max-width: 470px) {
+    .pst-agsel-n { display: none; }
+    .pst-skills { grid-template-columns: 1fr; }
+}

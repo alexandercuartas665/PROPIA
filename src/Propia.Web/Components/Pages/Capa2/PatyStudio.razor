@@ -34,7 +34,7 @@
     return;
 }
 
-<div class="pst @(_side ? "" : "pst--side-off") @(_sideMovil ? "pst--side-mv" : "")">
+<div class="pst @(_side ? "" : "pst--side-off") @(_sideMovil ? "pst--side-mv" : "") @(_panel ? "pst--panel" : "")">
     <PatyHistorial Nombre="@Paty.Nombre" Agente="Paty.Config!.Agente" Conversaciones="_lista" Actual="_actual"
                    OnAlternar="AlternarHistorialAsync" OnNueva="NuevaAsync" OnAbrir="AbrirAsync" OnFijar="FijarAsync" OnEliminar="EliminarAsync" />
 
@@ -47,6 +47,7 @@
             {
                 <span class="pst-top-cop" title="@Paty.Nombre solo ve esta copropiedad"><i class="fi fi-rr-building"></i> @Paty.Config.Copropiedad</span>
             }
+            <button type="button" class="pst-ib @(_panel ? "on" : "")" title="Contexto: herramientas, memoria e instrucciones" @onclick="AlternarPanelAsync"><i class="fi fi-rr-settings-sliders"></i></button>
         </div>
         <div class="pst-scroll">
             <div class="pst-col">
@@ -64,7 +65,7 @@
                 }
                 else
                 {
-                    <PatyHilo Nombre="@Paty.Nombre" Mensajes="_mensajes" Sugerencias="_sugerencias" Ocupado="Ocupado"
+                    <PatyHilo Nombre="@Paty.Nombre" Mensajes="_mensajes" Sugerencias="_sugerencias" Ocupado="Ocupado" Pasos="PasosActuales" OnEncender="EncenderYReintentarAsync"
                               OnPreguntar="EnviarAsync" OnCopiar="CopiarAsync" OnReintentar="ReintentarAsync" OnConfirmar="ConfirmarAsync" OnCancelar="CancelarAsync" />
                 }
             </div>
@@ -72,7 +73,9 @@
         <div class="pst-dock">
             <div class="pst-col">
                 <PatyCompositor @ref="_compositor" Nombre="@Paty.Nombre" Config="Paty.Config" Ocupado="Ocupado"
-                                OnEnviar="EnviarAsync" OnDetener="Detener" OnCambiarAgente="CambiarAgenteAsync" />
+                                OnEnviar="EnviarAsync" OnDetener="Detener" OnCambiarAgente="CambiarAgenteAsync"
+                                Modo="@_modo" OnModo="CambiarModo" Adjuntos="_adjuntos" Leyendo="@_leyendo"
+                                OnArchivo="ArchivoAsync" OnExpedientes="AbrirExpedientesAsync" OnQuitarAdjunto="QuitarAdjuntoAsync" />
                 <div class="pst-disc">@Paty.Nombre puede equivocarse. Revisa antes de confirmar acciones.</div>
                 @if (Vacio && !_cargando)
                 {
@@ -89,8 +92,24 @@
             </div>
         </div>
     </section>
+    @if (_panel)
+    {
+        <aside class="pst-panel" aria-label="Contexto">
+            <div class="pst-ph">
+                <div class="pst-ptabs"><button type="button" class="on"><i class="fi fi-rr-settings-sliders"></i> Contexto</button></div>
+                <button type="button" class="pst-ib" title="Cerrar panel" @onclick="AlternarPanelAsync"><i class="fi fi-rr-cross-small"></i></button>
+            </div>
+            <PatyContextoPanel Nombre="@Paty.Nombre" Datos="_contexto" Modo="@_modo" Apagadas="_apagadas" PuedeConfigurar="Paty.Config.PuedeCambiar"
+                               OnTool="CambiarTool" OnRecordar="RecordarAsync" OnOlvidar="OlvidarAsync" />
+        </aside>
+    }
     <div class="pst-veil" @onclick="() => _sideMovil = false"></div>
 </div>
+
+@if (_picker)
+{
+    <PatyExpedientesPicker Documentos="_expedientes" Ocupado="@(_leyendo is not null)" OnElegir="AdjuntarExpedienteAsync" OnCerrar="() => _picker = false" />
+}
 
 @if (!string.IsNullOrEmpty(_toast))
 {

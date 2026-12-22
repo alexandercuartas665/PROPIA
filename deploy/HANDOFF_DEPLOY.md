@@ -1,5 +1,16 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddPatyContexto` (2026-12-21, Paty Studio - Ola 2): 2 TABLAS NUEVAS con RLS + 2 COLUMNAS, aditiva.**
+> `paty_memoria`, `paty_adjuntos`; en `paty_conversaciones`: `modo` y `tools_apagadas_json`. Aplicada en dev; en asmsb NO.
+> - Respuestas con pasos en vivo: `POST /api/ia/asistente/mensajes/stream` (text/event-stream). OJO si algun proxy acumula la
+>   respuesta: la API manda `X-Accel-Buffering: no`; si aun asi se acumula, solo se pierde el efecto en vivo, no la respuesta.
+> - Modo Preguntar / Actuar, herramientas por conversacion, memoria del usuario y adjuntos (archivo de hasta 25 MB o documento
+>   de Expedientes con los permisos de carpeta). Del archivo subido se guarda solo el TEXTO, no el archivo.
+> - Escaneados e imagenes: los lee el motor de Super Admin > OCR; sin el, Paty avisa que no pudo leerlos.
+> - La extraccion de texto del chat de Expedientes paso a `ExtractorTextoDocumento` (mismo comportamiento).
+> - `propia-ui.js?v=67`, `propia-pdfthumb.js?v=7`, `paty-studio.css?v=2`.
+> - VERIFICAR en prod: en /paty, modo Preguntar + "crea una tarea" -> dice que cambie a Actuar; adjuntar un PDF y preguntar por el.
+
 > **MIGRACION `AddPatyConversaciones` (2026-12-21, Paty Studio - Ola 1): 2 TABLAS NUEVAS con RLS, aditiva.**
 > `paty_conversaciones` y `paty_mensajes` (ENABLE + FORCE + policy tenant_isolation + GRANT propia_app). No toca tablas existentes.
 > Aplicada en dev; en el sandbox asmsb NO.

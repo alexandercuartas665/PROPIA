@@ -85,6 +85,34 @@ public static class AsistentePaty
         return forzados;
     }
 
+    private sealed record Filtro(bool SoloLectura, HashSet<string> Apagadas);
+    private static readonly AsyncLocal<Filtro?> _filtro = new();
+
+    /// <summary>Tools que NO se le entregan al modelo en la llamada actual: en modo Preguntar, todas las que escriben;
+    /// siempre, las que el usuario apago. Solo resta: nunca enciende una tool que el agente no tiene.</summary>
+    public static IDisposable FijarFiltro(bool soloLectura, IEnumerable<string>? apagadas)
+    {
+        var previo = _filtro.Value;
+        _filtro.Value = new Filtro(soloLectura, new HashSet<string>(apagadas ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase));
+        return new Restaurar(() => _filtro.Value = previo);
+    }
+
+    /// <summary>La tool se le entrega al modelo (tieneDryRun = su esquema trae dryRun, o sea que escribe).</summary>
+    public static bool ToolExpuesta(string tool, bool tieneDryRun)
+        => _filtro.Value is not { } f || (!f.Apagadas.Contains(tool) && !(f.SoloLectura && (tieneDryRun || EsEscritura(tool))));
+
+    private static readonly AsyncLocal<Action<PatyPasoDto>?> _pasos = new();
+
+    /// <summary>Recibe en vivo cada herramienta que el modelo empieza y termina de usar.</summary>
+    public static IDisposable FijarPasos(Action<PatyPasoDto> alPasar)
+    {
+        var previo = _pasos.Value;
+        _pasos.Value = alPasar;
+        return new Restaurar(() => _pasos.Value = previo);
+    }
+
+    public static void EmitirPaso(string tool, int? ms = null, bool ok = true) => _pasos.Value?.Invoke(new PatyPasoDto(tool, PatyHerramientas.Descripcion(tool), ms, ok));
+
     private sealed class Restaurar(Action accion) : IDisposable
     {
         public void Dispose() => accion();
@@ -109,7 +137,18 @@ public sealed record AsistenteTurnoDto(string Rol, string Texto);
 /// <summary>Con ConversacionId (conversacion guardada) el historial sale de la BD: de Turnos solo se usa el ultimo del
 /// usuario (la pregunta nueva) y Reintentar repite la ultima pregunta. Sin ConversacionId, Turnos es el historial.</summary>
 public sealed record AsistenteMensajeRequest(IReadOnlyList<AsistenteTurnoDto>? Turnos, AsistenteContextoDto? Contexto = null, bool ConfirmarAccion = false,
-    Guid? ConversacionId = null, bool Reintentar = false);
+    Guid? ConversacionId = null, bool Reintentar = false, string? Modo = null, IReadOnlyList<string>? ToolsApagadas = null);
+
+/// <summary>Modo de la conversacion. Preguntar = solo consulta (el modelo ni recibe las tools que escriben).</summary>
+public static class PatyModo
+{
+    public const string Preguntar = "preguntar";
+    public const string Actuar = "actuar";
+    public static string Normalizar(string? modo) => string.Equals(modo?.Trim(), Preguntar, StringComparison.OrdinalIgnoreCase) ? Preguntar : Actuar;
+}
+
+/// <summary>Paso en vivo de una respuesta. Ms null = la herramienta empezo; con valor = termino.</summary>
+public sealed record PatyPasoDto(string Tool, string Etiqueta, int? Ms = null, bool Ok = true);
 
 public sealed record AsistenteEnlaceDto(string Texto, string Url);
 
@@ -123,11 +162,13 @@ public sealed record AsistenteRespuestaDto(
     bool Propuesta,
     IReadOnlyList<AsistenteEnlaceDto> Enlaces,
     IReadOnlyList<string> Sugerencias,
-    int? DuracionMs = null);
+    int? DuracionMs = null,
+    string? ToolApagada = null);
 
 public interface IAsistentePatyService
 {
     Task<AsistenteConfigDto> ConfigAsync(bool esAdmin, CancellationToken ct = default);
     Task<AsistenteConfigDto> ActualizarAsync(ActualizarAsistenteRequest req, CancellationToken ct = default);
-    Task<AsistenteRespuestaDto> ResponderAsync(AsistenteMensajeRequest req, string? bearerToken, CancellationToken ct = default);
+    /// <param name="usuarioId">Para llevarle su memoria al modelo. Null = sin memoria.</param>
+    Task<AsistenteRespuestaDto> ResponderAsync(AsistenteMensajeRequest req, string? bearerToken, CancellationToken ct = default, Guid? usuarioId = null);
 }

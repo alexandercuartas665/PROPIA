@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Text.Json;
+using System.Threading.Channels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Propia.Api.Authorization;
@@ -19,10 +21,12 @@ public class AsistenteController : ControllerBase
 {
     private readonly IAsistentePatyService _paty;
     private readonly IPatyConversacionesService _conversaciones;
+    private readonly IPatyContextoService _contexto;
     private readonly IRolesService _roles;
 
-    public AsistenteController(IAsistentePatyService paty, IPatyConversacionesService conversaciones, IRolesService roles)
+    public AsistenteController(IAsistentePatyService paty, IPatyConversacionesService conversaciones, IPatyContextoService contexto, IRolesService roles)
     {
+        _contexto = contexto;
         _paty = paty;
         _conversaciones = conversaciones;
         _roles = roles;
@@ -43,9 +47,105 @@ public class AsistenteController : ControllerBase
     [HttpPost("mensajes")]
     public async Task<ActionResult<AsistenteRespuestaDto>> Mensaje([FromBody] AsistenteMensajeRequest req, CancellationToken ct)
     {
-        if (req.ConversacionId is null) return Ok(await _paty.ResponderAsync(req, BearerToken(), ct));
+        if (req.ConversacionId is null) return Ok(await _paty.ResponderAsync(req, BearerToken(), ct, UsuarioId()));
         if (UsuarioId() is not Guid u) return Unauthorized();
         return await _conversaciones.ResponderAsync(u, req, BearerToken(), ct) is { } r ? Ok(r) : NotFound(new { error = NoExiste });
+    }
+
+    /// <summary>Igual que POST mensajes sobre una conversacion guardada, pero contando los pasos en vivo (SSE):
+    /// "event: paso" por cada herramienta que empieza y termina, y al final "event: respuesta" (o "event: no_existe").
+    /// Si el cliente corta la conexion, la respuesta se detiene.</summary>
+    [HttpPost("mensajes/stream")]
+    public async Task MensajeEnVivo([FromBody] AsistenteMensajeRequest req, CancellationToken ct)
+    {
+        if (UsuarioId() is not Guid u) { Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+        Response.ContentType = "text/event-stream";
+        Response.Headers.CacheControl = "no-cache";
+        Response.Headers["X-Accel-Buffering"] = "no";   // proxies: no acumular los eventos
+        await Response.StartAsync(ct);
+        var pasos = Channel.CreateUnbounded<PatyPasoDto>(new UnboundedChannelOptions { SingleReader = true });
+
+        async Task<AsistenteRespuestaDto?> TrabajarAsync()
+        {
+            using (AsistentePaty.FijarPasos(p => pasos.Writer.TryWrite(p)))
+                try { return await _conversaciones.ResponderAsync(u, req, BearerToken(), ct); }
+                finally { pasos.Writer.TryComplete(); }
+        }
+
+        var trabajo = TrabajarAsync();
+        try
+        {
+            await foreach (var p in pasos.Reader.ReadAllAsync(ct)) await EventoAsync("paso", p, ct);
+            var r = await trabajo;
+            await EventoAsync(r is null ? "no_existe" : "respuesta", r, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // El usuario detuvo o cerro la pagina: se espera a que el servicio guarde la marca de "detenida".
+            try { await trabajo; } catch (OperationCanceledException) { }
+        }
+    }
+
+    private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
+
+    private async Task EventoAsync(string evento, object? datos, CancellationToken ct)
+    {
+        await Response.WriteAsync($"event: {evento}\ndata: {JsonSerializer.Serialize(datos, JsonWeb)}\n\n", ct);
+        await Response.Body.FlushAsync(ct);
+    }
+
+    // =============================== contexto: tools, memoria y adjuntos ===============================
+
+    [HttpGet("contexto")]
+    public async Task<ActionResult<PatyContextoDto>> Contexto(CancellationToken ct)
+        => UsuarioId() is Guid u ? Ok(await _contexto.ContextoAsync(u, ct)) : Unauthorized();
+
+    [HttpPost("memoria")]
+    public async Task<ActionResult<PatyMemoriaDto>> Recordar([FromBody] AgregarPatyMemoriaRequest req, CancellationToken ct)
+    {
+        if (UsuarioId() is not Guid u) return Unauthorized();
+        try { return Ok(await _contexto.RecordarAsync(u, req.Texto, ct)); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
+    [HttpDelete("memoria/{id:guid}")]
+    public async Task<IActionResult> Olvidar(Guid id, CancellationToken ct)
+    {
+        if (UsuarioId() is not Guid u) return Unauthorized();
+        return await _contexto.OlvidarAsync(u, id, ct) ? NoContent() : NotFound();
+    }
+
+    [HttpPost("conversaciones/{id:guid}/adjuntos")]
+    [RequestSizeLimit(PatyContexto.MaxBytesAdjunto + 4 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = PatyContexto.MaxBytesAdjunto + 4 * 1024 * 1024, ValueLengthLimit = 4 * 1024 * 1024)]
+    public async Task<ActionResult<PatyAdjuntoDto>> Adjuntar(Guid id, [FromForm] IFormFile? file, [FromForm] string? texto, CancellationToken ct)
+    {
+        if (UsuarioId() is not Guid u) return Unauthorized();
+        if (file is null || file.Length == 0) return BadRequest(new { error = "Elige un archivo." });
+        if (file.Length > PatyContexto.MaxBytesAdjunto) return BadRequest(new { error = "El archivo pesa m\u00e1s de 25 MB." });
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms, ct);
+        try
+        {
+            return await _contexto.AdjuntarAsync(u, id, file.FileName, file.ContentType ?? "", ms.ToArray(), texto, ct) is { } a
+                ? Ok(a) : NotFound(new { error = NoExiste });
+        }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
+    [HttpPost("conversaciones/{id:guid}/adjuntos/expediente")]
+    public async Task<ActionResult<PatyAdjuntoDto>> AdjuntarExpediente(Guid id, [FromBody] AdjuntarPatyExpedienteRequest req, CancellationToken ct)
+    {
+        if (UsuarioId() is not Guid u) return Unauthorized();
+        try { return await _contexto.AdjuntarExpedienteAsync(u, id, req.DocumentoId, ct) is { } a ? Ok(a) : NotFound(new { error = NoExiste }); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
+    [HttpDelete("conversaciones/{id:guid}/adjuntos/{adjuntoId:guid}")]
+    public async Task<IActionResult> QuitarAdjunto(Guid id, Guid adjuntoId, CancellationToken ct)
+    {
+        if (UsuarioId() is not Guid u) return Unauthorized();
+        return await _contexto.QuitarAdjuntoAsync(u, id, adjuntoId, ct) ? NoContent() : NotFound();
     }
 
     // =============================== conversaciones guardadas (Paty Studio) ===============================

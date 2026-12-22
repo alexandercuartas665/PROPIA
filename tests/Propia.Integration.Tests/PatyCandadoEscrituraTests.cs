@@ -51,6 +51,21 @@ public class PatyCandadoEscrituraTests
     }
 
     [Fact]
+    public void Toda_tool_tiene_su_descripcion_en_espanol()
+        => Assert.Empty(Tools.Where(t => !PatyHerramientas.TieneTexto(t.Nombre)).Select(t => t.Nombre));
+
+    [Fact]
+    public void En_modo_Preguntar_no_se_expone_ninguna_tool_que_escribe()
+    {
+        using (AsistentePaty.FijarFiltro(soloLectura: true, apagadas: new[] { "LISTAR_TAREAS" }))
+        {
+            Assert.Empty(Tools.Where(t => t.DryRun is not null && AsistentePaty.ToolExpuesta(t.Nombre, false)).Select(t => t.Nombre));
+            Assert.Equal(new[] { "listar_tareas" }, Tools.Where(t => t.DryRun is null && !AsistentePaty.ToolExpuesta(t.Nombre, false)).Select(t => t.Nombre).ToArray());
+        }
+        Assert.All(Tools, t => Assert.True(AsistentePaty.ToolExpuesta(t.Nombre, t.DryRun is not null)));
+    }
+
+    [Fact]
     public void El_boton_dice_Crear_solo_si_la_propuesta_solo_crea()
     {
         Assert.Equal("Crear", AsistentePaty.BotonConfirmar(new[] { "listar_tareas", "crear_tarea (propuesta)" }));

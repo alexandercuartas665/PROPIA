@@ -283,8 +283,10 @@ public sealed class AiInferenceService : IAiInferenceService
                 var tools = await _mcp.ListToolsAsync(grupo.Key, bearerToken, ct);
                 foreach (var t in tools.Where(t => habilitadas.Contains(t.Name)))
                 {
+                    var escribe = t.InputSchemaJson?.Contains("\"dryRun\"", StringComparison.OrdinalIgnoreCase) == true;
+                    if (!AsistentePaty.ToolExpuesta(t.Name, escribe)) continue;
                     _toolToConnection[t.Name] = grupo.Key;
-                    if (t.InputSchemaJson?.Contains("\"dryRun\"", StringComparison.OrdinalIgnoreCase) == true) _toolsConDryRun.Add(t.Name);
+                    if (escribe) _toolsConDryRun.Add(t.Name);
                     specs.Add(new AiToolSpec(t.Name, t.Description, t.InputSchemaJson ?? "{}"));
                 }
             }
@@ -345,8 +347,12 @@ public sealed class AiInferenceService : IAiInferenceService
                 ct.ThrowIfCancellationRequested();
                 llamadas.Add(call);
                 string resultado;
+                var ok = true;
+                var reloj = System.Diagnostics.Stopwatch.StartNew();
+                AsistentePaty.EmitirPaso(call.Name);
                 try { resultado = await ejecutar(call); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { resultado = $"Error ejecutando '{call.Name}': {ex.Message}"; }
+                catch (Exception ex) when (ex is not OperationCanceledException) { resultado = $"Error ejecutando '{call.Name}': {ex.Message}"; ok = false; }
+                AsistentePaty.EmitirPaso(call.Name, (int)reloj.ElapsedMilliseconds, ok);
 
                 pasoSb.AppendLine($"{call.Name}({call.ArgumentsJson})");
                 resSb.AppendLine($"{call.Name} -> {resultado}");

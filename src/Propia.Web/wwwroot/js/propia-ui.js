@@ -998,7 +998,7 @@ document.addEventListener('keydown', function (e) {
         return;
     }
     if (e.key === 'Escape' && !document.querySelector('.modal.show, .modal-backdrop')) {
-        var c = document.querySelector('.pst-menu-bd') || document.querySelector('.pst--side-mv .pst-veil') || document.querySelector('.pst-send.is-stop');
+        var c = document.querySelector('.pst-pick-bd') || document.querySelector('.pst-menu-bd') || document.querySelector('.pst--side-mv .pst-veil') || document.querySelector('.pst-send.is-stop');
         if (c) c.click();
     }
 });
@@ -1006,6 +1006,8 @@ document.addEventListener('keydown', function (e) {
 // Ancho del viewport (la CSP no permite eval desde la interop). Lo usa el explorador de folders para que en
 // tablet/celular el chat arranque cerrado.
 window.propiaUI.anchoVentana = function () { return window.innerWidth; };
+// Ancho en pantalla de un elemento (0 = no esta o esta oculto).
+window.propiaUI.anchoDe = function (sel) { var el = document.querySelector(sel); return el ? el.offsetWidth : 0; };
 // Asambleas (acta): HTML de un elemento editable (contenteditable). La CSP no permite eval desde C#.
 window.propiaUI.htmlDe = function (sel) { var el = document.querySelector(sel); return el ? el.innerHTML : null; };
 // Asambleas (ola 4): "Mi voz a texto" con el reconocimiento de voz del navegador (Web Speech API, Chrome/Edge).

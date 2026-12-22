@@ -14,6 +14,10 @@ public class PatyConversacion : TenantEntity
     /// <summary>Ultimo mensaje. Ordena el historial (fijar o renombrar no la mueven, por eso no se usa UpdatedAt).</summary>
     public DateTimeOffset ActividadAt { get; set; }
     public DateTimeOffset? EliminadaAt { get; set; }
+    /// <summary>"preguntar" (solo consulta) | "actuar". Null = actuar.</summary>
+    public string? Modo { get; set; }
+    /// <summary>JSON: tools del agente que el usuario apago en esta conversacion.</summary>
+    public string? ToolsApagadasJson { get; set; }
 
     public ICollection<PatyMensaje> Mensajes { get; set; } = new List<PatyMensaje>();
 }
@@ -37,4 +41,23 @@ public class PatyMensaje : TenantEntity
     public int? DuracionMs { get; set; }
     /// <summary>La respuesta fallo o se detuvo: se muestra, pero no se le envia al modelo como historial.</summary>
     public bool EsError { get; set; }
+}
+
+/// <summary>Algo que Paty recuerda de un usuario entre conversaciones (lo agrega y lo olvida el propio usuario).</summary>
+public class PatyMemoria : TenantEntity
+{
+    public Guid UsuarioId { get; set; }
+    public string Texto { get; set; } = string.Empty;
+}
+
+/// <summary>Documento que el usuario le dio a leer a Paty en una conversacion. De un archivo subido se guarda SOLO el
+/// texto extraido, no el archivo; de uno de Expedientes, solo la referencia (se lee con los permisos de cada momento).</summary>
+public class PatyAdjunto : TenantEntity
+{
+    public Guid ConversacionId { get; set; }
+    public PatyConversacion? Conversacion { get; set; }
+    public string Nombre { get; set; } = string.Empty;
+    public Guid? FolderDocumentoId { get; set; }
+    public string? Texto { get; set; }
+    public int Caracteres { get; set; }
 }

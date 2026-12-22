@@ -55,6 +55,10 @@
                     <button type="button" class="paty-btn" disabled="@Ocupado" @onclick="OnCancelar">Cancelar</button>
                 </div>
             }
+            @if (m.ToolApagada is { } falta && ultimo && !Ocupado)
+            {
+                <div class="paty-acts"><button type="button" class="paty-btn paty-btn--brand" @onclick="() => OnEncender.InvokeAsync(falta)">Encenderla y reintentar</button></div>
+            }
             @if (m.Enlaces.Count > 0)
             {
                 <div class="pst-links">@foreach (var e in m.Enlaces) { <a class="paty-a" href="@e.Url">@e.Texto</a> }</div>
@@ -86,7 +90,21 @@
 {
     <div class="pst-m" @key="@("pensando")" aria-live="polite">
         <span class="paty-ava"><img src="img/paty/paty-avatar.png" alt="@Nombre" /></span>
-        <div class="pst-mb"><div class="pst-think"><span class="pst-think-dots"><span></span><span></span><span></span></span> Pensando…</div></div>
+        <div class="pst-mb">
+            <div class="pst-think"><span class="pst-think-dots"><span></span><span></span><span></span></span> @(Pasos.Count > 0 ? "Trabajando\u2026" : "Pensando\u2026")</div>
+            @if (Pasos.Count > 0)
+            {
+                <ul class="pst-live">
+                    @foreach (var p in Pasos)
+                    {
+                        <li class="@(p.Ms is null ? "run" : "ok")">
+                            <i class="fi @(p.Ms is null ? "fi-rr-settings-sliders" : p.Ok ? "fi-rr-check" : "fi-rr-cross-small")"></i>
+                            @(p.Ms is null ? "Consultando" : "Consult\u00f3") <code class="pst-code">@p.Tool</code> <span>@p.Etiqueta</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
     </div>
 }
 
@@ -95,6 +113,9 @@
     [Parameter] public IReadOnlyList<PatyMensajeDto> Mensajes { get; set; } = Array.Empty<PatyMensajeDto>();
     [Parameter] public IReadOnlyList<string> Sugerencias { get; set; } = Array.Empty<string>();
     [Parameter] public bool Ocupado { get; set; }
+    /// <summary>Herramientas de la respuesta en curso, en vivo.</summary>
+    [Parameter] public IReadOnlyList<PatyPasoDto> Pasos { get; set; } = Array.Empty<PatyPasoDto>();
+    [Parameter] public EventCallback<string> OnEncender { get; set; }
     [Parameter] public EventCallback<string> OnPreguntar { get; set; }
     [Parameter] public EventCallback<string> OnCopiar { get; set; }
     [Parameter] public EventCallback OnReintentar { get; set; }

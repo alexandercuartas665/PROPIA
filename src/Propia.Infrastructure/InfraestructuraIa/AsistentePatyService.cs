@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Propia.Application.Common;
+using Propia.Application.Documentos;
 using Propia.Application.InfraestructuraIa;
+using Propia.Application.Ocr;
 using Propia.Infrastructure.Persistence;
 
 namespace Propia.Infrastructure.InfraestructuraIa;
@@ -21,11 +23,19 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
     private readonly ITenantContext _tenant;
     private readonly IAiInferenceService _ia;
 
-    public AsistentePatyService(PropiaDbContext db, ITenantContext tenant, IAiInferenceService ia)
+    private readonly IAiDocumentExtractor? _extractor;
+    private readonly IFolderChatService? _expedientes;
+    private readonly IAccesoFolders? _acceso;
+
+    public AsistentePatyService(PropiaDbContext db, ITenantContext tenant, IAiInferenceService ia, IAiDocumentExtractor? extractor = null,
+        IFolderChatService? expedientes = null, IAccesoFolders? acceso = null)
     {
         _db = db;
         _tenant = tenant;
         _ia = ia;
+        _extractor = extractor;
+        _expedientes = expedientes;
+        _acceso = acceso;
     }
 
     // =============================== configuracion ===============================
@@ -82,21 +92,28 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
 
     // =============================== conversacion ===============================
 
-    public async Task<AsistenteRespuestaDto> ResponderAsync(AsistenteMensajeRequest req, string? bearerToken, CancellationToken ct = default)
+    public async Task<AsistenteRespuestaDto> ResponderAsync(AsistenteMensajeRequest req, string? bearerToken, CancellationToken ct = default, Guid? usuarioId = null)
     {
         var cfg = await ConfigAsync(false, ct);
         var ctx = req.Contexto ?? new AsistenteContextoDto();
         if (cfg.Agente is null) return Falla(SinAgente, ctx);
         // Sin el boton (ConfirmarAccion) toda tool que escribe corre en dry-run: solo se propone.
-        return (await ConversarAsync(cfg, ctx, req.Turnos, req.ConfirmarAccion, null, bearerToken, ct)).Respuesta;
+        var modo = PatyModo.Normalizar(req.Modo);
+        if (req.ConfirmarAccion && modo == PatyModo.Preguntar) return Falla(ConfirmarEnPreguntar, ctx);
+        return (await ConversarAsync(cfg, ctx, req.Turnos, req.ConfirmarAccion, null, new Opciones(modo, req.ToolsApagadas, usuarioId), bearerToken, ct)).Respuesta;
     }
 
     private const string SinAgente = "No hay un agente de IA activo para el asistente. Enciende uno en IA > Agentes.";
 
+    private const string ConfirmarEnPreguntar = "Est\u00e1s en modo Preguntar: no creo ni cambio nada. Cambia a Actuar y pulsa el bot\u00f3n otra vez.";
+
+    /// <summary>Lo que el usuario fijo para la conversacion.</summary>
+    private sealed record Opciones(string Modo, IReadOnlyList<string>? ToolsApagadas, Guid? UsuarioId, string? Adjuntos = null);
+
     /// <summary>Un turno con la IA. confirmar = el usuario pulso el boton de la propuesta; permitidas = las unicas tools
     /// que pueden escribir en ese caso (null = no se sabe cuales propuso: cualquiera del agente).</summary>
     private async Task<(AsistenteRespuestaDto Respuesta, IReadOnlyList<string> Tools)> ConversarAsync(AsistenteConfigDto cfg, AsistenteContextoDto ctx,
-        IReadOnlyList<AsistenteTurnoDto>? historial, bool confirmar, IReadOnlyList<string>? permitidas, string? bearerToken, CancellationToken ct)
+        IReadOnlyList<AsistenteTurnoDto>? historial, bool confirmar, IReadOnlyList<string>? permitidas, Opciones op, string? bearerToken, CancellationToken ct)
     {
         var sinTools = Array.Empty<string>();
         var turnos = (historial ?? Array.Empty<AsistenteTurnoDto>())
@@ -115,9 +132,12 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         var agentePrompt = await _db.AiAgents.AsNoTracking().Where(a => a.Id == cfg.Agente!.Id)
             .Select(a => a.SystemPrompt).FirstOrDefaultAsync(ct);
         if (!string.IsNullOrWhiteSpace(agentePrompt)) prompt.Append("\n\nINSTRUCCIONES DEL AGENTE:\n").Append(agentePrompt);
+        var apagadas = await ApagadasAsync(cfg.Agente!.Id, op.ToolsApagadas, ct);
+        prompt.Append(await ComplementosAsync(op, apagadas, ct));
 
         AiChatResult res;
         using (IaOrigen.Fijar(IaOrigen.AsistentePaty))
+        using (AsistentePaty.FijarFiltro(op.Modo == PatyModo.Preguntar, apagadas))
         using (confirmar && permitidas is null ? null : AsistentePaty.FijarSoloPropuestas(confirmar ? permitidas : null))
             res = await _ia.TestChatAsync(cfg.Agente!.Id, turnos, prompt.ToString(), bearerToken, ct: ct);
 
@@ -128,8 +148,9 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         var propuesta = tools.Any(Propone);
         var chips = tools.Select(t => Propone(t) ? t + AsistentePaty.SufijoPropuesta : t).ToList();
         var texto = (res.Text ?? "").Replace("**", "").Trim();
-        if (texto.Length == 0) texto = "No tengo una respuesta para eso.";
-        return (new AsistenteRespuestaDto(true, texto, null, chips, propuesta, Enlaces(tools, ctx.Modulo), Sugerencias(ctx, propuesta)), tools);
+        var falta = ToolQueFalta(ref texto, apagadas);
+        if (texto.Length == 0) texto = falta is null ? "No tengo una respuesta para eso." : $"Para responder eso necesito \u00ab{PatyHerramientas.Descripcion(falta)}\u00bb, que est\u00e1 apagada en Contexto.";
+        return (new AsistenteRespuestaDto(true, texto, null, chips, propuesta, Enlaces(tools, ctx.Modulo), Sugerencias(ctx, propuesta), ToolApagada: falta), tools);
     }
 
     private static AsistenteRespuestaDto Falla(string error, AsistenteContextoDto ctx)

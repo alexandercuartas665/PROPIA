@@ -13,6 +13,8 @@ public partial class PropiaDbContext
         {
             b.ToTable("paty_conversaciones");
             b.Property(x => x.Titulo).IsRequired().HasMaxLength(120);
+            b.Property(x => x.Modo).HasMaxLength(20);
+            b.Property(x => x.ToolsApagadasJson).HasColumnType("text");
             b.HasIndex(x => new { x.TenantId, x.UsuarioId, x.ActividadAt });
             b.HasMany(x => x.Mensajes).WithOne(x => x.Conversacion).HasForeignKey(x => x.ConversacionId).OnDelete(DeleteBehavior.Cascade);
             b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
@@ -26,6 +28,24 @@ public partial class PropiaDbContext
             b.Property(x => x.HerramientasJson).HasColumnType("text");
             b.Property(x => x.PropuestaJson).HasColumnType("text");
             b.HasIndex(x => new { x.ConversacionId, x.Orden });
+            b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
+        });
+
+        modelBuilder.Entity<PatyMemoria>(b =>
+        {
+            b.ToTable("paty_memoria");
+            b.Property(x => x.Texto).IsRequired().HasMaxLength(300);
+            b.HasIndex(x => new { x.TenantId, x.UsuarioId });
+            b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
+        });
+
+        modelBuilder.Entity<PatyAdjunto>(b =>
+        {
+            b.ToTable("paty_adjuntos");
+            b.Property(x => x.Nombre).IsRequired().HasMaxLength(260);
+            b.Property(x => x.Texto).HasColumnType("text");
+            b.HasIndex(x => x.ConversacionId);
+            b.HasOne(x => x.Conversacion).WithMany().HasForeignKey(x => x.ConversacionId).OnDelete(DeleteBehavior.Cascade);
             b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
         });
     }

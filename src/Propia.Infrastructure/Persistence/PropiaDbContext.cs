@@ -122,6 +122,8 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
     // Paty Studio (2026-12-21): conversaciones guardadas, privadas de cada usuario
     public DbSet<PatyConversacion> PatyConversaciones => Set<PatyConversacion>();
     public DbSet<PatyMensaje> PatyMensajes => Set<PatyMensaje>();
+    public DbSet<PatyMemoria> PatyMemorias => Set<PatyMemoria>();
+    public DbSet<PatyAdjunto> PatyAdjuntos => Set<PatyAdjunto>();
     // Informes de gestion (plantillas inteligentes + generacion IA)
     public DbSet<InformePlantilla> InformePlantillas => Set<InformePlantilla>();
     public DbSet<InformePlantillaSeccion> InformePlantillaSecciones => Set<InformePlantillaSeccion>();

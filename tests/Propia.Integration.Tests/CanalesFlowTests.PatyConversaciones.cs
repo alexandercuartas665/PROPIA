@@ -21,11 +21,11 @@ public partial class CanalesFlowTests
         Guid ana = Guid.NewGuid(), beto = Guid.NewGuid();
         try
         {
-            var c1 = await Conv(a).CrearAsync(ana, new CrearPatyConversacionRequest("  \u00bfQu\u00e9 PQRSD\nvencen pronto?  "), Ct);
+            var c1 = await Conv(a).CrearAsync(ana, ConMensaje("  \u00bfQu\u00e9 PQRSD\nvencen pronto?  "), Ct);
             Assert.Equal("\u00bfQu\u00e9 PQRSD vencen pronto?", c1.Titulo);
-            var c2 = await Conv(a).CrearAsync(ana, new CrearPatyConversacionRequest("Segunda"), Ct);
-            var deBeto = await Conv(a).CrearAsync(beto, new CrearPatyConversacionRequest("De Beto"), Ct);
-            var enB = await Conv(b).CrearAsync(ana, new CrearPatyConversacionRequest("En B"), Ct);
+            var c2 = await Conv(a).CrearAsync(ana, ConMensaje("Segunda"), Ct);
+            var deBeto = await Conv(a).CrearAsync(beto, ConMensaje("De Beto"), Ct);
+            var enB = await Conv(b).CrearAsync(ana, ConMensaje("En B"), Ct);
 
             Assert.Equal(new[] { c2.Id, c1.Id }, (await Conv(a).ListarAsync(ana, Ct)).Select(x => x.Id).ToArray());
             Assert.Equal(new[] { deBeto.Id }, (await Conv(a).ListarAsync(beto, Ct)).Select(x => x.Id).ToArray());
@@ -177,6 +177,11 @@ public partial class CanalesFlowTests
             var m = (await Conv(t).ObtenerAsync(ana, c.Id, Ct))!.Mensajes;
             Assert.Equal(new[] { "Larga", "Respuesta detenida." }, m.Select(x => x.Texto).ToArray());
             Assert.True(m[1].Error);
+            // La siguiente pregunta no arrastra la detenida: el modelo ve la nota, no una pregunta sin contestar.
+            var sigue = new IaPatyFalsa("ok");
+            await Conv(t, sigue).ResponderAsync(ana, Pregunta(c.Id, "Otra cosa"), "tok", Ct);
+            Assert.Equal(new[] { "user", "assistant", "user" }, sigue.Turnos.Select(x => x.Role).ToArray());
+            Assert.Contains("detuvo", sigue.Turnos[1].Text);
 
             // "Pantalla completa": el panel lateral guarda lo conversado, con su propuesta todavia pendiente.
             var p = await Conv(t).CrearAsync(ana, new CrearPatyConversacionRequest(Turnos: new[]
@@ -194,6 +199,9 @@ public partial class CanalesFlowTests
         }
         finally { await LimpiarPatyAsync(t); }
     }
+
+    // El historial solo muestra conversaciones con al menos un mensaje.
+    private static CrearPatyConversacionRequest ConMensaje(string texto) => new(Turnos: new[] { new PatyTurnoImportadoDto("user", texto) });
 
     private static AsistenteMensajeRequest Pregunta(Guid conversacion, string texto)
         => new(new[] { new AsistenteTurnoDto("user", texto) }, ConversacionId: conversacion);

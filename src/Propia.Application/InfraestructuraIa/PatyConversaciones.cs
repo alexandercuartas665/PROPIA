@@ -41,22 +41,26 @@ public static class PatyPropuestaEstado
     public const string Ignorada = "ignorada";
     /// <summary>Mensaje del usuario que escribio un boton (Crear, Confirmar, Cancelar).</summary>
     public const string Boton = "boton";
+    /// <summary>La respuesta necesita una tool que el usuario apago (Tools = cual).</summary>
+    public const string ToolApagada = "tool_apagada";
 }
 
 public sealed record PatyConversacionDto(Guid Id, string Titulo, bool Fijada, DateTimeOffset ActividadAt);
 
 /// <summary>Propuesta = estado de la propuesta de la respuesta (null = no propuso nada).</summary>
 public sealed record PatyMensajeDto(Guid Id, bool Yo, string Texto, IReadOnlyList<string> Herramientas, string? Propuesta,
-    IReadOnlyList<AsistenteEnlaceDto> Enlaces, int? DuracionMs, bool Error, bool DeBoton);
+    IReadOnlyList<AsistenteEnlaceDto> Enlaces, int? DuracionMs, bool Error, bool DeBoton, string? ToolApagada = null);
 
-public sealed record PatyConversacionDetalleDto(Guid Id, string Titulo, bool Fijada, DateTimeOffset ActividadAt, IReadOnlyList<PatyMensajeDto> Mensajes);
+public sealed record PatyConversacionDetalleDto(Guid Id, string Titulo, bool Fijada, DateTimeOffset ActividadAt, IReadOnlyList<PatyMensajeDto> Mensajes,
+    string Modo, IReadOnlyList<string> ToolsApagadas, IReadOnlyList<PatyAdjuntoDto> Adjuntos);
 
 /// <summary>Turno de una conversacion del panel lateral que pasa a guardarse ("pantalla completa"). Herramientas son
 /// los chips que devolvio la respuesta; PropuestaPendiente = sus botones siguen activos.</summary>
 public sealed record PatyTurnoImportadoDto(string Rol, string Texto, IReadOnlyList<string>? Herramientas = null, bool PropuestaPendiente = false, bool Error = false);
 
 /// <summary>Texto = primera pregunta (da el titulo; se envia aparte con POST mensajes). Turnos = conversacion ya hecha.</summary>
-public sealed record CrearPatyConversacionRequest(string? Texto = null, IReadOnlyList<PatyTurnoImportadoDto>? Turnos = null);
+public sealed record CrearPatyConversacionRequest(string? Texto = null, IReadOnlyList<PatyTurnoImportadoDto>? Turnos = null,
+    string? Modo = null, IReadOnlyList<string>? ToolsApagadas = null);
 
 /// <summary>PATCH es MERGE: solo cambia lo que se envia.</summary>
 public sealed record ActualizarPatyConversacionRequest(string? Titulo = null, bool? Fijada = null);

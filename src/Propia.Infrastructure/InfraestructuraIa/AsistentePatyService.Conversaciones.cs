@@ -27,7 +27,8 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
             .Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
 
     public async Task<IReadOnlyList<PatyConversacionDto>> ListarAsync(Guid usuarioId, CancellationToken ct = default)
-        => await Mias(usuarioId).AsNoTracking()
+        // Sin mensajes = solo se adjunto un archivo y no se llego a preguntar: no ensucia el historial.
+        => await Mias(usuarioId).AsNoTracking().Where(x => x.Mensajes.Any())
             .OrderByDescending(x => x.Fijada).ThenByDescending(x => x.ActividadAt).Take(PatyConversaciones.MaxLista)
             .Select(x => new PatyConversacionDto(x.Id, x.Titulo, x.Fijada, x.ActividadAt)).ToListAsync(ct);
 
@@ -36,7 +37,8 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         var c = await Mias(usuarioId).AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null) return null;
         var msgs = await _db.PatyMensajes.AsNoTracking().Where(m => m.ConversacionId == id).OrderBy(m => m.Orden).ToListAsync(ct);
-        return new PatyConversacionDetalleDto(c.Id, c.Titulo, c.Fijada, c.ActividadAt, msgs.Select(ADto).ToList());
+        return new PatyConversacionDetalleDto(c.Id, c.Titulo, c.Fijada, c.ActividadAt, msgs.Select(ADto).ToList(),
+            PatyModo.Normalizar(c.Modo), LeerLista(c.ToolsApagadasJson), await AdjuntosAsync(id, ct));
     }
 
     public async Task<PatyConversacionDto> CrearAsync(Guid usuarioId, CrearPatyConversacionRequest req, CancellationToken ct = default)
@@ -48,6 +50,8 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         {
             UsuarioId = usuarioId,
             ActividadAt = ahora,
+            Modo = PatyModo.Normalizar(req.Modo),
+            ToolsApagadasJson = Json(req.ToolsApagadas),
             Titulo = PatyConversaciones.TituloDe(string.IsNullOrWhiteSpace(req.Texto) ? turnos.FirstOrDefault(t => t.Rol != RolPaty)?.Texto : req.Texto),
         };
         _db.PatyConversaciones.Add(c);
@@ -124,6 +128,12 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         PatyMensaje? propuesta = null, boton = null;
         IReadOnlyList<string>? permitidas = null;
 
+        // El modo y las tools apagadas quedan en la conversacion: si el cliente no los manda, rigen los guardados.
+        if (req.Modo is not null) c.Modo = PatyModo.Normalizar(req.Modo);
+        if (req.ToolsApagadas is not null) c.ToolsApagadasJson = Json(req.ToolsApagadas.Distinct(StringComparer.OrdinalIgnoreCase).Take(100).ToList());
+        var op = new Opciones(PatyModo.Normalizar(c.Modo), LeerLista(c.ToolsApagadasJson), usuarioId, await TextoAdjuntosAsync(c.Id, ct));
+        if (req.ConfirmarAccion && op.Modo == PatyModo.Preguntar) return Falla(ConfirmarEnPreguntar, ctx);
+
         if (req.ConfirmarAccion)
         {
             var g = Leer(ultimo?.PropuestaJson);
@@ -153,11 +163,14 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         }
         await _db.SaveChangesAsync(ct);
 
-        var historial = msgs.Where(m => !m.EsError && !ReferenceEquals(m, boton)).Select(m => new AsistenteTurnoDto(m.Rol, m.Contenido)).ToList();
+        // Lo que fallo o se detuvo va como una nota: sin ella, el modelo contestaria tambien la pregunta anterior.
+        var historial = msgs.Where(m => !ReferenceEquals(m, boton)).Select(m => new AsistenteTurnoDto(m.Rol, !m.EsError ? m.Contenido
+            : m.Contenido.StartsWith(Detenida, StringComparison.Ordinal) ? "(El usuario detuvo esta respuesta: no la retomes salvo que la pida de nuevo.)"
+            : "(No se pudo responder por un error.)")).ToList();
         var reloj = Stopwatch.StartNew();
         AsistenteRespuestaDto r;
         IReadOnlyList<string> tools = Array.Empty<string>();
-        try { (r, tools) = await ConversarAsync(cfg, ctx, historial, req.ConfirmarAccion, permitidas, bearerToken, ct); }
+        try { (r, tools) = await ConversarAsync(cfg, ctx, historial, req.ConfirmarAccion, permitidas, op, bearerToken, ct); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { r = Falla(Detenida, ctx); }
         var ms = (int)reloj.ElapsedMilliseconds;
 
@@ -177,7 +190,9 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
 
         var orden = (boton ?? msgs[^1]).Orden + 1;
         var nuevas = r.Propuesta ? r.Herramientas.Where(h => h.EndsWith(AsistentePaty.SufijoPropuesta, StringComparison.Ordinal)).Select(SinSufijo).ToList() : null;
-        Agregar(c, orden, RolPaty, r.Ok ? r.Texto! : r.Error!, tools, nuevas is null ? null : new PropuestaGuardada(PatyPropuestaEstado.Pendiente, nuevas), ms, !r.Ok);
+        var guardada = nuevas is not null ? new PropuestaGuardada(PatyPropuestaEstado.Pendiente, nuevas)
+            : r.ToolApagada is not null ? new PropuestaGuardada(PatyPropuestaEstado.ToolApagada, new[] { r.ToolApagada }) : null;
+        Agregar(c, orden, RolPaty, r.Ok ? r.Texto! : r.Error!, tools, guardada, ms, !r.Ok);
         await _db.SaveChangesAsync(CancellationToken.None);
         return r with { DuracionMs = ms };
     }
@@ -227,10 +242,11 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
     {
         var tools = LeerLista(m.HerramientasJson);
         var g = Leer(m.PropuestaJson);
-        var chips = tools.Select(t => g?.Tools?.Contains(t, StringComparer.OrdinalIgnoreCase) == true ? t + AsistentePaty.SufijoPropuesta : t).ToList();
+        var falta = g?.Estado == PatyPropuestaEstado.ToolApagada ? g.Tools?.FirstOrDefault() : null;
+        var chips = tools.Select(t => falta is null && g?.Tools?.Contains(t, StringComparer.OrdinalIgnoreCase) == true ? t + AsistentePaty.SufijoPropuesta : t).ToList();
         var deBoton = g?.Estado == PatyPropuestaEstado.Boton;
-        return new PatyMensajeDto(m.Id, m.Rol == RolUsuario, m.Contenido, chips, deBoton ? null : g?.Estado,
-            m.Rol == RolUsuario || m.EsError ? Array.Empty<AsistenteEnlaceDto>() : Enlaces(tools, null), m.DuracionMs, m.EsError, deBoton);
+        return new PatyMensajeDto(m.Id, m.Rol == RolUsuario, m.Contenido, chips, deBoton || falta is not null ? null : g?.Estado,
+            m.Rol == RolUsuario || m.EsError ? Array.Empty<AsistenteEnlaceDto>() : Enlaces(tools, null), m.DuracionMs, m.EsError, deBoton, falta);
     }
 
     private static string SinSufijo(string chip)

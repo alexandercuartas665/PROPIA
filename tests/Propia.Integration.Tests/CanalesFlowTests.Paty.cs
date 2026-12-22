@@ -153,12 +153,7 @@ public partial class CanalesFlowTests
         }
     }
 
-    private AsistentePatyService Paty(Guid tenantId, IAiInferenceService? ia = null)
-    {
-        var tenantCtx = new TenantContext();
-        tenantCtx.SetTenant(tenantId);
-        return new AsistentePatyService(AppDb(tenantId), tenantCtx, ia ?? new IaPatyFalsa("ok"));
-    }
+    private AsistentePatyService Paty(Guid tenantId, IAiInferenceService? ia = null) => PatyCon(tenantId, ia, null);
 
     private async Task LimpiarAgentesAsync(Guid tenantId)
     {

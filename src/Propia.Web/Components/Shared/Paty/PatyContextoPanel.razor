@@ -1,0 +1,102 @@
+@using Propia.Application.InfraestructuraIa
+
+@* Paty Studio, pestana Contexto: copropiedad, agente, tools del agente (interruptores por conversacion), memoria del
+   usuario e instrucciones del administrador (solo lectura). Maqueta: panelCtx() de js/mod-paty.js. *@
+
+<div class="pst-ctx">
+    @if (Datos is null)
+    {
+        <div class="text-center py-5"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
+    }
+    else
+    {
+        <section>
+            <h3>Copropiedad</h3>
+            <div class="pst-ctx-cop">
+                <i class="fi fi-rr-building"></i>
+                <div><b>@Datos.Copropiedad</b><small>@Nombre solo ve los datos de esta copropiedad y lo que tu rol permite. Para trabajar en otra, cámbiala arriba en el selector.</small></div>
+            </div>
+        </section>
+        @if (Datos.Agente is { } ag)
+        {
+            <section>
+                <h3>Agente</h3>
+                <div class="pst-ctx-ag">
+                    <span class="paty-prov-dot" style="@PatyCompositor.ProvStyle(ag.Proveedor)"></span>
+                    <div><b>@ag.Nombre</b><small>@ag.Proveedor · configurado en Agentes de IA</small></div>
+                </div>
+            </section>
+        }
+        <section>
+            <h3>Herramientas <small>MCP</small></h3>
+            <p class="pst-ctx-p">Lo que @Nombre puede consultar o hacer en esta conversación. Las acciones siempre te piden confirmación.@(Modo == PatyModo.Preguntar ? " En modo Preguntar no usa las de acci\u00f3n." : "")</p>
+            @if (Datos.Tools.Count == 0)
+            {
+                <div class="pst-pempty pst-pempty--sm">El agente no tiene herramientas activas. El administrador las marca en Agentes de IA.</div>
+            }
+            @foreach (var t in Datos.Tools)
+            {
+                var tt = t;
+                <label class="pst-tool @(t.Escribe && Modo == PatyModo.Preguntar ? "is-off" : "")" @key="t.Nombre">
+                    <span><code class="pst-code">@t.Nombre</code><small>@t.Descripcion</small></span>
+                    <span class="pst-tag @(t.Escribe ? "pst-tag--a" : "")">@(t.Escribe ? "Acci\u00f3n" : "Lectura")</span>
+                    <input type="checkbox" class="pst-sw" checked="@(!Apagadas.Contains(t.Nombre))" aria-label="@t.Nombre"
+                           @onchange="e => OnTool.InvokeAsync((tt.Nombre, e.Value is true))" />
+                </label>
+            }
+        </section>
+        <section>
+            <h3>Memoria</h3>
+            <p class="pst-ctx-p">Lo que @Nombre recuerda de ti entre conversaciones. Solo tú la ves.</p>
+            @foreach (var m in Datos.Memoria)
+            {
+                var mm = m;
+                <div class="pst-mem" @key="m.Id">
+                    <i class="fi fi-rr-brain"></i><span>@m.Texto</span>
+                    <button type="button" class="pst-ib" title="Olvidar" @onclick="() => OnOlvidar.InvokeAsync(mm.Id)"><i class="fi fi-rr-cross-small"></i></button>
+                </div>
+            }
+            @if (Datos.Memoria.Count == 0)
+            {
+                <div class="pst-pempty pst-pempty--sm">@Nombre no recuerda nada aún.</div>
+            }
+            <form class="pst-mem-add" @onsubmit="AgregarAsync" @onsubmit:preventDefault="true">
+                <input maxlength="@PatyContexto.MaxTextoMemoria" placeholder="Enséñale algo: «Mi horario es de 7 a 4»" aria-label="Algo para recordar"
+                       @bind="_nuevo" @bind:event="oninput" />
+                <button type="submit" class="pst-ib" title="Agregar" disabled="@(string.IsNullOrWhiteSpace(_nuevo))"><i class="fi fi-rr-plus"></i></button>
+            </form>
+        </section>
+        @if (!string.IsNullOrWhiteSpace(Datos.Instrucciones))
+        {
+            <section>
+                <h3>Instrucciones del administrador</h3>
+                <div class="pst-instr">@Datos.Instrucciones</div>
+                @if (PuedeConfigurar)
+                {
+                    <a class="paty-a pst-ctx-link" href="/ia/agentes"><i class="fi fi-rr-settings"></i> Configurar en Agentes de IA</a>
+                }
+            </section>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public string Nombre { get; set; } = "Paty";
+    [Parameter] public PatyContextoDto? Datos { get; set; }
+    [Parameter] public string Modo { get; set; } = PatyModo.Actuar;
+    [Parameter] public IReadOnlySet<string> Apagadas { get; set; } = new HashSet<string>();
+    [Parameter] public bool PuedeConfigurar { get; set; }
+    [Parameter] public EventCallback<(string Tool, bool Encendida)> OnTool { get; set; }
+    [Parameter] public EventCallback<string> OnRecordar { get; set; }
+    [Parameter] public EventCallback<Guid> OnOlvidar { get; set; }
+
+    private string _nuevo = "";
+
+    private async Task AgregarAsync()
+    {
+        var t = _nuevo.Trim();
+        if (t.Length == 0) return;
+        _nuevo = "";
+        await OnRecordar.InvokeAsync(t);
+    }
+}

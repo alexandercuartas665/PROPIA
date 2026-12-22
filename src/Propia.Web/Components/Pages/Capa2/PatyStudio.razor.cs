@@ -1,10 +1,13 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.JSInterop;
+using Propia.Application.Documentos;
 using Propia.Application.InfraestructuraIa;
 using Propia.Web.Components.Shared.Modals;
 using Propia.Web.Components.Shared.Paty;
@@ -43,12 +46,21 @@ public partial class PatyStudio
     private IReadOnlyList<string> _sugerencias = SugerenciasBase;
     // Respuestas en curso por conversacion: se puede abrir otra mientras Paty termina (la respuesta se guarda igual).
     private readonly Dictionary<Guid, CancellationTokenSource> _enCurso = new();
+    private readonly Dictionary<Guid, List<PatyPasoDto>> _pasos = new();
     private PatyCompositor? _compositor;
+    private string _modo = PatyModo.Actuar;
+    private HashSet<string> _apagadas = new(StringComparer.OrdinalIgnoreCase);
+    private List<PatyAdjuntoDto> _adjuntos = new();
+    private string? _leyendo;
+    private bool _panel, _picker;
+    private PatyContextoDto? _contexto;
+    private List<ArchivoCentralFilaDto>? _expedientes;
     private string? _toast;
     private CancellationTokenSource? _toastCts;
 
+    private IReadOnlyList<PatyPasoDto> PasosActuales => _actual is Guid id && _pasos.TryGetValue(id, out var l) ? l : Array.Empty<PatyPasoDto>();
     private bool Ocupado => _creando || (_actual is Guid id && _enCurso.ContainsKey(id));
-    private bool Vacio => !_cargando && _actual is null && _mensajes.Count == 0;
+    private bool Vacio => !_cargando && !Ocupado && _mensajes.Count == 0;
 
     private string Saludo
     {
@@ -139,6 +151,7 @@ public partial class PatyStudio
     private async Task NuevaAsync()
     {
         (_actual, _titulo, _mensajes, _sideMovil, _cargando, _sugerencias) = (null, null, new(), false, false, SugerenciasBase);
+        (_adjuntos, _modo, _apagadas) = (new(), PatyModo.Actuar, new(StringComparer.OrdinalIgnoreCase));
         StateHasChanged();
         await FijarUrlAsync();
         await EnfocarAsync();
@@ -149,6 +162,7 @@ public partial class PatyStudio
         _sideMovil = false;
         if (id == _actual) return;
         (_actual, _titulo, _mensajes, _cargando, _sugerencias) = (id, _lista.FirstOrDefault(c => c.Id == id)?.Titulo, new(), true, SugerenciasBase);
+        _adjuntos = new();
         StateHasChanged();
         await RecargarAsync(id, true);
         await FijarUrlAsync();
@@ -165,6 +179,9 @@ public partial class PatyStudio
         {
             _titulo = d.Titulo;
             _mensajes = d.Mensajes.ToList();
+            _adjuntos = d.Adjuntos.ToList();
+            // Al abrir rige lo guardado; durante la conversacion manda lo que el usuario tiene en pantalla.
+            if (avisar) (_modo, _apagadas) = (d.Modo, new(d.ToolsApagadas, StringComparer.OrdinalIgnoreCase));
             _scrollPend = true;
         }
         else if (avisar)
@@ -198,7 +215,11 @@ public partial class PatyStudio
     {
         var ancho = 1280;
         try { ancho = await Js.InvokeAsync<int>("propiaUI.anchoVentana"); } catch { }
-        if (ancho < 900) _sideMovil = !_sideMovil; else _side = !_side;
+        if (ancho < 900) { _sideMovil = !_sideMovil; return; }
+        // Con el panel abierto y poco espacio, el CSS esconde el historial: pedirlo cierra el panel.
+        var visible = _side;
+        if (_side && _panel) try { visible = await Js.InvokeAsync<int>("propiaUI.anchoDe", ".pst-side") > 0; } catch { }
+        if (_side && !visible) _panel = false; else _side = !_side;
     }
 
     // =============================== conversar ===============================
@@ -217,7 +238,7 @@ public partial class PatyStudio
             PatyConversacionDto? c = null;
             try
             {
-                var resp = await SendAsync(h => h.PostAsJsonAsync(Api + "/conversaciones", new CrearPatyConversacionRequest(texto)));
+                var resp = await SendAsync(h => h.PostAsJsonAsync(Api + "/conversaciones", new CrearPatyConversacionRequest(texto, Modo: _modo, ToolsApagadas: _apagadas.ToList())));
                 if (resp is { IsSuccessStatusCode: true }) c = await resp.Content.ReadFromJsonAsync<PatyConversacionDto>();
             }
             finally { _creando = false; }
@@ -271,16 +292,17 @@ public partial class PatyStudio
         if (req.ConversacionId is not Guid id) return;
         using var cts = new CancellationTokenSource();
         _enCurso[id] = cts;
+        _pasos[id] = new();
+        req = req with { Modo = _modo, ToolsApagadas = _apagadas.ToList() };
         _scrollPend = true;
         StateHasChanged();
         AsistenteRespuestaDto? r = null;
         try
         {
-            var resp = await SendAsync(h => h.PostAsJsonAsync(Api + "/mensajes", req, cts.Token), cts.Token);
-            if (resp is { IsSuccessStatusCode: true }) r = await resp.Content.ReadFromJsonAsync<AsistenteRespuestaDto>(cts.Token);
+            r = await PedirEnVivoAsync(id, req, cts.Token);
         }
         catch (Exception) { /* detenida, o la respuesta llego incompleta: abajo se decide que mostrar */ }
-        finally { _enCurso.Remove(id); }
+        finally { _enCurso.Remove(id); _pasos.Remove(id); }
         if (_disposed) return;
 
         if (cts.IsCancellationRequested)
@@ -300,6 +322,198 @@ public partial class PatyStudio
         _scrollPend = true;
         await CargarListaAsync();
         StateHasChanged();
+    }
+
+    /// <summary>POST mensajes/stream: pinta cada herramienta cuando empieza y termina, y devuelve la respuesta final.</summary>
+    private async Task<AsistenteRespuestaDto?> PedirEnVivoAsync(Guid id, AsistenteMensajeRequest req, CancellationToken ct)
+    {
+        using var resp = await SendAsync(h => h.SendAsync(new HttpRequestMessage(HttpMethod.Post, Api + "/mensajes/stream") { Content = JsonContent.Create(req) },
+            HttpCompletionOption.ResponseHeadersRead, ct), ct);
+        if (resp is not { IsSuccessStatusCode: true }) return null;
+        using var lector = new StreamReader(await resp.Content.ReadAsStreamAsync(ct));
+        string? evento = null;
+        while (await lector.ReadLineAsync(ct) is { } linea)
+        {
+            if (linea.StartsWith("event: ", StringComparison.Ordinal)) evento = linea[7..];
+            else if (linea.StartsWith("data: ", StringComparison.Ordinal))
+            {
+                if (evento != "paso") return evento == "respuesta" ? JsonSerializer.Deserialize<AsistenteRespuestaDto>(linea.AsSpan(6), JsonWeb) : null;
+                if (JsonSerializer.Deserialize<PatyPasoDto>(linea.AsSpan(6), JsonWeb) is { } p) Paso(id, p);
+            }
+        }
+        return null;
+    }
+
+    private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
+
+    private void Paso(Guid id, PatyPasoDto p)
+    {
+        if (!_pasos.TryGetValue(id, out var l)) return;
+        var i = p.Ms is null ? -1 : l.FindIndex(x => x.Tool == p.Tool && x.Ms is null);
+        if (i >= 0) l[i] = p; else l.Add(p);
+        if (_actual == id && !_disposed) { _scrollPend = true; StateHasChanged(); }
+    }
+
+    // =============================== modo, tools, memoria ===============================
+
+    private void CambiarModo(string modo)
+    {
+        if (_modo == modo) return;
+        _modo = modo;
+        Toast(modo == PatyModo.Actuar ? $"Modo Actuar: {Paty.Nombre} puede proponer acciones y t\u00fa las confirmas."
+            : $"Modo Preguntar: {Paty.Nombre} solo consulta, no crea ni cambia nada.");
+    }
+
+    private void CambiarTool((string Tool, bool Encendida) t)
+    {
+        if (t.Encendida) _apagadas.Remove(t.Tool); else _apagadas.Add(t.Tool);
+    }
+
+    private Task EncenderYReintentarAsync(string tool)
+    {
+        _apagadas.Remove(tool);
+        return ReintentarAsync();
+    }
+
+    private async Task AlternarPanelAsync()
+    {
+        _panel = !_panel;
+        if (_panel) await CargarContextoAsync();
+    }
+
+    private async Task CargarContextoAsync()
+    {
+        var resp = await SendAsync(h => h.GetAsync(Api + "/contexto"));
+        if (resp is { IsSuccessStatusCode: true }) _contexto = await resp.Content.ReadFromJsonAsync<PatyContextoDto>();
+        else Toast("No se pudo cargar el contexto. Intenta de nuevo.");
+        StateHasChanged();
+    }
+
+    private async Task RecordarAsync(string texto)
+    {
+        var resp = await SendAsync(h => h.PostAsJsonAsync(Api + "/memoria", new AgregarPatyMemoriaRequest(texto)));
+        if (resp is { IsSuccessStatusCode: true }) { await CargarContextoAsync(); Toast($"{Paty.Nombre} lo tendr\u00e1 en cuenta desde la pr\u00f3xima respuesta."); }
+        else Toast(await ErrorAsync(resp, "No se pudo guardar. Intenta de nuevo."));
+    }
+
+    private async Task OlvidarAsync(Guid id)
+    {
+        await SendAsync(h => h.DeleteAsync($"{Api}/memoria/{id}"));
+        await CargarContextoAsync();
+    }
+
+    // =============================== adjuntos ===============================
+
+    /// <summary>La conversacion donde se adjunta; si aun no hay, se crea (no aparece en el historial hasta preguntar).</summary>
+    private async Task<Guid?> AsegurarConversacionAsync()
+    {
+        if (_actual is Guid id) return id;
+        var resp = await SendAsync(h => h.PostAsJsonAsync(Api + "/conversaciones", new CrearPatyConversacionRequest(Modo: _modo, ToolsApagadas: _apagadas.ToList())));
+        if (resp is not { IsSuccessStatusCode: true } || await resp.Content.ReadFromJsonAsync<PatyConversacionDto>() is not { } c) return null;
+        _actual = c.Id;
+        await FijarUrlAsync();
+        return c.Id;
+    }
+
+    private async Task ArchivoAsync(InputFileChangeEventArgs e)
+    {
+        var f = e.File;
+        if (f.Size > PatyContexto.MaxBytesAdjunto) { Toast("El archivo pesa m\u00e1s de 25 MB."); return; }
+        _leyendo = f.Name;
+        StateHasChanged();
+        try
+        {
+            byte[] bytes;
+            using (var ms = new MemoryStream())
+            {
+                await using var s = f.OpenReadStream(PatyContexto.MaxBytesAdjunto);
+                await s.CopyToAsync(ms);
+                bytes = ms.ToArray();
+            }
+            var mime = string.IsNullOrWhiteSpace(f.ContentType) ? "application/octet-stream" : f.ContentType;
+            // PDF: el texto lo lee el navegador (pdf.js), sin gastar IA. Si casi no trae texto (escaneado), lo lee el servidor.
+            string? texto = null;
+            var pobre = false;
+            if (f.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || mime.Contains("pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var info = await Js.InvokeAsync<TextoPdf?>("propiaPdfThumb.extraerTextoInfo", Convert.ToBase64String(bytes), "application/pdf", 150, PatyContexto.MaxTextoAdjunto);
+                    texto = string.IsNullOrWhiteSpace(info?.Texto) ? null : info!.Texto;
+                    pobre = texto is not null && texto.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 40 * Math.Max(1, info!.Paginas);
+                }
+                catch (JSException) { }
+            }
+            if (await AsegurarConversacionAsync() is not Guid id) { Toast("No se pudo adjuntar. Intenta de nuevo."); return; }
+            var resp = await SubirAsync(id, f.Name, mime, bytes, pobre ? null : texto);
+            if (pobre && resp is not { IsSuccessStatusCode: true }) resp = await SubirAsync(id, f.Name, mime, bytes, texto);
+            await AdjuntadoAsync(id, resp);
+        }
+        catch (IOException) { Toast("No se pudo leer el archivo. Intenta de nuevo."); }
+        finally { _leyendo = null; StateHasChanged(); }
+    }
+
+    private sealed record TextoPdf(string? Texto, int Paginas);
+
+    private Task<HttpResponseMessage?> SubirAsync(Guid id, string nombre, string mime, byte[] bytes, string? texto)
+        => SendAsync(h =>
+        {
+            var form = new MultipartFormDataContent();
+            var archivo = new ByteArrayContent(bytes);
+            archivo.Headers.TryAddWithoutValidation("Content-Type", mime);
+            form.Add(archivo, "file", nombre);
+            if (texto is not null) form.Add(new StringContent(texto), "texto");
+            return h.PostAsync($"{Api}/conversaciones/{id}/adjuntos", form);
+        });
+
+    private async Task AdjuntadoAsync(Guid id, HttpResponseMessage? resp)
+    {
+        if (resp is { IsSuccessStatusCode: true } && await resp.Content.ReadFromJsonAsync<PatyAdjuntoDto>() is { } a)
+        {
+            if (_actual == id && _adjuntos.All(x => x.Id != a.Id)) _adjuntos.Add(a);
+            await EnfocarAsync();
+        }
+        else Toast(await ErrorAsync(resp, "No se pudo adjuntar. Intenta de nuevo."));
+    }
+
+    private async Task AbrirExpedientesAsync()
+    {
+        (_picker, _expedientes) = (true, null);
+        StateHasChanged();
+        var resp = await SendAsync(h => h.GetAsync("/api/folders/archivo-central"));
+        _expedientes = resp is { IsSuccessStatusCode: true } ? await resp.Content.ReadFromJsonAsync<List<ArchivoCentralFilaDto>>() ?? new() : new();
+        StateHasChanged();
+        try { await Js.InvokeVoidAsync("propiaUI.focusBySelector", ".pst-pick-in"); } catch { }
+    }
+
+    private async Task AdjuntarExpedienteAsync(ArchivoCentralFilaDto d)
+    {
+        (_picker, _leyendo) = (false, d.Nombre);
+        StateHasChanged();
+        try
+        {
+            if (await AsegurarConversacionAsync() is not Guid id) { Toast("No se pudo adjuntar. Intenta de nuevo."); return; }
+            await AdjuntadoAsync(id, await SendAsync(h => h.PostAsJsonAsync($"{Api}/conversaciones/{id}/adjuntos/expediente", new AdjuntarPatyExpedienteRequest(d.Id))));
+        }
+        finally { _leyendo = null; StateHasChanged(); }
+    }
+
+    private async Task QuitarAdjuntoAsync(PatyAdjuntoDto a)
+    {
+        if (_actual is not Guid id) return;
+        var resp = await SendAsync(h => h.DeleteAsync($"{Api}/conversaciones/{id}/adjuntos/{a.Id}"));
+        if (resp is { IsSuccessStatusCode: true } or { StatusCode: HttpStatusCode.NotFound }) _adjuntos.RemoveAll(x => x.Id == a.Id);
+        else Toast("No se pudo quitar. Intenta de nuevo.");
+    }
+
+    private static async Task<string> ErrorAsync(HttpResponseMessage? resp, string porDefecto)
+    {
+        try
+        {
+            if (resp is not null && JsonDocument.Parse(await resp.Content.ReadAsStringAsync()).RootElement.TryGetProperty("error", out var e) && e.GetString() is { Length: > 0 } t) return t;
+        }
+        catch (JsonException) { }
+        return porDefecto;
     }
 
     private void Detener()
@@ -331,6 +545,7 @@ public partial class PatyStudio
             return;
         }
         Paty.FijarConfig(cfg);
+        if (_panel) await CargarContextoAsync();
         Toast($"{Paty.Nombre} ahora funciona con \u00ab{a.Nombre}\u00bb.");
     }
 

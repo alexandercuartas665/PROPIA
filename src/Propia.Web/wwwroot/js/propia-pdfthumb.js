@@ -101,14 +101,15 @@ window.propiaPdfThumb = (function () {
     }
 
     // Texto + total de paginas (Agente Documental: el servidor mide si el texto es "pobre" = pocas palabras por
-    // pagina y entonces lee con vision). Lee las primeras 13 y las 2 ultimas paginas. null si falla.
-    async function extraerTextoInfo(base64, mime) {
+    // pagina y entonces lee con vision). Por defecto lee las primeras 13 y las 2 ultimas paginas y hasta 60.000
+    // caracteres; con maxPag / maxChars (adjuntos de Paty) lee mas y avisa en el texto si quedo algo por fuera. null si falla.
+    async function extraerTextoInfo(base64, mime, maxPag, maxChars) {
         try {
             if (mime && mime.indexOf('image/') === 0) { return null; }
             var pdfjs = await ensurePdfjs();
             var doc = await pdfjs.getDocument({ data: b64ToBytes(base64) }).promise;
             var total = doc.numPages, partes = [];
-            var lista = paginasALeer(total, 15);
+            var lista = paginasALeer(total, maxPag || 15), tope = maxChars || 60000;
             for (var i = 0; i < lista.length; i++) {
                 var page = await doc.getPage(lista[i]);
                 var tc = await page.getTextContent();
@@ -118,7 +119,10 @@ window.propiaPdfThumb = (function () {
             }
             try { doc.cleanup(); doc.destroy(); } catch (e) { }
             var txt = partes.join('\n').replace(/[ \t]+/g, ' ').trim();
-            return { texto: txt.length > 60000 ? txt.slice(0, 60000) : txt, paginas: total };
+            var corto = txt.length > tope;
+            if (corto) txt = txt.slice(0, tope - 200);
+            if (maxPag && (corto || lista.length < total)) txt += '\n[AVISO: documento largo, este texto NO esta completo; tiene ' + total + ' paginas]';
+            return { texto: txt, paginas: total };
         } catch (e) {
             if (window.console) console.warn('propiaPdfThumb: no se pudo extraer texto', e);
             return null;
