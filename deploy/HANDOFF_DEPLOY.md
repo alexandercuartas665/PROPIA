@@ -1,5 +1,18 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.373 (2026-12-22): ARREGLO de Paty - trae siempre sus 17 herramientas propias (tareas, PQRSD, mantenimientos, polizas, reservas, asamblea, cartera e indicadores) aunque el agente de la copropiedad no las tenga marcadas (commit 278a98c7). SIN migracion, sin config nueva. El paso manual de marcar herramientas para Paty ya no hace falta. Detalle y verificacion en el bloque de abajo. API y Web.**
+
+> **ARREGLO: Paty trae sus propias herramientas (2026-12-22): SIN migracion, SOLO CODIGO.**
+> - En prod "Crear una tarea" respondia "No tengo una herramienta..." (Edificio Santa Ines): el agente "ASISTENTE MI PROPIEDAD" solo
+>   tiene marcadas las de Mi Copropiedad. Ahora Paty suma siempre 17 propias (`PatyHerramientas.Propias`: crear y consultar tareas,
+>   PQRSD, mantenimientos, polizas, reservas, asamblea, cartera e indicadores) a las del agente que la respalda.
+> - El PASO MANUAL de marcar herramientas en la plantilla + "Actualizar copropiedades" YA NO HACE FALTA para Paty. Ademas no servia para
+>   esos agentes viejos: no estan vinculados a la plantilla.
+> - WhatsApp no cambia: el agente sigue solo con las suyas. No se escribe nada en `ai_agent_mcp_tools`.
+> - `crear_tarea` exige ahora Tareas > Crear de quien pregunta (antes la tool no lo revisaba). El agente de WhatsApp corre como servicio
+>   y sigue igual.
+> - VERIFICAR en prod: en Edificio Santa Ines, Paty > "Crear una tarea" -> pide los datos y propone con Crear/Cancelar. Pulsar Cancelar.
+
 > **v0.0.372 (2026-12-22): ARREGLO URGENTE de Paty (siempre DeepSeek; agentes Gemini 3 devuelven su firma), Paty por plan y por copropiedad con tope y consumo de tokens, y orden de los avisos de PQRSD en integraciones (commits 7b6a784d, 59c73139, 87bedcfe). 1 MIGRACION aditiva: `20261222111100_AddPatyPorPlan` (planes.incluye_paty, planes.limite_tokens_paty_mensual, tenants.acceso_paty). Sin config nueva. REQUISITO: DeepSeek habilitado y con clave (verificado antes del deploy). Detalle y verificacion en los bloques de abajo. API y Web.**
 
 > **ARREGLO URGENTE: Paty siempre con DeepSeek, y agentes con Gemini (2026-12-22): SIN migracion, SOLO CODIGO.**

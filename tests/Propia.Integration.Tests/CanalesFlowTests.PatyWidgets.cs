@@ -51,10 +51,10 @@ public partial class CanalesFlowTests
             Assert.Equal("Listo.", r.Texto);
             var id = r.Widget!.Id;
             Assert.Contains("pqrsd_por_estado", ia.Prompt);
-            Assert.DoesNotContain("recaudo_por_mes", ia.Prompt);   // el agente no lo tiene
+            Assert.Contains("recaudo_por_mes", ia.Prompt);   // el agente no lo tiene marcado, pero Paty trae los suyos
 
-            // Un indicador que el agente no tiene, o que el usuario apago, no se convierte en widget.
-            r = (await Conv(t, new IaPatyFalsa("[WIDGET tool=\"recaudo_por_mes\"]{}[/WIDGET]")).ResponderAsync(ana, Pregunta(c.Id, "Recaudo"), "tok", Ct))!;
+            // Algo que no es un indicador, o un indicador que el usuario apago, no se convierte en widget.
+            r = (await Conv(t, new IaPatyFalsa("[WIDGET tool=\"listar_tareas\"]{}[/WIDGET]")).ResponderAsync(ana, Pregunta(c.Id, "Recaudo"), "tok", Ct))!;
             Assert.Null(r.Widget);
             Assert.Contains("No pude armar ese widget", r.Texto);
             r = (await Conv(t, new IaPatyFalsa(WidgetPqrsd)).ResponderAsync(ana, Pregunta(c.Id, "Otro") with { ToolsApagadas = new[] { "pqrsd_por_estado" } }, "tok", Ct))!;

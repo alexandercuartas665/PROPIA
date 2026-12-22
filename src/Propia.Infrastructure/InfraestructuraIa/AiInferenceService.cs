@@ -281,6 +281,11 @@ public sealed class AiInferenceService : IAiInferenceService
             .Where(t => t.AgentId == agentId)
             .Select(t => new { t.ConnectionCode, t.ToolName })
             .ToListAsync(ct);
+        // Paty trae las suyas aunque el agente que la respalda no las tenga marcadas.
+        if (IaOrigen.Actual == IaOrigen.AsistentePaty)
+            seleccion.AddRange(PatyHerramientas.Propias
+                .Where(p => !seleccion.Any(s => s.ToolName.Equals(p, StringComparison.OrdinalIgnoreCase)))
+                .Select(p => new { ConnectionCode = McpConnectionCatalog.Copropiedades, ToolName = p }).ToList());
         if (seleccion.Count == 0) { return Array.Empty<AiToolSpec>(); }
 
         _toolToConnection.Clear();

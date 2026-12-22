@@ -66,6 +66,18 @@ public static class PatyHerramientas
         ["serviciospublicos_agregar_reclamacion"] = "Radica una reclamaci\u00f3n de servicio p\u00fablico",
     };
 
+    /// <summary>Tools que Paty tiene SIEMPRE, sin importar que agente la respalde (los agentes viejos solo traen las de
+    /// Mi Copropiedad y "Actualizar copropiedades" no los alcanza). Se suman a las del agente solo cuando conversa Paty: en
+    /// WhatsApp el agente sigue con las suyas. No va crear_pqr: radica a nombre del telefono que escribe por WhatsApp.</summary>
+    public static readonly IReadOnlyList<string> Propias = new[]
+    {
+        "crear_tarea", "listar_tareas", "estado_tarea", "tareas_por_responsable",
+        "pqrsd_por_vencer", "pqrsd_por_estado", "estado_pqr",
+        "mantenimientos_proximos", "polizas_por_vencer", "vencimientos_por_plazo", "reservas_proximas", "proxima_asamblea",
+        "cartera_en_mora", "mora_por_rango", "recaudo_por_mes",
+        "micopropiedad_resumen", "micopropiedad_contratos_por_vencer",
+    };
+
     public static bool TieneTexto(string tool) => Textos.ContainsKey(tool);
 
     /// <summary>Texto propio o, para el resto, el nombre legible ("micopropiedad_listar_zonas" -> "Listar zonas").</summary>
