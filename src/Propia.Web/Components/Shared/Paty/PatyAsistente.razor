@@ -80,7 +80,7 @@
                                 @if (m.Propuesta && !m.Resuelta)
                                 {
                                     <div class="paty-acts">
-                                        <button type="button" class="paty-btn paty-btn--brand" disabled="@Paty.Ocupado" @onclick="() => ConfirmarAsync(mm)">Crear</button>
+                                        <button type="button" class="paty-btn paty-btn--brand" disabled="@Paty.Ocupado" @onclick="() => ConfirmarAsync(mm)">@AsistentePaty.BotonConfirmar(mm.Herramientas)</button>
                                         <button type="button" class="paty-btn" disabled="@Paty.Ocupado" @onclick="() => Cancelar(mm)">Cancelar</button>
                                     </div>
                                 }
@@ -269,7 +269,7 @@
     {
         if (Paty.Ocupado) return;
         m.Resuelta = true;
-        Paty.Mensajes.Add(new PatyEstado.Mensaje(true, "Crear", Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
+        Paty.Mensajes.Add(new PatyEstado.Mensaje(true, AsistentePaty.BotonConfirmar(m.Herramientas), Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
         await PedirAsync(true, false);
     }
 
@@ -277,7 +277,7 @@
     {
         m.Resuelta = true;
         Paty.Mensajes.Add(new PatyEstado.Mensaje(true, "Cancelar", Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
-        Paty.Mensajes.Add(new PatyEstado.Mensaje(false, "Listo, no lo creo. \u00bfTe ayudo con algo m\u00e1s?", Array.Empty<string>(), false,
+        Paty.Mensajes.Add(new PatyEstado.Mensaje(false, "Listo, no hago ning\u00fan cambio. \u00bfTe ayudo con algo m\u00e1s?", Array.Empty<string>(), false,
             Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
         Paty.Avisar();
     }

@@ -108,7 +108,7 @@ public sealed class AsistentePatyService : IAsistentePatyService
         if (!string.IsNullOrWhiteSpace(agentePrompt)) prompt.Append("\n\nINSTRUCCIONES DEL AGENTE:\n").Append(agentePrompt);
 
         AiChatResult res;
-        // Sin el boton "Crear" (ConfirmarAccion) toda tool de creacion corre en dry-run: solo se propone.
+        // Sin el boton (ConfirmarAccion) toda tool que escribe corre en dry-run: solo se propone.
         using (IaOrigen.Fijar(IaOrigen.AsistentePaty))
         using (req.ConfirmarAccion ? null : AsistentePaty.FijarSoloPropuestas())
             res = await _ia.TestChatAsync(cfg.Agente.Id, turnos, prompt.ToString(), bearerToken, ct: ct);
@@ -116,8 +116,8 @@ public sealed class AsistentePatyService : IAsistentePatyService
         if (!res.Ok) return Falla(res.Error ?? $"{cfg.Nombre} no pudo responder. Intenta de nuevo.", ctx);
 
         var llamadas = res.Llamadas ?? Array.Empty<AiToolCall>();
-        var propuesta = !req.ConfirmarAccion && llamadas.Any(c => AsistentePaty.EsCreacion(c.Name));
-        var chips = llamadas.Select(c => propuesta && AsistentePaty.EsCreacion(c.Name) ? c.Name + " (propuesta)" : c.Name).Distinct().ToList();
+        var propuesta = !req.ConfirmarAccion && llamadas.Any(c => AsistentePaty.EsEscritura(c.Name));
+        var chips = llamadas.Select(c => propuesta && AsistentePaty.EsEscritura(c.Name) ? c.Name + AsistentePaty.SufijoPropuesta : c.Name).Distinct().ToList();
         var texto = (res.Text ?? "").Replace("**", "").Trim();
         if (texto.Length == 0) texto = "No tengo una respuesta para eso.";
         return new AsistenteRespuestaDto(true, texto, null, chips, propuesta, Enlaces(llamadas, ctx), Sugerencias(ctx, propuesta));

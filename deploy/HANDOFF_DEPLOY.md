@@ -1,5 +1,13 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **Paty - candado de escritura (2026-12-21): SIN migracion, SOLO CODIGO. Arreglo de seguridad, conviene desplegarlo pronto.**
+> - Antes el "solo propone hasta que pulses el boton" cubria las tools crear_*; quedaban por fuera 9 que tambien escriben
+>   (micopropiedad_actualizar_contrato / _finanzas / _identidad, _cambiar_estado_zona / _equipo, _set_coeficiente_unidad,
+>   servicios_agregar_alerta, serviciospublicos_agregar_reclamacion / _registrar_consumo). Ahora toda tool que escribe va en dry-run.
+> - El boton dice "Crear" si la propuesta solo crea y "Confirmar" si cambia algo existente.
+> - VERIFICAR en prod: pedirle a Paty cambiar el estado de una zona -> sale la propuesta con "Confirmar" y la zona NO cambia
+>   hasta pulsarlo (Cancelar para no dejar el cambio).
+
 > **MIGRACION `AddEscrutinioSalaVotacion` (2026-12-21, Asambleas - voto secreto en el salon): 1 COLUMNA NUEVA, aditiva.**
 > `votaciones.escrutinio_sala text NULL` (JSON con los totales por opcion del escrutinio de papeletas). `votaciones` ya tiene
 > RLS; sin backfill (null = no hubo escrutinio). Aplicada en dev y en el sandbox asmsb.

@@ -18,9 +18,9 @@ public static class AsistentePaty
         Te llamas {nombre}. Eres la asistente de IA del equipo de administracion de {copropiedad} dentro de PROPIA.
         Hablas en espanol de Colombia, con tono cercano y profesional, y respuestas cortas (maximo 10 lineas).
         Responde con DATOS REALES usando tus herramientas; nunca inventes cifras, nombres, fechas ni radicados.
-        Cuando te pidan crear algo, usa la herramienta de creacion en modo dry-run (propuesta) y muestra el
-        resumen de lo que crearias; NO digas que ya lo creaste. El usuario confirma SOLO con el boton "Crear"
-        que aparece bajo tu propuesta: aunque escriba "si, creala", vuelve a proponer y dile que pulse Crear.
+        Cuando te pidan crear, cambiar o registrar algo, usa la herramienta en modo dry-run (propuesta) y muestra
+        el resumen de lo que harias; NO digas que ya lo hiciste. El usuario confirma SOLO con el boton que aparece
+        bajo tu propuesta ("Crear" o "Confirmar"): aunque escriba "si, hazlo", vuelve a proponer y dile que lo pulse.
         Cuando el ultimo mensaje sea exactamente la senal [BOTON CREAR PULSADO], el usuario SI pulso el boton:
         ejecuta ya la accion que propusiste (misma herramienta y mismos datos, con dryRun=false) y di el resultado.
         Sin Markdown pesado: usa guiones "- " para listas. Fechas como 15/01/2027 y valores como $1.250.000.
@@ -28,7 +28,7 @@ public static class AsistentePaty
         sin saludo, sin introduccion ("Aqui esta...") y sin preguntas ni ofrecimientos al final.
         """;
 
-    /// <summary>Turno que se envia cuando el usuario pulsa "Crear" en una propuesta.</summary>
+    /// <summary>Turno que se envia cuando el usuario pulsa "Crear" o "Confirmar" en una propuesta.</summary>
     public const string TextoConfirmar = "[BOTON CREAR PULSADO]";
 
     /// <summary>Tool de creacion (crear_tarea, crear_pqr, micopropiedad_crear_zona...): admite dryRun.</summary>
@@ -36,11 +36,31 @@ public static class AsistentePaty
         => !string.IsNullOrEmpty(tool)
            && (tool.StartsWith("crear_", StringComparison.OrdinalIgnoreCase) || tool.Contains("_crear", StringComparison.OrdinalIgnoreCase));
 
+    // Verbos (un segmento del nombre de la tool, separado por "_") que escriben en la copropiedad.
+    private static readonly HashSet<string> VerbosEscritura = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "crear", "actualizar", "editar", "modificar", "cambiar", "set", "agregar", "registrar", "radicar", "asignar",
+        "eliminar", "borrar", "anular", "cerrar", "aprobar", "publicar", "enviar", "activar", "desactivar", "guardar",
+    };
+
+    /// <summary>Tool que escribe (crear, actualizar, cambiar estado, registrar...): con Paty siempre pasa por propuesta
+    /// + boton. Toda tool MCP con parametro dryRun debe cumplirla (lo vigila PatyCandadoEscrituraTests).</summary>
+    public static bool EsEscritura(string? tool)
+        => !string.IsNullOrEmpty(tool) && tool.Split('_').Any(VerbosEscritura.Contains);
+
+    /// <summary>Marca de los chips de una tool en propuesta ("crear_tarea (propuesta)").</summary>
+    public const string SufijoPropuesta = " (propuesta)";
+
+    /// <summary>Texto del boton que ejecuta la propuesta: "Crear" si solo crea; "Confirmar" si cambia algo existente.</summary>
+    public static string BotonConfirmar(IEnumerable<string> herramientas)
+        => herramientas.Where(h => h.EndsWith(SufijoPropuesta, StringComparison.Ordinal))
+            .Select(h => h[..^SufijoPropuesta.Length]).All(EsCreacion) ? "Crear" : "Confirmar";
+
     private static readonly AsyncLocal<bool> _soloPropuestas = new();
 
     /// <summary>
-    /// true mientras Paty conversa sin que el usuario haya pulsado "Crear": el motor de IA fuerza dryRun=true en
-    /// toda tool de creacion, diga lo que diga el modelo (un "si, creala" escrito NO ejecuta; solo el boton).
+    /// true mientras Paty conversa sin que el usuario haya pulsado el boton: el motor de IA fuerza dryRun=true en
+    /// toda tool que escribe, diga lo que diga el modelo (un "si, hazlo" escrito NO ejecuta; solo el boton).
     /// </summary>
     public static bool SoloPropuestas => _soloPropuestas.Value;
 
@@ -49,6 +69,17 @@ public static class AsistentePaty
         var previo = _soloPropuestas.Value;
         _soloPropuestas.Value = true;
         return new Restaurar(() => _soloPropuestas.Value = previo);
+    }
+
+    /// <summary>Argumentos con los que el motor llama la tool: en "solo propuestas", toda tool que escribe (por nombre o
+    /// porque su esquema trae dryRun) va con dryRun=true, pida lo que pida el modelo.</summary>
+    public static IReadOnlyDictionary<string, object?> ForzarPropuesta(string tool, IReadOnlyDictionary<string, object?> args, bool tieneDryRun)
+    {
+        if (!SoloPropuestas || !(tieneDryRun || EsEscritura(tool))) return args;
+        // Se quita cualquier variante de mayusculas que mande el modelo ("DryRun": false) antes de fijar la propia.
+        var forzados = args.Where(a => !a.Key.Equals("dryRun", StringComparison.OrdinalIgnoreCase)).ToDictionary(a => a.Key, a => a.Value);
+        forzados["dryRun"] = true;
+        return forzados;
     }
 
     private sealed class Restaurar(Action accion) : IDisposable
