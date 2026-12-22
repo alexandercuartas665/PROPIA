@@ -236,7 +236,9 @@ public sealed record AiChatResult(
 public sealed record AiToolSpec(string Name, string? Description, string ParametersJsonSchema);
 
 /// <summary>Una invocacion de tool que pidio el LLM.</summary>
-public sealed record AiToolCall(string Id, string Name, string ArgumentsJson);
+/// <remarks>Original = la llamada tal como la mando el proveedor. Gemini 3 y posteriores ponen ahi una firma
+/// (thought_signature) y rechazan con 400 el turno si no se les devuelve igual.</remarks>
+public sealed record AiToolCall(string Id, string Name, string ArgumentsJson, string? Original = null);
 
 /// <summary>
 /// Mensaje del hilo de tool-calling. Role: "user" | "assistant" | "tool".

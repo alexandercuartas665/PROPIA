@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Propia.Application.Common;
 using Propia.Application.Documentos;
 using Propia.Application.InfraestructuraIa;
@@ -29,10 +30,11 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
     private readonly IAccesoFolders? _acceso;
     private readonly IIntegracionesService? _integraciones;
     private readonly IPatyAccesoService? _control;
+    private readonly ILogger<AsistentePatyService>? _log;
 
     public AsistentePatyService(PropiaDbContext db, ITenantContext tenant, IAiInferenceService ia, IAiDocumentExtractor? extractor = null,
         IFolderChatService? expedientes = null, IAccesoFolders? acceso = null, IIntegracionesService? integraciones = null,
-        IPatyAccesoService? control = null)
+        IPatyAccesoService? control = null, ILogger<AsistentePatyService>? log = null)
     {
         _db = db;
         _tenant = tenant;
@@ -42,6 +44,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         _acceso = acceso;
         _integraciones = integraciones;
         _control = control;
+        _log = log;
     }
 
     // =============================== configuracion ===============================
@@ -89,9 +92,9 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         var filas = await _db.AiAgents.AsNoTracking()
             .Where(a => a.TemplateId == null || a.Template!.Clave == null || a.Template.Clave == "")
             .OrderBy(a => a.SortOrder).ThenBy(a => a.CreatedAt)
-            .Select(a => new { a.Id, a.Name, a.Provider, a.IsActive })
+            .Select(a => new { a.Id, a.Name, a.IsActive })
             .ToListAsync(ct);
-        return filas.Select(a => new AsistenteAgenteDto(a.Id, a.Name, a.Provider.ToString(), a.IsActive)).ToList();
+        return filas.Select(a => new AsistenteAgenteDto(a.Id, a.Name, PatyAcceso.Proveedor.ToString(), a.IsActive)).ToList();
     }
 
     /// <summary>El configurado si existe y esta activo; si no, el primero activo. Null = Paty no esta disponible.</summary>
@@ -156,6 +159,11 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
             res = await _ia.TestChatAsync(cfg.Agente!.Id, turnos, prompt.ToString(), bearerToken, ct: ct);
 
         var tools = (res.Llamadas ?? Array.Empty<AiToolCall>()).Select(c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (!res.Ok && ErroresIa.Amable(res.Error, cfg.Nombre) is { } amable)
+        {
+            _log?.LogWarning("Paty: fallo del proveedor de IA (agente {Agente}, {Proveedor}): {Error}", cfg.Agente!.Id, cfg.Agente.Proveedor, res.Error);
+            return (Falla(amable, ctx), tools);
+        }
         if (!res.Ok) return (Falla(res.Error ?? $"{cfg.Nombre} no pudo responder. Intenta de nuevo.", ctx), tools);
 
         bool Propone(string t) => AsistentePaty.EsEscritura(t) && (!confirmar || permitidas?.Contains(t, StringComparer.OrdinalIgnoreCase) == false);

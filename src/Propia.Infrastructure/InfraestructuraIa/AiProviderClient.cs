@@ -86,12 +86,15 @@ public sealed class AiProviderClient : IAiProviderClient
                 {
                     role = "assistant",
                     content = m.Text,
-                    tool_calls = m.ToolCalls.Select(tc => new
-                    {
-                        id = tc.Id,
-                        type = "function",
-                        function = new { name = tc.Name, arguments = tc.ArgumentsJson }
-                    }).ToArray()
+                    // Gemini: la llamada vuelve intacta, con su firma. Los demas no la necesitan.
+                    tool_calls = m.ToolCalls.Select(tc => provider == AiProvider.Gemini && tc.Original is not null
+                        ? JsonSerializer.Deserialize<JsonElement>(tc.Original)
+                        : (object)new
+                        {
+                            id = tc.Id,
+                            type = "function",
+                            function = new { name = tc.Name, arguments = tc.ArgumentsJson }
+                        }).ToArray()
                 });
             }
             else
@@ -142,7 +145,7 @@ public sealed class AiProviderClient : IAiProviderClient
                 var fn = tc.GetProperty("function");
                 var name = fn.GetProperty("name").GetString() ?? "";
                 var args = fn.TryGetProperty("arguments", out var a) ? (a.ValueKind == JsonValueKind.String ? a.GetString() ?? "{}" : a.GetRawText()) : "{}";
-                calls.Add(new AiToolCall(id, name, args));
+                calls.Add(new AiToolCall(id, name, args, provider == AiProvider.Gemini ? tc.GetRawText() : null));
             }
         }
 

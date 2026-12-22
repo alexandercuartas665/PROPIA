@@ -162,6 +162,52 @@ public partial class CanalesFlowTests
         finally { await LimpiarProveedorAsync(); await LimpiarPatyAsync(t); }
     }
 
+    [Fact]
+    public async Task PatyAcceso_Paty_siempre_usa_DeepSeek_y_el_agente_conserva_su_proveedor()
+    {
+        var t = await SeedPatyAsync("[PACC] proveedor");
+        var prestado = false;
+        try
+        {
+            var motor = new Motor(this, t);
+            await using (var o = OwnerDb())
+                if (!await o.AiProviderConfigs.AnyAsync(x => x.Provider == AiProvider.Gemini))
+                {
+                    o.AiProviderConfigs.Add(new AiProviderConfig { Provider = AiProvider.Gemini, IsEnabled = true, ApiKeyEncrypted = "gemini-prueba", Model = "g" });
+                    await o.SaveChangesAsync();
+                    prestado = true;
+                }
+            Guid agente;
+            await using (var db = AppDb(t))
+            {
+                var a = await db.AiAgents.SingleAsync();
+                (a.Provider, a.Model, agente) = (AiProvider.Gemini, "gemini-x", a.Id);
+                db.AiAgentMcpTools.Add(new AiAgentMcpTool { AgentId = a.Id, ConnectionCode = "copropiedades", ToolName = "listar_tareas" });
+                await db.SaveChangesAsync();
+            }
+            var paty = new AsistentePatyService(AppDb(t), Ctx(t), motor.Ia, control: Control(t));
+            Assert.Equal("DeepSeek", (await paty.ConfigAsync(true, Ct)).Agente!.Proveedor);
+            Assert.True((await paty.ResponderAsync(new AsistenteMensajeRequest(new[] { new AsistenteTurnoDto("user", "hola") }), "tok", Ct)).Ok);
+            AiToolSpec[] tools = { new("x", null, "{}") };
+            using (IaOrigen.Fijar(IaOrigen.AsistenteCanal))
+                await motor.Ia.ChatConHerramientasAsync(agente, new[] { new AiChatTurn("user", "hola") }, tools, (_, _) => Task.FromResult("{}"), Ct);
+            Assert.All(motor.Usados, u => Assert.Equal(AiProvider.DeepSeek, u.Proveedor));
+            Assert.DoesNotContain(motor.Usados, u => u.Modelo == "gemini-x");
+
+            // El mismo agente fuera de Paty (WhatsApp) sigue con lo suyo.
+            using (IaOrigen.Fijar(IaOrigen.WhatsApp))
+                await motor.Ia.ChatConHerramientasAsync(agente, new[] { new AiChatTurn("user", "hola") }, tools, (_, _) => Task.FromResult("{}"), Ct);
+            Assert.Equal((3, (AiProvider.Gemini, "gemini-x")), (motor.Usados.Count, motor.Usados[^1]));
+            await using (var db = AppDb(t)) Assert.Equal(AiProvider.Gemini, (await db.AiAgents.AsNoTracking().SingleAsync()).Provider);
+        }
+        finally
+        {
+            if (prestado) await using (var o = OwnerDb()) await o.AiProviderConfigs.Where(x => x.Provider == AiProvider.Gemini && x.ApiKeyEncrypted == "gemini-prueba").ExecuteDeleteAsync();
+            await LimpiarProveedorAsync();
+            await LimpiarPatyAsync(t);
+        }
+    }
+
     // =============================== ayudas ===============================
 
     private static TenantContext Ctx(Guid t) { var tc = new TenantContext(); tc.SetTenant(t); return tc; }

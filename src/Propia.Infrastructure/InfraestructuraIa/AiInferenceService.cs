@@ -48,6 +48,7 @@ public sealed class AiInferenceService : IAiInferenceService
     {
         var agent = await _db.AiAgents.AsNoTracking().FirstOrDefaultAsync(a => a.Id == agentId, ct);
         if (agent is null) { return new AiChatResult(false, null, "El agente no existe."); }
+        FijarProveedorDePaty(agent);
 
         // Lista negra: ningun agente debe responder a numeros bloqueados.
         // Portado de CUBOT.travels: chequeo ANTES de gastar tokens.
@@ -186,6 +187,7 @@ public sealed class AiInferenceService : IAiInferenceService
     {
         var agent = await _db.AiAgents.AsNoTracking().FirstOrDefaultAsync(a => a.Id == agentId, ct);
         if (agent is null) { return new AiChatResult(false, null, "El agente no existe."); }
+        FijarProveedorDePaty(agent);
         if (turns.Count == 0) { return new AiChatResult(false, null, "No hay nada que responder."); }
 
         var providerCfg = await _db.AiProviderConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.Provider == agent.Provider, ct);
@@ -223,6 +225,15 @@ public sealed class AiInferenceService : IAiInferenceService
         }
         return await RunToolLoopAsync(agent, model, apiKey, providerCfg.BaseUrl, systemPrompt, turns, herramientas, resources,
             call => ejecutar(call, ct), ct);
+    }
+
+    /// <summary>Si quien responde es Paty, cambia el proveedor solo para esta llamada (el agente viene sin seguimiento: no se
+    /// guarda). El modelo del agente era de su proveedor, asi que rige el de la plataforma.</summary>
+    private static void FijarProveedorDePaty(Domain.Entities.AiAgent agente)
+    {
+        if (!PatyAcceso.Origenes.Contains(IaOrigen.Actual) || agente.Provider == PatyAcceso.Proveedor) return;
+        agente.Provider = PatyAcceso.Proveedor;
+        agente.Model = null;
     }
 
     public async Task<string?> DescribeInboundMediaAsync(Guid agentId, string mimeType, string base64, string instruction, CancellationToken ct = default)

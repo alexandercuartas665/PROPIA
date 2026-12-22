@@ -11,6 +11,10 @@ public static class PatyAcceso
     /// <summary>Lo que se cuenta como consumo de Paty: su pagina y panel, y las menciones @Paty en Canales.</summary>
     public static readonly string[] Origenes = { IaOrigen.AsistentePaty, IaOrigen.AsistenteCanal };
 
+    /// <summary>Paty SIEMPRE usa este proveedor (decision de Alex, 2026-12-22), diga lo que diga el agente que la respalda:
+    /// de el toma instrucciones y herramientas. El agente conserva su proveedor para lo demas (WhatsApp, fotos, audios).</summary>
+    public const AiProvider Proveedor = AiProvider.DeepSeek;
+
     /// <summary>El ajuste de la copropiedad manda sobre el plan; sin plan vigente, incluida.</summary>
     public static bool Incluida(AccesoPaty acceso, bool? planIncluye) => acceso switch
     {

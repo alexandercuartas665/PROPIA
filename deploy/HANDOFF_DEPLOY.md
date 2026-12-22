@@ -1,5 +1,17 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **ARREGLO URGENTE: Paty siempre con DeepSeek, y agentes con Gemini (2026-12-22): SIN migracion, SOLO CODIGO.**
+> - Paty (pagina, panel y @Paty en Canales) usa SIEMPRE DeepSeek, con el modelo de Super Admin > Servidores de IA. Del agente que la
+>   respalda toma instrucciones y herramientas; ese agente conserva su proveedor para WhatsApp, fotos y audios.
+>   REQUISITO: DeepSeek habilitado y con clave valida en prod (ya lo usan correos y Canales). Sin eso Paty no responde.
+> - Con los modelos Gemini 3 y posteriores, toda respuesta que usaba herramientas fallaba con HTTP 400 "missing a thought_signature".
+>   Ahora la llamada vuelve a Google intacta, con su firma. DeepSeek, OpenAI y Claude no cambian. Aplica a los
+>   agentes que siguen en Gemini (p. ej. WhatsApp).
+> - El usuario ya no ve el error tecnico del proveedor: ve una frase clara. El detalle queda en el log ("fallo del proveedor de IA").
+> - NO probado contra el Gemini real en dev (la clave guardada alli no se puede leer); si con un servidor que rechaza igual que Google.
+> - VERIFICAR en prod: en la copropiedad que fallaba, /paty > "Que tengo pendiente hoy?" -> responde usando herramientas y dice DeepSeek
+>   en Contexto; en Consumo de Paty suben los tokens.
+
 > **MIGRACION `AddPatyPorPlan` (2026-12-22, Paty por plan y por copropiedad): 3 COLUMNAS, aditiva, sin backfill.**
 > `planes.incluye_paty` (NOT NULL default true), `planes.limite_tokens_paty_mensual` (null = sin tope), `tenants.acceso_paty`
 > (0 segun plan, 1 encendida, 2 apagada; default 0). Aplicada en dev; en asmsb NO. Sin config nueva.

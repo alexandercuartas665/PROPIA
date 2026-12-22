@@ -81,6 +81,11 @@ public sealed class CanalAsistenteService : ICanalAsistenteService
             _logger.LogError(ex, "[Canales] Error del asistente en el canal {CanalId}", canalId);
             throw new InvalidOperationException("Propia no pudo responder. Intenta de nuevo.");
         }
+        if (!res.Ok && ErroresIa.Amable(res.Error, "Paty") is { } amable)
+        {
+            _logger.LogWarning("[Canales] Fallo del proveedor de IA en el canal {CanalId}: {Error}", canalId, res.Error);
+            throw new InvalidOperationException(amable);
+        }
         if (!res.Ok) throw new InvalidOperationException(res.Error ?? "Propia no est\u00e1 disponible en este momento.");
 
         var texto = (res.Text ?? "").Replace("**", "").Trim();

@@ -235,6 +235,7 @@ public partial class CanalesFlowTests
         public string Prompt { get; private set; } = "";
         public string Texto { get; init; } = "Listo.";
         public Action? AlEjecutar { get; init; }
+        public List<(AiProvider Proveedor, string Modelo)> Usados { get; } = new();
         public List<(int Entrada, int Salida, bool Exito)> Anotados { get; } = new();
 
         public Motor(CanalesFlowTests f, Guid tenant, params (string Tool, string Args)[] pide)
@@ -265,6 +266,7 @@ public partial class CanalesFlowTests
             c.Metodos["CompleteWithToolsAsync"] = a =>
             {
                 Prompt = (string)a![4]!;
+                Usados.Add(((AiProvider)a[0]!, (string)a[3]!));
                 Expuestas.Clear();
                 Expuestas.AddRange(((IReadOnlyList<AiToolSpec>)a[6]!).Select(x => x.Name));
                 var llamadas = ronda++ == 0 ? pide.Select((p, i) => new AiToolCall(i.ToString(), p.Tool, p.Args)).ToArray() : Array.Empty<AiToolCall>();
