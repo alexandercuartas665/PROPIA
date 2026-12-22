@@ -326,7 +326,10 @@ public class IaController : ControllerBase
 
     // ---------- Agentes de IA ----------
     [HttpGet("agentes")]
-    public async Task<IActionResult> ListAgentes(CancellationToken ct) => Ok(await _agents.ListAsync(ct));
+    public async Task<IActionResult> ListAgentes(CancellationToken ct) => Ok((await _agents.ListAsync(ct)).Select(SinProveedor));
+
+    /// <summary>El proveedor y el modelo de IA son de A&amp;D: la copropiedad no los ve ni los cambia (API admin o plantillas).</summary>
+    private static AiAgentDto SinProveedor(AiAgentDto a) => a with { Provider = null, Model = null };
 
     /// <summary>Columna "Agentes PROPIA" (Canales): agentes con su estado y actividad real. GET abierto al tenant.</summary>
     [HttpGet("agentes/actividad")]
@@ -337,28 +340,28 @@ public class IaController : ControllerBase
     public async Task<IActionResult> GetAgente(Guid id, CancellationToken ct)
     {
         var r = await _agents.GetAsync(id, ct);
-        return r is null ? NotFound() : Ok(r);
+        return r is null ? NotFound() : Ok(r with { Agent = SinProveedor(r.Agent) });
     }
 
     [HttpPost("agentes")]
     public async Task<IActionResult> CrearAgente([FromBody] CreateAiAgentRequest req, CancellationToken ct)
     {
-        var r = await _agents.CreateAsync(req, ct);
-        return r is null ? BadRequest(new { error = "no_active_tenant" }) : Created("", r);
+        var r = await _agents.CreateAsync(req with { Provider = null, Model = null }, ct);
+        return r is null ? BadRequest(new { error = "no_active_tenant" }) : Created("", SinProveedor(r));
     }
 
     [HttpPut("agentes/{id:guid}")]
     public async Task<IActionResult> ActualizarAgente(Guid id, [FromBody] UpdateAiAgentRequest req, CancellationToken ct)
     {
-        var r = await _agents.UpdateAsync(id, req, ct);
-        return r is null ? NotFound() : Ok(r);
+        var r = await _agents.UpdateAsync(id, req with { Provider = null, Model = null }, ct);
+        return r is null ? NotFound() : Ok(SinProveedor(r));
     }
 
     [HttpPut("agentes/{id:guid}/activar")]
     public async Task<IActionResult> ActivarAgente(Guid id, [FromBody] SetActiveRequest req, CancellationToken ct)
     {
         var r = await _agents.SetActiveAsync(id, req.Active, ct);
-        return r is null ? NotFound() : Ok(r);
+        return r is null ? NotFound() : Ok(SinProveedor(r));
     }
 
     [HttpDelete("agentes/{id:guid}")]
@@ -373,7 +376,7 @@ public class IaController : ControllerBase
     public async Task<IActionResult> DuplicarAgente(Guid id, CancellationToken ct)
     {
         var r = await _agents.DuplicateAsync(id, ct);
-        return r is null ? NotFound() : Created("", r);
+        return r is null ? NotFound() : Created("", SinProveedor(r));
     }
 
     [HttpGet("agentes/{id:guid}/versiones")]
@@ -384,7 +387,7 @@ public class IaController : ControllerBase
     public async Task<IActionResult> RestaurarPrompt(Guid id, int indice, CancellationToken ct)
     {
         var r = await _agents.RestorePromptVersionAsync(id, indice, ct);
-        return r is null ? NotFound() : Ok(r);
+        return r is null ? NotFound() : Ok(r with { Agent = SinProveedor(r.Agent) });
     }
 
     // ---------- Plantilla de A&D del agente (version, editado, volver a la version de A&D) ----------

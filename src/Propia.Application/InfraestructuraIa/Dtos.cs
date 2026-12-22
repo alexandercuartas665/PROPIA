@@ -90,7 +90,8 @@ public sealed record AiAgentDto(
     Guid Id,
     string Name,
     string? Role,
-    AiProvider Provider,
+    // Solo lo ve el Super Admin; en la ruta de la copropiedad va null (MarcaIa).
+    AiProvider? Provider,
     string? Model,
     string SystemPrompt,
     bool IsActive,
@@ -141,11 +142,12 @@ public sealed record AiAgentDetailDto(
 // Los 5 primeros campos los consume IAiAgentService.CreateAsync (crea el agente apagado). Los campos
 // extra (IsActive/SortOrder/Reactions*) solo los honra la API admin (AdminAgentService.CreateAgentAsync),
 // que los aplica tras crear; el alta normal (UI) los ignora. Son opcionales -> compatibles hacia atras.
-public sealed record CreateAiAgentRequest(string? Name, string? Role, AiProvider Provider, string? Model, string? SystemPrompt,
+public sealed record CreateAiAgentRequest(string? Name, string? Role, AiProvider? Provider, string? Model, string? SystemPrompt,
     bool IsActive = true, int? SortOrder = null,
     bool ReactionsEnabled = false, int ReactionRatioN = 3, int ReactionRatioM = 4, string? ReactionEmojis = null,
     bool SaludarConLogo = false);
-public sealed record UpdateAiAgentRequest(string? Name, string? Role, AiProvider Provider, string? Model, string? SystemPrompt,
+// Provider null: conserva el proveedor y el modelo del agente (al crear, usa el de la plataforma).
+public sealed record UpdateAiAgentRequest(string? Name, string? Role, AiProvider? Provider, string? Model, string? SystemPrompt,
     bool ReactionsEnabled = false, int ReactionRatioN = 3, int ReactionRatioM = 4, string? ReactionEmojis = null,
     bool SaludarConLogo = false);
 

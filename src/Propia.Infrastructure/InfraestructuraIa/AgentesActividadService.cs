@@ -74,14 +74,14 @@ public sealed class AgentesActividadService : IAgentesActividadService
             {
                 if (ultima is null || p.OccurredAt > ultima) ultima = p.OccurredAt;
                 tarea = IaOrigen.Etiqueta(IaOrigen.WhatsApp);
-                detalle = Recortar(string.IsNullOrWhiteSpace(p.Content) ? p.Title : p.Title + ": " + p.Content, 160);
+                detalle = Recortar(string.IsNullOrWhiteSpace(p.Content) ? p.Title : p.Title + ": " + MarcaIa.Neutral(p.Content), 160);
             }
 
             var estado = !a.IsActive ? "apagado"
                 : ultima is { } t && ahora - t <= VentanaTrabajando ? "trabajando"
                 : "espera";
 
-            res.Add(new AgenteActividadDto(a.Id, a.Name, a.Role, a.Provider, a.Model, estado, ultima, tarea, detalle,
+            res.Add(new AgenteActividadDto(a.Id, a.Name, a.Role, estado, ultima, tarea, detalle,
                 hoy.TryGetValue(a.Id, out var n) ? n : 0));
         }
 

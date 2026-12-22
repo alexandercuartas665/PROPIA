@@ -57,11 +57,15 @@ public sealed class AgentRunLogService : IAgentRunLogService
     }
 
     public async Task<IReadOnlyList<AgentRunLogEntryDto>> GetConversationLogAsync(Guid conversationId, CancellationToken ct = default)
-        => await _db.AiAgentRunLogs.AsNoTracking()
+    {
+        var filas = await _db.AiAgentRunLogs.AsNoTracking()
             .Where(l => l.ConversationId == conversationId)
             .OrderBy(l => l.OccurredAt)
             .Select(l => new AgentRunLogEntryDto(l.OccurredAt, l.Kind, l.Title, l.Content, l.Response))
             .ToListAsync(ct);
+        // Los errores guardados antes del 2026-12-22 traen el nombre del proveedor de IA.
+        return filas.Select(l => l.Kind == AiAgentRunLogKind.Error ? l with { Content = MarcaIa.Neutral(l.Content) } : l).ToList();
+    }
 
     public async Task<IReadOnlyList<AgentCacheItemDto>> GetConversationCacheAsync(Guid conversationId, CancellationToken ct = default)
     {

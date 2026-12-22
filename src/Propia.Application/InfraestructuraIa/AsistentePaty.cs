@@ -119,7 +119,7 @@ public static class AsistentePaty
     }
 }
 
-public sealed record AsistenteAgenteDto(Guid Id, string Nombre, string Proveedor, bool Activo);
+public sealed record AsistenteAgenteDto(Guid Id, string Nombre, bool Activo);
 
 /// <summary>Configuracion del asistente en la copropiedad activa. Agente = el que la respalda (null = ninguno
 /// disponible: Paty no se muestra). PuedeCambiar = el usuario es administrador. Incluida = el plan o el ajuste del Super Admin

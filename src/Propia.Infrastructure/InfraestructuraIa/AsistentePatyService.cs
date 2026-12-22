@@ -94,7 +94,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
             .OrderBy(a => a.SortOrder).ThenBy(a => a.CreatedAt)
             .Select(a => new { a.Id, a.Name, a.IsActive })
             .ToListAsync(ct);
-        return filas.Select(a => new AsistenteAgenteDto(a.Id, a.Name, PatyAcceso.Proveedor.ToString(), a.IsActive)).ToList();
+        return filas.Select(a => new AsistenteAgenteDto(a.Id, a.Name, a.IsActive)).ToList();
     }
 
     /// <summary>El configurado si existe y esta activo; si no, el primero activo. Null = Paty no esta disponible.</summary>
@@ -161,7 +161,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         var tools = (res.Llamadas ?? Array.Empty<AiToolCall>()).Select(c => c.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (!res.Ok && ErroresIa.Amable(res.Error, cfg.Nombre) is { } amable)
         {
-            _log?.LogWarning("Paty: fallo del proveedor de IA (agente {Agente}, {Proveedor}): {Error}", cfg.Agente!.Id, cfg.Agente.Proveedor, res.Error);
+            _log?.LogWarning("Paty: fallo del proveedor de IA (agente {Agente}, {Proveedor}): {Error}", cfg.Agente!.Id, PatyAcceso.Proveedor, res.Error);
             return (Falla(amable, ctx), tools);
         }
         if (!res.Ok) return (Falla(res.Error ?? $"{cfg.Nombre} no pudo responder. Intenta de nuevo.", ctx), tools);

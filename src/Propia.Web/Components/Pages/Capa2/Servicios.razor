@@ -2992,7 +2992,7 @@ else
         var mime = string.IsNullOrEmpty(file.ContentType) ? "application/pdf" : file.ContentType;
         var res = await IaIngestaLector.LeerAsync(_ocrDocC, bytes, mime, file.Name, "contrato", Js, Auth, AuthLong,
             campos => AplicarCamposContrato(campos, _f), EtiquetaCampoContrato,
-            "El Agente Documental (DeepSeek) solo lee texto: sube un PDF con texto, no una imagen.");
+            "El Agente Documental solo lee texto: sube un PDF con texto, no una imagen.");
         if (res is not null) { _ocrDudosasC = res.Dudosas.Count > 0 ? res.Dudosas.ToHashSet() : null; PedirResaltadoC(res); }
         StateHasChanged();
     }

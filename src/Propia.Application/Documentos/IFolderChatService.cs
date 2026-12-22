@@ -3,7 +3,7 @@ namespace Propia.Application.Documentos;
 public record FolderChatMensajeDto(Guid Id, string Rol, string Texto, DateTimeOffset Cuando, bool Error);
 
 /// <summary>Estado del chat de un folder raiz para el usuario actual.</summary>
-public record FolderChatDto(Guid FolderId, bool IaDisponible, string? Proveedor, string? Modelo, IReadOnlyList<FolderChatMensajeDto> Mensajes);
+public record FolderChatDto(Guid FolderId, bool IaDisponible, IReadOnlyList<FolderChatMensajeDto> Mensajes);
 
 public record EnviarFolderChatRequest(string Texto, Guid? FolderContextoId = null);
 

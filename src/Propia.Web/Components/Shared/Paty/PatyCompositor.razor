@@ -47,7 +47,7 @@
         {
             <div class="pst-agwrap">
                 <button type="button" class="pst-agsel" title="Cambiar agente" @onclick="() => _menu = !_menu">
-                    <span class="paty-prov-dot" style="@ProvStyle(ag.Proveedor)"></span><span class="pst-agsel-n">@ag.Nombre</span><i class="fi fi-rr-angle-small-down"></i>
+                    <span class="paty-prov-dot"></span><span class="pst-agsel-n">@ag.Nombre</span><i class="fi fi-rr-angle-small-down"></i>
                 </button>
                 @if (_menu)
                 {
@@ -58,8 +58,8 @@
                         {
                             var aa = a;
                             <button type="button" class="paty-menu-i @(a.Id == ag.Id ? "on" : "")" disabled="@(!a.Activo)" @onclick="() => ElegirAsync(aa)">
-                                <span class="paty-prov-dot" style="@ProvStyle(a.Proveedor)"></span>
-                                <span class="paty-menu-n">@a.Nombre<small>@a.Proveedor@(a.Activo ? "" : " \u00b7 Apagado")</small></span>
+                                <span class="paty-prov-dot"></span>
+                                <span class="paty-menu-n">@a.Nombre@if (!a.Activo) { <small>Apagado</small> }</span>
                                 @if (a.Id == ag.Id) { <i class="fi fi-rr-check"></i> }
                             </button>
                         }
@@ -124,13 +124,4 @@
         _menu = false;
         if (a.Id != Config?.Agente?.Id) await OnCambiarAgente.InvokeAsync(a);
     }
-
-    /// <summary>Color del punto del proveedor (mismos colores de marca que el panel lateral).</summary>
-    public static string ProvStyle(string proveedor) => proveedor switch
-    {
-        "Gemini" => "background:var(--propia-info, var(--propia-brand))",
-        "Claude" => "background:var(--propia-warning)",
-        "DeepSeek" => "background:var(--propia-brand)",
-        _ => "background:var(--propia-ok, var(--propia-brand))",
-    };
 }

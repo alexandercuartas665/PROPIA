@@ -1,5 +1,3 @@
-using Propia.Domain.Enums;
-
 namespace Propia.Application.InfraestructuraIa;
 
 /// <summary>
@@ -13,8 +11,6 @@ public sealed record AgenteActividadDto(
     Guid Id,
     string Nombre,
     string? Rol,
-    AiProvider Proveedor,
-    string? Modelo,
     string Estado,
     DateTimeOffset? UltimaActividad,
     string? Tarea,

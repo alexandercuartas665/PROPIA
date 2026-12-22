@@ -56,7 +56,7 @@ public class OcrController : ControllerBase
     {
         if (file is null || file.Length == 0) return BadRequest(new { error = "archivo_requerido" });
         if (!await _aiExtractor.DisponibleAsync(ct))
-            return BadRequest(new { error = "El motor configurado no es de IA. Configura 'IA - Google Gemini' en Super Admin > OCR / Documentos." });
+            return BadRequest(new { error = "La lectura de documentos con IA no est\u00e1 configurada. Av\u00edsale a PROPIA." });
 
         using var ms = new MemoryStream();
         await using (var s = file.OpenReadStream()) await s.CopyToAsync(ms, ct);
@@ -64,7 +64,7 @@ public class OcrController : ControllerBase
 
         var campos = PerfilCampos(perfil);
         var r = await _aiExtractor.ExtraerAsync(bytes, file.ContentType ?? "application/pdf", file.FileName, campos, perfil ?? "generico", ct);
-        if (!r.Ok) return BadRequest(new { error = r.Error });
+        if (!r.Ok) return BadRequest(new { error = MarcaIa.Neutral(r.Error) });
 
         // Guardamos el PDF ORIGEN en R2 (tenant-scoped) y devolvemos la key para que el modulo la
         // persista al guardar (descarga gateada, no URL publica). Best-effort: si falla, seguimos.
@@ -90,8 +90,6 @@ public class OcrController : ControllerBase
         return Ok(new
         {
             ok = true,
-            proveedor = r.Proveedor,
-            modelo = r.Modelo,
             pdfOrigenKey,
             campos = r.Campos.Select(c => new { c.Nombre, c.Valor, c.Confianza })
         });
@@ -598,7 +596,7 @@ public class OcrController : ControllerBase
 
         await using var stream = file.OpenReadStream();
         var r = await _ocr.ExtraerAsync(stream, file.ContentType, modelo, ct);
-        if (!r.Ok) return BadRequest(new { error = r.Error });
+        if (!r.Ok) return BadRequest(new { error = MarcaIa.Neutral(r.Error) });
 
         // Sugerencias para prefilling de un recibo: valor y fecha si el modelo los detecto.
         var valorRaw = r.Campo("InvoiceTotal", "AmountDue", "Total", "TotalPrice", "SubTotal");
@@ -613,8 +611,6 @@ public class OcrController : ControllerBase
         return Ok(new
         {
             ok = true,
-            proveedor = r.Proveedor,
-            modelo = r.Modelo,
             valorSugerido = valor,
             fechaSugerida = fecha,
             campos = r.Campos.Select(c => new { c.Nombre, c.Valor, c.Confianza }),
@@ -638,16 +634,14 @@ public class OcrController : ControllerBase
 
         // 1. OCR -> texto crudo del documento.
         string texto;
-        string proveedorOcr;
         await using (var stream = file.OpenReadStream())
         {
             var ocr = await _ocr.ExtraerAsync(stream, file.ContentType, null, ct);
-            if (!ocr.Ok) return BadRequest(new { error = ocr.Error });
+            if (!ocr.Ok) return BadRequest(new { error = MarcaIa.Neutral(ocr.Error) });
             texto = ocr.TextoCompleto ?? "";
-            proveedorOcr = ocr.Proveedor;
         }
         if (string.IsNullOrWhiteSpace(texto))
-            return Ok(new { ok = true, proveedorOcr, ocrTexto = "", analisis = "El OCR no extrajo texto del documento. Sube una imagen mas nitida o un PDF con texto." });
+            return Ok(new { ok = true, ocrTexto = "", analisis = "El OCR no extrajo texto del documento. Sube una imagen mas nitida o un PDF con texto." });
 
         // 2. Ubicar el Agente Documental de la copropiedad activa (RLS: solo el del tenant del JWT).
         var agentId = await AgenteDocumentalAsync(ct);
@@ -674,7 +668,6 @@ public class OcrController : ControllerBase
         return Ok(new
         {
             ok = true,
-            proveedorOcr,
             ocrTexto = texto,
             analisis = res.Text,
             inputTokens = res.InputTokens,
