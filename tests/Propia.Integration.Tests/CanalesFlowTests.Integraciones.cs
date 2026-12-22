@@ -242,6 +242,13 @@ public partial class CanalesFlowTests
             Assert.DoesNotContain("vence", sistema.Recibidas[0].Cuerpo);       // no se pidio: no viaja
             Assert.DoesNotContain("T1-505", sistema.Recibidas[1].Cuerpo);      // reserva de identidad
 
+            // Varias entre dos rondas: salen en el orden en que se radicaron.
+            sistema.Recibidas.Clear();
+            var tanda = Enumerable.Range(10, 8).Select(n => $"PQ-{n}").ToList();
+            foreach (var n in tanda) await Radicar(n);
+            Assert.Equal((8, 0, 0), await svc.ProcesarPendientesAsync(Ct));
+            Assert.Equal(tanda, sistema.Recibidas.Select(x => JsonDocument.Parse(x.Cuerpo).RootElement.GetProperty("datos").GetProperty("ticket").GetString()!).ToList());
+
             // Caida: se reintenta con espera creciente, con el mismo identificador de entrega; al quinto fallo se rinde.
             sistema.Recibidas.Clear();
             codigo = 500;
