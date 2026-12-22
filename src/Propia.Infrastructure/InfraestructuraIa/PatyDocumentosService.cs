@@ -70,6 +70,21 @@ public sealed class PatyDocumentosService : IPatyDocumentosService
     private IQueryable<PatyDocumento> Mios(Guid usuarioId)
         => _db.PatyDocumentos.Where(d => d.Conversacion!.UsuarioId == usuarioId && d.Conversacion.EliminadaAt == null);
 
+    public async Task<IReadOnlyList<PatyDocumentoResumenDto>> ListarAsync(Guid usuarioId, CancellationToken ct = default)
+    {
+        var docs = await Mios(usuarioId).AsNoTracking().Select(d => new { d.Id, d.ConversacionId, Conversacion = d.Conversacion!.Titulo, d.Tipo, d.Titulo })
+            .ToListAsync(ct);
+        var ids = docs.Select(d => d.Id).ToList();
+        var ultimas = (await _db.PatyDocumentoVersiones.AsNoTracking().Where(v => ids.Contains(v.DocumentoId))
+                .GroupBy(v => v.DocumentoId).Select(g => g.OrderByDescending(v => v.N).First()).ToListAsync(ct)).ToDictionary(v => v.DocumentoId);
+        return docs.Where(d => ultimas.ContainsKey(d.Id)).Select(d =>
+        {
+            var v = ultimas[d.Id];
+            var texto = string.Join(' ', TextoPlano(v.Html).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            return new PatyDocumentoResumenDto(d.Id, d.ConversacionId, d.Conversacion, d.Tipo, d.Titulo, v.N, texto.Length > 220 ? texto[..220] + "\u2026" : texto, v.CreatedAt);
+        }).OrderByDescending(d => d.Fecha).Take(200).ToList();
+    }
+
     public async Task<PatyDocumentoDto?> ObtenerAsync(Guid usuarioId, Guid documentoId, int? version = null, CancellationToken ct = default)
     {
         var d = await Mios(usuarioId).AsNoTracking().FirstOrDefaultAsync(x => x.Id == documentoId, ct);

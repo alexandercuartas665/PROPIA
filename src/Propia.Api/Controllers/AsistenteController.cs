@@ -24,10 +24,13 @@ public class AsistenteController : ControllerBase
     private readonly IPatyConversacionesService _conversaciones;
     private readonly IPatyContextoService _contexto;
     private readonly IPatyDocumentosService _documentos;
+    private readonly IPatyWidgetsService _widgets;
     private readonly IRolesService _roles;
 
-    public AsistenteController(IAsistentePatyService paty, IPatyConversacionesService conversaciones, IPatyContextoService contexto, IPatyDocumentosService documentos, IRolesService roles)
+    public AsistenteController(IAsistentePatyService paty, IPatyConversacionesService conversaciones, IPatyContextoService contexto, IPatyDocumentosService documentos,
+        IPatyWidgetsService widgets, IRolesService roles)
     {
+        _widgets = widgets;
         _documentos = documentos;
         _contexto = contexto;
         _paty = paty;
@@ -102,6 +105,10 @@ public class AsistenteController : ControllerBase
 
     private const string SinDocumento = "Ese documento no existe o fue eliminado.";
 
+    [HttpGet("documentos")]
+    public async Task<ActionResult<IReadOnlyList<PatyDocumentoResumenDto>>> Documentos(CancellationToken ct)
+        => UsuarioId() is Guid u ? Ok(await _documentos.ListarAsync(u, ct)) : Unauthorized();
+
     [HttpGet("documentos/{id:guid}")]
     public async Task<ActionResult<PatyDocumentoDto>> Documento(Guid id, [FromQuery] int? version, CancellationToken ct)
     {
@@ -134,6 +141,38 @@ public class AsistenteController : ControllerBase
     {
         if (UsuarioId() is not Guid u) return Unauthorized();
         try { return await hacer(u) is { } r ? Ok(r) : NotFound(new { error = SinDocumento }); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
+    // =============================== widgets ===============================
+    // Cada quien ve los suyos, y los datos se consultan con SU token: el rol de quien mira decide que sale.
+
+    private const string SinWidget = "Ese widget no existe o fue eliminado.";
+
+    [HttpGet("widgets")]
+    public async Task<ActionResult<IReadOnlyList<PatyWidgetDto>>> Widgets([FromQuery] bool fijados, CancellationToken ct)
+        => UsuarioId() is Guid u ? Ok(await _widgets.ListarAsync(u, fijados, ct)) : Unauthorized();
+
+    [HttpGet("widgets/{id:guid}")]
+    public async Task<ActionResult<PatyWidgetDto>> Widget(Guid id, CancellationToken ct)
+    {
+        if (UsuarioId() is not Guid u) return Unauthorized();
+        return await _widgets.ObtenerAsync(u, id, ct) is { } w ? Ok(w) : NotFound(new { error = SinWidget });
+    }
+
+    [HttpGet("widgets/{id:guid}/datos")]
+    public async Task<ActionResult<PatyWidgetDatosDto>> WidgetDatos(Guid id, [FromQuery] int? version, [FromQuery] bool refrescar, CancellationToken ct)
+    {
+        if (UsuarioId() is not Guid u || BearerToken() is not { } token) return Unauthorized();
+        return await _widgets.DatosAsync(u, id, version, token, refrescar, ct) is { } d ? Ok(d) : NotFound(new { error = SinWidget });
+    }
+
+    /// <summary>MERGE: fijar o quitar del Inicio, orden, o cambiar la vista (crea una version).</summary>
+    [HttpPut("widgets/{id:guid}")]
+    public async Task<ActionResult<PatyWidgetDto>> ActualizarWidget(Guid id, [FromBody] ActualizarPatyWidgetRequest req, CancellationToken ct)
+    {
+        if (UsuarioId() is not Guid u) return Unauthorized();
+        try { return await _widgets.ActualizarAsync(u, id, req, ct) is { } w ? Ok(w) : NotFound(new { error = SinWidget }); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 

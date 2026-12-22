@@ -1,0 +1,76 @@
+@using System.Globalization
+@using Propia.Application.InfraestructuraIa
+
+@* Paty Studio: galeria de artefactos (documentos y widgets) de todas las conversaciones del usuario. Abrir uno lleva a su
+   conversacion con el panel abierto. Maqueta: galeriaHtml() de js/mod-paty.js. *@
+
+<div class="pst-gal-h">
+    <div>
+        <h2>Artefactos</h2>
+        <p>Lo que @Nombre ha creado contigo: <b>widgets</b> con datos vivos del sistema y <b>documentos</b>.</p>
+    </div>
+    <div class="pst-gal-new">
+        <button type="button" class="paty-btn" @onclick="@(() => OnNuevo.InvokeAsync("Hazme un widget de tareas por responsable"))"><i class="fi fi-rr-chart-histogram"></i> Nuevo widget</button>
+        <button type="button" class="paty-btn" @onclick="@(() => OnNuevo.InvokeAsync("Redacta un comunicado para los residentes"))"><i class="fi fi-rr-document"></i> Nuevo documento</button>
+    </div>
+</div>
+<div class="pst-gal-f">
+    @foreach (var (k, l) in new[] { ("todos", "Todos"), ("widget", "Widgets"), ("doc", "Documentos") })
+    {
+        <button type="button" class="@(_filtro == k ? "on" : "")" @onclick="() => _filtro = k">@l</button>
+    }
+    <label class="pst-hsearch pst-gal-q"><i class="fi fi-rr-search"></i><input placeholder="Buscar artefactos" aria-label="Buscar artefactos" @bind="_q" @bind:event="oninput" /></label>
+</div>
+@if (Widgets is null || Documentos is null)
+{
+    <div class="text-center py-5"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
+}
+else
+{
+    var ws = _filtro == "doc" ? new() : Widgets.Where(w => Coincide(w.Titulo)).ToList();
+    var ds = _filtro == "widget" ? new() : Documentos.Where(d => Coincide(d.Titulo)).ToList();
+    if (ws.Count + ds.Count == 0)
+    {
+        <div class="pst-pempty">@(_q.Trim().Length > 0 ? "Ning\u00fan artefacto coincide con la b\u00fasqueda." : "Todav\u00eda no hay artefactos de este tipo.")</div>
+    }
+    <div class="pst-gal">
+        @foreach (var w in ws)
+        {
+            var ww = w;
+            <button type="button" class="pst-gal-card" @key="w.Id" @onclick="() => OnWidget.InvokeAsync(ww)">
+                <div class="pst-gal-prev"><PatyWidgetView Datos="@Datos.GetValueOrDefault(w.Id)" Vista="@w.Config.Vista" Mini="true" /></div>
+                <div class="pst-gal-b">
+                    <span class="pst-gal-t"><i class="fi @w.Icono"></i> @w.Titulo</span>
+                    <span class="pst-gal-m">Widget · @w.Config.Tool</span>
+                    @if (w.Fijado) { <span class="pst-gal-chip"><i class="fi fi-rr-thumbtack"></i> En el Inicio</span> }
+                </div>
+            </button>
+        }
+        @foreach (var d in ds)
+        {
+            var dd = d;
+            <button type="button" class="pst-gal-card" @key="d.Id" @onclick="() => OnDocumento.InvokeAsync(dd)">
+                <div class="pst-gal-prev"><div class="pst-gal-doc">@d.Extracto</div></div>
+                <div class="pst-gal-b">
+                    <span class="pst-gal-t"><i class="fi @PatyDocumentoPanel.Icono(d.Tipo)"></i> @d.Titulo</span>
+                    <span class="pst-gal-m">@PatyDocumentoPanel.Etiqueta(d.Tipo) · v@(d.Version) · @d.Conversacion</span>
+                </div>
+            </button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Nombre { get; set; } = "Paty";
+    [Parameter] public IReadOnlyList<PatyWidgetDto>? Widgets { get; set; }
+    [Parameter] public IReadOnlyList<PatyDocumentoResumenDto>? Documentos { get; set; }
+    [Parameter] public IReadOnlyDictionary<Guid, PatyWidgetDatosDto> Datos { get; set; } = new Dictionary<Guid, PatyWidgetDatosDto>();
+    [Parameter] public EventCallback<string> OnNuevo { get; set; }
+    [Parameter] public EventCallback<PatyWidgetDto> OnWidget { get; set; }
+    [Parameter] public EventCallback<PatyDocumentoResumenDto> OnDocumento { get; set; }
+
+    private string _filtro = "todos", _q = "";
+
+    private bool Coincide(string titulo)
+        => _q.Trim().Length == 0 || CultureInfo.GetCultureInfo("es-CO").CompareInfo.IndexOf(titulo, _q.Trim(), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+}

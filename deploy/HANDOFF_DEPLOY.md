@@ -1,5 +1,16 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddPatyWidgets` (2026-12-22, Paty Studio - Ola 4): 1 TABLA NUEVA con RLS + 2 COLUMNAS, aditiva.**
+> `paty_widgets`; en `paty_mensajes`: `widget_id`, `widget_version`. Aplicada en dev; en asmsb NO.
+> - Paty arma widgets de datos (barras, tabla, cifra) que se pueden fijar en la tarjeta del Inicio y de Mi Copropiedad. Se guarda la
+>   consulta, nunca los datos: cada quien los ve con los permisos de su rol. Galeria "Artefactos" en /paty.
+> - 5 tools MCP nuevas de solo lectura: `recaudo_por_mes`, `pqrsd_por_estado`, `tareas_por_responsable`, `mora_por_rango`,
+>   `vencimientos_por_plazo`. Cada una exige el permiso Ver de su modulo.
+>   **PASO MANUAL:** Super Admin > Plantillas de Agentes IA > plantilla del asistente > marcar las 5 (y `cartera_en_mora` de la Ola 3)
+>   > "Actualizar copropiedades". Sin eso Paty dice que los indicadores no estan activos.
+> - `paty-widgets.css?v=1` (nuevo), `paty-studio.css?v=4`.
+> - VERIFICAR en prod: "Hazme un widget de PQRSD por estado" -> Fijar en el Inicio -> sale en el Dashboard; quitarlo.
+
 > **MIGRACION `AddPatyDocumentos` (2026-12-21, Paty Studio - Ola 3): 2 TABLAS NUEVAS con RLS + 2 COLUMNAS, aditiva.**
 > `paty_documentos`, `paty_documento_versiones`; en `paty_mensajes`: `documento_id`, `documento_version`. Aplicada en dev; en asmsb NO.
 > - Paty entrega comunicados, cartas de cobro e informes como documentos con versiones, editables a mano, PDF con membrete.

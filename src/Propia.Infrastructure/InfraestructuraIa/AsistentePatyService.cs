@@ -108,12 +108,15 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
     private const string ConfirmarEnPreguntar = "Est\u00e1s en modo Preguntar: no creo ni cambio nada. Cambia a Actuar y pulsa el bot\u00f3n otra vez.";
 
     /// <summary>Lo que el usuario fijo para la conversacion.</summary>
-    private sealed record Opciones(string Modo, IReadOnlyList<string>? ToolsApagadas, Guid? UsuarioId, string? Adjuntos = null, bool Documentos = false, string? DocumentoAbierto = null);
+    private sealed record Opciones(string Modo, IReadOnlyList<string>? ToolsApagadas, Guid? UsuarioId, string? Adjuntos = null, bool Documentos = false, string? DocumentoAbierto = null, string? WidgetAbierto = null, Guid? AgenteId = null);
+
+    /// <summary>Lo que la respuesta creo ademas del texto.</summary>
+    private sealed class Artefactos { public PatyDocumentoBloque? Documento; public PatyWidgetBloque? Widget; }
 
     /// <summary>Un turno con la IA. confirmar = el usuario pulso el boton de la propuesta; permitidas = las unicas tools
     /// que pueden escribir en ese caso (null = no se sabe cuales propuso: cualquiera del agente).</summary>
     private async Task<(AsistenteRespuestaDto Respuesta, IReadOnlyList<string> Tools)> ConversarAsync(AsistenteConfigDto cfg, AsistenteContextoDto ctx,
-        IReadOnlyList<AsistenteTurnoDto>? historial, bool confirmar, IReadOnlyList<string>? permitidas, Opciones op, string? bearerToken, CancellationToken ct, Action<PatyDocumentoBloque>? alRedactar = null)
+        IReadOnlyList<AsistenteTurnoDto>? historial, bool confirmar, IReadOnlyList<string>? permitidas, Opciones op, string? bearerToken, CancellationToken ct, Artefactos? creados = null)
     {
         var sinTools = Array.Empty<string>();
         var turnos = (historial ?? Array.Empty<AsistenteTurnoDto>())
@@ -133,7 +136,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
             .Select(a => a.SystemPrompt).FirstOrDefaultAsync(ct);
         if (!string.IsNullOrWhiteSpace(agentePrompt)) prompt.Append("\n\nINSTRUCCIONES DEL AGENTE:\n").Append(agentePrompt);
         var apagadas = await ApagadasAsync(cfg.Agente!.Id, op.ToolsApagadas, ct);
-        prompt.Append(await ComplementosAsync(op, apagadas, ct));
+        prompt.Append(await ComplementosAsync(op with { AgenteId = cfg.Agente.Id }, apagadas, ct));
 
         AiChatResult res;
         using (IaOrigen.Fijar(IaOrigen.AsistentePaty))
@@ -150,10 +153,17 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         var texto = (res.Text ?? "").Trim();
         var cortado = false;
         var documento = op.Documentos ? PatyDocumentos.Extraer(ref texto, out cortado) : null;
+        var invalido = false;
+        var widget = op.Documentos ? PatyWidgets.Extraer(ref texto, out invalido) : null;
+        // El widget solo puede apuntar a un indicador que el agente tiene y que el usuario no apago.
+        if (widget is not null && !(await ToolsDelAgenteAsync(cfg.Agente!.Id, ct)).Except(apagadas, StringComparer.OrdinalIgnoreCase).Contains(widget.Config.Tool, StringComparer.OrdinalIgnoreCase))
+            (widget, invalido) = (null, true);
         texto = texto.Replace("**", "").Trim();
+        if (invalido) texto = (texto + "\n\nNo pude armar ese widget: a\u00fan no tengo un indicador para esos datos.").Trim();
+        if (texto.Length == 0 && widget is not null) texto = "Te dej\u00e9 el widget a la derecha.";
         if (cortado) texto = (texto + "\n\nEl documento qued\u00f3 muy largo y se cort\u00f3, as\u00ed que no lo guard\u00e9. P\u00eddemelo m\u00e1s corto o por partes.").Trim();
         if (texto.Length == 0 && documento is not null) texto = "Te dej\u00e9 el documento a la derecha. Rev\u00edsalo antes de usarlo.";
-        if (documento is not null) alRedactar?.Invoke(documento);
+        if (creados is not null) (creados.Documento, creados.Widget) = (documento, widget);
         var falta = ToolQueFalta(ref texto, apagadas);
         if (texto.Length == 0) texto = falta is null ? "No tengo una respuesta para eso." : $"Para responder eso necesito \u00ab{PatyHerramientas.Descripcion(falta)}\u00bb, que est\u00e1 apagada en Contexto.";
         return (new AsistenteRespuestaDto(true, texto, null, chips, propuesta, Enlaces(tools, ctx.Modulo), Sugerencias(ctx, propuesta), ToolApagada: falta), tools);

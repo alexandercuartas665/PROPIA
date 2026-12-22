@@ -146,6 +146,7 @@ public static class DependencyInjection
         services.AddScoped<Application.InfraestructuraIa.IAsistentePatyService>(sp => sp.GetRequiredService<InfraestructuraIa.AsistentePatyService>());
         services.AddScoped<Application.InfraestructuraIa.IPatyConversacionesService>(sp => sp.GetRequiredService<InfraestructuraIa.AsistentePatyService>());
         services.AddScoped<Application.InfraestructuraIa.IPatyDocumentosService, InfraestructuraIa.PatyDocumentosService>();
+        services.AddScoped<Application.InfraestructuraIa.IPatyWidgetsService, InfraestructuraIa.PatyWidgetsService>();
         services.AddScoped<Application.InfraestructuraIa.IPatyContextoService>(sp => sp.GetRequiredService<InfraestructuraIa.AsistentePatyService>());
         services.AddScoped<Application.InfraestructuraIa.IAsistenteCamposService, InfraestructuraIa.AsistenteCamposService>();
         services.AddScoped<Application.Cierre.IMotivosCierreService, Cierre.MotivosCierreService>();

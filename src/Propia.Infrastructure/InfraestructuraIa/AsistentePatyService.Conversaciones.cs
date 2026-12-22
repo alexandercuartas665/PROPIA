@@ -38,7 +38,8 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         if (c is null) return null;
         var msgs = await _db.PatyMensajes.AsNoTracking().Where(m => m.ConversacionId == id).OrderBy(m => m.Orden).ToListAsync(ct);
         var docs = await TarjetasAsync(id, ct);
-        return new PatyConversacionDetalleDto(c.Id, c.Titulo, c.Fijada, c.ActividadAt, msgs.Select(m => ADto(m, docs)).ToList(),
+        var widgets = await WidgetsAsync(id, ct);
+        return new PatyConversacionDetalleDto(c.Id, c.Titulo, c.Fijada, c.ActividadAt, msgs.Select(m => ADto(m, docs, widgets)).ToList(),
             PatyModo.Normalizar(c.Modo), LeerLista(c.ToolsApagadasJson), await AdjuntosAsync(id, ct));
     }
 
@@ -133,7 +134,8 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         if (req.Modo is not null) c.Modo = PatyModo.Normalizar(req.Modo);
         if (req.ToolsApagadas is not null) c.ToolsApagadasJson = Json(req.ToolsApagadas.Distinct(StringComparer.OrdinalIgnoreCase).Take(100).ToList());
         var op = new Opciones(PatyModo.Normalizar(c.Modo), LeerLista(c.ToolsApagadasJson), usuarioId, await TextoAdjuntosAsync(c.Id, ct),
-            Documentos: true, DocumentoAbierto: await TextoDocumentoAsync(c.Id, req.DocumentoId, ct));
+            Documentos: true, DocumentoAbierto: await TextoDocumentoAsync(c.Id, req.DocumentoId, ct),
+            WidgetAbierto: await TextoWidgetAsync(usuarioId, req.WidgetId, ct));
         if (req.ConfirmarAccion && op.Modo == PatyModo.Preguntar) return Falla(ConfirmarEnPreguntar, ctx);
 
         if (req.ConfirmarAccion)
@@ -183,11 +185,11 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
                 if (conDoc[i].DocumentoId is Guid did && tarjetas.TryGetValue(did, out var tj))
                     historial[i] = historial[i] with { Texto = historial[i].Texto + $"\n(Entregaste el documento \u00ab{tj.Titulo}\u00bb, versi\u00f3n {conDoc[i].DocumentoVersion}.)" };
         }
-        PatyDocumentoBloque? bloque = null;
+        var creados = new Artefactos();
         var reloj = Stopwatch.StartNew();
         AsistenteRespuestaDto r;
         IReadOnlyList<string> tools = Array.Empty<string>();
-        try { (r, tools) = await ConversarAsync(cfg, ctx, historial, req.ConfirmarAccion, permitidas, op, bearerToken, ct, b => bloque = b); }
+        try { (r, tools) = await ConversarAsync(cfg, ctx, historial, req.ConfirmarAccion, permitidas, op, bearerToken, ct, creados); }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { r = Falla(Detenida, ctx); }
         var ms = (int)reloj.ElapsedMilliseconds;
 
@@ -210,9 +212,15 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         var guardada = nuevas is not null ? new PropuestaGuardada(PatyPropuestaEstado.Pendiente, nuevas)
             : r.ToolApagada is not null ? new PropuestaGuardada(PatyPropuestaEstado.ToolApagada, new[] { r.ToolApagada }) : null;
         var msg = Agregar(c, orden, RolPaty, r.Ok ? r.Texto! : r.Error!, tools, guardada, ms, !r.Ok);
-        if (r.Ok && bloque is not null) await GuardarDocumentoAsync(c.Id, bloque, req.DocumentoId, msg);
+        if (r.Ok && creados.Documento is not null) await GuardarDocumentoAsync(c.Id, creados.Documento, req.DocumentoId, msg);
+        if (r.Ok && creados.Widget is not null) await GuardarWidgetAsync(usuarioId, c.Id, creados.Widget, req.WidgetId, msg);
         await _db.SaveChangesAsync(CancellationToken.None);
-        return r with { DuracionMs = ms, Documento = msg.DocumentoId is Guid d ? (await TarjetasAsync(c.Id, CancellationToken.None)).GetValueOrDefault(d) : null };
+        return r with
+        {
+            DuracionMs = ms,
+            Documento = msg.DocumentoId is Guid d ? (await TarjetasAsync(c.Id, CancellationToken.None)).GetValueOrDefault(d) : null,
+            Widget = msg.WidgetId is Guid w ? (await WidgetsAsync(c.Id, CancellationToken.None)).GetValueOrDefault(w) : null
+        };
     }
 
     // =============================== documentos ===============================
@@ -257,10 +265,36 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
     /// <summary>Al reintentar, la version que creo la respuesta descartada se va con ella (si nadie edito encima ni se uso).</summary>
     private async Task DescartarVersionAsync(PatyMensaje m, CancellationToken ct)
     {
+        // Un widget que nadie fijo ni cambio despues tambien se va con la respuesta descartada.
+        if (m.WidgetId is Guid wid && m.WidgetVersion is 1)
+            await _db.PatyWidgets.Where(w => w.Id == wid && w.Version == 1 && !w.Fijado).ExecuteDeleteAsync(ct);
         if (m.DocumentoId is not Guid id || m.DocumentoVersion is not int n) return;
         if (await _db.PatyDocumentoVersiones.AnyAsync(v => v.DocumentoId == id && v.N > n, ct) || await _db.PatyDocumentos.AnyAsync(d => d.Id == id && d.AccionVersion == n, ct)) return;
         await _db.PatyDocumentoVersiones.Where(v => v.DocumentoId == id && v.N == n).ExecuteDeleteAsync(ct);
         if (n == 1) await _db.PatyDocumentos.Where(d => d.Id == id).ExecuteDeleteAsync(ct);
+    }
+
+    // =============================== widgets ===============================
+
+    private async Task<Dictionary<Guid, PatyWidgetTarjetaDto>> WidgetsAsync(Guid conversacionId, CancellationToken ct)
+        => (await _db.PatyWidgets.AsNoTracking().Where(w => w.ConversacionId == conversacionId).ToListAsync(ct))
+            .ToDictionary(w => w.Id, w => new PatyWidgetTarjetaDto(w.Id, w.Titulo, PatyWidgets.Indicador(w.Tool)?.Icono ?? "fi-rr-chart-histogram", w.Version, w.Version));
+
+    private async Task<string?> TextoWidgetAsync(Guid usuarioId, Guid? widgetId, CancellationToken ct)
+        => widgetId is Guid id && await _db.PatyWidgets.AsNoTracking().FirstOrDefaultAsync(w => w.Id == id && w.UsuarioId == usuarioId, ct) is { } w
+            ? $"titulo=\"{w.Titulo}\" tool=\"{w.Tool}\" vista=\"{w.Vista}\" parametros={w.ParametrosJson}" : null;
+
+    private async Task GuardarWidgetAsync(Guid usuarioId, Guid conversacionId, PatyWidgetBloque b, Guid? abierto, PatyMensaje msg)
+    {
+        var w = b.EsVersion && abierto is Guid id ? await _db.PatyWidgets.FirstOrDefaultAsync(x => x.Id == id && x.UsuarioId == usuarioId, CancellationToken.None) : null;
+        var nueva = w is null;
+        if (w is null)
+        {
+            w = new PatyWidget { UsuarioId = usuarioId, ConversacionId = conversacionId };
+            _db.PatyWidgets.Add(w);
+        }
+        msg.WidgetVersion = PatyWidgetsService.AgregarVersion(w, b.Titulo, nueva ? "Primera versi\u00f3n" : b.Nota ?? "Ajuste", b.Config);
+        msg.WidgetId = w.Id;
     }
 
     // =============================== utilidades ===============================
@@ -304,7 +338,7 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         return m;
     }
 
-    private static PatyMensajeDto ADto(PatyMensaje m, IReadOnlyDictionary<Guid, PatyDocumentoTarjetaDto> docs)
+    private static PatyMensajeDto ADto(PatyMensaje m, IReadOnlyDictionary<Guid, PatyDocumentoTarjetaDto> docs, IReadOnlyDictionary<Guid, PatyWidgetTarjetaDto> widgets)
     {
         var tools = LeerLista(m.HerramientasJson);
         var g = Leer(m.PropuestaJson);
@@ -313,7 +347,8 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         var deBoton = g?.Estado == PatyPropuestaEstado.Boton;
         return new PatyMensajeDto(m.Id, m.Rol == RolUsuario, m.Contenido, chips, deBoton || falta is not null ? null : g?.Estado,
             m.Rol == RolUsuario || m.EsError ? Array.Empty<AsistenteEnlaceDto>() : Enlaces(tools, null), m.DuracionMs, m.EsError, deBoton, falta,
-            m.DocumentoId is Guid d && docs.TryGetValue(d, out var t) ? t with { Version = m.DocumentoVersion ?? t.Versiones } : null);
+            m.DocumentoId is Guid d && docs.TryGetValue(d, out var t) ? t with { Version = m.DocumentoVersion ?? t.Versiones } : null,
+            m.WidgetId is Guid w && widgets.TryGetValue(w, out var tw) ? tw with { Version = m.WidgetVersion ?? tw.Versiones } : null);
     }
 
     private static string SinSufijo(string chip)

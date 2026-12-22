@@ -12650,11 +12650,104 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
 
+                    b.Property<Guid?>("WidgetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("widget_id");
+
+                    b.Property<int?>("WidgetVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("widget_version");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ConversacionId", "Orden");
 
                     b.ToTable("paty_mensajes", (string)null);
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.PatyWidget", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ConversacionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversacion_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("Fijado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("fijado");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer")
+                        .HasColumnName("orden");
+
+                    b.Property<string>("ParametrosJson")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("parametros_json");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("titulo");
+
+                    b.Property<string>("Tool")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("tool");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<string>("VersionesJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("versiones_json");
+
+                    b.Property<string>("Vista")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("vista");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversacionId");
+
+                    b.HasIndex("TenantId", "UsuarioId", "Fijado");
+
+                    b.ToTable("paty_widgets", (string)null);
                 });
 
             modelBuilder.Entity("Propia.Domain.Entities.PazSalvoEmitido", b =>
@@ -26060,6 +26153,16 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ConversacionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Conversacion");
+                });
+
+            modelBuilder.Entity("Propia.Domain.Entities.PatyWidget", b =>
+                {
+                    b.HasOne("Propia.Domain.Entities.PatyConversacion", "Conversacion")
+                        .WithMany()
+                        .HasForeignKey("ConversacionId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Conversacion");
                 });

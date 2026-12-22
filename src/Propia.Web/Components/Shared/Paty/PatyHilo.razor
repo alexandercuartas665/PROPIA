@@ -56,6 +56,14 @@
                     <span class="pst-artcard-go">Abrir</span>
                 </button>
             }
+            @if (m.Widget is { } wid)
+            {
+                <button type="button" class="pst-artcard @(WidgetAbierto == wid.Id ? "on" : "")" @onclick="() => OnWidget.InvokeAsync(wid)">
+                    <span class="pst-artcard-ic"><i class="fi @wid.Icono"></i></span>
+                    <span class="pst-artcard-tx"><b>@wid.Titulo</b><small>v@(wid.Version) · Widget con datos en vivo</small></span>
+                    <span class="pst-artcard-go">Abrir</span>
+                </button>
+            }
             @if (m.Propuesta == PatyPropuestaEstado.Pendiente && ultimo)
             {
                 <div class="paty-acts">
@@ -126,6 +134,8 @@
     [Parameter] public EventCallback<string> OnEncender { get; set; }
     [Parameter] public Guid? DocumentoAbierto { get; set; }
     [Parameter] public EventCallback<PatyDocumentoTarjetaDto> OnDocumento { get; set; }
+    [Parameter] public Guid? WidgetAbierto { get; set; }
+    [Parameter] public EventCallback<PatyWidgetTarjetaDto> OnWidget { get; set; }
     [Parameter] public EventCallback<string> OnPreguntar { get; set; }
     [Parameter] public EventCallback<string> OnCopiar { get; set; }
     [Parameter] public EventCallback OnReintentar { get; set; }

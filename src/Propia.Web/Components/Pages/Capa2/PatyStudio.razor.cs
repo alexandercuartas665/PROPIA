@@ -24,13 +24,13 @@ public partial class PatyStudio
 
     private sealed record Habilidad(string Icono, string Titulo, string Detalle, string Pregunta);
 
-    // Las de la maqueta "Crear un widget" y "Conectar otro sistema" entran con sus olas; mientras, dos consultas reales.
+    // "Conectar otro sistema" (maqueta) entra con su ola; mientras, una consulta real.
     private static readonly Habilidad[] Habilidades =
     {
         new("fi-rr-time-past", "Resumen del d\u00eda", "Lo pendiente y lo urgente", "\u00bfQu\u00e9 tengo pendiente hoy?"),
         new("fi-rr-megaphone", "Redactar comunicado", "Para residentes, listo para publicar", "Redacta un comunicado sobre el corte de agua del s\u00e1bado"),
         new("fi-rr-document", "Informe al consejo", "Resumen mensual de la gesti\u00f3n", "Prepara el informe mensual para el consejo"),
-        new("fi-rr-comment-alt", "PQRSD por vencer", "Plazos que se acercan", "\u00bfQu\u00e9 PQRSD vencen pronto?"),
+        new("fi-rr-chart-histogram", "Crear un widget", "Datos del sistema, fijable en el Inicio", "Hazme un widget de PQRSD por estado"),
         new("fi-rr-file-signature", "Contratos y p\u00f3lizas", "Vencimientos pr\u00f3ximos", "\u00bfQu\u00e9 contratos o p\u00f3lizas vencen pronto?"),
         new("fi-rr-list-check", "Crear una tarea", "La propone, t\u00fa la confirmas", "Crea una tarea para revisar la bomba de agua"),
     };
@@ -38,6 +38,8 @@ public partial class PatyStudio
     private static readonly string[] SugerenciasBase = { "\u00bfQu\u00e9 tengo pendiente hoy?", "\u00bfQu\u00e9 PQRSD vencen pronto?", "Crear una tarea" };
 
     private static readonly string[] SugerenciasDocumento = { "Hazlo m\u00e1s corto", "Hazlo m\u00e1s formal", "Hazlo m\u00e1s cercano" };
+
+    private static readonly string[] SugerenciasWidget = { "Mu\u00e9stralo como tabla", "Mu\u00e9stralo como cifra", "Hazme un widget de tareas por responsable" };
 
     private string? _jwt;
     private bool _listo, _cargando, _side = true, _sideMovil, _scrollPend, _disposed, _creando;
@@ -58,9 +60,22 @@ public partial class PatyStudio
     private string? _panel;
     private bool _picker, _docCargando, _descargando, _accionando;
     private PatyDocumentoDto? _doc;
-    /// <summary>Documentos de la conversacion, del mas reciente al mas antiguo.</summary>
-    private IReadOnlyList<PatyDocumentoTarjetaDto> Documentos
-        => _mensajes.Where(m => m.Documento is not null).Select(m => m.Documento!).Reverse().DistinctBy(d => d.Id).ToList();
+    // Un artefacto abierto a la vez: documento (_doc) o widget (_widget).
+    private PatyWidgetDto? _widget;
+    private PatyWidgetDatosDto? _widgetDatos;
+    private int _widgetVersion;
+    // Galeria (todas las conversaciones).
+    private bool _galeria;
+    private List<PatyWidgetDto>? _galWidgets;
+    private List<PatyDocumentoResumenDto>? _galDocs;
+    private Dictionary<Guid, PatyWidgetDatosDto> _galDatos = new();
+
+    private sealed record Artefacto(Guid Id, string Titulo, bool EsWidget);
+    /// <summary>Documentos y widgets de la conversacion, del mas reciente al mas antiguo.</summary>
+    private IReadOnlyList<Artefacto> Artefactos => _mensajes
+        .SelectMany(m => new[] { m.Documento is { } d ? new Artefacto(d.Id, d.Titulo, false) : null, m.Widget is { } w ? new Artefacto(w.Id, w.Titulo, true) : null })
+        .OfType<Artefacto>().Reverse().DistinctBy(a => a.Id).ToList();
+    private IReadOnlyList<(Guid Id, string Titulo)> ParaElegir => Artefactos.Select(a => (a.Id, a.Titulo)).ToList();
     private PatyContextoDto? _contexto;
     private List<ArchivoCentralFilaDto>? _expedientes;
     private string? _toast;
@@ -68,7 +83,7 @@ public partial class PatyStudio
 
     private IReadOnlyList<PatyPasoDto> PasosActuales => _actual is Guid id && _pasos.TryGetValue(id, out var l) ? l : Array.Empty<PatyPasoDto>();
     private bool Ocupado => _creando || (_actual is Guid id && _enCurso.ContainsKey(id));
-    private bool Vacio => !_cargando && !Ocupado && _mensajes.Count == 0;
+    private bool Vacio => !_galeria && !_cargando && !Ocupado && _mensajes.Count == 0;
 
     private string Saludo
     {
@@ -106,7 +121,11 @@ public partial class PatyStudio
                 if (Paty.Disponible) await CargarListaAsync();
                 _listo = true;
                 StateHasChanged();
-                if (Paty.Disponible) await AplicarUrlAsync(Nav.Uri);
+                if (Paty.Disponible)
+                {
+                    await AplicarUrlAsync(Nav.Uri);
+                    if (_galWidgets is null) { await CargarGaleriaAsync(); StateHasChanged(); }   // solo para el contador
+                }
             }
             catch (JSDisconnectedException) { }
             return;
@@ -159,6 +178,7 @@ public partial class PatyStudio
     private async Task NuevaAsync()
     {
         (_actual, _titulo, _mensajes, _sideMovil, _cargando, _sugerencias) = (null, null, new(), false, false, SugerenciasBase);
+        _galeria = false;
         (_adjuntos, _modo, _apagadas) = (new(), PatyModo.Actuar, new(StringComparer.OrdinalIgnoreCase));
         SoltarDocumento();
         StateHasChanged();
@@ -168,7 +188,7 @@ public partial class PatyStudio
 
     private async Task AbrirAsync(Guid id)
     {
-        _sideMovil = false;
+        (_sideMovil, _galeria) = (false, false);
         if (id == _actual) return;
         (_actual, _titulo, _mensajes, _cargando, _sugerencias) = (id, _lista.FirstOrDefault(c => c.Id == id)?.Titulo, new(), true, SugerenciasBase);
         _adjuntos = new();
@@ -181,7 +201,7 @@ public partial class PatyStudio
 
     private void SoltarDocumento()
     {
-        _doc = null;
+        (_doc, _widget, _widgetDatos) = (null, null, null);
         if (_panel == PanelDocumento) _panel = null;
     }
 
@@ -309,7 +329,13 @@ public partial class PatyStudio
         using var cts = new CancellationTokenSource();
         _enCurso[id] = cts;
         _pasos[id] = new();
-        req = req with { Modo = _modo, ToolsApagadas = _apagadas.ToList(), DocumentoId = _doc?.Id ?? Documentos.FirstOrDefault()?.Id };
+        req = req with
+        {
+            Modo = _modo,
+            ToolsApagadas = _apagadas.ToList(),
+            DocumentoId = _doc?.Id ?? (_widget is null && Artefactos.FirstOrDefault() is { EsWidget: false } ud ? ud.Id : null),
+            WidgetId = _widget?.Id ?? (_doc is null && Artefactos.FirstOrDefault() is { EsWidget: true } uw ? uw.Id : null)
+        };
         _scrollPend = true;
         StateHasChanged();
         AsistenteRespuestaDto? r = null;
@@ -338,6 +364,13 @@ public partial class PatyStudio
                     _sugerencias = SugerenciasDocumento;
                     await AbrirDocumentoAsync(doc.Id, null);
                 }
+                else if (r?.Widget is { } wid)
+                {
+                    _sugerencias = SugerenciasWidget;
+                    _widget = null;   // la version cambio: se relee
+                    await AbrirWidgetAsync(wid.Id, null);
+                }
+                if (r?.Documento is not null || r?.Widget is not null) await CargarGaleriaAsync();
             }
         }
         _scrollPend = true;
@@ -405,7 +438,122 @@ public partial class PatyStudio
     {
         _panel = cual;
         if (cual == PanelContexto) await CargarContextoAsync();
-        else if ((_doc is null || Documentos.All(d => d.Id != _doc.Id)) && Documentos.Count > 0) await AbrirDocumentoAsync(Documentos[0].Id, null);
+        else if (_doc is null && _widget is null && Artefactos.Count > 0) await AbrirArtefactoAsync(Artefactos[0].Id);
+    }
+
+    private Task AbrirArtefactoAsync(Guid id)
+        => Artefactos.FirstOrDefault(a => a.Id == id) is { EsWidget: true } ? AbrirWidgetAsync(id, null) : AbrirDocumentoAsync(id, null);
+
+    // =============================== widgets ===============================
+
+    private async Task AbrirWidgetAsync(Guid id, int? version)
+    {
+        _panel = PanelDocumento;
+        var conv = _actual;
+        if (_widget?.Id != id)
+        {
+            var resp = await SendAsync(h => h.GetAsync($"{Api}/widgets/{id}"));
+            if (_actual != conv) return;
+            if (resp is not { IsSuccessStatusCode: true } || await resp.Content.ReadFromJsonAsync<PatyWidgetDto>() is not { } w)
+            {
+                Toast(await ErrorAsync(resp, "No se pudo abrir el widget. Intenta de nuevo."));
+                return;
+            }
+            _widget = w;
+        }
+        _doc = null;
+        _widgetVersion = version ?? _widget.Version;
+        await CargarDatosWidgetAsync(false);
+    }
+
+    private async Task CargarDatosWidgetAsync(bool refrescar)
+    {
+        if (_widget is not { } w) return;
+        var v = _widgetVersion;
+        _widgetDatos = null;
+        StateHasChanged();
+        var d = await DatosDeAsync(w.Id, v, refrescar);
+        if (_widget?.Id != w.Id || _widgetVersion != v) return;
+        _widgetDatos = d;
+        StateHasChanged();
+    }
+
+    private async Task<PatyWidgetDatosDto> DatosDeAsync(Guid id, int? version, bool refrescar)
+    {
+        var resp = await SendAsync(h => h.GetAsync($"{Api}/widgets/{id}/datos?refrescar={(refrescar ? "true" : "false")}" + (version is int n ? $"&version={n}" : "")));
+        return (resp is { IsSuccessStatusCode: true } ? await resp.Content.ReadFromJsonAsync<PatyWidgetDatosDto>() : null)
+            ?? new PatyWidgetDatosDto(false, "No se pudieron consultar los datos. Intenta de nuevo.", null, DateTimeOffset.UtcNow);
+    }
+
+    private async Task<bool> ActualizarWidgetAsync(ActualizarPatyWidgetRequest req)
+    {
+        if (_widget is not { } w || _accionando) return false;
+        _accionando = true;
+        try
+        {
+            var resp = await SendAsync(h => h.PutAsJsonAsync($"{Api}/widgets/{w.Id}", req));
+            if (resp is { IsSuccessStatusCode: true } && await resp.Content.ReadFromJsonAsync<PatyWidgetDto>() is { } nuevo) { _widget = nuevo; return true; }
+            Toast(await ErrorAsync(resp, "No se pudo cambiar el widget. Intenta de nuevo."));
+            return false;
+        }
+        finally { _accionando = false; }
+    }
+
+    private async Task CambiarVistaAsync(string vista)
+    {
+        if (_widget is not { } w || w.Config.Vista == vista || !await ActualizarWidgetAsync(new ActualizarPatyWidgetRequest(Vista: vista))) return;
+        _widgetVersion = _widget!.Version;   // misma consulta, otra forma: los datos en pantalla siguen sirviendo
+    }
+
+    private async Task FijarWidgetAsync(bool fijar)
+    {
+        if (await ActualizarWidgetAsync(new ActualizarPatyWidgetRequest(Fijado: fijar)))
+            Toast(fijar ? $"Fijado en el Inicio y en Mi Copropiedad, en la tarjeta de {Paty.Nombre}." : "Quitado del Inicio.");
+    }
+
+    // =============================== galeria ===============================
+
+    private async Task VerGaleriaAsync()
+    {
+        (_galeria, _sideMovil, _panel) = (true, false, null);
+        StateHasChanged();
+        await CargarGaleriaAsync();
+        StateHasChanged();
+        foreach (var w in _galWidgets ?? new())
+        {
+            if (!_galeria || _disposed) return;
+            if (_galDatos.ContainsKey(w.Id)) continue;
+            _galDatos[w.Id] = await DatosDeAsync(w.Id, null, false);
+            StateHasChanged();
+        }
+    }
+
+    private async Task CargarGaleriaAsync()
+    {
+        var ws = await SendAsync(h => h.GetAsync(Api + "/widgets"));
+        if (ws is { IsSuccessStatusCode: true }) _galWidgets = await ws.Content.ReadFromJsonAsync<List<PatyWidgetDto>>();
+        var ds = await SendAsync(h => h.GetAsync(Api + "/documentos"));
+        if (ds is { IsSuccessStatusCode: true }) _galDocs = await ds.Content.ReadFromJsonAsync<List<PatyDocumentoResumenDto>>();
+        (_galWidgets, _galDocs, _galDatos) = (_galWidgets ?? new(), _galDocs ?? new(), new());
+    }
+
+    private async Task NuevoArtefactoAsync(string pregunta)
+    {
+        await NuevaAsync();
+        await EnviarAsync(pregunta);
+    }
+
+    private async Task AbrirDesdeGaleriaAsync(PatyWidgetDto w)
+    {
+        // Un widget fijado cuya conversacion se elimino se abre igual, sin hilo.
+        if (w.ConversacionId is Guid c && _lista.Any(x => x.Id == c)) await AbrirAsync(c); else await NuevaAsync();
+        await AbrirWidgetAsync(w.Id, null);
+    }
+
+    private async Task AbrirDesdeGaleriaAsync(PatyDocumentoResumenDto d)
+    {
+        await AbrirAsync(d.ConversacionId);
+        await AbrirDocumentoAsync(d.Id, null);
     }
 
     // =============================== documentos ===============================
@@ -415,6 +563,7 @@ public partial class PatyStudio
     {
         _panel = PanelDocumento;
         if (_doc?.Id != id) _doc = null;
+        (_widget, _widgetDatos) = (null, null);
         _docCargando = true;
         StateHasChanged();
         var conv = _actual;

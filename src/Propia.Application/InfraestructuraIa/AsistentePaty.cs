@@ -136,9 +136,10 @@ public sealed record AsistenteTurnoDto(string Rol, string Texto);
 
 /// <summary>Con ConversacionId (conversacion guardada) el historial sale de la BD: de Turnos solo se usa el ultimo del
 /// usuario (la pregunta nueva) y Reintentar repite la ultima pregunta. Sin ConversacionId, Turnos es el historial.
-/// DocumentoId = documento abierto en el panel: "hazlo mas corto" crea una version nueva de ese.</summary>
+/// DocumentoId / WidgetId = lo que esta abierto en el panel: "hazlo mas corto" o "muestralo como tabla" crea una version
+/// nueva de ese.</summary>
 public sealed record AsistenteMensajeRequest(IReadOnlyList<AsistenteTurnoDto>? Turnos, AsistenteContextoDto? Contexto = null, bool ConfirmarAccion = false,
-    Guid? ConversacionId = null, bool Reintentar = false, string? Modo = null, IReadOnlyList<string>? ToolsApagadas = null, Guid? DocumentoId = null);
+    Guid? ConversacionId = null, bool Reintentar = false, string? Modo = null, IReadOnlyList<string>? ToolsApagadas = null, Guid? DocumentoId = null, Guid? WidgetId = null);
 
 /// <summary>Modo de la conversacion. Preguntar = solo consulta (el modelo ni recibe las tools que escriben).</summary>
 public static class PatyModo
@@ -165,7 +166,8 @@ public sealed record AsistenteRespuestaDto(
     IReadOnlyList<string> Sugerencias,
     int? DuracionMs = null,
     string? ToolApagada = null,
-    PatyDocumentoTarjetaDto? Documento = null);
+    PatyDocumentoTarjetaDto? Documento = null,
+    PatyWidgetTarjetaDto? Widget = null);
 
 public interface IAsistentePatyService
 {

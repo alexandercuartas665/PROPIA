@@ -125,6 +125,7 @@ public partial class PropiaDbContext : IdentityDbContext<ApplicationUser, Identi
     public DbSet<PatyMemoria> PatyMemorias => Set<PatyMemoria>();
     public DbSet<PatyAdjunto> PatyAdjuntos => Set<PatyAdjunto>();
     public DbSet<PatyDocumento> PatyDocumentos => Set<PatyDocumento>();
+    public DbSet<PatyWidget> PatyWidgets => Set<PatyWidget>();
     public DbSet<PatyDocumentoVersion> PatyDocumentoVersiones => Set<PatyDocumentoVersion>();
     // Informes de gestion (plantillas inteligentes + generacion IA)
     public DbSet<InformePlantilla> InformePlantillas => Set<InformePlantilla>();

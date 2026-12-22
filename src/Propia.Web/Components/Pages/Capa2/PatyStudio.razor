@@ -36,26 +36,32 @@
 
 <div class="pst @(_side ? "" : "pst--side-off") @(_sideMovil ? "pst--side-mv" : "") @(_panel is not null ? "pst--panel" : "")">
     <PatyHistorial Nombre="@Paty.Nombre" Agente="Paty.Config!.Agente" Conversaciones="_lista" Actual="_actual"
-                   OnAlternar="AlternarHistorialAsync" OnNueva="NuevaAsync" OnAbrir="AbrirAsync" OnFijar="FijarAsync" OnEliminar="EliminarAsync" />
+                   OnAlternar="AlternarHistorialAsync" OnNueva="NuevaAsync" OnAbrir="AbrirAsync" OnFijar="FijarAsync" OnEliminar="EliminarAsync"
+                   EnGaleria="_galeria" Artefactos="@((_galWidgets?.Count ?? 0) + (_galDocs?.Count ?? 0))" OnGaleria="VerGaleriaAsync" />
 
-    <section class="pst-main @(Vacio ? "is-empty" : "")">
+    <section class="pst-main @(_galeria ? "is-gal" : Vacio ? "is-empty" : "")">
         <div class="pst-top">
             <button type="button" class="pst-ib pst-top-side" title="Historial" @onclick="AlternarHistorialAsync"><i class="fi fi-rr-sidebar"></i></button>
             <button type="button" class="pst-ib pst-top-new" title="Nueva conversación" @onclick="NuevaAsync"><i class="fi fi-rr-edit"></i></button>
-            <div class="pst-top-t">@(_titulo ?? PatyConversaciones.TituloVacio)</div>
+            <div class="pst-top-t">@(_galeria ? "Artefactos" : _titulo ?? PatyConversaciones.TituloVacio)</div>
             @if (!string.IsNullOrEmpty(Paty.Config.Copropiedad))
             {
                 <span class="pst-top-cop" title="@Paty.Nombre solo ve esta copropiedad"><i class="fi fi-rr-building"></i> @Paty.Config.Copropiedad</span>
             }
             <button type="button" class="pst-ib @(_panel == PanelContexto ? "on" : "")" title="Contexto: herramientas, memoria e instrucciones" @onclick="() => AlternarPanelAsync(PanelContexto)"><i class="fi fi-rr-settings-sliders"></i></button>
-            @if (Documentos.Count > 0)
+            @if (Artefactos.Count > 0 && !_galeria)
             {
-                <button type="button" class="pst-ib @(_panel == PanelDocumento ? "on" : "")" title="Documentos de esta conversación" @onclick="() => AlternarPanelAsync(PanelDocumento)"><i class="fi fi-rr-document"></i><span class="pst-ib-n">@Documentos.Count</span></button>
+                <button type="button" class="pst-ib @(_panel == PanelDocumento ? "on" : "")" title="Artefactos de esta conversación" @onclick="() => AlternarPanelAsync(PanelDocumento)"><i class="fi fi-rr-document"></i><span class="pst-ib-n">@Artefactos.Count</span></button>
             }
         </div>
         <div class="pst-scroll">
             <div class="pst-col">
-                @if (_cargando)
+                @if (_galeria)
+                {
+                    <PatyArtefactos Nombre="@Paty.Nombre" Widgets="_galWidgets" Documentos="_galDocs" Datos="_galDatos" OnNuevo="NuevoArtefactoAsync"
+                                    OnWidget="AbrirDesdeGaleriaAsync" OnDocumento="AbrirDesdeGaleriaAsync" />
+                }
+                else if (_cargando)
                 {
                     <div class="text-center py-5"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
                 }
@@ -71,6 +77,7 @@
                 {
                     <PatyHilo Nombre="@Paty.Nombre" Mensajes="_mensajes" Sugerencias="_sugerencias" Ocupado="Ocupado" Pasos="PasosActuales" OnEncender="EncenderYReintentarAsync"
                               DocumentoAbierto="@(_panel == PanelDocumento ? _doc?.Id : null)" OnDocumento="d => AbrirDocumentoAsync(d.Id, d.Version)"
+                              WidgetAbierto="@(_panel == PanelDocumento ? _widget?.Id : null)" OnWidget="w => AbrirWidgetAsync(w.Id, w.Version)"
                               OnPreguntar="EnviarAsync" OnCopiar="CopiarAsync" OnReintentar="ReintentarAsync" OnConfirmar="ConfirmarAsync" OnCancelar="CancelarAsync" />
                 }
             </div>
@@ -102,18 +109,23 @@
         <aside class="pst-panel" aria-label="@(_panel == PanelDocumento ? "Documento" : "Contexto")">
             <div class="pst-ph">
                 <div class="pst-ptabs">
-                    @if (Documentos.Count > 0)
+                    @if (Artefactos.Count > 0)
                     {
-                        <button type="button" class="@(_panel == PanelDocumento ? "on" : "")" @onclick="() => VerPanelAsync(PanelDocumento)"><i class="fi fi-rr-document"></i> Documento</button>
+                        <button type="button" class="@(_panel == PanelDocumento ? "on" : "")" @onclick="() => VerPanelAsync(PanelDocumento)"><i class="fi @(_widget is null ? "fi-rr-document" : _widget.Icono)"></i> @(_widget is null ? "Documento" : "Widget")</button>
                     }
                     <button type="button" class="@(_panel == PanelContexto ? "on" : "")" @onclick="() => VerPanelAsync(PanelContexto)"><i class="fi fi-rr-settings-sliders"></i> Contexto</button>
                 </div>
                 <button type="button" class="pst-ib" title="Cerrar panel" @onclick="() => _panel = null"><i class="fi fi-rr-cross-small"></i></button>
             </div>
-            @if (_panel == PanelDocumento)
+            @if (_panel == PanelDocumento && _widget is not null)
             {
-                <PatyDocumentoPanel Nombre="@Paty.Nombre" Doc="_doc" Otros="Documentos" Cargando="_docCargando" Ocupado="@(Ocupado || _accionando)" Descargando="_descargando"
-                                    OnVersion="v => AbrirDocumentoAsync(_doc!.Id, v)" OnElegir="id => AbrirDocumentoAsync(id, null)" OnCopiar="CopiarDocumentoAsync"
+                <PatyWidgetPanel Widget="_widget" Version="_widgetVersion" Datos="_widgetDatos" Otros="ParaElegir" Ocupado="@(Ocupado || _accionando)"
+                                 OnVersion="v => AbrirWidgetAsync(_widget.Id, v)" OnActualizar="() => CargarDatosWidgetAsync(true)" OnVista="CambiarVistaAsync" OnFijar="FijarWidgetAsync" OnElegir="AbrirArtefactoAsync" />
+            }
+            else if (_panel == PanelDocumento)
+            {
+                <PatyDocumentoPanel Nombre="@Paty.Nombre" Doc="_doc" Otros="ParaElegir" Cargando="_docCargando" Ocupado="@(Ocupado || _accionando)" Descargando="_descargando"
+                                    OnVersion="v => AbrirDocumentoAsync(_doc!.Id, v)" OnElegir="AbrirArtefactoAsync" OnCopiar="CopiarDocumentoAsync"
                                     OnDescargar="DescargarDocumentoAsync" OnAccion="AccionDocumentoAsync" Guardar="GuardarDocumentoAsync" />
             }
             else

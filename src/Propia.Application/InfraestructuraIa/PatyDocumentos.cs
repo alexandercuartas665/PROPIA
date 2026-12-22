@@ -66,6 +66,9 @@ public sealed record PatyDocumentoVersionDto(int N, string Nota, bool DeUsuario,
 public sealed record PatyDocumentoDto(Guid Id, Guid ConversacionId, string Tipo, string Titulo, int Version, string Html,
     IReadOnlyList<PatyDocumentoVersionDto> Versiones, int? AccionVersion, string? AccionTexto, string? AccionUrl);
 
+/// <summary>Documento en la galeria: su ultima version resumida.</summary>
+public sealed record PatyDocumentoResumenDto(Guid Id, Guid ConversacionId, string Conversacion, string Tipo, string Titulo, int Version, string Extracto, DateTimeOffset Fecha);
+
 public sealed record GuardarPatyDocumentoRequest(string? Html);
 
 /// <summary>Resultado de la accion final: que se creo, donde verlo y que quedo por fuera (con el motivo).</summary>
@@ -73,6 +76,8 @@ public sealed record PatyAccionResultadoDto(string Texto, string Url, IReadOnlyL
 
 public interface IPatyDocumentosService
 {
+    /// <summary>Los documentos del usuario en la copropiedad activa, del mas reciente al mas antiguo.</summary>
+    Task<IReadOnlyList<PatyDocumentoResumenDto>> ListarAsync(Guid usuarioId, CancellationToken ct = default);
     /// <summary>version null = la ultima. Null = no existe o no es del usuario.</summary>
     Task<PatyDocumentoDto?> ObtenerAsync(Guid usuarioId, Guid documentoId, int? version = null, CancellationToken ct = default);
     /// <summary>Guarda lo que el usuario edito a mano como una version nueva (si no cambio nada, devuelve la actual).</summary>

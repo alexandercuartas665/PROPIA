@@ -1,0 +1,65 @@
+/* =============================================================================
+   WIDGETS DE PATY: datos del sistema (Shared/Paty/PatyWidgetView, PatyWidgetsFijados). Los usan Paty Studio y la tarjeta del
+   Inicio / Mi Copropiedad. Copia de la maqueta (replica.css, ARTEFACTOS VIVOS DE PATY). Solo tokens --propia-*.
+   ============================================================================= */
+.pwg { display: flex; flex-direction: column; gap: 12px; }
+.pwg-h { display: flex; align-items: center; gap: 10px; }
+.pwg-h div { display: flex; flex-direction: column; min-width: 0; }
+.pwg-h b { color: var(--propia-text-h1); font-size: .95rem; }
+.pwg-h small { color: var(--propia-text-muted); font-size: .74rem; }
+.pwg-ic { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; background: var(--propia-brand-soft); color: var(--propia-brand); display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; }
+.pwg-f { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: .7rem; color: var(--propia-text-muted); border-top: 1px solid var(--propia-border-divider); padding-top: 8px; }
+.pwg-q { margin: 0; font-size: .72rem; line-height: 1.45; background: var(--propia-bg-card-soft); border: 1px solid var(--propia-border-divider); border-radius: 8px; padding: 10px 12px; color: var(--propia-text-secondary); white-space: pre-wrap; }
+/* Barras verticales: una serie, 4px arriba redondeado, 2px de separacion, valor solo en el mes actual */
+.pwg-vbars { display: flex; align-items: stretch; gap: 2px; height: 170px; padding-top: 4px; border-bottom: 1px solid var(--propia-border-card); }
+.pwg-vb { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; position: relative; padding: 0 3px; cursor: default; }
+.pwg-vb-bar { width: 100%; max-width: 38px; background: var(--propia-brand); opacity: .55; border-radius: 4px 4px 0 0; transition: opacity .12s; }
+.pwg-vb.is-cur .pwg-vb-bar, .pwg-vb:hover .pwg-vb-bar { opacity: 1; }
+.pwg-vb-v { font-size: .7rem; font-weight: 800; color: var(--propia-text-h1); min-height: 1em; font-variant-numeric: tabular-nums; }
+.pwg-vb:not(.is-cur):not(:hover) .pwg-vb-v { visibility: hidden; }
+.pwg-vb-l { position: absolute; bottom: -20px; font-size: .66rem; color: var(--propia-text-muted); white-space: nowrap; }
+.pwg--barras .pwg-vbars { margin-bottom: 20px; }
+.pwg--mini .pwg-vbars { height: 96px; }
+/* Barras horizontales */
+.pwg-hbars { display: flex; flex-direction: column; gap: 8px; }
+.pwg-hb { display: grid; grid-template-columns: minmax(80px, 34%) 1fr auto; align-items: center; gap: 10px; font-size: .78rem; }
+.pwg-hb-l { color: var(--propia-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pwg-hb-track { height: 12px; background: var(--propia-bg-hover); border-radius: 0 4px 4px 0; }
+.pwg-hb-bar { display: block; height: 100%; background: var(--propia-brand); border-radius: 0 4px 4px 0; opacity: .8; }
+.pwg-hb:hover .pwg-hb-bar { opacity: 1; }
+.pwg-hb-v { font-weight: 800; color: var(--propia-text-h1); font-variant-numeric: tabular-nums; font-size: .76rem; }
+.pwg--mini .pwg-hbars { gap: 6px; } .pwg--mini .pwg-hb { font-size: .72rem; }
+/* Cifra */
+.pwg-kpi { display: flex; flex-direction: column; }
+.pwg-kpi b { font-size: 1.9rem; font-weight: 800; color: var(--propia-text-h1); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pwg-kpi span { font-size: .78rem; color: var(--propia-text-muted); }
+.pwg-kpi-list { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .76rem; color: var(--propia-text-secondary); }
+.pwg--mini .pwg-kpi b { font-size: 1.4rem; }
+/* Tabla */
+.pwg-tb { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.pwg-tb th { text-align: left; font-size: .66rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--propia-text-muted); border-bottom: 1px solid var(--propia-border-card); padding: 6px 8px; }
+.pwg-tb td { border-bottom: 1px solid var(--propia-border-divider); padding: 6px 8px; color: var(--propia-text-body); }
+.pwg-tb td:last-child, .pwg-tb th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.pwg-tb tr:hover td { background: var(--propia-bg-hover); }
+
+/* Widgets fijados dentro de la tarjeta de Paty (Inicio / Mi Copropiedad) */
+.paty-pins { grid-column: 1 / -1; border-top: 1px dashed var(--propia-border-divider); padding-top: 10px; }
+.paty-pins-h { display: flex; align-items: center; gap: 7px; font-size: .8rem; font-weight: 800; color: var(--propia-text-h1); margin-bottom: 8px; }
+.paty-pins-h > .fi { color: var(--propia-brand); }
+.paty-pins-h small { font-weight: 600; color: var(--propia-text-muted); }
+.paty-pins-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.pwg-card { background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+.pwg-card-h { display: flex; align-items: center; gap: 8px; }
+.pwg-card-h b { flex: 1; min-width: 0; font-size: .82rem; color: var(--propia-text-h1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pwg-card-h .pwg-ic { width: 26px; height: 26px; font-size: .75rem; }
+.pwg-card-h .paty-ib { width: 26px; height: 26px; }
+.pwg-card .pwg--barras .pwg-vbars { margin-bottom: 18px; }
+
+/* --- App (no estaba en la maqueta) --- */
+.pwg-wait { display: flex; align-items: center; justify-content: center; min-height: 96px; }
+.pwg-err { display: flex; align-items: center; gap: 8px; min-height: 64px; font-size: .78rem; color: var(--propia-text-muted); }
+.pwg-nota { font-size: .72rem; color: var(--propia-text-muted); }
+.pwg-kpi-list b { color: var(--propia-text-h1); font-variant-numeric: tabular-nums; }
+/* En una columna angosta el valor de la barra actual no cabe dentro de su ancho: se centra sobre ella. */
+.pwg-vb-v { white-space: nowrap; }
+.paty-ib[disabled] { opacity: .4; cursor: default; }

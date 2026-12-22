@@ -53,6 +53,20 @@ public partial class PropiaDbContext
             b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
         });
 
+        modelBuilder.Entity<PatyWidget>(b =>
+        {
+            b.ToTable("paty_widgets");
+            b.Property(x => x.Titulo).IsRequired().HasMaxLength(150);
+            b.Property(x => x.Tool).IsRequired().HasMaxLength(80);
+            b.Property(x => x.ParametrosJson).IsRequired().HasMaxLength(1000);
+            b.Property(x => x.Vista).IsRequired().HasMaxLength(20);
+            b.Property(x => x.VersionesJson).IsRequired().HasColumnType("text");
+            b.HasIndex(x => new { x.TenantId, x.UsuarioId, x.Fijado });
+            b.HasIndex(x => x.ConversacionId);
+            b.HasOne(x => x.Conversacion).WithMany().HasForeignKey(x => x.ConversacionId).OnDelete(DeleteBehavior.SetNull);
+            b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);
+        });
+
         modelBuilder.Entity<PatyMemoria>(b =>
         {
             b.ToTable("paty_memoria");

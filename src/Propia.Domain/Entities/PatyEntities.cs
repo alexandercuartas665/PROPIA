@@ -44,6 +44,9 @@ public class PatyMensaje : TenantEntity
     /// <summary>Documento (y version) que creo esta respuesta.</summary>
     public Guid? DocumentoId { get; set; }
     public int? DocumentoVersion { get; set; }
+    /// <summary>Widget (y version) que creo esta respuesta.</summary>
+    public Guid? WidgetId { get; set; }
+    public int? WidgetVersion { get; set; }
 }
 
 /// <summary>Algo que Paty recuerda de un usuario entre conversaciones (lo agrega y lo olvida el propio usuario).</summary>
@@ -88,4 +91,22 @@ public class PatyDocumentoVersion : TenantEntity
     public string Html { get; set; } = string.Empty;
     public string Nota { get; set; } = string.Empty;
     public bool AutorEsUsuario { get; set; }
+}
+
+/// <summary>Widget de datos que Paty armo para un usuario: una CONSULTA guardada (tool de lectura + parametros + vista), nunca
+/// los datos. Fijado = sale en la tarjeta de Paty del Inicio, y sigue ahi aunque se elimine la conversacion.</summary>
+public class PatyWidget : TenantEntity
+{
+    public Guid UsuarioId { get; set; }
+    public Guid? ConversacionId { get; set; }
+    public PatyConversacion? Conversacion { get; set; }
+    public string Titulo { get; set; } = string.Empty;
+    /// <summary>Tool, parametros y vista de la version actual (las anteriores estan en VersionesJson).</summary>
+    public string Tool { get; set; } = string.Empty;
+    public string ParametrosJson { get; set; } = "{}";
+    public string Vista { get; set; } = string.Empty;
+    public int Version { get; set; }
+    public string VersionesJson { get; set; } = "[]";
+    public bool Fijado { get; set; }
+    public int Orden { get; set; }
 }
