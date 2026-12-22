@@ -125,6 +125,35 @@ public class BackgroundJobsFlowTests : IAsyncLifetime
         Assert.All(estados, e => Assert.True(e.FrecuenciaMinutos > 0));
     }
 
+    [Theory]
+    [InlineData(false, EstadoEjecucionJob.Exitoso)]
+    [InlineData(true, EstadoEjecucionJob.Fallido)]
+    public async Task EjecutarUno_cierra_la_fila_aunque_el_job_limpie_el_contexto(bool falla, EstadoEjecucionJob esperado)
+    {
+        await LimpiarEjecucionesAsync("JobQueLimpia");
+        using var scope = _services.CreateScope();
+        var job = new JobQueLimpia(scope.ServiceProvider.GetRequiredService<PropiaDbContext>(), falla);
+        await _services.GetRequiredService<BackgroundJobScheduler>().EjecutarUnoAsync(scope.ServiceProvider, job, "test-host", CancellationToken.None);
+
+        var opts = new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options;
+        await using var ctx = new PropiaDbContext(opts, new TenantContext());
+        var fila = await ctx.JobEjecuciones.AsNoTracking().SingleAsync(j => j.JobName == "JobQueLimpia");
+        Assert.Equal(esperado, fila.Estado);
+        Assert.NotNull(fila.CompletadoAt);
+        await LimpiarEjecucionesAsync("JobQueLimpia");
+    }
+
+    private sealed class JobQueLimpia(PropiaDbContext db, bool falla) : IBackgroundJob
+    {
+        public string Nombre => "JobQueLimpia";
+        public int FrecuenciaMinutos => 1;
+        public Task<object?> EjecutarAsync(CancellationToken ct)
+        {
+            db.ChangeTracker.Clear();
+            return falla ? throw new InvalidOperationException("falla a proposito") : Task.FromResult<object?>(new { ok = true });
+        }
+    }
+
     [Fact]
     public async Task EjecutarUno_persiste_resultado_serializado()
     {

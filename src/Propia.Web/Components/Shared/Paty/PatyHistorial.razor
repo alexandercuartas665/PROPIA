@@ -1,0 +1,78 @@
+@using System.Globalization
+@using Propia.Application.InfraestructuraIa
+
+@* Paty Studio, columna izquierda: nueva conversacion, buscador e historial agrupado (Fijadas / Hoy / Ayer / Ultimos
+   7 dias / Anteriores). Maqueta: renderSide() de js/mod-paty.js. *@
+
+<aside class="pst-side" aria-label="Historial de conversaciones">
+    <div class="pst-side-h">
+        <span class="paty-ava"><img src="img/paty/paty-avatar.png" alt="@Nombre" /></span>
+        <div class="pst-side-id"><b>@Nombre</b><small>Asistente de IA</small></div>
+        <button type="button" class="pst-ib" title="Ocultar historial" @onclick="OnAlternar"><i class="fi fi-rr-sidebar"></i></button>
+    </div>
+    <button type="button" class="pst-new" @onclick="OnNueva"><i class="fi fi-rr-edit"></i> Nueva conversación</button>
+    <button type="button" class="pst-nav @(EnGaleria ? "on" : "")" @onclick="OnGaleria"><i class="fi fi-rr-apps"></i> <span>Artefactos</span>
+        @if (Artefactos > 0) { <span class="pst-nav-n">@Artefactos</span> }
+    </button>
+    <label class="pst-hsearch">
+        <i class="fi fi-rr-search"></i>
+        <input placeholder="Buscar conversaciones" aria-label="Buscar conversaciones" @bind="_q" @bind:event="oninput" />
+    </label>
+    <div class="pst-hist">
+        @{ var grupos = Grupos(); }
+        @if (grupos.Count == 0)
+        {
+            <div class="pst-hempty">@(_q.Trim().Length == 0 ? "A\u00fan no tienes conversaciones guardadas." : $"Sin conversaciones para \"{_q.Trim()}\".")</div>
+        }
+        @foreach (var g in grupos)
+        {
+            <div class="pst-hg" @key="g.Key">@g.Key</div>
+            @foreach (var c in g)
+            {
+                var cc = c;
+                <div class="pst-hi @(c.Id == Actual && !EnGaleria ? "on" : "")" @key="c.Id" role="button" tabindex="0" title="@c.Titulo"
+                     @onclick="() => OnAbrir.InvokeAsync(cc.Id)" @onkeydown="e => TeclaAsync(e, cc.Id)">
+                    <span class="pst-hi-t">@c.Titulo</span>
+                    <button type="button" class="pst-hi-b" title="@(c.Fijada ? "Desfijar" : "Fijar")" @onclick="() => OnFijar.InvokeAsync(cc)" @onclick:stopPropagation="true"><i class="fi fi-rr-thumbtack"></i></button>
+                    <button type="button" class="pst-hi-b" title="Eliminar" @onclick="() => OnEliminar.InvokeAsync(cc)" @onclick:stopPropagation="true"><i class="fi fi-rr-trash"></i></button>
+                </div>
+            }
+        }
+    </div>
+    @if (Agente is not null)
+    {
+        <div class="pst-side-foot"><span class="paty-prov-dot" style="@PatyCompositor.ProvStyle(Agente.Proveedor)"></span><span>Funciona con <b>@Agente.Nombre</b></span></div>
+    }
+</aside>
+
+@code {
+    [Parameter] public string Nombre { get; set; } = "Paty";
+    [Parameter] public AsistenteAgenteDto? Agente { get; set; }
+    [Parameter] public IReadOnlyList<PatyConversacionDto> Conversaciones { get; set; } = Array.Empty<PatyConversacionDto>();
+    [Parameter] public Guid? Actual { get; set; }
+    [Parameter] public EventCallback OnAlternar { get; set; }
+    [Parameter] public bool EnGaleria { get; set; }
+    [Parameter] public int Artefactos { get; set; }
+    [Parameter] public EventCallback OnGaleria { get; set; }
+    [Parameter] public EventCallback OnNueva { get; set; }
+    [Parameter] public EventCallback<Guid> OnAbrir { get; set; }
+    [Parameter] public EventCallback<PatyConversacionDto> OnFijar { get; set; }
+    [Parameter] public EventCallback<PatyConversacionDto> OnEliminar { get; set; }
+
+    private string _q = "";
+
+    private List<IGrouping<string, PatyConversacionDto>> Grupos()
+    {
+        var q = _q.Trim();
+        var ahora = DateTimeOffset.UtcNow;
+        var cmp = CultureInfo.GetCultureInfo("es-CO").CompareInfo;
+        return Conversaciones
+            .Where(c => q.Length == 0 || cmp.IndexOf(c.Titulo, q, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0)
+            .OrderByDescending(c => c.ActividadAt)
+            .GroupBy(c => PatyConversaciones.GrupoDe(c.Fijada, c.ActividadAt, ahora))
+            .OrderBy(g => PatyConversaciones.Grupos.ToList().IndexOf(g.Key))
+            .ToList();
+    }
+
+    private Task TeclaAsync(KeyboardEventArgs e, Guid id) => e.Key == "Enter" ? OnAbrir.InvokeAsync(id) : Task.CompletedTask;
+}

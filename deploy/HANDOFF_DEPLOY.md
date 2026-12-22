@@ -1,5 +1,79 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.371 (2026-12-22): Paty Studio completo (/paty, documentos, widgets e integraciones), candado de escritura de Paty y arreglo del planificador de jobs (commits 087c482a..1c4469c3). 5 MIGRACIONES aditivas, en orden: `20261222021635_AddPatyConversaciones`, `20261222030939_AddPatyContexto`, `20261222041620_AddPatyDocumentos`, `20261222053340_AddPatyWidgets` y `20261222091415_AddIntegraciones` (11 tablas nuevas con RLS; columnas nuevas solo en tablas paty_). Sin config nueva; NO definir Integraciones__PermitirRedLocal en prod. PASO MANUAL de Super Admin: marcar cartera_en_mora + las 5 tools de widgets. Detalle y verificacion en los bloques de abajo. API y Web.**
+
+> **MIGRACION `AddIntegraciones` (2026-12-22, Paty Studio - Ola 5): 4 TABLAS NUEVAS con RLS + 1 COLUMNA, aditiva.**
+> `integraciones`, `integracion_ejecuciones`, `integracion_dominios`, `pagos_por_confirmar`; en `paty_mensajes`: `integracion_id`.
+> Aplicada en dev; en asmsb NO. Sin config nueva obligatoria. NO definir `Integraciones__PermitirRedLocal` en prod (solo
+> desarrollo; fuera de Development se ignora).
+> - Paty deja BORRADORES de dos integraciones: pagos del banco -> Cartera (consulta programada) y PQRSD radicada -> otro sistema
+>   (aviso firmado con HMAC). Ciclo: borrador -> prueba en seco -> solicitud -> un Administrador la activa. Cambiar la conexion la
+>   devuelve a borrador; cambiar de dominio borra la credencial.
+> - La credencial se escribe en un formulario aparte, queda cifrada (misma llave de los demas secretos) y ninguna respuesta la
+>   devuelve. Lo que parezca una clave en el chat de Paty se tapa antes de guardarlo o mandarlo al modelo.
+> - Llamadas salientes solo a dominios autorizados por un Administrador, por https, sin redirecciones y nunca a la red interna.
+> - Los pagos traidos quedan en Cartera > "Pagos por confirmar". Ningun saldo cambia hasta que alguien con Cartera > Editar
+>   confirma: se aplica a la cuota mas antigua y lo que sobre queda como excedente.
+> - JOB NUEVO `Integraciones` (cada 2 min): sin integraciones activas no hace nada.
+> - ARREGLO del planificador de jobs: `FirmasPendientes` y `PlantillasWhatsAppSync` quedaban siempre "Ejecutando" y a los 30 min se
+>   marcaban como colgados aunque hubieran terminado bien. Ahora cierran como Exitoso.
+> - `paty-studio.css?v=5`, `pagos-por-confirmar.css?v=1` (nuevo).
+> - VERIFICAR en prod: las 4 tablas con RLS forzado; en /paty aparece "Conectar otro sistema" y Paty explica los 2 casos; en
+>   Monitoria los jobs Integraciones, FirmasPendientes y PlantillasWhatsAppSync salen Exitoso. No crear integraciones de prueba.
+
+> **MIGRACION `AddPatyWidgets` (2026-12-22, Paty Studio - Ola 4): 1 TABLA NUEVA con RLS + 2 COLUMNAS, aditiva.**
+> `paty_widgets`; en `paty_mensajes`: `widget_id`, `widget_version`. Aplicada en dev; en asmsb NO.
+> - Paty arma widgets de datos (barras, tabla, cifra) que se pueden fijar en la tarjeta del Inicio y de Mi Copropiedad. Se guarda la
+>   consulta, nunca los datos: cada quien los ve con los permisos de su rol. Galeria "Artefactos" en /paty.
+> - 5 tools MCP nuevas de solo lectura: `recaudo_por_mes`, `pqrsd_por_estado`, `tareas_por_responsable`, `mora_por_rango`,
+>   `vencimientos_por_plazo`. Cada una exige el permiso Ver de su modulo.
+>   **PASO MANUAL:** Super Admin > Plantillas de Agentes IA > plantilla del asistente > marcar las 5 (y `cartera_en_mora` de la Ola 3)
+>   > "Actualizar copropiedades". Sin eso Paty dice que los indicadores no estan activos.
+> - `paty-widgets.css?v=1` (nuevo), `paty-studio.css?v=4`.
+> - VERIFICAR en prod: "Hazme un widget de PQRSD por estado" -> Fijar en el Inicio -> sale en el Dashboard; quitarlo.
+
+> **MIGRACION `AddPatyDocumentos` (2026-12-21, Paty Studio - Ola 3): 2 TABLAS NUEVAS con RLS + 2 COLUMNAS, aditiva.**
+> `paty_documentos`, `paty_documento_versiones`; en `paty_mensajes`: `documento_id`, `documento_version`. Aplicada en dev; en asmsb NO.
+> - Paty entrega comunicados, cartas de cobro e informes como documentos con versiones, editables a mano, PDF con membrete.
+>   La accion final la pulsa el usuario y NUNCA envia: borrador en Comunicaciones (permiso Comunicaciones > Crear) o PDF en
+>   Expedientes (permiso Documentos > Crear; cartas: una por unidad, en la carpeta interna de su expediente).
+> - Tool MCP nueva de solo lectura `cartera_en_mora` (exige Cartera > Ver de quien pregunta). Sin ella las cartas no salen.
+>   **PASO MANUAL:** Super Admin > Plantillas de Agentes IA > plantilla del asistente > marcar `cartera_en_mora` > "Actualizar copropiedades".
+> - El tope de respuesta de Claude sube de 1024 a 8192 tokens en todos los agentes (cortaba textos largos). DeepSeek y Gemini sin cambio.
+> - `propia-ui.js?v=68`, `paty-studio.css?v=3`.
+> - VERIFICAR en prod: "Redacta un comunicado..." -> se abre a la derecha; "Hazlo mas corto" -> v2; descargar el PDF.
+
+> **MIGRACION `AddPatyContexto` (2026-12-21, Paty Studio - Ola 2): 2 TABLAS NUEVAS con RLS + 2 COLUMNAS, aditiva.**
+> `paty_memoria`, `paty_adjuntos`; en `paty_conversaciones`: `modo` y `tools_apagadas_json`. Aplicada en dev; en asmsb NO.
+> - Respuestas con pasos en vivo: `POST /api/ia/asistente/mensajes/stream` (text/event-stream). OJO si algun proxy acumula la
+>   respuesta: la API manda `X-Accel-Buffering: no`; si aun asi se acumula, solo se pierde el efecto en vivo, no la respuesta.
+> - Modo Preguntar / Actuar, herramientas por conversacion, memoria del usuario y adjuntos (archivo de hasta 25 MB o documento
+>   de Expedientes con los permisos de carpeta). Del archivo subido se guarda solo el TEXTO, no el archivo.
+> - Escaneados e imagenes: los lee el motor de Super Admin > OCR; sin el, Paty avisa que no pudo leerlos.
+> - La extraccion de texto del chat de Expedientes paso a `ExtractorTextoDocumento` (mismo comportamiento).
+> - `propia-ui.js?v=67`, `propia-pdfthumb.js?v=7`, `paty-studio.css?v=2`.
+> - VERIFICAR en prod: en /paty, modo Preguntar + "crea una tarea" -> dice que cambie a Actuar; adjuntar un PDF y preguntar por el.
+
+> **MIGRACION `AddPatyConversaciones` (2026-12-21, Paty Studio - Ola 1): 2 TABLAS NUEVAS con RLS, aditiva.**
+> `paty_conversaciones` y `paty_mensajes` (ENABLE + FORCE + policy tenant_isolation + GRANT propia_app). No toca tablas existentes.
+> Aplicada en dev; en el sandbox asmsb NO.
+> - Pagina nueva `/paty` (menu Inicio > Paty, debajo de Dashboard): historial guardado, privado de cada usuario por copropiedad.
+>   El orden del menu base cambia (Paty 2, Canales 3, Calendario 4); el Super Admin puede moverla en "Menu del sistema".
+> - El panel lateral gana "Abrir en pantalla completa" (guarda la conversacion y la abre en /paty) y la tarjeta "Abrir Paty".
+> - Sin agente de conversacion activo, la copropiedad no ve la entrada del menu.
+> - Al confirmar una propuesta guardada solo pueden escribir las tools que se propusieron, y una sola vez (doble clic incluido).
+> - `propia-ui.js?v=66`, `paty.css?v=3`, `paty-studio.css?v=1`. Sin config nueva.
+> - VERIFICAR en prod: entrar a /paty, preguntar algo, recargar (sigue ahi), eliminarla. Con otro usuario de la misma
+>   copropiedad el historial sale vacio.
+
+> **Paty - candado de escritura (2026-12-21): SIN migracion, SOLO CODIGO. Arreglo de seguridad, conviene desplegarlo pronto.**
+> - Antes el "solo propone hasta que pulses el boton" cubria las tools crear_*; quedaban por fuera 9 que tambien escriben
+>   (micopropiedad_actualizar_contrato / _finanzas / _identidad, _cambiar_estado_zona / _equipo, _set_coeficiente_unidad,
+>   servicios_agregar_alerta, serviciospublicos_agregar_reclamacion / _registrar_consumo). Ahora toda tool que escribe va en dry-run.
+> - El boton dice "Crear" si la propuesta solo crea y "Confirmar" si cambia algo existente.
+> - VERIFICAR en prod: pedirle a Paty cambiar el estado de una zona -> sale la propuesta con "Confirmar" y la zona NO cambia
+>   hasta pulsarlo (Cancelar para no dejar el cambio).
+
 > **v0.0.370 (2026-12-22): asistente Paty + 6 consultas, Ola C de Asambleas, escrutinio de papeletas y filtros de Comunicaciones (commits acf582d6..abe5dfa1). 2 MIGRACIONES aditivas: `20261221145216_AddAsistentePatyCopropiedad` (tenants.asistente_agent_id / asistente_nombre) y `20261221224529_AddEscrutinioSalaVotacion` (votaciones.escrutinio_sala). Sin config nueva. PASOS MANUALES de Super Admin en los bloques de Paty. Detalle y verificacion en los bloques de abajo. API y Web.**
 
 > **MIGRACION `AddEscrutinioSalaVotacion` (2026-12-21, Asambleas - voto secreto en el salon): 1 COLUMNA NUEVA, aditiva.**

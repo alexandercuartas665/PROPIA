@@ -1,0 +1,90 @@
+@using System.Globalization
+@using Propia.Application.InfraestructuraIa
+
+@* Pinta los datos de un widget de Paty (barras / barras horizontales / tabla / cifra). Es la UNICA forma de pintarlos: nunca
+   hay HTML del modelo. Una sola serie, en el color de marca. Maqueta: widgetHtml() de js/rp-paty-art.js. *@
+
+@if (Datos is null)
+{
+    <div class="pwg-wait"><span class="spinner-border spinner-border-sm" style="color: var(--propia-brand);"></span></div>
+}
+else if (!Datos.Ok || Datos.Datos is not { } d)
+{
+    <div class="pwg-err"><i class="fi fi-rr-lock"></i> @(Datos.Error ?? "No se pudieron leer los datos.")</div>
+}
+else if (d.Serie.Count == 0)
+{
+    <div class="pwg-err">No hay datos para mostrar.</div>
+}
+else
+{
+    var max = Math.Max(d.Serie.Max(s => s.Valor), 1);
+    <div class="pwg pwg--@Clase @(Mini ? "pwg--mini" : "")">
+        @switch (Vista)
+        {
+            case PatyWidgetVista.Barras:
+                <div class="pwg-vbars" role="img" aria-label="@Resumen(d)">
+                    @for (var i = 0; i < d.Serie.Count; i++)
+                    {
+                        var s = d.Serie[i];
+                        <div class="pwg-vb @(i == d.Serie.Count - 1 ? "is-cur" : "")" title="@s.Etiqueta: @Fmt(s.Valor, d.Formato)">
+                            <span class="pwg-vb-v">@Fmt(s.Valor, d.Formato, true)</span>
+                            <span class="pwg-vb-bar" style="height:@Pct(s.Valor, max, 4)%"></span>
+                            <span class="pwg-vb-l">@s.Etiqueta</span>
+                        </div>
+                    }
+                </div>
+                break;
+            case PatyWidgetVista.BarrasH:
+                <div class="pwg-hbars" role="img" aria-label="@Resumen(d)">
+                    @foreach (var s in Filas(d))
+                    {
+                        <div class="pwg-hb" title="@s.Etiqueta: @Fmt(s.Valor, d.Formato)">
+                            <span class="pwg-hb-l">@s.Etiqueta</span>
+                            <span class="pwg-hb-track"><span class="pwg-hb-bar" style="width:@Pct(s.Valor, max, 0)%"></span></span>
+                            <span class="pwg-hb-v">@Fmt(s.Valor, d.Formato)</span>
+                        </div>
+                    }
+                </div>
+                break;
+            case PatyWidgetVista.Cifra:
+                <div class="pwg-kpi">
+                    <b>@Fmt(d.Kpi?.Valor ?? d.Serie.Sum(s => s.Valor), d.Formato)</b><span>@(d.Kpi?.Texto ?? "en total")</span>
+                </div>
+                <div class="pwg-kpi-list">
+                    @foreach (var s in Filas(d)) { <span>@s.Etiqueta <b>@Fmt(s.Valor, d.Formato)</b></span> }
+                </div>
+                break;
+            default:
+                <table class="pwg-tb">
+                    <thead><tr><th>@d.ColumnaEtiqueta</th><th>@d.ColumnaValor</th></tr></thead>
+                    <tbody>@foreach (var s in Filas(d)) { <tr><td>@s.Etiqueta</td><td>@Fmt(s.Valor, d.Formato)</td></tr> }</tbody>
+                </table>
+                break;
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public PatyWidgetDatosDto? Datos { get; set; }
+    [Parameter] public string Vista { get; set; } = PatyWidgetVista.Tabla;
+    [Parameter] public bool Mini { get; set; }
+
+    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+
+    private string Clase => Vista switch { PatyWidgetVista.Barras => "barras", PatyWidgetVista.BarrasH => "barrasH", PatyWidgetVista.Cifra => "kpi", _ => "tabla" };
+
+    private IEnumerable<IndicadorPunto> Filas(IndicadorResultado d) => Mini ? d.Serie.Take(5) : d.Serie;
+
+    private static string Pct(decimal v, decimal max, int min) => Math.Max(min, Math.Round(Math.Max(v, 0) / max * 100)).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>corto = sobre una barra angosta: $1.250.000 se escribe $1,3 M.</summary>
+    public static string Fmt(decimal v, string formato, bool corto = false)
+    {
+        if (formato != "moneda") return v.ToString("N0", Co) + (formato == "dias" ? " d\u00edas" : "");
+        if (corto && v >= 1_000_000) return "$" + (v / 1_000_000).ToString(v >= 100_000_000 ? "N0" : "0.#", Co) + " M";
+        return "$" + v.ToString("N0", Co);
+    }
+
+    private static string Resumen(IndicadorResultado d) => $"{d.ColumnaValor} por {d.ColumnaEtiqueta.ToLower(Co)}: " + string.Join(", ", d.Serie.Select(s => $"{s.Etiqueta} {Fmt(s.Valor, d.Formato)}"));
+}

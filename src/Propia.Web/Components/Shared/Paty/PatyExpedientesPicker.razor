@@ -1,0 +1,63 @@
+@using System.Globalization
+@using Propia.Application.Documentos
+
+@* Paty Studio: elegir un documento de Expedientes para que Paty lo lea. La lista ya viene filtrada por los permisos
+   del usuario (GET /api/folders/archivo-central); el servidor vuelve a revisar el acceso al adjuntar. *@
+
+<div class="pst-pick-bd" @onclick="OnCerrar"></div>
+<div class="pst-pick" role="dialog" aria-modal="true" aria-label="Adjuntar de Expedientes">
+    <div class="pst-pick-h">
+        <b>Adjuntar de Expedientes</b>
+        <button type="button" class="pst-ib" title="Cerrar" @onclick="OnCerrar"><i class="fi fi-rr-cross-small"></i></button>
+    </div>
+    <label class="pst-hsearch pst-pick-q">
+        <i class="fi fi-rr-search"></i>
+        <input class="pst-pick-in" placeholder="Buscar por nombre, carpeta o radicado" aria-label="Buscar documento" @bind="_q" @bind:event="oninput" />
+    </label>
+    <div class="pst-pick-l">
+        @if (Documentos is null)
+        {
+            <div class="text-center py-4"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
+        }
+        else
+        {
+            var lista = Filtrados();
+            @if (lista.Count == 0)
+            {
+                <div class="pst-hempty">@(Documentos.Count == 0 ? "No hay documentos con archivo en Expedientes." : "Ning\u00fan documento coincide con la b\u00fasqueda.")</div>
+            }
+            @foreach (var d in lista.Take(Max))
+            {
+                var dd = d;
+                <button type="button" class="pst-pick-i" @key="d.Id" disabled="@Ocupado" @onclick="() => OnElegir.InvokeAsync(dd)">
+                    <i class="fi fi-rr-document"></i>
+                    <span><b>@d.Nombre</b><small>@d.Ruta</small></span>
+                </button>
+            }
+            @if (lista.Count > Max)
+            {
+                <div class="pst-hempty">Se muestran @Max de @lista.Count. Escribe para afinar la búsqueda.</div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private const int Max = 60;
+
+    [Parameter] public IReadOnlyList<ArchivoCentralFilaDto>? Documentos { get; set; }
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public EventCallback<ArchivoCentralFilaDto> OnElegir { get; set; }
+    [Parameter] public EventCallback OnCerrar { get; set; }
+
+    private string _q = "";
+
+    private List<ArchivoCentralFilaDto> Filtrados()
+    {
+        var q = _q.Trim();
+        var cmp = CultureInfo.GetCultureInfo("es-CO").CompareInfo;
+        bool Tiene(string? s) => s is not null && cmp.IndexOf(s, q, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+        return Documentos!.Where(d => !d.Archivado && (q.Length == 0 || Tiene(d.Nombre) || Tiene(d.Ruta) || Tiene(d.Radicado) || Tiene(d.ArchivoNombre)))
+            .OrderByDescending(d => d.Fecha).ToList();
+    }
+}

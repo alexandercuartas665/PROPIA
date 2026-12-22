@@ -1,0 +1,126 @@
+@using System.Globalization
+@using System.Net.Http.Headers
+@using System.Text.Json
+@using Propia.Application.Integraciones
+@using Propia.Application.MiCopropiedad
+@inject IHttpClientFactory HttpFactory
+
+@* Cartera: pagos que trajo una integracion. No mueven ningun saldo hasta que alguien con Cartera > Editar los confirma.
+   Si no hay pendientes ni un aviso que mostrar, no ocupa espacio. *@
+
+@if (_pagos.Count > 0 || _aviso is not null)
+{
+    <section class="ppc" aria-label="Pagos por confirmar">
+        <div class="ppc-h">
+            <b>Pagos por confirmar</b>@if (_pagos.Count > 0) { <span class="ppc-n">@_pagos.Count</span> }
+            <small>Los trajo una integración. Ningún saldo cambia hasta que los confirmes.</small>
+        </div>
+        @if (_aviso is not null) { <div class="ppc-av @(_error ? "is-err" : "")" role="status">@_aviso</div> }
+        @foreach (var p in _pagos)
+        {
+            var pp = p;
+            <div class="ppc-r" @key="p.Id">
+                <div class="ppc-d"><b>@Dinero(p.Valor)</b><small>@p.Fecha.ToString("d MMM yyyy", Co) · Ref. @p.Referencia</small></div>
+                <div class="ppc-u">
+                    @if (p.UnidadId is not null)
+                    {
+                        <b>@p.Unidad</b><small>@(p.DeudaUnidad is > 0 ? $"Debe {Dinero(p.DeudaUnidad.Value)}" : "Sin deuda registrada")</small>
+                    }
+                    else
+                    {
+                        <small class="ppc-sin">Sin identificar</small>
+                        <SelectorUnidadCascada Unidades="_unidades" UnidadId="@_elegida.GetValueOrDefault(p.Id)" UnidadIdChanged="u => _elegida[pp.Id] = u" MostrarLabels="false" />
+                    }
+                </div>
+                <div class="ppc-o"><small>@p.Origen</small>@if (!string.IsNullOrEmpty(p.Descripcion)) { <small>@p.Descripcion</small> }</div>
+                <div class="ppc-a">
+                    @if (_descartando == p.Id)
+                    {
+                        <input class="ppc-in" maxlength="250" placeholder="Motivo" aria-label="Motivo para descartar" @bind="_motivo" @bind:event="oninput" />
+                        <button type="button" class="ppc-b" @onclick="() => _descartando = null">Volver</button>
+                        <button type="button" class="ppc-b" disabled="@(_ocupado || _motivo.Trim().Length == 0)" @onclick="() => DescartarAsync(pp)">Descartar</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="ppc-b" disabled="@_ocupado" @onclick="() => (_descartando, _motivo) = (pp.Id, string.Empty)">Descartar</button>
+                        <button type="button" class="ppc-b ppc-b--ok" disabled="@(_ocupado || (p.UnidadId ?? _elegida.GetValueOrDefault(p.Id)) is null)" @onclick="() => ConfirmarAsync(pp)">Confirmar</button>
+                    }
+                </div>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public string? Jwt { get; set; }
+    /// <summary>Un pago confirmado cambia los saldos: la pagina recarga su tablero.</summary>
+    [Parameter] public EventCallback OnCambio { get; set; }
+
+    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private List<PagoPorConfirmarDto> _pagos = new();
+    private List<UnidadDto>? _unidades;
+    private readonly Dictionary<Guid, Guid?> _elegida = new();
+    private Guid? _descartando;
+    private string _motivo = "";
+    private string? _aviso;
+    private bool _ocupado, _error;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private HttpClient Http()
+    {
+        var h = HttpFactory.CreateClient("PropiaApi");
+        h.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Jwt);
+        return h;
+    }
+
+    private async Task CargarAsync()
+    {
+        try
+        {
+            _pagos = await Http().GetFromJsonAsync<List<PagoPorConfirmarDto>>("/api/cartera/pagos-por-confirmar") ?? new();
+            if (_unidades is null && _pagos.Any(p => p.UnidadId is null)) _unidades = await Http().GetFromJsonAsync<List<UnidadDto>>("/api/mi-copropiedad/unidades");
+        }
+        catch (HttpRequestException) { /* sin permiso o sin conexion: la pagina ya avisa lo suyo */ }
+    }
+
+    private async Task ConfirmarAsync(PagoPorConfirmarDto p)
+    {
+        _ocupado = true;
+        try
+        {
+            using var resp = await Http().PostAsJsonAsync($"/api/cartera/pagos-por-confirmar/{p.Id}/confirmar", new ConfirmarPagoRequest(p.UnidadId ?? _elegida.GetValueOrDefault(p.Id)));
+            if (resp.IsSuccessStatusCode && await resp.Content.ReadFromJsonAsync<ConfirmarPagoResultadoDto>() is { } r)
+                Avisar($"Pago confirmado en {r.Unidad}: {Dinero(r.Aplicado)} a la deuda." + (r.Excedente > 0 ? $" Quedaron {Dinero(r.Excedente)} como excedente sin aplicar." : "") + $" Capital pendiente: {Dinero(r.SaldoCapital)}.", false);
+            else Avisar(await ErrorAsync(resp), true);
+        }
+        catch (HttpRequestException) { Avisar("No se pudo confirmar. Intenta de nuevo.", true); }
+        finally { _ocupado = false; }
+        await CargarAsync();
+        await OnCambio.InvokeAsync();
+    }
+
+    private async Task DescartarAsync(PagoPorConfirmarDto p)
+    {
+        _ocupado = true;
+        try
+        {
+            using var resp = await Http().PostAsJsonAsync($"/api/cartera/pagos-por-confirmar/{p.Id}/descartar", new MotivoIntegracionRequest(_motivo));
+            if (resp.IsSuccessStatusCode) Avisar("Pago descartado. No se toc\u00f3 ning\u00fan saldo.", false); else Avisar(await ErrorAsync(resp), true);
+        }
+        catch (HttpRequestException) { Avisar("No se pudo descartar. Intenta de nuevo.", true); }
+        finally { (_ocupado, _descartando) = (false, null); }
+        await CargarAsync();
+    }
+
+    private void Avisar(string texto, bool error) => (_aviso, _error) = (texto, error);
+
+    private static async Task<string> ErrorAsync(HttpResponseMessage r)
+    {
+        try { using var d = JsonDocument.Parse(await r.Content.ReadAsStringAsync()); foreach (var k in new[] { "error", "mensaje", "message" }) if (d.RootElement.TryGetProperty(k, out var e) && e.GetString() is { Length: > 0 } t) return t; }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { }
+        return r.StatusCode == System.Net.HttpStatusCode.Forbidden ? "Tu rol no puede confirmar pagos: necesita permiso para editar Cartera." : "No se pudo completar. Intenta de nuevo.";
+    }
+
+    private static string Dinero(decimal v) => "$" + v.ToString("N0", Co);
+}

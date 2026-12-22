@@ -273,6 +273,7 @@ public sealed class AiInferenceService : IAiInferenceService
         if (seleccion.Count == 0) { return Array.Empty<AiToolSpec>(); }
 
         _toolToConnection.Clear();
+        _toolsConDryRun.Clear();
         var specs = new List<AiToolSpec>();
         foreach (var grupo in seleccion.GroupBy(s => s.ConnectionCode))
         {
@@ -282,7 +283,10 @@ public sealed class AiInferenceService : IAiInferenceService
                 var tools = await _mcp.ListToolsAsync(grupo.Key, bearerToken, ct);
                 foreach (var t in tools.Where(t => habilitadas.Contains(t.Name)))
                 {
+                    var escribe = t.InputSchemaJson?.Contains("\"dryRun\"", StringComparison.OrdinalIgnoreCase) == true;
+                    if (!AsistentePaty.ToolExpuesta(t.Name, escribe)) continue;
                     _toolToConnection[t.Name] = grupo.Key;
+                    if (escribe) _toolsConDryRun.Add(t.Name);
                     specs.Add(new AiToolSpec(t.Name, t.Description, t.InputSchemaJson ?? "{}"));
                 }
             }
@@ -292,6 +296,8 @@ public sealed class AiInferenceService : IAiInferenceService
     }
 
     private readonly Dictionary<string, string> _toolToConnection = new(StringComparer.OrdinalIgnoreCase);
+    // Tools cuyo esquema trae dryRun: escriben, se llamen como se llamen.
+    private readonly HashSet<string> _toolsConDryRun = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Loop de function-calling: el modelo pide tools, las ejecutamos via el gateway MCP (que
@@ -337,10 +343,16 @@ public sealed class AiInferenceService : IAiInferenceService
             var resSb = new StringBuilder();
             foreach (var call in comp.ToolCalls)
             {
+                // El usuario detuvo la respuesta: no se ejecuta ninguna tool pendiente.
+                ct.ThrowIfCancellationRequested();
                 llamadas.Add(call);
                 string resultado;
+                var ok = true;
+                var reloj = System.Diagnostics.Stopwatch.StartNew();
+                AsistentePaty.EmitirPaso(call.Name);
                 try { resultado = await ejecutar(call); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { resultado = $"Error ejecutando '{call.Name}': {ex.Message}"; }
+                catch (Exception ex) when (ex is not OperationCanceledException) { resultado = $"Error ejecutando '{call.Name}': {ex.Message}"; ok = false; }
+                AsistentePaty.EmitirPaso(call.Name, (int)reloj.ElapsedMilliseconds, ok);
 
                 pasoSb.AppendLine($"{call.Name}({call.ArgumentsJson})");
                 resSb.AppendLine($"{call.Name} -> {resultado}");
@@ -354,15 +366,10 @@ public sealed class AiInferenceService : IAiInferenceService
         return new AiChatResult(false, null, $"El agente supero el maximo de pasos de herramientas ({MaxToolRounds}).", inTok, outTok, null, debug, llamadas);
     }
 
-    /// <summary>Argumentos de la tool. Con el asistente Paty en modo "solo propuestas" (el usuario no pulso Crear),
-    /// las tools de creacion van SIEMPRE con dryRun=true aunque el modelo pida ejecutarlas.</summary>
-    private static IReadOnlyDictionary<string, object?> ArgsDeLlamada(AiToolCall call)
-    {
-        var args = ParseArgs(call.ArgumentsJson);
-        if (!AsistentePaty.SoloPropuestas || !AsistentePaty.EsCreacion(call.Name)) return args;
-        var forzados = new Dictionary<string, object?>(args) { ["dryRun"] = true };
-        return forzados;
-    }
+    /// <summary>Argumentos de la tool. Con el asistente Paty en modo "solo propuestas" (el usuario no pulso el boton),
+    /// las tools que escriben van SIEMPRE con dryRun=true aunque el modelo pida ejecutarlas.</summary>
+    private IReadOnlyDictionary<string, object?> ArgsDeLlamada(AiToolCall call)
+        => AsistentePaty.ForzarPropuesta(call.Name, ParseArgs(call.ArgumentsJson), _toolsConDryRun.Contains(call.Name));
 
     private static IReadOnlyDictionary<string, object?> ParseArgs(string argumentsJson)
     {

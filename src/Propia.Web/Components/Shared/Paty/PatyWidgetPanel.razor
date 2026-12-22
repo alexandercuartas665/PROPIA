@@ -1,0 +1,79 @@
+@using System.Text.Json
+@using Propia.Application.InfraestructuraIa
+
+@* Paty Studio: widget abierto en el panel. Actualizar, ver la consulta (tool + parametros), cambiar la forma (crea version) y
+   fijar en el Inicio. Maqueta: panelDoc() con a.tipo === 'widget'. *@
+
+@if (Widget is null)
+{
+    <div class="pst-pempty"><div class="spinner-border" style="color: var(--propia-brand);"></div></div>
+    return;
+}
+@{
+    var idx = Math.Max(0, Widget.Versiones.ToList().FindIndex(v => v.N == Version));
+    var ver = Widget.Versiones[idx];
+    var esUltima = idx == Widget.Versiones.Count - 1;
+}
+<div class="pst-doc-t"><i class="fi @Widget.Icono"></i> @ver.Titulo</div>
+<div class="pst-doc-bar">
+    <div class="pst-vers">
+        <button type="button" class="pst-ib" title="Versión anterior" disabled="@(idx == 0)" @onclick="() => OnVersion.InvokeAsync(Widget.Versiones[idx - 1].N)"><i class="fi fi-rr-angle-small-left"></i></button>
+        <span>v@(ver.N) de @Widget.Version · @ver.Nota</span>
+        <button type="button" class="pst-ib" title="Versión siguiente" disabled="@esUltima" @onclick="() => OnVersion.InvokeAsync(Widget.Versiones[idx + 1].N)"><i class="fi fi-rr-angle-small-right"></i></button>
+    </div>
+    <span class="pst-cbar-sp"></span>
+    <button type="button" class="pst-ib" title="Actualizar con datos de ahora" disabled="@(Datos is null)" @onclick="() => OnActualizar.InvokeAsync()"><i class="fi fi-rr-refresh"></i></button>
+    <button type="button" class="pst-ib @(_consulta ? "on" : "")" title="Ver la consulta" @onclick="() => _consulta = !_consulta"><i class="fi fi-rr-code-simple"></i></button>
+    @foreach (var v in Widget.Vistas)
+    {
+        var vv = v;
+        <button type="button" class="pst-vis @(v == ver.Config.Vista ? "on" : "")" disabled="@(!esUltima)" @onclick="() => OnVista.InvokeAsync(vv)">@Etiqueta(v)</button>
+    }
+</div>
+<div class="pst-doc-scroll">
+    <article class="pst-doc pst-doc--vivo">
+        <div class="pwg">
+            <div class="pwg-h"><span class="pwg-ic"><i class="fi @Widget.Icono"></i></span><div><b>@ver.Titulo</b><small>@Datos?.Datos?.Nota</small></div></div>
+            <PatyWidgetView Datos="Datos" Vista="@ver.Config.Vista" />
+            <div class="pwg-f"><i class="fi fi-rr-database"></i> Fuente: <code class="pst-code">@ver.Config.Tool</code>@if (Datos is { Ok: true }) { <span>· Actualizado @Hora(Datos.ActualizadoAt)</span> }</div>
+            @if (_consulta)
+            {
+                <pre class="pwg-q">@Consulta(ver.Config)</pre>
+                <div class="pwg-nota">Se guarda esta consulta, no los datos. Cada persona la ve con los permisos de su rol.</div>
+            }
+        </div>
+    </article>
+</div>
+<div class="pst-doc-foot">
+    @if (Otros.Count > 1)
+    {
+        <select class="pst-doc-sel" title="Artefactos de esta conversación" value="@Widget.Id" @onchange="e => OnElegir.InvokeAsync(Guid.Parse((string)e.Value!))">
+            @foreach (var o in Otros) { <option value="@o.Id">@o.Titulo</option> }
+        </select>
+    }
+    else { <span class="pst-doc-hint">Pídele cambios en el chat: «muéstralo como tabla»…</span> }
+    <button type="button" class="paty-btn @(Widget.Fijado ? "" : "paty-btn--brand")" disabled="@Ocupado" @onclick="() => OnFijar.InvokeAsync(!Widget.Fijado)">
+        <i class="fi @(Widget.Fijado ? "fi-rr-cross-small" : "fi-rr-thumbtack")"></i> @(Widget.Fijado ? "Quitar del Inicio" : "Fijar en el Inicio")
+    </button>
+</div>
+
+@code {
+    [Parameter] public PatyWidgetDto? Widget { get; set; }
+    [Parameter] public int Version { get; set; }
+    [Parameter] public PatyWidgetDatosDto? Datos { get; set; }
+    [Parameter] public IReadOnlyList<(Guid Id, string Titulo)> Otros { get; set; } = Array.Empty<(Guid, string)>();
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public EventCallback<int> OnVersion { get; set; }
+    [Parameter] public EventCallback OnActualizar { get; set; }
+    [Parameter] public EventCallback<string> OnVista { get; set; }
+    [Parameter] public EventCallback<bool> OnFijar { get; set; }
+    [Parameter] public EventCallback<Guid> OnElegir { get; set; }
+
+    private bool _consulta;
+
+    public static string Etiqueta(string vista) => vista switch { PatyWidgetVista.Tabla => "Tabla", PatyWidgetVista.Cifra => "Cifra", _ => "Barras" };
+
+    public static string Hora(DateTimeOffset f) => f.ToOffset(TimeSpan.FromHours(-5)).ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture).ToLowerInvariant().Replace("am", "a. m.").Replace("pm", "p. m.");
+
+    private static string Consulta(PatyWidgetConfig c) => JsonSerializer.Serialize(new { tool = c.Tool, parametros = c.Parametros, vista = c.Vista }, new JsonSerializerOptions { WriteIndented = true });
+}

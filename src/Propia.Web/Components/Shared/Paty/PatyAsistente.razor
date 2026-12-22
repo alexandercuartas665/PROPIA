@@ -10,10 +10,16 @@
 
 @* Asistente Paty (isla interactiva del MainLayout): boton flotante + panel lateral + menu "Cambiar agente".
    Paty es la cara de un agente de IA conversacional de la copropiedad (GET/PUT /api/ia/asistente) y conversa
-   por POST /api/ia/asistente/mensajes con el token del usuario. La conversacion vive en PatyEstado (circuito).
+   por POST /api/ia/asistente/mensajes con el token del usuario. La conversacion vive en PatyEstado (circuito) hasta
+   que se abre en pantalla completa (/paty): ahi se guarda y el panel sigue sobre la guardada. En /paty no sale.
    Maqueta: replica/js/rp-paty.js. Sin agente activo (o sin acceso, p. ej. residente) no se muestra nada. *@
 
-@if (Paty.Disponible)
+@if (Paty.Config is not null && !Paty.Disponible)
+{
+    @* Sin agente activo la copropiedad no ve a Paty: tampoco en el menu (que es estatico). *@
+    <style>.pnav [data-pnav-key="ini-paty"] { display: none !important; }</style>
+}
+@if (Paty.Disponible && !EnStudio)
 {
     var cfg = Paty.Config!;
     <button type="button" class="paty-fab @(Paty.Abierto ? "off" : "")" title="Hablar con @Paty.Nombre" @onclick="Abrir">
@@ -33,6 +39,7 @@
             {
                 <button type="button" class="paty-ib" title="Cambiar agente" @onclick="ToggleMenu"><i class="fi fi-rr-exchange"></i></button>
             }
+            <button type="button" class="paty-ib" title="Abrir en pantalla completa" disabled="@(Paty.Ocupado || _abriendo)" @onclick="PantallaCompletaAsync"><i class="fi fi-rr-expand"></i></button>
             <button type="button" class="paty-ib" title="Nueva conversación" @onclick="NuevaConversacion"><i class="fi fi-rr-rotate-right"></i></button>
             <button type="button" class="paty-ib" title="Cerrar" @onclick="Cerrar"><i class="fi fi-rr-cross-small"></i></button>
         </div>
@@ -80,7 +87,7 @@
                                 @if (m.Propuesta && !m.Resuelta)
                                 {
                                     <div class="paty-acts">
-                                        <button type="button" class="paty-btn paty-btn--brand" disabled="@Paty.Ocupado" @onclick="() => ConfirmarAsync(mm)">Crear</button>
+                                        <button type="button" class="paty-btn paty-btn--brand" disabled="@Paty.Ocupado" @onclick="() => ConfirmarAsync(mm)">@AsistentePaty.BotonConfirmar(mm.Herramientas)</button>
                                         <button type="button" class="paty-btn" disabled="@Paty.Ocupado" @onclick="() => Cancelar(mm)">Cancelar</button>
                                     </div>
                                 }
@@ -152,8 +159,14 @@
 @code {
     private string? _jwt;
     private string _texto = "";
-    private bool _menu, _guardando, _scrollPend, _abiertoAntes;
+    private bool _menu, _guardando, _abriendo, _scrollPend, _abiertoAntes;
     private DotNetObjectReference<PatyAsistente>? _self;
+
+    /// <summary>Ya esta en la pagina dedicada: ni boton flotante ni panel.</summary>
+    private bool EnStudio
+    {
+        get { var p = new Uri(Nav.Uri).AbsolutePath.Trim('/'); return p.Equals("paty", StringComparison.OrdinalIgnoreCase) || p.StartsWith("paty/", StringComparison.OrdinalIgnoreCase); }
+    }
 
     private string Vacio => Paty.Foco is not null
         ? $"Estoy viendo {Paty.Foco}. Te la resumo, te digo qu\u00e9 falta o te redacto una actualizaci\u00f3n."
@@ -227,6 +240,7 @@
         // Cada pagina fija su contexto al montarse; al navegar se limpia el anterior (modulo y foco).
         Paty.FijarContexto(null);
         _menu = false;
+        _ = InvokeAsync(() => { if (EnStudio && Paty.Abierto) Paty.Cerrar(); StateHasChanged(); });
     }
 
     private Task OnPreguntaPedida(string texto) => InvokeAsync(() => EnviarAsync(texto));
@@ -237,7 +251,52 @@
 
     // La configuracion (agentes activos/apagados) se relee al abrir el panel y el menu: el admin pudo crear,
     // encender o apagar agentes en /ia/agentes sin recargar la pagina.
-    private async Task Abrir() { Paty.Abrir(); await CargarConfigAsync(); }
+    private async Task Abrir()
+    {
+        Paty.Abrir();
+        await CargarConfigAsync();
+        await RecargarGuardadaAsync();
+    }
+
+    /// <summary>La conversacion guardada pudo seguir en /paty: se relee. Si se elimino, el panel empieza de cero.</summary>
+    private async Task RecargarGuardadaAsync()
+    {
+        if (Paty.ConversacionId is not Guid id || Paty.Ocupado) return;
+        var resp = await SendAsync(h => h.GetAsync($"/api/ia/asistente/conversaciones/{id}"));
+        if (resp?.StatusCode == System.Net.HttpStatusCode.NotFound) { Paty.NuevaConversacion(); return; }
+        if (resp is not { IsSuccessStatusCode: true } || await resp.Content.ReadFromJsonAsync<PatyConversacionDetalleDto>() is not { } d) return;
+        Paty.Mensajes.Clear();
+        Paty.Mensajes.AddRange(d.Mensajes.Select(m => new PatyEstado.Mensaje(m.Yo, m.Texto, m.Herramientas,
+            m.Propuesta == PatyPropuestaEstado.Pendiente, m.Enlaces, Array.Empty<string>(), m.Error)));
+        Paty.Avisar();
+    }
+
+    /// <summary>Abre /paty con esta misma conversacion; si aun no esta guardada, se guarda primero.</summary>
+    private async Task PantallaCompletaAsync()
+    {
+        if (Paty.Ocupado || _abriendo) return;
+        _abriendo = true;
+        try
+        {
+            if (Paty.ConversacionId is null && Paty.Mensajes.Any(m => m.Yo))
+            {
+                var turnos = Paty.Mensajes.Select(m => new PatyTurnoImportadoDto(m.Yo ? "user" : "assistant", m.Texto, m.Herramientas, m.Propuesta && !m.Resuelta, m.Error)).ToList();
+                var resp = await SendAsync(h => h.PostAsJsonAsync("/api/ia/asistente/conversaciones", new CrearPatyConversacionRequest(Turnos: turnos)));
+                if (resp is not { IsSuccessStatusCode: true } || await resp.Content.ReadFromJsonAsync<PatyConversacionDto>() is not { } c)
+                {
+                    Paty.Mensajes.Add(new PatyEstado.Mensaje(false, "No pude guardar la conversaci\u00f3n para abrirla en pantalla completa. Intenta de nuevo.", Array.Empty<string>(), false,
+                        Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>(), Error: true));
+                    Paty.Avisar();
+                    return;
+                }
+                Paty.ConversacionId = c.Id;
+            }
+            Cerrar();
+            Nav.NavigateTo(Paty.ConversacionId is Guid id ? $"/paty/{id}" : "/paty");
+        }
+        finally { _abriendo = false; }
+    }
+
     private void Cerrar() { _menu = false; Paty.Cerrar(); }
     private async Task ToggleMenu()
     {
@@ -269,15 +328,16 @@
     {
         if (Paty.Ocupado) return;
         m.Resuelta = true;
-        Paty.Mensajes.Add(new PatyEstado.Mensaje(true, "Crear", Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
+        Paty.Mensajes.Add(new PatyEstado.Mensaje(true, AsistentePaty.BotonConfirmar(m.Herramientas), Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
         await PedirAsync(true, false);
     }
 
-    private void Cancelar(PatyEstado.Mensaje m)
+    private async Task Cancelar(PatyEstado.Mensaje m)
     {
         m.Resuelta = true;
+        if (Paty.ConversacionId is Guid id) await SendAsync(h => h.PostAsync($"/api/ia/asistente/conversaciones/{id}/cancelar-propuesta", null));
         Paty.Mensajes.Add(new PatyEstado.Mensaje(true, "Cancelar", Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
-        Paty.Mensajes.Add(new PatyEstado.Mensaje(false, "Listo, no lo creo. \u00bfTe ayudo con algo m\u00e1s?", Array.Empty<string>(), false,
+        Paty.Mensajes.Add(new PatyEstado.Mensaje(false, "Listo, no hago ning\u00fan cambio. \u00bfTe ayudo con algo m\u00e1s?", Array.Empty<string>(), false,
             Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
         Paty.Avisar();
     }
@@ -295,8 +355,15 @@
                 .Select(x => new AsistenteTurnoDto(x.Yo ? "user" : "assistant", x.Texto))
                 .ToList();
             var req = new AsistenteMensajeRequest(turnos,
-                new AsistenteContextoDto(ModuloActual, Paty.RegistroTipo, Paty.RegistroId, Paty.TableroId), confirmar);
+                new AsistenteContextoDto(ModuloActual, Paty.RegistroTipo, Paty.RegistroId, Paty.TableroId), confirmar, Paty.ConversacionId);
             var resp = await SendAsync(h => h.PostAsJsonAsync("/api/ia/asistente/mensajes", req));
+            if (resp?.StatusCode == System.Net.HttpStatusCode.NotFound && Paty.ConversacionId is not null)
+            {
+                // Se elimino desde /paty: la conversacion del panel sigue solo en memoria.
+                Paty.ConversacionId = null;
+                req = req with { ConversacionId = null };
+                resp = await SendAsync(h => h.PostAsJsonAsync("/api/ia/asistente/mensajes", req));
+            }
             AsistenteRespuestaDto? r = null;
             if (resp is { IsSuccessStatusCode: true }) { try { r = await resp.Content.ReadFromJsonAsync<AsistenteRespuestaDto>(); } catch { } }
             if (r is { Ok: true })

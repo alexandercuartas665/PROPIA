@@ -153,12 +153,7 @@ public partial class CanalesFlowTests
         }
     }
 
-    private AsistentePatyService Paty(Guid tenantId, IAiInferenceService? ia = null)
-    {
-        var tenantCtx = new TenantContext();
-        tenantCtx.SetTenant(tenantId);
-        return new AsistentePatyService(AppDb(tenantId), tenantCtx, ia ?? new IaPatyFalsa("ok"));
-    }
+    private AsistentePatyService Paty(Guid tenantId, IAiInferenceService? ia = null) => PatyCon(tenantId, ia, null);
 
     private async Task LimpiarAgentesAsync(Guid tenantId)
     {
@@ -178,6 +173,13 @@ public partial class CanalesFlowTests
         public string? Token { get; private set; }
         public string Prompt { get; private set; } = "";
         public IReadOnlyList<AiChatTurn> Turnos { get; private set; } = Array.Empty<AiChatTurn>();
+        /// <summary>El proveedor falla con este error.</summary>
+        public string? Falla { get; init; }
+        /// <summary>Corre al llamar a la IA (ej. detener la respuesta).</summary>
+        public Action? AlLlamar { get; init; }
+        private Func<string, bool> _puede = _ => true;
+        /// <summary>La tool habria corrido con dryRun=false durante la llamada.</summary>
+        public bool PuedeEscribir(string tool) => _puede(tool);
         public IaPatyFalsa(string texto, params AiToolCall[] llamadas) { _texto = texto; _llamadas = llamadas; }
 
         public Task<AiChatResult> TestChatAsync(Guid agentId, IReadOnlyList<AiChatTurn> turns, string? systemPromptOverride = null,
@@ -188,6 +190,12 @@ public partial class CanalesFlowTests
             Token = bearerToken;
             Prompt = systemPromptOverride ?? "";
             Turnos = turns;
+            var libres = new[] { "crear_tarea", "crear_pqr", "micopropiedad_actualizar_finanzas" }
+                .Where(x => false.Equals(AsistentePaty.ForzarPropuesta(x, new Dictionary<string, object?> { ["dryRun"] = false }, true)["dryRun"])).ToHashSet();
+            _puede = libres.Contains;
+            AlLlamar?.Invoke();
+            ct.ThrowIfCancellationRequested();
+            if (Falla is not null) return Task.FromResult(new AiChatResult(false, null, Falla));
             return Task.FromResult(new AiChatResult(true, "**" + _texto + "**", null, Llamadas: _llamadas));
         }
 

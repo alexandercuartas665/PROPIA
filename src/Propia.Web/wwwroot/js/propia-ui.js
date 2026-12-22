@@ -981,9 +981,44 @@ window.propiaUI.guardarSesionEIr = function (token, tenantId, coproNombre, url, 
     setTimeout(function () { window.location.href = url; }, demoraMs || 0);
 };
 
+// Paty Studio (/paty): cambia la URL sin navegar (la conversacion abierta queda en la barra de direcciones).
+window.propiaUI.urlSilenciosa = function (url) {
+    try { history.replaceState(history.state, '', url); } catch (e) { }
+};
+// Copia el contenido de un elemento con su formato (se pega bien en Word o en un correo) y como texto plano.
+window.propiaUI.copiarDe = async function (sel) {
+    var el = document.querySelector(sel);
+    if (!el) return false;
+    try {
+        await navigator.clipboard.write([new ClipboardItem({
+            'text/html': new Blob([el.innerHTML], { type: 'text/html' }), 'text/plain': new Blob([el.innerText], { type: 'text/plain' })
+        })]);
+        return true;
+    } catch (e) { return window.propiaUI.copiarTexto(el.innerText); }
+};
+// Paty Studio: teclado del compositor. Enter envia (Shift+Enter = salto de linea); Esc cierra el menu de agente, luego
+// el historial en celular y, si no hay nada abierto, detiene la respuesta. Un solo listener delegado para toda la app.
+document.addEventListener('keydown', function (e) {
+    if (!document.querySelector('.pst')) return;
+    var t = e.target;
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && t && t.classList && t.classList.contains('pst-in')) {
+        e.preventDefault();
+        // Con una respuesta en curso, Enter no hace nada (el mismo boton seria Detener). requestSubmit no depende de que
+        // el servidor ya haya habilitado el boton de enviar.
+        if (t.value.trim() && !t.form.querySelector('.pst-send.is-stop')) t.form.requestSubmit();
+        return;
+    }
+    if (e.key === 'Escape' && !document.querySelector('.modal.show, .modal-backdrop')) {
+        var c = document.querySelector('.pst-pick-bd') || document.querySelector('.pst-menu-bd') || document.querySelector('.pst--side-mv .pst-veil') || document.querySelector('.pst-send.is-stop');
+        if (c) c.click();
+    }
+});
+
 // Ancho del viewport (la CSP no permite eval desde la interop). Lo usa el explorador de folders para que en
 // tablet/celular el chat arranque cerrado.
 window.propiaUI.anchoVentana = function () { return window.innerWidth; };
+// Ancho en pantalla de un elemento (0 = no esta o esta oculto).
+window.propiaUI.anchoDe = function (sel) { var el = document.querySelector(sel); return el ? el.offsetWidth : 0; };
 // Asambleas (acta): HTML de un elemento editable (contenteditable). La CSP no permite eval desde C#.
 window.propiaUI.htmlDe = function (sel) { var el = document.querySelector(sel); return el ? el.innerHTML : null; };
 // Asambleas (ola 4): "Mi voz a texto" con el reconocimiento de voz del navegador (Web Speech API, Chrome/Edge).

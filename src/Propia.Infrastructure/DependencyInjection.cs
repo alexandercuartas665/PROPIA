@@ -142,7 +142,15 @@ public static class DependencyInjection
         services.AddScoped<Application.InfraestructuraIa.IAiAgentCacheService, InfraestructuraIa.AiAgentCacheService>();
         services.AddScoped<Application.InfraestructuraIa.IAiUsageService, InfraestructuraIa.AiUsageService>();
         services.AddScoped<Application.InfraestructuraIa.IAiInferenceService, InfraestructuraIa.AiInferenceService>();
-        services.AddScoped<Application.InfraestructuraIa.IAsistentePatyService, InfraestructuraIa.AsistentePatyService>();  // asistente Paty
+        services.AddScoped<InfraestructuraIa.AsistentePatyService>();  // asistente Paty (panel) + conversaciones guardadas (Paty Studio)
+        services.AddScoped<Application.InfraestructuraIa.IAsistentePatyService>(sp => sp.GetRequiredService<InfraestructuraIa.AsistentePatyService>());
+        services.AddScoped<Application.InfraestructuraIa.IPatyConversacionesService>(sp => sp.GetRequiredService<InfraestructuraIa.AsistentePatyService>());
+        services.AddScoped<Application.InfraestructuraIa.IPatyDocumentosService, InfraestructuraIa.PatyDocumentosService>();
+        services.AddScoped<Application.InfraestructuraIa.IPatyWidgetsService, InfraestructuraIa.PatyWidgetsService>();
+        services.AddSingleton<Integraciones.ClienteIntegraciones>(sp => new Integraciones.ClienteIntegraciones(sp.GetRequiredService<Application.Common.ISecretProtector>(),
+            sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>(), sp.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()));
+        services.AddScoped<Application.Integraciones.IIntegracionesService, Integraciones.IntegracionesService>();
+        services.AddScoped<Application.InfraestructuraIa.IPatyContextoService>(sp => sp.GetRequiredService<InfraestructuraIa.AsistentePatyService>());
         services.AddScoped<Application.InfraestructuraIa.IAsistenteCamposService, InfraestructuraIa.AsistenteCamposService>();
         services.AddScoped<Application.Cierre.IMotivosCierreService, Cierre.MotivosCierreService>();
         services.AddScoped<Application.InfraestructuraIa.IAiAgentTemplateService, InfraestructuraIa.AiAgentTemplateService>();
@@ -382,6 +390,7 @@ public static class DependencyInjection
         services.AddScoped<Jobs.IBackgroundJob, Jobs.PlantillasWhatsAppSyncJob>();  // plantillas WA: caen solas cada 30 min
         services.AddScoped<Jobs.IBackgroundJob, Jobs.CorreoEntranteJob>();  // lector de buzon: cada 10 min
         services.AddScoped<Jobs.IBackgroundJob, Jobs.CanalesResumenDiarioJob>();  // Canales: resumen diario sin IA (7:00)
+        services.AddScoped<Jobs.IBackgroundJob, Jobs.IntegracionesJob>();  // integraciones: avisos y consultas (2 min)
         services.AddScoped<Jobs.IBackgroundJob, Jobs.CanalesPuenteSalidaJob>();  // Canales: salida por WhatsApp (2 min)
 
         // Storage de blobs (logos, fachadas, portadas, futuros adjuntos).

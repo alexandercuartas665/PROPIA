@@ -36,12 +36,15 @@ public static class MenuCatalog
     {
         // Inicio
         new MenuItemDef("mi-dashboard", "tabInicio", "Dashboard", "/dashboard-ph", "fi-rr-dashboard", 1),
+        // Paty Studio (2026-12-21): pagina dedicada a la asistente de IA. Sin permiso propio (la usa todo el equipo; las tools
+        // corren con los permisos de cada quien). Si la copropiedad no tiene agente activo, PatyAsistente oculta la entrada.
+        new MenuItemDef("ini-paty", "tabInicio", "Paty", "/paty", "fi-rr-sparkles", 2),
         // Modulo Canales (2026-12-05): salas de conversacion por tema, caso o consulta. La migracion AddCanales lo
         // ubica junto a Dashboard si el Super Admin movio Dashboard de seccion.
-        new MenuItemDef("ini-canales", "tabInicio", "Canales", "/canales", "fi-rr-comments", 2),
+        new MenuItemDef("ini-canales", "tabInicio", "Canales", "/canales", "fi-rr-comments", 3),
         // Calendario global de la copropiedad (2026-12-19): agenda de todos los modulos + eventos propios. Sin
         // permiso propio (junta lecturas de modulos cuyos GET estan abiertos al tenant): lo ve todo el equipo.
-        new MenuItemDef("ini-calendario", "tabInicio", "Calendario", "/calendario", "fi-rr-calendar", 3),
+        new MenuItemDef("ini-calendario", "tabInicio", "Calendario", "/calendario", "fi-rr-calendar", 4),
 
         // Mi copropiedad
         // Hub que reune en pestañas todos los modulos de configuracion de la PH. Los accesos sueltos
