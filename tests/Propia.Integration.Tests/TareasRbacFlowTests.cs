@@ -8,6 +8,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Propia.Api.Mcp;
 using Propia.Application.Auth;
 using Propia.Application.Common;
+using Propia.Application.MiCopropiedad;
+using Propia.Application.Servicios;
+using Propia.Application.ServiciosPublicos;
 using Propia.Application.Tareas;
 using Propia.Application.UsuariosAccesos;
 using Propia.Domain.Entities;
@@ -100,6 +103,60 @@ public class TareasRbacFlowTests : IAsyncLifetime
         Assert.False(await PorTool());
         Assert.True(await PorTool(new Claim("persona_id", admPersona.Id.ToString())));
         Assert.True(await PorTool(new Claim("sub", AgentDispatcher.DispatcherServiceUserId.ToString())));
+
+        // ----- Mi Copropiedad y Servicios por Paty: mismo permiso que la pantalla. Todo en dry-run -----
+        async Task<ResultadoCreacionMcp> Con(Guid persona, Func<IServiceProvider, IHttpContextAccessor, Task<ResultadoCreacionMcp>> tool)
+        {
+            await using var s = _factory.Services.CreateAsyncScope();
+            s.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant(tenant.Id);
+            var http = new HttpFijo { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim("persona_id", persona.ToString()) }, "prueba")) } };
+            return await tool(s.ServiceProvider, http);
+        }
+        var pruebas = new Dictionary<string, Func<IServiceProvider, IHttpContextAccessor, Task<ResultadoCreacionMcp>>>
+        {
+            ["crear unidad"] = (p, h) => MiCopropiedadCreacionTools.CrearUnidad(new CrearUnidadRequest("P-1", TipoUnidad.Apartamento, null, 0.01m, null, null, null, null, null, null),
+                p.GetRequiredService<IMiCopropiedadService>(), p.GetRequiredService<PropiaDbContext>(), p.GetRequiredService<ITenantContext>(), p.GetRequiredService<IRolesService>(), h, CancellationToken.None),
+            ["editar identidad"] = (p, h) => MiCopropiedadEdicionTools.ActualizarIdentidad(
+                p.GetRequiredService<IMiCopropiedadService>(), p.GetRequiredService<PropiaDbContext>(), p.GetRequiredService<ITenantContext>(), p.GetRequiredService<IRolesService>(), h, CancellationToken.None, descripcion: "Prueba"),
+            ["crear servicio"] = (p, h) => ServiciosCreacionTools.CrearServicio(new CrearServicioRequest(TipoServicio.Aseo, "Aseo", null, null, null, "Proveedor", null, null),
+                p.GetRequiredService<IServiciosService>(), p.GetRequiredService<IMiCopropiedadService>(), p.GetRequiredService<PropiaDbContext>(), p.GetRequiredService<ITenantContext>(), p.GetRequiredService<IRolesService>(), h, CancellationToken.None),
+        };
+        foreach (var (nombre, tool) in pruebas)
+        {
+            var negada = await Con(consPersona.Id, tool);
+            Assert.False(negada.Exito, nombre);
+            Assert.Matches("no tiene permiso|solo los ve y gestiona el Administrador", negada.Mensaje);
+            var permitida = await Con(admPersona.Id, tool);
+            Assert.True(permitida.Exito, $"{nombre}: {permitida.Mensaje}");
+        }
+
+        // Consultar Servicios por Paty: solo Administrador, igual que la pantalla.
+        async Task VerServicios(Guid persona)
+        {
+            await using var s = _factory.Services.CreateAsyncScope();
+            var p = s.ServiceProvider;
+            p.GetRequiredService<ITenantContext>().SetTenant(tenant.Id);
+            var http = new HttpFijo { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim("persona_id", persona.ToString()) }, "prueba")) } };
+            await ServiciosConsultaTools.ListarServicios(p.GetRequiredService<IServiciosService>(), p.GetRequiredService<IRolesService>(), http, CancellationToken.None);
+            await ServiciosConsultaTools.ResumenServiciosPublicos(p.GetRequiredService<IServiciosPublicosService>(), p.GetRequiredService<IRolesService>(), http, CancellationToken.None);
+        }
+        await Assert.ThrowsAsync<ModelContextProtocol.McpException>(() => VerServicios(consPersona.Id));
+        await VerServicios(admPersona.Id);
+
+        // ----- La fecha de vencimiento que se le dice a Paty queda en la tarea -----
+        Task<ResultadoCreacionMcp> ConFecha(string fecha, bool dryRun) => Con(admPersona.Id, (p, h) => TareasAgenteTools.CrearTarea(p.GetRequiredService<ITareasService>(), p.GetRequiredService<PropiaDbContext>(),
+            p.GetRequiredService<ITenantContext>(), p.GetRequiredService<IAgentCallContext>(), p.GetRequiredService<IRolesService>(), h, "Tarea con fecha", CancellationToken.None, vencimiento: fecha, dryRun: dryRun));
+        Assert.Contains("vence 2027-01-15", (await ConFecha("2027-01-15", true)).Mensaje);
+        Assert.Contains("fecha de vencimiento", (await ConFecha("el viernes", true)).Mensaje);
+        Assert.False((await ConFecha("el viernes", false)).Exito);
+        var creada = await ConFecha("15/01/2027", false);
+        Assert.True(creada.Exito, creada.Mensaje);
+        await using (var s = _factory.Services.CreateAsyncScope())
+        {
+            s.ServiceProvider.GetRequiredService<ITenantContext>().SetTenant(tenant.Id);
+            var fechas = await s.ServiceProvider.GetRequiredService<PropiaDbContext>().Tareas.AsNoTracking().Where(x => x.Titulo == "Tarea con fecha").Select(x => x.FechaVencimiento).ToListAsync();
+            Assert.Equal(new DateOnly(2027, 1, 15), Assert.Single(fechas));
+        }
 
         await CleanAsync(tenant.Id, new[] { consPersona.Id, admPersona.Id });
     }

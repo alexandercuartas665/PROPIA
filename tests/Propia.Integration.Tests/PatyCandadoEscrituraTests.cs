@@ -28,6 +28,31 @@ public class PatyCandadoEscrituraTests
         Assert.Empty(Tools.Where(t => AsistentePaty.EsEscritura(t.Nombre) && !Equals(t.DryRun?.DefaultValue, true)).Select(t => t.Nombre));
     }
 
+    [Fact]
+    public void Toda_tool_que_escribe_o_consulta_servicios_valida_el_permiso_de_quien_pregunta()
+    {
+        // crear_pqr no: radica a nombre del telefono real de la conversacion, no del rol.
+        var sinPermiso = typeof(TareasAgenteTools).Assembly.GetTypes().SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
+            .Where(m => m.GetCustomAttribute<McpServerToolAttribute>() is { } a && (AsistentePaty.EsEscritura(a.Name) || a.Name!.StartsWith("servicios", StringComparison.Ordinal)) && a.Name != "crear_pqr"
+                && !m.GetParameters().Any(p => p.ParameterType == typeof(Propia.Application.UsuariosAccesos.IRolesService)))
+            .Select(m => m.Name);
+        Assert.Empty(sinPermiso);
+    }
+
+    [Theory]
+    [InlineData("""{"dryRun":true,"exito":false,"mensaje":"No encontre el tablero"}""", true)]
+    [InlineData("""{"dryRun":true,"exito":true,"mensaje":"ok"}""", false)]
+    [InlineData("[]", false)]
+    [InlineData("{roto", false)]
+    [InlineData("", false)]
+    public void Reconoce_el_resultado_fallido_de_una_tool(string resultado, bool fallo) => Assert.Equal(fallo, AsistentePaty.ResultadoFallido(resultado));
+
+    [Theory]
+    [InlineData("Para crearla, pulsa el bot\u00f3n \"Crear\" que aparece debajo de la propuesta.", true)]
+    [InlineData("Si est\u00e1s de acuerdo, pulsa \u00abConfirmar\u00bb.", true)]
+    [InlineData("Hay 3 tareas; la \u00faltima es \"Crear acta\".", false)]
+    public void Reconoce_la_invitacion_al_boton(string texto, bool invita) => Assert.Equal(invita, AsistentePaty.InvitaAlBoton(texto));
+
     [Theory]
     [InlineData("micopropiedad_actualizar_finanzas")]
     [InlineData("micopropiedad_cambiar_estado_zona")]

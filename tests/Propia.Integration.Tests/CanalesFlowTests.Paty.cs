@@ -141,6 +141,18 @@ public partial class CanalesFlowTests
             Assert.True(iaTexto.SoloPropuestas);
             Assert.True(porTexto.Propuesta);
             Assert.False(AsistentePaty.SoloPropuestas);
+
+            // La propuesta fallo (ej. tablero inexistente): no hay nada que confirmar, sin boton. Si un segundo intento paso, si.
+            var falla = new AiToolCall("4", "crear_tarea", "{}", Fallo: true);
+            var fallida = await Paty(t, new IaPatyFalsa("Ese tablero no existe.", falla)).ResponderAsync(new AsistenteMensajeRequest(turnos), "tok", Ct);
+            Assert.False(fallida.Propuesta);
+            Assert.Equal(new[] { "crear_tarea" }, fallida.Herramientas.ToArray());
+            Assert.True((await Paty(t, new IaPatyFalsa("Te la propongo.", falla, new AiToolCall("5", "crear_tarea", "{}"))).ResponderAsync(new AsistenteMensajeRequest(turnos), "tok", Ct)).Propuesta);
+
+            // En modo Preguntar no existe el boton: si el modelo imita una propuesta, se cambia por la explicacion.
+            var imita = new IaPatyFalsa("Te propongo la tarea. Pulsa el bot\u00f3n \"Crear\".");
+            Assert.Contains("Cambia a Actuar", (await Paty(t, imita).ResponderAsync(new AsistenteMensajeRequest(turnos, Modo: PatyModo.Preguntar), "tok", Ct)).Texto);
+            Assert.Contains("Pulsa el bot", (await Paty(t, imita).ResponderAsync(new AsistenteMensajeRequest(turnos), "tok", Ct)).Texto);
             Assert.True(AsistentePaty.EsCreacion("micopropiedad_crear_zona"));
             Assert.True(AsistentePaty.EsCreacion("crear_tarea"));
             Assert.False(AsistentePaty.EsCreacion("tareas_listar"));

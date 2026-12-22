@@ -28,10 +28,11 @@ public sealed partial class AsistentePatyService : IPatyContextoService
         return new PatyContextoDto(cfg.Copropiedad, cfg.Agente, tools, memoria, string.IsNullOrWhiteSpace(instrucciones) ? null : instrucciones.Trim());
     }
 
-    /// <summary>Las tools del agente mas las propias de Paty (misma union que arma el motor de IA).</summary>
+    /// <summary>Las tools del agente mas las propias de Paty (misma union que arma el motor de IA). Un agente viejo puede tener
+    /// marcadas tools que ya no existen (las de torres): sin texto en PatyHerramientas no se muestran.</summary>
     private async Task<List<string>> ToolsDelAgenteAsync(Guid agenteId, CancellationToken ct)
         => (await _db.AiAgentMcpTools.AsNoTracking().Where(t => t.AgentId == agenteId).Select(t => t.ToolName).ToListAsync(ct))
-            .Union(PatyHerramientas.Propias, StringComparer.OrdinalIgnoreCase).ToList();
+            .Where(PatyHerramientas.TieneTexto).Union(PatyHerramientas.Propias, StringComparer.OrdinalIgnoreCase).ToList();
 
     // =============================== memoria ===============================
 

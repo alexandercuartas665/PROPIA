@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
 using Propia.Application.Common;
 using Propia.Application.MiCopropiedad;
+using Propia.Application.UsuariosAccesos;
+using Propia.Domain.Enums;
 using Propia.Infrastructure.Persistence;
 
 namespace Propia.Api.Mcp;
@@ -28,9 +30,9 @@ public sealed class MiCopropiedadCreacionTools
     [Description("Crea una unidad privada (apartamento, local, parqueadero, etc.) en la copropiedad activa. El coeficiente debe estar entre 0 y 100. Por defecto es dry-run; pasa dryRun=false para confirmar.")]
     public static Task<ResultadoCreacionMcp> CrearUnidad(
         [Description("Datos de la unidad a crear (numero, tipo, coeficiente, etc.).")] CrearUnidadRequest unidad,
-        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, CancellationToken ct,
+        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,
         [Description("Si true (por defecto) solo valida sin persistir. Pasa false para guardar.")] bool dryRun = true)
-        => EjecutarAsync(db, svc, tenant, dryRun, "Unidad",
+        => EjecutarAsync(http, roles, db, svc, tenant, dryRun, "Unidad",
             r => $"Unidad '{((UnidadDto)r!).Numero}' creada (agente MCP).",
             async () => await svc.CrearUnidadAsync(unidad, ct), ct);
 
@@ -38,9 +40,9 @@ public sealed class MiCopropiedadCreacionTools
     [Description("Crea un contrato de servicios (vigilancia, aseo, ascensores, etc.) en la copropiedad activa. Por defecto es dry-run; pasa dryRun=false para confirmar.")]
     public static Task<ResultadoCreacionMcp> CrearContrato(
         [Description("Datos del contrato a crear (tipo, proveedor, fechas, valor, etc.).")] CrearContratoServicioRequest contrato,
-        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, CancellationToken ct,
+        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,
         [Description("Si true (por defecto) solo valida sin persistir. Pasa false para guardar.")] bool dryRun = true)
-        => EjecutarAsync(db, svc, tenant, dryRun, "Servicio",
+        => EjecutarAsync(http, roles, db, svc, tenant, dryRun, "Servicio",
             r => $"Contrato con '{((ContratoServicioDto)r!).Proveedor}' creado (agente MCP).",
             async () => await svc.CrearContratoAsync(contrato, ct), ct);
 
@@ -48,9 +50,9 @@ public sealed class MiCopropiedadCreacionTools
     [Description("Crea una zona comun (salon social, piscina, gimnasio, etc.) en la copropiedad activa. Por defecto es dry-run; pasa dryRun=false para confirmar.")]
     public static Task<ResultadoCreacionMcp> CrearZona(
         [Description("Datos de la zona comun a crear.")] CrearZonaComunRequest zona,
-        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, CancellationToken ct,
+        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,
         [Description("Si true (por defecto) solo valida sin persistir. Pasa false para guardar.")] bool dryRun = true)
-        => EjecutarAsync(db, svc, tenant, dryRun, "Zona",
+        => EjecutarAsync(http, roles, db, svc, tenant, dryRun, "Zona",
             r => $"Zona '{((ZonaComunDto)r!).Nombre}' creada (agente MCP).",
             async () => await svc.CrearZonaComunAsync(zona, ct), ct);
 
@@ -58,9 +60,9 @@ public sealed class MiCopropiedadCreacionTools
     [Description("Crea un equipo/activo (bomba, ascensor, planta electrica, etc.) en la copropiedad activa. Por defecto es dry-run; pasa dryRun=false para confirmar.")]
     public static Task<ResultadoCreacionMcp> CrearEquipo(
         [Description("Datos del equipo/activo a crear.")] CrearEquipoActivoRequest equipo,
-        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, CancellationToken ct,
+        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,
         [Description("Si true (por defecto) solo valida sin persistir. Pasa false para guardar.")] bool dryRun = true)
-        => EjecutarAsync(db, svc, tenant, dryRun, "Equipo",
+        => EjecutarAsync(http, roles, db, svc, tenant, dryRun, "Equipo",
             r => $"Equipo '{((EquipoActivoDto)r!).Nombre}' creado (agente MCP).",
             async () => await svc.CrearEquipoAsync(equipo, ct), ct);
 
@@ -72,11 +74,13 @@ public sealed class MiCopropiedadCreacionTools
     /// de validacion del dominio y los devuelve como Exito=false (el agente reintenta).
     /// </summary>
     private static async Task<ResultadoCreacionMcp> EjecutarAsync<T>(
-        PropiaDbContext db, IMiCopropiedadService svc, ITenantContext tenant,
+        IHttpContextAccessor http, IRolesService roles, PropiaDbContext db, IMiCopropiedadService svc, ITenantContext tenant,
         bool dryRun, string categoriaBitacora, Func<object?, string> descripcionBitacora,
         Func<Task<T>> crear, CancellationToken ct)
     {
         RequireTenant(tenant);
+        if (await PermisoMcp.FaltaAsync(http, roles, ModuloCodigo.MiCopropiedad, AccionPermiso.Crear, ct) is { } falta)
+            return new ResultadoCreacionMcp(dryRun, false, falta, null);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try
         {

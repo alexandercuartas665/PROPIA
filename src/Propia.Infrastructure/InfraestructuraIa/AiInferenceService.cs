@@ -384,6 +384,7 @@ public sealed class AiInferenceService : IAiInferenceService
                     AsistentePaty.EmitirPaso(call.Name);
                     try { resultado = await ejecutar(call); }
                     catch (Exception ex) when (ex is not OperationCanceledException) { resultado = $"Error ejecutando '{call.Name}': {ex.Message}"; ok = false; }
+                    if (!ok || AsistentePaty.ResultadoFallido(resultado)) llamadas[^1] = call with { Fallo = true };
                     AsistentePaty.EmitirPaso(call.Name, (int)reloj.ElapsedMilliseconds, ok);
 
                     pasoSb.AppendLine($"{call.Name}({call.ArgumentsJson})");

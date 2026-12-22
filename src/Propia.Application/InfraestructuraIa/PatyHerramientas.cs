@@ -38,7 +38,7 @@ public static class PatyHerramientas
         ["micopropiedad_listar_unidades"] = "Unidades privadas",
         ["micopropiedad_obtener_unidad"] = "Detalle de una unidad",
         ["micopropiedad_crear_unidad"] = "Crea una unidad",
-        ["micopropiedad_listar_vinculos_unidad"] = "Propietarios y residentes de una unidad",
+        ["micopropiedad_listar_vinculos_unidad"] = "Parqueaderos y dep\u00f3sitos asociados a una unidad",
         ["micopropiedad_listar_coeficientes_unidad"] = "Coeficientes de una unidad",
         ["micopropiedad_listar_tipos_coeficiente"] = "Tipos de coeficiente",
         ["micopropiedad_listar_tipos_unidad"] = "Tipos de unidad",

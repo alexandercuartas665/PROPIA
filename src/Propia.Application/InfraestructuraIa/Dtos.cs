@@ -239,8 +239,9 @@ public sealed record AiToolSpec(string Name, string? Description, string Paramet
 
 /// <summary>Una invocacion de tool que pidio el LLM.</summary>
 /// <remarks>Original = la llamada tal como la mando el proveedor. Gemini 3 y posteriores ponen ahi una firma
-/// (thought_signature) y rechazan con 400 el turno si no se les devuelve igual.</remarks>
-public sealed record AiToolCall(string Id, string Name, string ArgumentsJson, string? Original = null);
+/// (thought_signature) y rechazan con 400 el turno si no se les devuelve igual. Fallo = al ejecutarla, la tool dijo que no
+/// pudo (exito = false) o lanzo un error: Paty no ofrece el boton de una propuesta que no paso la validacion.</remarks>
+public sealed record AiToolCall(string Id, string Name, string ArgumentsJson, string? Original = null, bool Fallo = false);
 
 /// <summary>
 /// Mensaje del hilo de tool-calling. Role: "user" | "assistant" | "tool".

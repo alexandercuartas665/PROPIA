@@ -329,7 +329,7 @@
         if (Paty.Ocupado) return;
         m.Resuelta = true;
         Paty.Mensajes.Add(new PatyEstado.Mensaje(true, AsistentePaty.BotonConfirmar(m.Herramientas), Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
-        await PedirAsync(true, false);
+        await PedirAsync(true, false, m.Herramientas);
     }
 
     private async Task Cancelar(PatyEstado.Mensaje m)
@@ -342,7 +342,7 @@
         Paty.Avisar();
     }
 
-    private async Task PedirAsync(bool confirmar, bool borrador)
+    private async Task PedirAsync(bool confirmar, bool borrador, IReadOnlyList<string>? propuestas = null)
     {
         Paty.Ocupado = true;
         Paty.Avisar();
@@ -377,6 +377,8 @@
             Paty.Ocupado = false;
             Paty.Avisar();
         }
+        // Tambien si la respuesta fallo: la accion pudo alcanzar a aplicarse.
+        if (confirmar) Paty.AvisarDatos(propuestas ?? Array.Empty<string>());
     }
 
     private static bool EsPedidoDeBorrador(string t)

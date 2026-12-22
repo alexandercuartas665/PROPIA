@@ -47,6 +47,8 @@ public sealed class PatyEstado
 
     /// <summary>Algo cambio (configuracion, mensajes, panel o contexto): los componentes se repintan.</summary>
     public event Action? Cambio;
+    /// <summary>El usuario confirmo una propuesta en el panel y estas tools escribieron: la pagina abierta recarga lo suyo.</summary>
+    public event Action<IReadOnlyList<string>>? DatosCambiaron;
     /// <summary>Una pagina (PatyCard) pidio preguntar: la isla abre el panel y envia el texto.</summary>
     public event Func<string, Task>? PreguntaPedida;
     /// <summary>Una pagina pidio abrir el menu "Cambiar agente".</summary>
@@ -75,6 +77,8 @@ public sealed class PatyEstado
     {
         if (PreguntaPedida is { } h) await h(texto);
     }
+
+    public void AvisarDatos(IReadOnlyList<string> tools) => DatosCambiaron?.Invoke(tools);
 
     public void PedirMenuAgente() => MenuAgentePedido?.Invoke();
 

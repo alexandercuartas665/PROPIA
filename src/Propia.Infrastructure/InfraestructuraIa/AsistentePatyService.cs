@@ -118,6 +118,8 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
 
     private const string ConfirmarEnPreguntar = "Est\u00e1s en modo Preguntar: no creo ni cambio nada. Cambia a Actuar y pulsa el bot\u00f3n otra vez.";
 
+    private const string PedirEnPreguntar = "Est\u00e1s en modo Preguntar, as\u00ed que no puedo crear ni cambiar nada. Cambia a Actuar, abajo junto al bot\u00f3n de enviar, y p\u00eddemelo de nuevo.";
+
     /// <summary>Lo que el usuario fijo para la conversacion.</summary>
     private sealed record Opciones(string Modo, IReadOnlyList<string>? ToolsApagadas, Guid? UsuarioId, string? Adjuntos = null, bool Documentos = false, string? DocumentoAbierto = null, string? WidgetAbierto = null, Guid? AgenteId = null,
         IReadOnlyCollection<string>? Integraciones = null, string? IntegracionAbierta = null);
@@ -166,7 +168,10 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         }
         if (!res.Ok) return (Falla(res.Error ?? $"{cfg.Nombre} no pudo responder. Intenta de nuevo.", ctx), tools);
 
-        bool Propone(string t) => AsistentePaty.EsEscritura(t) && (!confirmar || permitidas?.Contains(t, StringComparer.OrdinalIgnoreCase) == false);
+        // Si todas las llamadas a una tool fallaron (sin permiso, tablero inexistente...) no hay nada que confirmar: sin boton.
+        var fallidas = (res.Llamadas ?? Array.Empty<AiToolCall>()).GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.All(c => c.Fallo)).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool Propone(string t) => AsistentePaty.EsEscritura(t) && !fallidas.Contains(t) && (!confirmar || permitidas?.Contains(t, StringComparer.OrdinalIgnoreCase) == false);
         var propuesta = tools.Any(Propone);
         var chips = tools.Select(t => Propone(t) ? t + AsistentePaty.SufijoPropuesta : t).ToList();
         var texto = (res.Text ?? "").Trim();
@@ -188,6 +193,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         if (cortado) texto = (texto + "\n\nEl documento qued\u00f3 muy largo y se cort\u00f3, as\u00ed que no lo guard\u00e9. P\u00eddemelo m\u00e1s corto o por partes.").Trim();
         if (texto.Length == 0 && documento is not null) texto = "Te dej\u00e9 el documento a la derecha. Rev\u00edsalo antes de usarlo.";
         if (creados is not null) (creados.Documento, creados.Widget, creados.Integracion) = (documento, widget, integracion);
+        if (op.Modo == PatyModo.Preguntar && AsistentePaty.InvitaAlBoton(texto) && !texto.Contains("Actuar", StringComparison.Ordinal)) texto = PedirEnPreguntar;
         var falta = ToolQueFalta(ref texto, apagadas);
         if (texto.Length == 0) texto = falta is null ? "No tengo una respuesta para eso." : $"Para responder eso necesito \u00ab{PatyHerramientas.Descripcion(falta)}\u00bb, que est\u00e1 apagada en Contexto.";
         return (new AsistenteRespuestaDto(true, texto, null, chips, propuesta, Enlaces(tools, ctx.Modulo), Sugerencias(ctx, propuesta), ToolApagada: falta), tools);

@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
 namespace Propia.Application.InfraestructuraIa;
 
 /// <summary>
@@ -24,6 +27,8 @@ public static class AsistentePaty
         bajo tu propuesta ("Crear" o "Confirmar"): aunque escriba "si, hazlo", vuelve a proponer y dile que lo pulse.
         Cuando el ultimo mensaje sea exactamente la senal [BOTON CREAR PULSADO], el usuario SI pulso el boton:
         ejecuta ya la accion que propusiste (misma herramienta y mismos datos, con dryRun=false) y di el resultado.
+        No ofrezcas ni prometas acciones para las que no tienes herramienta (por ejemplo, asignar o editar una tarea que ya existe): di donde se hace en PROPIA.
+        Los estados y tipos llegan en codigo (EnRenovacion, EnMantenimiento): escribelos en espanol normal (En renovacion, En mantenimiento), con sus tildes.
         Sin Markdown pesado: usa guiones "- " para listas. Fechas como 15/01/2027 y valores como $1.250.000.
         Si te piden redactar una actualizacion o un comentario, responde SOLO con el texto listo para publicar:
         sin saludo, sin introduccion ("Aqui esta...") y sin preguntas ni ofrecimientos al final.
@@ -48,6 +53,23 @@ public static class AsistentePaty
     /// + boton. Toda tool MCP con parametro dryRun debe cumplirla (lo vigila PatyCandadoEscrituraTests).</summary>
     public static bool EsEscritura(string? tool)
         => !string.IsNullOrEmpty(tool) && tool.Split('_').Any(VerbosEscritura.Contains);
+
+    /// <summary>La tool respondio que no pudo ({"exito": false, ...}): permiso, tablero inexistente, dato invalido.</summary>
+    public static bool ResultadoFallido(string? resultado)
+    {
+        if (string.IsNullOrWhiteSpace(resultado) || resultado.TrimStart()[0] != '{') return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(resultado);
+            return doc.RootElement.EnumerateObject().Any(p => p.Name.Equals("exito", StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind == JsonValueKind.False);
+        }
+        catch (JsonException) { return false; }
+    }
+
+    /// <summary>El texto invita a pulsar "Crear" o "Confirmar". En modo Preguntar ese boton no existe: el modelo a veces
+    /// imita las propuestas anteriores de la conversacion.</summary>
+    public static bool InvitaAlBoton(string texto)
+        => Regex.IsMatch(texto, "(puls|presion|toc|clic|bot[o\u00f3]n)[^.\n]{0,40}[\"\u201c\u00ab](Crear|Confirmar)[\"\u201d\u00bb]", RegexOptions.IgnoreCase);
 
     /// <summary>Marca de los chips de una tool en propuesta ("crear_tarea (propuesta)").</summary>
     public const string SufijoPropuesta = " (propuesta)";

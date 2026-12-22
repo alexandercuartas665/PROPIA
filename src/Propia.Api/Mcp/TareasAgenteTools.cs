@@ -1,8 +1,8 @@
 using System.ComponentModel;
+using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
-using Propia.Api.Middleware;
 using Propia.Application.Common;
 using Propia.Application.InfraestructuraIa;
 using Propia.Application.Tareas;
@@ -34,13 +34,13 @@ public sealed class TareasAgenteTools
         [Description("Nombre del tablero destino (opcional). Si se omite se usa el tablero por defecto.")] string? tablero = null,
         [Description("Prioridad: Urgente, Alta, Normal o Baja. Por defecto Normal.")] string? prioridad = null,
         [Description("Nombre de la persona a asignar (opcional). Se resuelve contra el directorio de la copropiedad.")] string? asignado = null,
+        [Description("Fecha de vencimiento (opcional), en formato yyyy-MM-dd. Convierte aqui las fechas relativas ('manana', 'el viernes') segun la fecha de hoy.")] string? vencimiento = null,
         [Description("Si true (por defecto) solo propone sin crear. Pasa false para crear la tarea.")] bool dryRun = true)
     {
         if (tenant.CurrentTenantId is null) { return Fail(dryRun, "No hay copropiedad activa en el contexto."); }
 
         // Mismo permiso que POST /api/tareas cuando pregunta una persona. El agente de WhatsApp corre como servicio, sin rol.
-        if (!AgentCallContextMiddleware.EsPrincipalDispatcher(http.HttpContext?.User)
-            && !await AsistenteCarteraTools.PuedeAsync(http, roles, ModuloCodigo.Tareas, AccionPermiso.Crear, ct))
+        if (await PermisoMcp.FaltaAsync(http, roles, ModuloCodigo.Tareas, AccionPermiso.Crear, ct) is not null)
             return Fail(dryRun, "Tu rol no tiene permiso para crear tareas. P\u00eddelo al administrador.");
 
         var tit = (titulo ?? "").Trim();
@@ -59,6 +59,14 @@ public sealed class TareasAgenteTools
         {
             return Fail(dryRun, $"Prioridad '{prioridad}' no valida. Usa Urgente, Alta, Normal o Baja.");
         }
+
+        DateOnly? vence = null;
+        if (!string.IsNullOrWhiteSpace(vencimiento))
+        {
+            if (!TryFecha(vencimiento, out var fv)) return Fail(dryRun, $"No entendi la fecha de vencimiento '{vencimiento}'. Usa el formato yyyy-MM-dd.");
+            vence = fv;
+        }
+        var venceTxt = vence is { } v ? $"vence {v:yyyy-MM-dd}" : "sin fecha de vencimiento";
 
         // Tablero: por nombre, o el por defecto, acotado por la WHITELIST del agente (Ola H).
         // allowed == null => sin restriccion (todos). allowed con 1+ ids => solo esos. Semantica ECOREX:
@@ -155,8 +163,8 @@ public sealed class TareasAgenteTools
         {
             return new ResultadoCreacionMcp(
                 DryRun: true, Exito: true,
-                Mensaje: $"Propuesta de tarea (aun no creada): '{tit}' en el tablero {tableroNombre}, prioridad {prio}, {asigTxt}. Vuelve a llamar con dryRun=false para crearla.",
-                Recurso: new { titulo = tit, tablero = tableroNombre, prioridad = prio.ToString(), asignado = asignadoNombre, nota = asignadoNota });
+                Mensaje: $"Propuesta de tarea (aun no creada): '{tit}' en el tablero {tableroNombre}, prioridad {prio}, {venceTxt}, {asigTxt}. Vuelve a llamar con dryRun=false para crearla.",
+                Recurso: new { titulo = tit, tablero = tableroNombre, prioridad = prio.ToString(), descripcion = descripcion?.Trim(), vencimiento = vence?.ToString("yyyy-MM-dd"), asignado = asignadoNombre, nota = asignadoNota });
         }
 
         var req = new CrearTareaRequest(
@@ -166,7 +174,7 @@ public sealed class TareasAgenteTools
             EstadoId: null,                 // el servicio asigna la primera columna del tablero
             AsignadoPersonaId: asignadoId,
             FechaInicio: null,
-            FechaVencimiento: null,
+            FechaVencimiento: vence,
             PadreId: null,
             EtiquetaIds: null,
             TableroId: tableroId);
@@ -184,8 +192,8 @@ public sealed class TareasAgenteTools
         var nota = asignadoNota is not null ? $" Nota: {asignadoNota}" : "";
         return new ResultadoCreacionMcp(
             DryRun: false, Exito: true,
-            Mensaje: $"Tarea creada: {det.NumeroTarea} '{det.Titulo}' ({det.Estado.Nombre}), prioridad {det.Prioridad}, {asigTxt}.{nota}",
-            Recurso: new { numero = det.NumeroTarea, id = det.Id, titulo = det.Titulo, tablero = tableroNombre, estado = det.Estado.Nombre, prioridad = det.Prioridad.ToString(), asignado = det.AsignadoNombre });
+            Mensaje: $"Tarea creada: {det.NumeroTarea} '{det.Titulo}' ({det.Estado.Nombre}), prioridad {det.Prioridad}, {venceTxt}, {asigTxt}.{nota}",
+            Recurso: new { numero = det.NumeroTarea, id = det.Id, titulo = det.Titulo, tablero = tableroNombre, estado = det.Estado.Nombre, prioridad = det.Prioridad.ToString(), vencimiento = det.FechaVencimiento?.ToString("yyyy-MM-dd"), asignado = det.AsignadoNombre });
     }
 
     [McpServerTool(Name = "estado_tarea")]
@@ -252,6 +260,10 @@ public sealed class TareasAgenteTools
     private static EstadoTareaDetalle Map(TareaDetalleDto d) => new(
         d.NumeroTarea, d.Titulo, d.Estado.Nombre, d.Prioridad.ToString(), d.Progreso,
         d.AsignadoNombre, d.FechaVencimiento?.ToString("yyyy-MM-dd"), d.Descripcion);
+
+    /// <summary>yyyy-MM-dd o dd/MM/yyyy (como la escribe el usuario).</summary>
+    private static bool TryFecha(string s, out DateOnly f)
+        => DateOnly.TryParseExact(s.Trim(), new[] { "yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out f);
 
     private static bool TryPrioridad(string s, out PrioridadTarea p)
     {
