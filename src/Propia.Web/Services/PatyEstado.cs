@@ -1,0 +1,80 @@
+using Propia.Application.InfraestructuraIa;
+
+namespace Propia.Web.Services;
+
+/// <summary>
+/// Estado del asistente Paty en el circuito del usuario (scoped): configuracion (nombre + agente), la
+/// conversacion (vive en memoria; "Nueva conversacion" la borra), si el panel esta abierto y el contexto que
+/// fija la pagina actual (modulo + registro en foco). La isla PatyAsistente (MainLayout) hace las llamadas al
+/// API; las paginas (PatyCard, Tareas) solo piden cosas por aqui y escuchan Cambio.
+/// </summary>
+public sealed class PatyEstado
+{
+    public sealed record Mensaje(
+        bool Yo,
+        string Texto,
+        IReadOnlyList<string> Herramientas,
+        bool Propuesta,
+        IReadOnlyList<AsistenteEnlaceDto> Enlaces,
+        IReadOnlyList<string> Sugerencias,
+        bool Error = false)
+    {
+        /// <summary>Propuesta ya respondida (Crear o Cancelar): pierde sus botones.</summary>
+        public bool Resuelta { get; set; }
+        /// <summary>Respuesta a "redacta una actualizacion" en una tarea en foco: ofrece "Usar en el chat".</summary>
+        public bool Borrador { get; set; }
+    }
+
+    public AsistenteConfigDto? Config { get; private set; }
+    public List<Mensaje> Mensajes { get; } = new();
+    public bool Abierto { get; private set; }
+    public bool Ocupado { get; set; }
+    /// <summary>La copropiedad tiene un agente activo para Paty (si no, no se muestra nada).</summary>
+    public bool Disponible => Config?.Agente is not null;
+    public string Nombre => Config?.Nombre ?? AsistentePaty.NombrePorDefecto;
+
+    // Contexto de la pagina actual.
+    public string? Modulo { get; private set; }
+    public string? RegistroTipo { get; private set; }
+    public Guid? RegistroId { get; private set; }
+    public Guid? TableroId { get; private set; }
+    /// <summary>Texto "En foco" (ej. "T-2026-0012 - Revisar bomba"). Null = sin registro en foco.</summary>
+    public string? Foco { get; private set; }
+    /// <summary>La pagina con un registro en foco puede recibir un borrador ("Usar en el chat"). Null = no aplica.</summary>
+    public Func<string, Task>? UsarEnChat { get; private set; }
+
+    /// <summary>Algo cambio (configuracion, mensajes, panel o contexto): los componentes se repintan.</summary>
+    public event Action? Cambio;
+    /// <summary>Una pagina (PatyCard) pidio preguntar: la isla abre el panel y envia el texto.</summary>
+    public event Func<string, Task>? PreguntaPedida;
+    /// <summary>Una pagina pidio abrir el menu "Cambiar agente".</summary>
+    public event Action? MenuAgentePedido;
+
+    public void FijarConfig(AsistenteConfigDto? cfg) { Config = cfg; Avisar(); }
+
+    public void Abrir() { Abierto = true; Avisar(); }
+    public void Cerrar() { Abierto = false; Avisar(); }
+
+    public void NuevaConversacion() { Mensajes.Clear(); Avisar(); }
+
+    public void FijarContexto(string? modulo, string? registroTipo = null, Guid? registroId = null, Guid? tableroId = null,
+        string? foco = null, Func<string, Task>? usarEnChat = null)
+    {
+        if (Modulo == modulo && RegistroTipo == registroTipo && RegistroId == registroId && TableroId == tableroId && Foco == foco
+            && UsarEnChat == usarEnChat) return;
+        Modulo = modulo; RegistroTipo = registroTipo; RegistroId = registroId; TableroId = tableroId; Foco = foco; UsarEnChat = usarEnChat;
+        Avisar();
+    }
+
+    /// <summary>Quita el registro en foco (ej. se cerro el modal de la tarea) sin tocar el modulo.</summary>
+    public void QuitarFoco() => FijarContexto(Modulo, null, null, TableroId, null, null);
+
+    public async Task PreguntarAsync(string texto)
+    {
+        if (PreguntaPedida is { } h) await h(texto);
+    }
+
+    public void PedirMenuAgente() => MenuAgentePedido?.Invoke();
+
+    public void Avisar() => Cambio?.Invoke();
+}

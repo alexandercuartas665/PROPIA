@@ -189,4 +189,8 @@ public static class OpcionesVotoBase
     public const string Abstencion = "Abstencion";
 
     public static readonly string[] Default = new[] { Si, No, Abstencion };
+
+    /// <summary>Marca en Voto.Opcion de una unidad que voto con papeleta en el salon (voto secreto): cuenta como
+    /// votante, pero su opcion no se guarda; el peso llega por Votacion.EscrutinioSala. Nunca es opcion valida.</summary>
+    public const string Papeleta = "(papeleta)";
 }

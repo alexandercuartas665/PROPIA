@@ -110,8 +110,26 @@ else if (_dto is not null)
                         <button type="button" class="asm-ctrl @(_mic ? "on" : "")" title="@(_mic ? "Silenciar" : "Activar micrófono")" @onclick="MicAsync"><i class="fi fi-rr-@(_mic ? "microphone" : "microphone-slash")"></i><span>@(_mic ? "Silenciar" : "Micrófono")</span></button>
                         <button type="button" class="asm-ctrl @(_cam ? "on" : "")" title="@(_cam ? "Apagar cámara" : "Encender cámara")" @onclick="CamAsync"><i class="fi fi-rr-@(_cam ? "video-camera-alt" : "video-slash")"></i><span>@(_cam ? "Apagar cámara" : "Cámara")</span></button>
                         <button type="button" class="asm-ctrl @(_mano ? "on" : "")" title="@(_mano ? "Bajar la mano" : "Pedir la palabra")" @onclick="ManoAsync"><i class="fi fi-rr-hand"></i><span>@(_mano ? "Bajar la mano" : "Pedir la palabra")</span></button>
+                        <button type="button" class="asm-ctrl @(_chatAbierto ? "on" : "")" title="Chat de la sala" @onclick="AlternarChat"><i class="fi fi-rr-comments"></i><span>Chat</span>@if (_chatNoLeidos > 0 && !_chatAbierto) { <b class="asm-ctrl-badge">@_chatNoLeidos</b> }</button>
                         <button type="button" class="asm-ctrl asm-ctrl--salir" title="Salir de la sala" @onclick="SalirSalaAsync"><i class="fi fi-rr-phone-slash"></i><span>Salir</span></button>
                     </div>
+                    @if (_chatAbierto)
+                    {
+                        @* Chat de la sala (LiveKit data channel, igual que el moderador): no se guarda, es solo de la llamada. *@
+                        <div class="asm-chat-res">
+                            <div class="asm-chat-res-list">
+                                @if (_chat.Count == 0) { <div class="asm-side-vacio">Sin mensajes. El chat no se guarda: es solo de la llamada.</div> }
+                                @foreach (var c in _chat)
+                                {
+                                    <div class="asm-chat-msg"><div class="asm-chat-hd"><b>@c.Autor</b><span>@c.Hora.ToString("HH:mm")</span></div><div>@c.Texto</div></div>
+                                }
+                            </div>
+                            <div class="asm-chat-new">
+                                <input class="form-control form-control-sm" placeholder="Escribe a la sala..." aria-label="Mensaje para la sala" @bind="_chatTxt" @bind:event="oninput" @onkeydown="ChatKeyAsync" maxlength="1000" />
+                                <button type="button" class="btn btn-sm btn-primary" @onclick="EnviarChatAsync">Enviar</button>
+                            </div>
+                        </div>
+                    }
                 }
             </div>
         </div>
@@ -547,6 +565,7 @@ else if (_dto is not null)
     {
         try { await Js.InvokeVoidAsync("propiaSala.salir"); } catch { }
         _salaConectada = false; _mic = _cam = _mano = _tengoPalabra = false; _enSala = 0;
+        _chat.Clear(); _chatNoLeidos = 0; _chatAbierto = false;
     }
     private async Task MicAsync() { _mic = await Js.InvokeAsync<bool>("propiaSala.microfono", !_mic); if (_mic) _tengoPalabra = false; }
     private async Task CamAsync()
@@ -565,7 +584,29 @@ else if (_dto is not null)
         if (l.FirstOrDefault(x => x.Yo) is { } yo) _mano = yo.Mano;
         StateHasChanged();
     }
-    [JSInvokable] public void SalaChat(string autor, string texto, bool yo) { }
+    // Chat de la sala (hallazgo CU-19 del manual): antes el propietario recibia los mensajes y los descartaba.
+    private sealed record SalaMsg(string Autor, string Texto, DateTimeOffset Hora);
+    private readonly List<SalaMsg> _chat = new();
+    private bool _chatAbierto;
+    private int _chatNoLeidos;
+    private string _chatTxt = "";
+    private static DateTimeOffset AhoraColombia() => DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5));
+    private void AlternarChat() { _chatAbierto = !_chatAbierto; if (_chatAbierto) _chatNoLeidos = 0; }
+    private async Task EnviarChatAsync()
+    {
+        var t = (_chatTxt ?? "").Trim();
+        if (t.Length == 0) return;
+        if (await Js.InvokeAsync<bool>("propiaSala.chat", t)) { _chat.Add(new SalaMsg("T\u00fa", t, AhoraColombia())); _chatTxt = ""; }
+    }
+    private async Task ChatKeyAsync(KeyboardEventArgs e) { if (e.Key == "Enter") await EnviarChatAsync(); }
+    [JSInvokable]
+    public void SalaChat(string autor, string texto, bool yo)
+    {
+        _chat.Add(new SalaMsg(autor, texto, AhoraColombia()));
+        if (_chat.Count > 200) _chat.RemoveAt(0);
+        if (!_chatAbierto) _chatNoLeidos++;
+        StateHasChanged();
+    }
     [JSInvokable] public void SalaPalabra(string identidad) { _tengoPalabra = identidad == _miIdentidad && !string.IsNullOrEmpty(identidad); StateHasChanged(); }
     [JSInvokable] public void SalaAviso(string texto) { _salaAviso = texto; StateHasChanged(); }
     [JSInvokable] public void SalaMicrofono(bool on) { _mic = on; StateHasChanged(); }

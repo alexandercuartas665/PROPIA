@@ -301,6 +301,41 @@ public partial class AsambleaFlowTests
         await LimpiarActaAsync(tenantId);
     }
 
+    [Fact]
+    public async Task Acta_nombra_las_unidades_principales_del_presidente_y_no_su_parqueadero()
+    {
+        var tenantId = await SeedTenantAsync("Asam Acta Unidad Presidente");
+        await SeedPersonaConApplicationUser(tenantId);
+        var u = await SeedUnidadesAsync(tenantId, 4, coeficientes: new[] { 0.1m, 0.3m, 0.3m, 0.3m });
+        await using (var o = new PropiaDbContext(new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options, new TenantContext()))
+        {
+            await o.Database.ExecuteSqlAsync($"UPDATE unidades_privadas SET numero = 'P-100', tipo = {(int)TipoUnidad.Parqueadero} WHERE id = {u[0]} AND tenant_id = {tenantId}");
+            await o.Database.ExecuteSqlAsync($"UPDATE unidades_privadas SET numero = '2-0305' WHERE id = {u[1]} AND tenant_id = {tenantId}");
+            await o.Database.ExecuteSqlAsync($"UPDATE unidades_privadas SET numero = '1-0101' WHERE id = {u[2]} AND tenant_id = {tenantId}");
+        }
+        // El presidente es dueno del parqueadero y de dos apartamentos; la unidad 4 es de otra persona.
+        var presidente = await SeedPersonaEnUnidadAsync(tenantId, u[0], RolUnidadPersona.Propietario);
+        await using (var o = new PropiaDbContext(new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options, new TenantContext()))
+        {
+            o.UnidadPersonas.Add(new Propia.Domain.Entities.UnidadPersona { TenantId = tenantId, UnidadId = u[1], PersonaId = presidente, Rol = RolUnidadPersona.Propietario, Activo = true });
+            o.UnidadPersonas.Add(new Propia.Domain.Entities.UnidadPersona { TenantId = tenantId, UnidadId = u[2], PersonaId = presidente, Rol = RolUnidadPersona.Propietario, Activo = true });
+            await o.SaveChangesAsync();
+        }
+        await SeedPersonaEnUnidadAsync(tenantId, u[3], RolUnidadPersona.Propietario);
+
+        var (svc, sid) = await SesionEnCursoAsync(tenantId, TipoSesion.AsambleaOrdinaria, PuntoReq(1, "Varios", vota: false));
+        foreach (var x in u) await svc.CheckInParticipanteAsync(sid, new CheckInParticipanteRequest(x, true), Ct);
+        // Se designa eligiendo el parqueadero (lo que paso en el manual): el acta igual debe nombrar los apartamentos.
+        await svc.InstalarAsync(sid, new InstalarSesionRequest(u[0], null), Ct);
+        await svc.CerrarSesionAsync(sid, new CerrarSesionRequest(), Ct);
+        var (acta, _, _, _, _) = BuildActa(tenantId);
+        await acta.PrepararAsync(sid, Ct);
+        var html = (await svc.GetSesionAsync(sid, Ct))!.Acta!.BorradorHtml!;
+        Assert.Matches(@"como presidente <b>[^<]+</b> \(1-0101, 2-0305\) y como secretario", html);
+
+        await LimpiarActaAsync(tenantId);
+    }
+
     private async Task LimpiarActaAsync(Guid tenantId)
     {
         await using (var ctx = new PropiaDbContext(new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options, new TenantContext()))

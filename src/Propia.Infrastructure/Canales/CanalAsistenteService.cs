@@ -276,7 +276,7 @@ public sealed class CanalAsistenteService : ICanalAsistenteService
         if (d is null) return $"No existe el PQRSD {rad} en esta copropiedad.";
         // Tareas ligadas: las creadas con el PQRSD como origen (desde su ficha o su canal) y la tarea directa.
         var tareas = await _db.Tareas.AsNoTracking()
-            .Where(t => (t.ModuloOrigenCodigo == OrigenModulo.Pqrsd && t.ModuloOrigenEntidadId == d.Id) || t.Id == d.TareaId)
+            .Where(t => !t.Eliminada && ((t.ModuloOrigenCodigo == OrigenModulo.Pqrsd && t.ModuloOrigenEntidadId == d.Id) || t.Id == d.TareaId))
             .OrderBy(t => t.CreatedAt).Take(10)
             .Select(t => new
             {
@@ -332,7 +332,8 @@ public sealed class CanalAsistenteService : ICanalAsistenteService
 
     private async Task<string> TareasAbiertasAsync(CancellationToken ct)
     {
-        var q = _db.Tareas.AsNoTracking().Where(t => t.FechaCompletada == null);
+        // Abiertas = ni eliminadas (papelera), ni cerradas, ni completadas: lo mismo que ve el tablero.
+        var q = _db.Tareas.AsNoTracking().Where(t => !t.Eliminada && !t.Cerrada && t.FechaCompletada == null);
         var total = await q.CountAsync(ct);
         var lista = await q.OrderBy(t => t.FechaVencimiento == null).ThenBy(t => t.FechaVencimiento).ThenByDescending(t => t.CreatedAt)
             .Take(MaxLista)

@@ -91,6 +91,15 @@ public record SegmentoDto(Guid Id, TipoSegmento Tipo, string ValorJson);
 
 public record AgregarSegmentoRequest(TipoSegmento Tipo, string ValorJson);
 
+/// <summary>Valores elegibles para armar los segmentos (unidades, torres, pisos, etiquetas del Directorio).</summary>
+public record SegmentoOpcionesDto(
+    IReadOnlyList<SegmentoUnidadOpcionDto> Unidades,
+    IReadOnlyList<string> Torres,
+    IReadOnlyList<int> Pisos,
+    IReadOnlyList<string> Etiquetas);
+
+public record SegmentoUnidadOpcionDto(Guid Id, string Numero);
+
 public record PreviewDestinatariosDto(
     int Total,
     int TotalSinWhatsapp,

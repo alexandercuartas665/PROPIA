@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Propia.Application.Common;
@@ -15,10 +14,9 @@ namespace Propia.Infrastructure.Comunicaciones;
 ///
 /// Alcance MVP:
 ///  - Ciclo Borrador -> Enviando -> Enviado / Cancelado.
-///  - Segmentacion soporta Broadcast y Etiqueta de Directorio. Tipos Unidad,
-///    GrupoUnidad y EstadoCuenta quedan modelados (validados al persistir) pero
-///    la resolucion de destinatarios usa Broadcast como fallback en esos casos
-///    con un campo de advertencia en el preview.
+///  - Segmentacion por capas combinables (spec 6.1): tipo de persona, unidad, grupo
+///    (torre/piso), estado de cuenta, etiqueta del Directorio y Broadcast. Formato de
+///    cada valor en SegmentoComunicado.
 ///  - Envio simulado: marca destinatarios como Entregado (T.2 real diferido).
 ///  - Acuse de recibo via GET /c/{token} silencioso e idempotente.
 ///  - Reenvio a pendientes (RN-07) actualiza estado de los pendientes pero
@@ -26,8 +24,7 @@ namespace Propia.Infrastructure.Comunicaciones;
 ///  - Plantillas globales sembradas por migracion; tenant puede crear las suyas.
 ///
 /// Diferido a Fase 2: WhatsApp real (T.2), IA asistente (T.1), PDF export,
-/// archivo en 2.15, segmentacion por unidad/piso/torre, segmentacion por
-/// estado de cuenta (consume 2.7).
+/// archivo en 2.15.
 /// </summary>
 public class ComunicacionesService : IComunicacionesService
 {
@@ -274,6 +271,11 @@ public class ComunicacionesService : IComunicacionesService
         var c = await _db.Comunicados.FirstOrDefaultAsync(x => x.Id == comunicadoId, ct)
             ?? throw new InvalidOperationException("Comunicado no encontrado.");
         AsegurarEditable(c);
+        if (SegmentoComunicado.Validar(req.Tipo, req.ValorJson) is { } error)
+            throw new InvalidOperationException(error);
+        if (req.Tipo == TipoSegmento.Unidad
+            && !await _db.UnidadesPrivadas.AnyAsync(u => u.Id == SegmentoComunicado.Leer(req.ValorJson).UnidadId, ct))
+            throw new InvalidOperationException("La unidad no existe en esta copropiedad.");
 
         // Si es Broadcast, removemos los demas (anula los demas - spec 6.1)
         if (req.Tipo == TipoSegmento.Broadcast)
@@ -313,6 +315,21 @@ public class ComunicacionesService : IComunicacionesService
         return true;
     }
 
+    public async Task<SegmentoOpcionesDto> GetSegmentoOpcionesAsync(CancellationToken ct)
+    {
+        var unidades = await _db.UnidadesPrivadas.AsNoTracking()
+            .Select(u => new { u.Id, u.Numero, u.Piso }).ToListAsync(ct);
+        var etiquetas = await _db.DirectorioEtiquetas.AsNoTracking()
+            .Select(e => e.Valor).Distinct().ToListAsync(ct);
+        // Orden natural ("1-0102" antes que "1-1001", "Torre 2" antes que "Torre 10"): numeros rellenos con ceros.
+        static string Natural(string x) => System.Text.RegularExpressions.Regex.Replace(x, @"\d+", m => m.Value.PadLeft(12, '0'));
+        return new SegmentoOpcionesDto(
+            unidades.OrderBy(u => Natural(u.Numero)).Select(u => new SegmentoUnidadOpcionDto(u.Id, u.Numero)).ToList(),
+            unidades.Select(u => SegmentoComunicado.TorreDe(u.Numero)).OfType<string>().Distinct().OrderBy(Natural).ToList(),
+            unidades.Where(u => u.Piso.HasValue).Select(u => u.Piso!.Value).Distinct().OrderBy(x => x).ToList(),
+            etiquetas.Where(e => !string.IsNullOrWhiteSpace(e)).Select(e => e.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(Natural).ToList());
+    }
+
     public async Task<PreviewDestinatariosDto> PreviewDestinatariosAsync(Guid comunicadoId, CancellationToken ct)
     {
         var personas = await ResolverDestinatariosAsync(comunicadoId, ct);
@@ -327,7 +344,7 @@ public class ComunicacionesService : IComunicacionesService
 
     /// <summary>
     /// Resolucion de destinatarios contra el Directorio. RN-01 y RN-02 obligatorios.
-    /// MVP: soporta Broadcast y Etiqueta. Para otros tipos, se trata como Broadcast.
+    /// Capas de distinto tipo se cruzan (Y); varias del mismo tipo se suman (O). Broadcast = sin filtros.
     /// </summary>
     private async Task<List<PersonaResueltaDto>> ResolverDestinatariosAsync(Guid comunicadoId, CancellationToken ct)
     {
@@ -348,24 +365,11 @@ public class ComunicacionesService : IComunicacionesService
         var etiquetaSegmentos = segmentos.Where(s => s.TipoSegmento == TipoSegmento.Etiqueta).ToList();
         if (etiquetaSegmentos.Count > 0)
         {
-            // La etiqueta del Directorio es ahora un VALOR de texto (no una FK). El segmento guarda el
-            // valor en "etiqueta" (o el legacy "etiquetaId" como texto). El match es por valor, insensible
-            // a mayusculas. Hoy la UI envia ValorJson "{}" (sin valor), asi que el filtro queda vacio.
-            var etiquetaValores = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var seg in etiquetaSegmentos)
-            {
-                try
-                {
-                    var json = JsonDocument.Parse(seg.ValorJson);
-                    if (json.RootElement.TryGetProperty("etiqueta", out var valProp)
-                        && valProp.GetString() is { Length: > 0 } val)
-                        etiquetaValores.Add(val.Trim());
-                    else if (json.RootElement.TryGetProperty("etiquetaId", out var idProp)
-                        && idProp.GetString() is { Length: > 0 } legacy)
-                        etiquetaValores.Add(legacy.Trim());
-                }
-                catch { /* segmento mal formado se ignora */ }
-            }
+            // La etiqueta del Directorio es un VALOR de texto (no una FK): "etiqueta" (o el legacy "etiquetaId").
+            // El match es por valor, insensible a mayusculas.
+            var etiquetaValores = new HashSet<string>(
+                etiquetaSegmentos.Select(seg => SegmentoComunicado.Leer(seg.ValorJson).Etiqueta).OfType<string>(),
+                StringComparer.OrdinalIgnoreCase);
             if (etiquetaValores.Count > 0)
             {
                 var valoresLower = etiquetaValores.Select(x => x.ToLower()).ToList();
@@ -379,6 +383,27 @@ public class ComunicacionesService : IComunicacionesService
                                                  select v.EntidadId).Distinct().ToListAsync(ct);
                 personaIdsConVinculo = personaIdsConVinculo.Intersect(personasConEtiqueta).ToList();
             }
+        }
+
+        // Capas por unidad (spec 6.1): tipo de persona, unidad, torre/piso y estado de cuenta. Se resuelven sobre
+        // unidad_personas activas: quedan las personas vinculadas a las unidades que pasan los filtros con el rol pedido.
+        var filtroUnidad = await ResolverUnidadesAsync(segmentos, ct);
+        var roles = segmentos.Where(s => s.TipoSegmento == TipoSegmento.TipoPersona)
+            .Select(s => SegmentoComunicado.Leer(s.ValorJson).TipoPersona).OfType<TipoPersonaSegmento>().ToList();
+        var filtraRol = roles.Count > 0 && !roles.Contains(TipoPersonaSegmento.Todos);
+        if (filtroUnidad is not null || filtraRol)
+        {
+            var q = _db.UnidadPersonas.AsNoTracking().Where(x => x.Activo && x.PersonaId != null);
+            if (filtroUnidad is not null) { var ids = filtroUnidad.ToList(); q = q.Where(x => ids.Contains(x.UnidadId)); }
+            var filas = await q.Select(x => new { PersonaId = x.PersonaId!.Value, x.Rol, x.Habita }).ToListAsync(ct);
+            if (filtraRol)
+                filas = filas.Where(f =>
+                    (roles.Contains(TipoPersonaSegmento.Propietarios) && f.Rol == RolUnidadPersona.Propietario)
+                    // Residentes = quienes habitan la unidad (incluye al propietario que vive en ella).
+                    || (roles.Contains(TipoPersonaSegmento.Residentes) && f.Habita)
+                    || (roles.Contains(TipoPersonaSegmento.Arrendatarios) && f.Rol == RolUnidadPersona.Arrendatario)).ToList();
+            var enUnidades = filas.Select(f => f.PersonaId).ToHashSet();
+            personaIdsConVinculo = personaIdsConVinculo.Where(enUnidades.Contains).ToList();
         }
 
         // Datos de cada persona
@@ -410,6 +435,43 @@ public class ComunicacionesService : IComunicacionesService
             null,
             setConWa.Contains(p.Id),
             p.AceptoTratamientoDatos)).ToList();
+    }
+
+    /// <summary>Unidades que pasan las capas Unidad, GrupoUnidad y EstadoCuenta; null si no hay ninguna de esas capas.</summary>
+    private async Task<HashSet<Guid>?> ResolverUnidadesAsync(List<ComunicadoSegmento> segmentos, CancellationToken ct)
+    {
+        HashSet<Guid>? resultado = null;
+        void Cruzar(IEnumerable<Guid> ids) => resultado = resultado is null ? ids.ToHashSet() : resultado.Intersect(ids).ToHashSet();
+
+        var porUnidad = segmentos.Where(s => s.TipoSegmento == TipoSegmento.Unidad)
+            .Select(s => SegmentoComunicado.Leer(s.ValorJson).UnidadId).OfType<Guid>().ToList();
+        if (porUnidad.Count > 0) Cruzar(porUnidad);
+
+        var grupos = segmentos.Where(s => s.TipoSegmento == TipoSegmento.GrupoUnidad)
+            .Select(s => SegmentoComunicado.Leer(s.ValorJson)).Where(v => v.Torre is not null || v.Piso is not null).ToList();
+        var estados = segmentos.Where(s => s.TipoSegmento == TipoSegmento.EstadoCuenta)
+            .Select(s => SegmentoComunicado.Leer(s.ValorJson).EstadoCuenta).OfType<string>().ToHashSet();
+        if (grupos.Count == 0 && estados.Count == 0) return resultado;
+
+        var unidades = await _db.UnidadesPrivadas.AsNoTracking().Select(u => new { u.Id, u.Numero, u.Piso }).ToListAsync(ct);
+        if (grupos.Count > 0)
+            Cruzar(unidades.Where(u => grupos.Any(g =>
+                    (g.Torre is not null && string.Equals(SegmentoComunicado.TorreDe(u.Numero), g.Torre, StringComparison.OrdinalIgnoreCase))
+                    || (g.Piso is not null && u.Piso == g.Piso)))
+                .Select(u => u.Id));
+        if (estados.Count > 0)
+        {
+            // Cartera (2.7): en mora = saldo de capital pendiente; al dia = sin saldo; con acuerdo = acuerdo vigente.
+            var cartera = await _db.CarteraUnidades.AsNoTracking()
+                .Select(c => new { c.UnidadPrivadaId, c.SaldoCapital, c.TieneAcuerdoVigente }).ToListAsync(ct);
+            var enMora = cartera.Where(c => c.SaldoCapital > 0).Select(c => c.UnidadPrivadaId).ToHashSet();
+            var conAcuerdo = cartera.Where(c => c.TieneAcuerdoVigente).Select(c => c.UnidadPrivadaId).ToHashSet();
+            Cruzar(unidades.Select(u => u.Id).Where(id =>
+                (estados.Contains(SegmentoComunicado.EnMora) && enMora.Contains(id))
+                || (estados.Contains(SegmentoComunicado.AlDia) && !enMora.Contains(id))
+                || (estados.Contains(SegmentoComunicado.ConAcuerdo) && conAcuerdo.Contains(id))));
+        }
+        return resultado;
     }
 
     private sealed record PersonaResueltaDto(Guid PersonaId, string NombreCompleto, string? UnidadNumero, bool TieneWhatsapp, bool AutorizaDatos);
@@ -750,19 +812,13 @@ public class ComunicacionesService : IComunicacionesService
         var lista = segs.ToList();
         if (lista.Count == 0) return "Sin definir";
         if (lista.Any(s => s.TipoSegmento == TipoSegmento.Broadcast)) return "Toda la comunidad";
-        return string.Join(", ", lista.Select(s => EtiquetaSegmento(s.TipoSegmento)).Distinct());
+        // Texto con el valor de cada capa ("Propietarios, Torre 1, En mora"), no solo el nombre del tipo.
+        // Orden estable: por tipo de capa y luego alfabetico.
+        return string.Join(", ", lista
+            .Select(s => (Tipo: (int)s.TipoSegmento, Texto: SegmentoComunicado.Texto(s.TipoSegmento, s.ValorJson)))
+            .OrderBy(x => x.Tipo).ThenBy(x => x.Texto, StringComparer.Ordinal)
+            .Select(x => x.Texto).Distinct());
     }
-
-    // Texto en espanol del tipo de segmento (la bandeja mostraba el nombre interno del enum).
-    private static string EtiquetaSegmento(TipoSegmento t) => t switch
-    {
-        TipoSegmento.TipoPersona => "Tipo de persona",
-        TipoSegmento.Unidad => "Unidades",
-        TipoSegmento.GrupoUnidad => "Grupo de unidades",
-        TipoSegmento.EstadoCuenta => "Estado de cuenta",
-        TipoSegmento.Etiqueta => "Etiqueta",
-        _ => "Toda la comunidad",
-    };
 
     private static string GenerarResumenWhatsApp(string asunto, string cuerpoHtml)
     {

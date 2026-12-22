@@ -396,12 +396,14 @@ public class AsambleaActaService : IAsambleaActaService, IFirmaSelladaHandler
         var votaciones = await _db.Votaciones.AsNoTracking().Include(v => v.Votos).Where(v => v.SesionId == sesionId).ToListAsync(ct);
         var tenant = await _db.Tenants.AsNoTracking().FirstAsync(t => t.Id == s.TenantId, ct);
         var presentes = s.Participantes.Where(p => p.Presente || p.HoraIngreso != null).ToList();
-        var numeros = await _db.UnidadesPrivadas.AsNoTracking().Where(u => s.Participantes.Select(p => p.UnidadPrivadaId).Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.Numero, ct);
+        var unidades = await _db.UnidadesPrivadas.AsNoTracking().Where(u => s.Participantes.Select(p => p.UnidadPrivadaId).Contains(u.Id))
+            .Select(u => new { u.Id, u.Numero, u.Tipo }).ToListAsync(ct);
+        var numeros = unidades.ToDictionary(u => u.Id, u => u.Numero);
+        var tipos = unidades.ToDictionary(u => u.Id, u => u.Tipo);
         var lineas = await _db.SesionTranscripcionLineas.AsNoTracking().Where(x => x.SesionId == sesionId)
             .OrderBy(x => x.Hora).ThenBy(x => x.CreatedAt).Take(3000).ToListAsync(ct);
         return new ActaContexto(s, tenant, votaciones, presentes.Count, presentes.Sum(p => p.Coeficiente),
-            s.Poderes.Count(p => p.Estado == EstadoPoder.Aprobado), numeros, lineas);
+            s.Poderes.Count(p => p.Estado == EstadoPoder.Aprobado), numeros, lineas, tipos);
     }
 
     /// <summary>Plantilla "Acta de asamblea" (categoria Asambleas) de la copropiedad; si no existe se crea con la estructura
@@ -449,7 +451,8 @@ public class AsambleaActaService : IAsambleaActaService, IFirmaSelladaHandler
 
 /// <summary>Datos de la sesion que usan el borrador base, el JSON para la IA y el bloque de firmas.</summary>
 internal sealed record ActaContexto(Sesion Sesion, Tenant Tenant, List<Votacion> Votaciones, int Presentes, decimal CoefPresente,
-    int PoderesAprobados, Dictionary<Guid, string> NumerosUnidad, List<SesionTranscripcionLinea> Lineas);
+    int PoderesAprobados, Dictionary<Guid, string> NumerosUnidad, List<SesionTranscripcionLinea> Lineas,
+    Dictionary<Guid, TipoUnidad> TiposUnidad);
 
 /// <summary>Redaccion determinista del acta (borrador base sin IA), JSON de hechos para la IA, firmas y limpieza.
 /// Calca de A.redactarActa / conFirmas de la replica (mod-asambleas.js).</summary>
@@ -471,11 +474,24 @@ internal static class ActaRedaccion
         TipoSesion.Comite => "Sesi\u00f3n del Comit\u00e9 de Convivencia",
         _ => t.ToString()
     };
-    // " (T1-101)": unidad por la que asiste el presidente (vacio si no se encuentra, ej. presidente externo).
+    // Anexos: solo se nombran si la persona no tiene una unidad principal (apartamento, casa, local...).
+    private static readonly HashSet<TipoUnidad> TiposAnexo = new()
+    {
+        TipoUnidad.Parqueadero, TipoUnidad.UtilCuarto, TipoUnidad.Bodega, TipoUnidad.Deposito, TipoUnidad.ParqueaderoDeposito
+    };
+
+    // " (1-0101, 2-0305)": unidades por las que asiste el presidente (vacio si no se encuentra, ej. presidente externo).
+    // Prefiere las presentes y las principales: un parqueadero o deposito solo sale si no tiene otra unidad.
     private static string UnidadDe(ActaContexto c, Guid? personaId)
     {
-        var p = personaId is null ? null : c.Sesion.Participantes.FirstOrDefault(x => x.PersonaId == personaId);
-        return p is not null && c.NumerosUnidad.TryGetValue(p.UnidadPrivadaId, out var n) ? $" ({E(n)})" : "";
+        if (personaId is null) return "";
+        var propias = c.Sesion.Participantes.Where(x => x.PersonaId == personaId && c.NumerosUnidad.ContainsKey(x.UnidadPrivadaId)).ToList();
+        var presentes = propias.Where(x => x.Presente || x.HoraIngreso != null).ToList();
+        var ids = (presentes.Count > 0 ? presentes : propias).Select(x => x.UnidadPrivadaId).Distinct().ToList();
+        if (ids.Count == 0) return "";
+        var principales = ids.Where(id => !(c.TiposUnidad.TryGetValue(id, out var t) && TiposAnexo.Contains(t))).ToList();
+        var numeros = (principales.Count > 0 ? principales : ids).Select(id => c.NumerosUnidad[id]).Order(StringComparer.Ordinal);
+        return $" ({E(string.Join(", ", numeros))})";
     }
 
     private static string OpcionTexto(string o) => o switch { "Si" => "S\u00ed", "Abstencion" => "Abstenci\u00f3n", _ => o };

@@ -227,7 +227,8 @@ public sealed record AiChatResult(
     int InputTokens = 0,
     int OutputTokens = 0,
     IReadOnlyList<AiChatAttachment>? Attachments = null,
-    IReadOnlyList<AiDebugPrompt>? DebugPrompts = null);
+    IReadOnlyList<AiDebugPrompt>? DebugPrompts = null,
+    IReadOnlyList<AiToolCall>? Llamadas = null);
 
 // ---------- Tool-calling (Fase B: agente como cliente MCP) ----------
 

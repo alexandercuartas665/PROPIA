@@ -136,6 +136,11 @@ public class ComunicacionesController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    /// <summary>Unidades, torres, pisos y etiquetas para elegir el valor de cada segmento.</summary>
+    [HttpGet("segmentos/opciones")]
+    public async Task<IActionResult> SegmentoOpciones(CancellationToken ct)
+        => Ok(await _svc.GetSegmentoOpcionesAsync(ct));
+
     [HttpGet("{id:guid}/preview-destinatarios")]
     public async Task<IActionResult> Preview(Guid id, CancellationToken ct)
         => Ok(await _svc.PreviewDestinatariosAsync(id, ct));

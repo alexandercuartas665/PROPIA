@@ -51,6 +51,9 @@ public interface IAsambleaService
     Task<bool> EmitirVotoAsync(Guid votacionId, EmitirVotoRequest req, CancellationToken ct);
     /// <summary>Votos de la sala en bloque (presencial/mixta): cada voto con las reglas del voto individual.</summary>
     Task<VotarBloqueResultado> VotarBloqueAsync(Guid votacionId, VotarBloqueRequest req, CancellationToken ct);
+    /// <summary>Voto secreto en el salon: unidades que depositaron papeleta + totales por opcion de la comision
+    /// escrutadora (sin la opcion de cada unidad). Reemplaza el escrutinio anterior mientras la votacion este abierta.</summary>
+    Task<bool> RegistrarEscrutinioSalaAsync(Guid votacionId, EscrutinioSalaRequest req, CancellationToken ct);
     Task<VotacionDto> CerrarVotacionAsync(Guid votacionId, CerrarVotacionRequest req, CancellationToken ct);
 
     // Cierre (estado EnCurso -> Cerrada o QuorumFallido)

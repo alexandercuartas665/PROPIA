@@ -135,7 +135,7 @@ public sealed class AiInferenceService : IAiInferenceService
                 + "Las herramientas de creacion son dry-run por defecto: confirma con el usuario antes de ejecutar cambios reales.";
             result = await RunToolLoopAsync(agent, model, apiKey, providerCfg.BaseUrl, systemPromptConTools, turns, toolSpecs, resources,
                 call => _toolToConnection.TryGetValue(call.Name, out var conexion)
-                    ? _mcp.CallToolAsync(conexion, call.Name, ParseArgs(call.ArgumentsJson), bearerToken!, contactPhone, conversationId, agent.Id, ct)
+                    ? _mcp.CallToolAsync(conexion, call.Name, ArgsDeLlamada(call), bearerToken!, contactPhone, conversationId, agent.Id, ct)
                     : Task.FromResult($"La tool '{call.Name}' no esta habilitada para este agente."),
                 ct);
             debug = result.DebugPrompts?.ToList() ?? new();
@@ -307,6 +307,8 @@ public sealed class AiInferenceService : IAiInferenceService
         int inTok = 0, outTok = 0;
         // Bitacora de depuracion: el prompt principal (con herramientas) + una entrada por cada ronda de tools.
         var debug = new List<AiDebugPrompt>();
+        // Tools que pidio el modelo en todas las rondas (la UI de Paty las muestra como chips).
+        var llamadas = new List<AiToolCall>();
 
         for (var ronda = 0; ronda < MaxToolRounds; ronda++)
         {
@@ -317,7 +319,7 @@ public sealed class AiInferenceService : IAiInferenceService
             if (!comp.Ok)
             {
                 debug.Insert(0, new AiDebugPrompt("Prompt principal del agente (con herramientas MCP)", DateTimeOffset.UtcNow, systemPrompt, comp.Error));
-                return new AiChatResult(false, null, comp.Error, inTok, outTok, null, debug);
+                return new AiChatResult(false, null, comp.Error, inTok, outTok, null, debug, llamadas);
             }
 
             if (comp.ToolCalls.Count == 0)
@@ -326,7 +328,7 @@ public sealed class AiInferenceService : IAiInferenceService
                 var (clean, attachments) = ExtractAttachments(comp.Text ?? "", resources);
                 debug.Insert(0, new AiDebugPrompt("Prompt principal del agente (con herramientas MCP)", DateTimeOffset.UtcNow, systemPrompt,
                     string.IsNullOrWhiteSpace(comp.Text) ? "(el LLM devolvio texto vacio)" : comp.Text));
-                return new AiChatResult(true, clean, null, inTok, outTok, attachments, debug);
+                return new AiChatResult(true, clean, null, inTok, outTok, attachments, debug, llamadas);
             }
 
             // El modelo pidio ejecutar tools: registramos su turno y ejecutamos cada una.
@@ -335,6 +337,7 @@ public sealed class AiInferenceService : IAiInferenceService
             var resSb = new StringBuilder();
             foreach (var call in comp.ToolCalls)
             {
+                llamadas.Add(call);
                 string resultado;
                 try { resultado = await ejecutar(call); }
                 catch (Exception ex) when (ex is not OperationCanceledException) { resultado = $"Error ejecutando '{call.Name}': {ex.Message}"; }
@@ -348,7 +351,17 @@ public sealed class AiInferenceService : IAiInferenceService
 
         await _usage.RecordAsync(agent.Id, agent.Provider, model, inTok, outTok, IaOrigen.Actual ?? IaOrigen.SinMarcar, false, ct);
         debug.Insert(0, new AiDebugPrompt("Prompt principal del agente (con herramientas MCP)", DateTimeOffset.UtcNow, systemPrompt, $"Supero el maximo de pasos ({MaxToolRounds})."));
-        return new AiChatResult(false, null, $"El agente supero el maximo de pasos de herramientas ({MaxToolRounds}).", inTok, outTok, null, debug);
+        return new AiChatResult(false, null, $"El agente supero el maximo de pasos de herramientas ({MaxToolRounds}).", inTok, outTok, null, debug, llamadas);
+    }
+
+    /// <summary>Argumentos de la tool. Con el asistente Paty en modo "solo propuestas" (el usuario no pulso Crear),
+    /// las tools de creacion van SIEMPRE con dryRun=true aunque el modelo pida ejecutarlas.</summary>
+    private static IReadOnlyDictionary<string, object?> ArgsDeLlamada(AiToolCall call)
+    {
+        var args = ParseArgs(call.ArgumentsJson);
+        if (!AsistentePaty.SoloPropuestas || !AsistentePaty.EsCreacion(call.Name)) return args;
+        var forzados = new Dictionary<string, object?>(args) { ["dryRun"] = true };
+        return forzados;
     }
 
     private static IReadOnlyDictionary<string, object?> ParseArgs(string argumentsJson)

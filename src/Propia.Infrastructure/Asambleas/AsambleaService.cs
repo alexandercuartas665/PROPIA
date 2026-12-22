@@ -20,6 +20,7 @@ public partial class AsambleaService : IAsambleaService
 {
     // Mensaje de votacion cerrada: el voto en bloque lo compara para dejar de intentar el resto.
     internal const string VotacionCerradaMsg = "La votaci\u00f3n est\u00e1 cerrada.";
+    internal const string SecretoSoloEscrutinioMsg = "Voto secreto: los votos del sal\u00f3n se registran con el escrutinio de papeletas, no por unidad.";
 
     private readonly PropiaDbContext _db;
     private readonly ITenantContext _tenantContext;
@@ -156,7 +157,8 @@ public partial class AsambleaService : IAsambleaService
                 var votosDto = MapearVotos(v.Votos);
                 votDto = new VotacionDto(v.Id, v.PuntoId, v.Estado, v.HoraApertura, v.HoraCierre,
                     v.QuorumAlAbrirPct, v.CoeficienteTotalSala,
-                    v.ResultadoOpcion, v.ResultadoPct, v.ResultadoFinal, votosDto, Desglose(v, OpcionesDe(p)));
+                    v.ResultadoOpcion, v.ResultadoPct, v.ResultadoFinal, votosDto, Desglose(v, OpcionesDe(p)),
+                    EscrutinioSala.Leer(v.EscrutinioSala));
             }
             var opciones = OpcionesDe(p);
             return new SesionPuntoDto(p.Id, p.Numero, p.Titulo, p.Descripcion, p.RequiereVotacion,
@@ -338,7 +340,9 @@ public partial class AsambleaService : IAsambleaService
         if (s.FechaSesion < DateTimeOffset.UtcNow)
             throw new InvalidOperationException("La fecha de la sesi\u00f3n ya pas\u00f3: c\u00e1mbiala antes de citar.");
         // Plazo de citacion (Ley 675 art. 39). La segunda convocatoria tiene su propia fecha legal (art. 41).
-        var plazo = await _db.AsambleaConfigs.AsNoTracking().Select(c => (int?)c.PlazoCitacionDias).FirstOrDefaultAsync(ct) ?? s.PlazoCitacionDias;
+        // La ordinaria nunca baja de 15 dias calendario (art. 39); las demas usan el plazo configurado (reglamento).
+        var plazo = PlazoCitacion.Efectivo(s.Tipo,
+            await _db.AsambleaConfigs.AsNoTracking().Select(c => (int?)c.PlazoCitacionDias).FirstOrDefaultAsync(ct) ?? s.PlazoCitacionDias);
         if (!s.SegundaConvocatoria && dias < plazo)
         {
             if (s.Tipo == TipoSesion.AsambleaOrdinaria)
@@ -455,9 +459,15 @@ public partial class AsambleaService : IAsambleaService
         if (p.Estado != EstadoPoder.Pendiente)
             throw new InvalidOperationException("El poder ya fue decidido.");
         if (req.Aprobar) await ValidarLimitePoderesAsync(p.SesionId, p.ApoderadoPersonaId, ct);
+        else
+        {
+            // Rechazar exige motivo: queda en el poder y se lo explica al apoderado.
+            if (string.IsNullOrWhiteSpace(req.Motivo)) throw new InvalidOperationException("Indica el motivo del rechazo.");
+            if (req.Motivo.Trim().Length > 500) throw new InvalidOperationException("El motivo admite m\u00e1ximo 500 caracteres.");
+            p.NotaRechazo = req.Motivo.Trim();
+        }
         p.Estado = req.Aprobar ? EstadoPoder.Aprobado : EstadoPoder.Rechazado;
         p.AprobadoPorUsuarioId = GetUsuarioActualId();
-        if (!req.Aprobar && !string.IsNullOrWhiteSpace(req.Motivo)) p.NotaRechazo = req.Motivo;
         if (await _db.Sesiones.AnyAsync(x => x.Id == p.SesionId && x.Estado == EstadoSesion.EnCurso, ct))
         {
             var unidad = await _db.UnidadesPrivadas.AsNoTracking().Where(u => u.Id == p.OtorganteUnidadId).Select(u => u.Numero).FirstOrDefaultAsync(ct);
@@ -626,6 +636,10 @@ public partial class AsambleaService : IAsambleaService
             : JsonSerializer.Deserialize<string[]>(v.Punto.OpcionesVoto) ?? OpcionesVotoBase.Default;
         if (!opciones.Contains(req.Opcion))
             throw new InvalidOperationException($"Opci\u00f3n inv\u00e1lida. Opciones v\u00e1lidas: {string.Join(", ", opciones)}");
+        // Voto secreto: la administracion no marca la opcion de una unidad (voto asistido o bloque); los votos del
+        // salon entran por el escrutinio de papeletas. Por su enlace (personaActuanteId) el propietario si vota.
+        if (personaActuanteId is null && v.Punto.ModalidadVoto == ModalidadVoto.Secreto)
+            throw new InvalidOperationException(SecretoSoloEscrutinioMsg);
 
         _db.Votos.Add(new Voto
         {
@@ -653,9 +667,12 @@ public partial class AsambleaService : IAsambleaService
         if (v.Votos.Count > 0)
         {
             // Ponderado por coeficiente
-            var grupos = v.Votos.GroupBy(x => x.Opcion)
-                .Select(g => new { Opcion = g.Key, Coef = g.Sum(x => x.CoeficienteAportado) })
+            // Votos individuales + escrutinio de papeletas del salon (voto secreto): las unidades con papeleta
+            // cuentan como votantes, pero su peso por opcion llega por los totales de la comision escrutadora.
+            var grupos = EscrutinioSala.Conteo(v.Votos.Select(x => (x.Opcion, x.CoeficienteAportado)), EscrutinioSala.Leer(v.EscrutinioSala))
+                .Select(g => new { g.Opcion, Coef = g.Coeficiente })
                 .OrderByDescending(x => x.Coef).ToList();
+            if (grupos.Count == 0) { v.ResultadoFinal = ResultadoVotacion.SinResultado; goto Fin; }
             var ganadora = grupos.First();
             v.ResultadoOpcion = ganadora.Opcion;
 
@@ -711,15 +728,16 @@ public partial class AsambleaService : IAsambleaService
 
         return new VotacionDto(v.Id, v.PuntoId, v.Estado, v.HoraApertura, v.HoraCierre,
             v.QuorumAlAbrirPct, v.CoeficienteTotalSala, v.ResultadoOpcion, v.ResultadoPct,
-            v.ResultadoFinal, MapearVotos(v.Votos), Desglose(v, OpcionesDe(v.Punto!)));
+            v.ResultadoFinal, MapearVotos(v.Votos), Desglose(v, OpcionesDe(v.Punto!)), EscrutinioSala.Leer(v.EscrutinioSala));
     }
 
     // Voto secreto: nunca sale la opcion de una unidad, ni con la votacion abierta ni cerrada (antes se
     // revelaba al cerrar a cualquier usuario del tenant). Se conserva quien voto (participacion) y el
-    // coeficiente para el conteo; el resultado agregado vive en ResultadoOpcion/ResultadoPct.
+    // coeficiente para el conteo; el resultado agregado vive en ResultadoOpcion/ResultadoPct. La marca de papeleta
+    // si sale (dice COMO voto la unidad, no QUE voto): la ficha la usa para corregir el escrutinio del salon.
     private static List<VotoDto> MapearVotos(IEnumerable<Voto> votos)
         => votos.Select(x => new VotoDto(x.Id, x.PersonaId, x.UnidadPrivadaId, x.CoeficienteAportado,
-            x.EsSecreto ? "" : x.Opcion, x.EsSecreto, x.CreatedAt)).ToList();
+            x.EsSecreto ? (x.Opcion == OpcionesVotoBase.Papeleta ? OpcionesVotoBase.Papeleta : "") : x.Opcion, x.EsSecreto, x.CreatedAt)).ToList();
 
     // ===================== Cierre =====================
 

@@ -11,6 +11,7 @@
 @using Propia.Application.Asambleas
 @using Propia.Application.Directorio
 @using Propia.Domain.Enums
+@using System.Globalization
 @inject IHttpClientFactory HttpFactory
 @inject NavigationManager Nav
 @inject IJSRuntime Js
@@ -268,6 +269,23 @@
         </div></div>
     </div>
 }
+@if (_dlg == Dlg.RechazarPoder && _poderRechazo is not null)
+{
+    <div class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Rechazar poder</h5><button type="button" class="btn-close" @onclick="() => _dlg = Dlg.Ninguno"></button></div>
+            <div class="modal-body">
+                <p class="small">El poder de la unidad <b>@_poderRechazo.OtorganteUnidadNumero</b> a <b>@_poderRechazo.ApoderadoNombre</b> queda <b>Rechazado</b>: no cuenta para el quórum ni para votar y no se puede reabrir. La unidad puede registrar otro poder.</p>
+                <label class="form-label small" for="asm-motivo-poder">Motivo *</label>
+                <textarea id="asm-motivo-poder" class="form-control form-control-sm" rows="3" maxlength="500" placeholder="Ej.: la firma no coincide con la del propietario" @bind="_motivo" @bind:event="oninput"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-sm btn-outline-dark" @onclick="() => _dlg = Dlg.Ninguno">Volver</button>
+                <button class="btn btn-sm btn-danger" @onclick="RechazarPoderAsync" disabled="@(_busy || string.IsNullOrWhiteSpace(_motivo))">Rechazar poder</button>
+            </div>
+        </div></div>
+    </div>
+}
 @if (_dlg == Dlg.Votar)
 {
     <div class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,0.5);">
@@ -339,6 +357,73 @@
     </div>
 }
 
+@if (_dlg == Dlg.Escrutinio && PuntoDeVotacion(_bloqueVotacionId) is { } pe)
+{
+    var porEnlace = pe.Votacion!.Votos.Where(v => v.Opcion != OpcionesVotoBase.Papeleta).Select(v => v.UnidadPrivadaId).ToHashSet();
+    var salon = _s!.Participantes.Where(p => p.Presente && !porEnlace.Contains(p.UnidadPrivadaId)).ToList();
+    var marcadas = salon.Where(f => _escUnidades.Contains(f.UnidadPrivadaId)).ToList();
+    var coefMarcadas = marcadas.Sum(f => f.Coeficiente);
+    var totales = EscTotales(pe.OpcionesVoto);
+    var error = totales is null ? "Revisa los totales: solo n\u00fameros (el coeficiente con punto o coma decimal)."
+        : EscrutinioSala.Validar(marcadas.Count, coefMarcadas, totales, pe.OpcionesVoto.ToList());
+    <div class="modal d-block" tabindex="-1" style="background:rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Escrutinio de papeletas · Punto @pe.Numero</h5><button type="button" class="btn-close" @onclick="() => _dlg = Dlg.Ninguno"></button></div>
+            <div class="modal-body">
+                <p class="small mb-2">Voto secreto: cada unidad del salón vota con una papeleta. Marca las unidades que la depositaron y digita lo que contó la comisión escrutadora por opción. Propia comprueba que cuadre y no guarda qué votó cada unidad. Las que votaron por su enlace ya no aparecen (@porEnlace.Count).</p>
+                <div class="asm-esc-sec">1. Unidades que depositaron papeleta</div>
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="() => { foreach (var f in salon) _escUnidades.Add(f.UnidadPrivadaId); }">Marcar todas</button>
+                    <button class="btn btn-sm btn-link" @onclick="() => _escUnidades.Clear()">Limpiar</button>
+                </div>
+                <div class="asm-esc-lista">
+                    <table class="table table-sm small mb-0">
+                        <thead class="text-muted"><tr><th style="width:36px"></th><th>Unidad</th><th>Persona</th><th class="text-end">Coef.</th></tr></thead>
+                        <tbody>
+                            @foreach (var f in salon)
+                            {
+                                var uid = f.UnidadPrivadaId;
+                                <tr>
+                                    <td><input type="checkbox" class="form-check-input" checked="@_escUnidades.Contains(uid)" @onchange="e => { if (e.Value is true) _escUnidades.Add(uid); else _escUnidades.Remove(uid); }" /></td>
+                                    <td><strong class="u-cod">@f.UnidadNumero</strong></td>
+                                    <td>@f.Nombre</td>
+                                    <td class="text-end">@f.Coeficiente.ToString("0.00000")</td>
+                                </tr>
+                            }
+                            @if (salon.Count == 0) { <tr><td colspan="4" class="text-muted text-center py-3">Todas las unidades presentes ya votaron por su enlace.</td></tr> }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="small text-muted mt-1">@marcadas.Count unidades marcadas · coeficiente @coefMarcadas.ToString("0.00000")</div>
+                <div class="asm-esc-sec mt-3">2. Totales del escrutinio</div>
+                <table class="table table-sm small mb-0 asm-esc-tot">
+                    <thead class="text-muted"><tr><th>Opción</th><th class="text-end">Papeletas</th><th class="text-end">Coeficiente</th></tr></thead>
+                    <tbody>
+                        @foreach (var op in pe.OpcionesVoto)
+                        {
+                            var o = op;
+                            <tr>
+                                <td>@OpcionTexto(o)</td>
+                                <td class="text-end"><input class="form-control form-control-sm text-end" inputmode="numeric" placeholder="0" @bind="_escPap[o]" @bind:event="oninput" /></td>
+                                <td class="text-end"><input class="form-control form-control-sm text-end" inputmode="decimal" placeholder="0.00000" @bind="_escCoef[o]" @bind:event="oninput" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                    @if (totales is not null)
+                    {
+                        <tfoot><tr><th>Total</th><th class="text-end">@totales.Sum(t => t.Papeletas)</th><th class="text-end">@totales.Sum(t => t.Coeficiente).ToString("0.00000")</th></tr></tfoot>
+                    }
+                </table>
+                <div class="mt-2 small @(error is null ? "asm-esc-ok" : "asm-esc-err")">@(error ?? "Cuadra: papeletas y coeficiente coinciden con las unidades marcadas.")</div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-sm btn-outline-dark" @onclick="() => _dlg = Dlg.Ninguno">Cancelar</button>
+                <button class="btn btn-sm btn-primary" @onclick="() => RegistrarEscrutinioAsync(totales!)" disabled="@(_busy || error is not null)">Registrar escrutinio</button>
+            </div>
+        </div></div>
+    </div>
+}
+
 @code {
     [Parameter] public string? Jwt { get; set; }
     [Parameter] public Guid SesionId { get; set; }
@@ -359,7 +444,7 @@
         if (AlCambiar is { } f) _ = InvokeAsync(async () => { try { await f(); } catch { } });
     }
 
-    private enum Dlg { Ninguno, Cerrar, Enlaces, Votar, Cancelar, Bloque, Fecha }
+    private enum Dlg { Ninguno, Cerrar, Enlaces, Votar, Cancelar, Bloque, Fecha, RechazarPoder, Escrutinio }
 
     private Guid _id;
     private SesionDetalleDto? _s;
@@ -529,7 +614,9 @@
 
     // Auditoria UX B-01 (2026-11-25): mismas reglas que EnviarCitacionAsync en el API. La fecha pasada y la ordinaria
     // dentro del plazo no se pueden citar; la extraordinaria dentro del plazo sigue con confirmacion (409).
-    private int PlazoCitacion => _cfg?.PlazoCitacionDias ?? _s?.PlazoCitacionDias ?? 0;
+    // La ordinaria nunca baja de 15 dias calendario (Ley 675 art. 39); las demas usan el plazo configurado.
+    private int PlazoCitacion => _s is null ? 0
+        : Propia.Application.Asambleas.PlazoCitacion.Efectivo(_s.Tipo, _cfg?.PlazoCitacionDias ?? _s.PlazoCitacionDias);
     private string? MotivoNoCitar()
     {
         if (_s is null || _s.Estado != EstadoSesion.Borrador) return null;
@@ -623,6 +710,62 @@
         _bloqueVotacionId = votacionId; _bloque.Clear(); _dlg = Dlg.Bloque;
     }
     private SesionPuntoDto? PuntoDeVotacion(Guid votacionId) => _s?.Puntos.FirstOrDefault(p => p.Votacion?.Id == votacionId);
+
+    // ===== Escrutinio de papeletas (voto secreto en el salon) =====
+    // Se marcan las unidades que depositaron papeleta y se digitan los totales por opcion de la comision
+    // escrutadora; el servidor valida que cuadre y nunca guarda la opcion de una unidad.
+    private readonly HashSet<Guid> _escUnidades = new();
+    private readonly Dictionary<string, string> _escPap = new();
+    private readonly Dictionary<string, string> _escCoef = new();
+    private async Task MostrarEscrutinioAsync(Guid votacionId)
+    {
+        await CargarAsync();
+        _bloqueVotacionId = votacionId;
+        _escUnidades.Clear(); _escPap.Clear(); _escCoef.Clear();
+        if (PuntoDeVotacion(votacionId) is { } p)
+        {
+            foreach (var x in p.Votacion!.Votos.Where(x => x.Opcion == OpcionesVotoBase.Papeleta)) _escUnidades.Add(x.UnidadPrivadaId);
+            foreach (var op in p.OpcionesVoto)
+            {
+                var t = p.Votacion.EscrutinioSala?.FirstOrDefault(e => e.Opcion == op);
+                _escPap[op] = t is null ? "" : t.Papeletas.ToString(CultureInfo.InvariantCulture);
+                _escCoef[op] = t is null ? "" : t.Coeficiente.ToString("0.######", CultureInfo.InvariantCulture);
+            }
+        }
+        _dlg = Dlg.Escrutinio;
+    }
+    private static int? LeerEntero(string? s)
+        => string.IsNullOrWhiteSpace(s) ? 0 : int.TryParse(s.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
+    private static decimal? LeerDecimal(string? s)
+        => string.IsNullOrWhiteSpace(s) ? 0m
+           : decimal.TryParse(s.Trim().Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : null;
+    /// <summary>Totales digitados; null si alguno no es numero.</summary>
+    private List<EscrutinioOpcionDto>? EscTotales(IReadOnlyList<string> opciones)
+    {
+        var l = new List<EscrutinioOpcionDto>();
+        foreach (var op in opciones)
+        {
+            var n = LeerEntero(_escPap.GetValueOrDefault(op)); var c = LeerDecimal(_escCoef.GetValueOrDefault(op));
+            if (n is null || c is null) return null;
+            l.Add(new EscrutinioOpcionDto(op, n.Value, c.Value));
+        }
+        return l;
+    }
+    private async Task RegistrarEscrutinioAsync(List<EscrutinioOpcionDto> totales)
+    {
+        _busy = true; _msg = null;
+        try
+        {
+            var resp = await EnviarAsync(h => h.PostAsJsonAsync($"/api/asambleas/votaciones/{_bloqueVotacionId}/escrutinio-sala",
+                new EscrutinioSalaRequest(_escUnidades.ToList(), totales)));
+            if (!resp.IsSuccessStatusCode) { _msg = await LeerErrorAsync(resp); _msgClass = "alert-danger"; return; }
+            MarcarCambio(); _dlg = Dlg.Ninguno;
+            _msg = $"Escrutinio registrado: {_escUnidades.Count} papeletas del sal\u00f3n."; _msgClass = "alert-success";
+            await CargarAsync();
+        }
+        catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
+        finally { _busy = false; }
+    }
     private async Task RegistrarBloqueAsync(HashSet<Guid> faltan)
     {
         var votos = _bloque.Where(kv => faltan.Contains(kv.Key)).Select(kv => new VotoBloqueItem(kv.Key, kv.Value)).ToList();
@@ -1084,7 +1227,7 @@
     private RenderFragment NotaPlazo()
     {
         if (_s!.Estado != EstadoSesion.Borrador) return __b => { };
-        var plazo = _cfg?.PlazoCitacionDias ?? _s.PlazoCitacionDias;
+        var plazo = PlazoCitacion;
         var dias = (int)Math.Floor((_s.FechaSesion - DateTimeOffset.UtcNow).TotalDays);
         var fuera = !_s.SegundaConvocatoria && dias < plazo;
         var bloquea = fuera && _s.Tipo == TipoSesion.AsambleaOrdinaria;
@@ -1160,7 +1303,15 @@
         {
             <div class="asm-desg">@foreach (var x in dg) { <span>@OpcionTexto(x.Opcion) <b>@x.Pct.ToString("0.00")%</b> (@x.Votos)</span> }</div>
         }
-        @if (v.Estado == EstadoVotacion.Abierta)
+        @if (v.Estado == EstadoVotacion.Abierta && p.ModalidadVoto == ModalidadVoto.Secreto)
+        {
+            @* Voto secreto: nadie marca la opcion de una unidad; el salon vota con papeleta y entra el escrutinio. *@
+            <div class="mt-2 d-flex flex-wrap gap-2 align-items-center">
+                <span class="text-muted">Voto secreto: el salón vota con papeleta.@(v.EscrutinioSala is { Count: > 0 } es ? $" Escrutinio registrado: {es.Sum(x => x.Papeletas)} papeletas." : "")</span>
+                <button class="btn btn-sm btn-primary ms-auto" @onclick="() => MostrarEscrutinioAsync(v.Id)">@(v.EscrutinioSala is { Count: > 0 } ? "Corregir escrutinio" : "Escrutinio de papeletas")</button>
+            </div>
+        }
+        else if (v.Estado == EstadoVotacion.Abierta)
         {
             <div class="mt-2 d-flex flex-wrap gap-1 align-items-center">
                 @foreach (var op in p.OpcionesVoto)
@@ -1225,8 +1376,18 @@
         if (await EjecutarAsync(h => h.PostAsJsonAsync($"/api/asambleas/{_id}/poderes", new OtorgarPoderRequest(unidad, f.Apoderado.PersonaId, f.Tipo, null)), "Poder registrado."))
             _poderForm = null;
     }
-    private Task DecidirPoderAsync(Guid poderId, bool aprobar)
-        => EjecutarAsync(h => h.PutAsJsonAsync($"/api/asambleas/poderes/{poderId}/decidir", new DecidirPoderRequest(aprobar, null)));
+    private Task AprobarPoderAsync(Guid poderId)
+        => EjecutarAsync(h => h.PutAsJsonAsync($"/api/asambleas/poderes/{poderId}/decidir", new DecidirPoderRequest(true, null)), "Poder aprobado.");
+    // Rechazar pide confirmacion y motivo (queda registrado en el poder).
+    private SesionPoderDto? _poderRechazo;
+    private void PedirRechazoPoder(SesionPoderDto p) { _poderRechazo = p; _motivo = string.Empty; _dlg = Dlg.RechazarPoder; }
+    private async Task RechazarPoderAsync()
+    {
+        if (_poderRechazo is null || string.IsNullOrWhiteSpace(_motivo)) return;
+        var id = _poderRechazo.Id;
+        if (await EjecutarAsync(h => h.PutAsJsonAsync($"/api/asambleas/poderes/{id}/decidir", new DecidirPoderRequest(false, _motivo.Trim())), "Poder rechazado."))
+        { _dlg = Dlg.Ninguno; _poderRechazo = null; }
+    }
 
     private RenderFragment Participantes()
     {
@@ -1299,9 +1460,13 @@
                                     @if (vivo && p.Estado == EstadoPoder.Pendiente)
                                     {
                                         <span class="ms-auto">
-                                            <button class="btn btn-sm btn-outline-success py-0" @onclick="() => DecidirPoderAsync(pid, true)" disabled="@_busy">Aprobar</button>
-                                            <button class="btn btn-sm btn-outline-danger py-0" @onclick="() => DecidirPoderAsync(pid, false)" disabled="@_busy">Rechazar</button>
+                                            <button class="btn btn-sm btn-outline-success py-0" @onclick="() => AprobarPoderAsync(pid)" disabled="@_busy">Aprobar</button>
+                                            <button class="btn btn-sm btn-outline-danger py-0" @onclick="() => PedirRechazoPoder(p)" disabled="@_busy">Rechazar</button>
                                         </span>
+                                    }
+                                    @if (p.Estado == EstadoPoder.Rechazado && !string.IsNullOrWhiteSpace(p.NotaRechazo))
+                                    {
+                                        <span class="w-100 text-muted asm-poder-motivo">Motivo: @p.NotaRechazo</span>
                                     }
                                 </li>
                             }

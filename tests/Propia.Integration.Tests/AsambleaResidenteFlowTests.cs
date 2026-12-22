@@ -219,7 +219,7 @@ public class AsambleaResidenteFlowTests : IAsyncLifetime
         var (svc, _, _) = Build(tenantId);
         var s = await svc.CrearSesionAsync(new CrearSesionRequest(
             TipoSesion.AsambleaOrdinaria, ModalidadSesion.Virtual, "Borrador",
-            DateTimeOffset.UtcNow.AddDays(10), null, null,
+            DateTimeOffset.UtcNow.AddDays(20), null, null,
             new[] { new CrearPuntoRequest(1, "P", null, true, TipoMayoria.Simple, 50m, ModalidadVoto.Publico, null) }),
             CancellationToken.None);
 
@@ -438,7 +438,7 @@ public class AsambleaResidenteFlowTests : IAsyncLifetime
         var (svc, _, _) = Build(tenantId);
         var s = await svc.CrearSesionAsync(new CrearSesionRequest(
             TipoSesion.AsambleaOrdinaria, ModalidadSesion.Virtual, "Asamblea residente",
-            DateTimeOffset.UtcNow.AddDays(10), null, null,
+            DateTimeOffset.UtcNow.AddDays(20), null, null,
             new[] { new CrearPuntoRequest(1, "Aprobar presupuesto", null, true, mayoria, mayoriaPct, modalidad, null) }),
             CancellationToken.None);
         await svc.EnviarCitacionAsync(s.Id, new EnviarCitacionRequest(null), CancellationToken.None);

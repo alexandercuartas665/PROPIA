@@ -17,7 +17,7 @@ using Xunit;
 namespace Propia.Integration.Tests;
 
 /// <summary>
-/// Asistente @Propia en Canales: la pregunta y la respuesta son solo del equipo (no salen a externos), las
+/// Asistente @Paty (antes @Propia, que sigue aceptado) en Canales: la pregunta y la respuesta son solo del equipo (no salen a externos), las
 /// herramientas de consulta corren en el request, proponer NO crea nada (tarjeta pendiente; una sola propuesta por
 /// respuesta), confirmar ejecuta una vez y deja hito, descartar no ejecuta, solo integrantes internos, aislamiento por
 /// copropiedad, y las @menciones avisan solo a integrantes internos. La IA va guionizada (llamadas a herramientas fijas).
@@ -35,7 +35,7 @@ public partial class CanalesFlowTests
             var beto = await SeedUsuarioAsync(t, "Beto", rolAdm);
             var canal = await BuildService(t, ana).CrearAsync(new CrearCanalRequest("Administracion", TipoCanal.Tema, new[] { beto }), Ct);
 
-            var pregunta = (await BuildService(t, ana).EnviarAsync(canal.Id, new EnviarMensajeCanalRequest("@Propia crea el apartamento T4-101 del piso 1"), Ct))!;
+            var pregunta = (await BuildService(t, ana).EnviarAsync(canal.Id, new EnviarMensajeCanalRequest("@Paty crea el apartamento T4-101 del piso 1"), Ct))!;
             var (mico, micoCtl) = Falso<IMiCopropiedadService>.Crear();
             micoCtl.Metodos["ListUnidadesAsync"] = _ => Task.FromResult<IReadOnlyList<UnidadDto>>(new[] { Unidad("T1-101") });
             micoCtl.Metodos["CrearUnidadAsync"] = a => Task.FromResult(Unidad(((CrearUnidadRequest)a![0]!).Numero));
@@ -51,11 +51,11 @@ public partial class CanalesFlowTests
             Assert.Contains("Ya existe la unidad T1-101", ia.Resultados[1]);
             Assert.StartsWith("PROPUESTA LISTA", ia.Resultados[2]);
             Assert.StartsWith("Ya hay una propuesta", ia.Resultados[3]);
-            Assert.Contains("Pregunta de Ana Test: @Propia crea el apartamento", ia.UltimoContexto);
+            Assert.Contains("Pregunta de Ana Test: @Paty crea el apartamento", ia.UltimoContexto);
             Assert.Contains("Canal: Administracion (tema)", ia.UltimoContexto);
 
             Assert.Equal(TipoMensajeCanal.Asistente, r.Tipo);
-            Assert.Equal("Propia", r.AutorNombre);
+            Assert.Equal("Paty", r.AutorNombre);
             var p = r.Propuesta!;
             Assert.Equal("unidad", p.Tipo);
             Assert.Equal("pendiente", p.Estado);
@@ -89,6 +89,41 @@ public partial class CanalesFlowTests
                 BuildPropia(t, ana, ia, mico, Falso<IPqrsdService>.Crear().Proxy).ConfirmarAsync(canal.Id, r.Id, Ct));
             Assert.Contains("ya la confirm\u00f3 Beto Test", otra.Message);
             Assert.Single(micoCtl.Llamadas, l => l.Metodo == "CrearUnidadAsync");
+        }
+        finally { await CleanupTenantAsync(t); await CleanupGlobalesAsync(); }
+    }
+
+    [Fact]
+    public async Task Propia_tareas_abiertas_no_cuenta_eliminadas_cerradas_ni_completadas()
+    {
+        var t = await SeedTenantAsync("[CNX] propia tareas abiertas");
+        try
+        {
+            var rolAdm = await SeedRolAsync(CategoriaRol.Administrativo);
+            var ana = await SeedUsuarioAsync(t, "Ana", rolAdm);
+            var canal = await BuildService(t, ana).CrearAsync(new CrearCanalRequest("Administracion", TipoCanal.Tema, Array.Empty<Guid>()), Ct);
+            await using (var db = AppDb(t))
+            {
+                var e = new TareaEstado { Nombre = "Pendiente", Orden = 1 };
+                db.TareasEstados.Add(e);
+                var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+                db.Tareas.AddRange(
+                    new Tarea { NumeroTarea = "T-AB-0001", Titulo = "Abierta", EstadoId = e.Id, FechaVencimiento = hoy.AddDays(3) },
+                    new Tarea { NumeroTarea = "T-AB-0002", Titulo = "Eliminada", EstadoId = e.Id, FechaVencimiento = hoy.AddDays(-9), Eliminada = true },
+                    new Tarea { NumeroTarea = "T-AB-0003", Titulo = "Cerrada", EstadoId = e.Id, FechaVencimiento = hoy.AddDays(-8), Cerrada = true },
+                    new Tarea { NumeroTarea = "T-AB-0004", Titulo = "Completada", EstadoId = e.Id, FechaVencimiento = hoy.AddDays(-7), FechaCompletada = DateTimeOffset.UtcNow });
+                await db.SaveChangesAsync();
+            }
+
+            var pregunta = (await BuildService(t, ana).EnviarAsync(canal.Id, new EnviarMensajeCanalRequest("@Propia cuantas tareas abiertas hay?"), Ct))!;
+            var ia = new IaGuion("Hay una.", ("tareas_abiertas", "{}"));
+            await BuildPropia(t, ana, ia, Falso<IMiCopropiedadService>.Crear().Proxy, Falso<IPqrsdService>.Crear().Proxy).PreguntarAsync(canal.Id, pregunta.Id, Ct);
+
+            Assert.Contains("\"totalAbiertas\":1", ia.Resultados[0]);
+            Assert.Contains("T-AB-0001", ia.Resultados[0]);
+            Assert.DoesNotContain("T-AB-0002", ia.Resultados[0]);
+            Assert.DoesNotContain("T-AB-0003", ia.Resultados[0]);
+            Assert.DoesNotContain("T-AB-0004", ia.Resultados[0]);
         }
         finally { await CleanupTenantAsync(t); await CleanupGlobalesAsync(); }
     }

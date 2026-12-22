@@ -1,0 +1,57 @@
+@using Propia.Web.Services
+@inject PatyEstado Paty
+@implements IDisposable
+
+@* Tarjeta "Hola, soy Paty" (Inicio y Mi Copropiedad). No llama al API: pide a la isla PatyAsistente
+   (MainLayout) que abra el panel y envie la pregunta. Sin agente activo no se muestra. Maqueta: RP.paty.cardHtml. *@
+
+@if (Paty.Disponible)
+{
+    var ag = Paty.Config!.Agente!;
+    <div class="paty-card">
+        <div class="paty-card-id">
+            <span class="paty-ava paty-ava--lg"><img src="img/paty/paty-avatar.png" alt="@Paty.Nombre" /></span>
+            <div>
+                <div class="paty-card-t">Hola, soy @Paty.Nombre <span class="paty-badge">Asistente de IA</span></div>
+                <div class="paty-card-s">Pregúntame qué está pendiente en la copropiedad o pídeme que lo gestione por ti.</div>
+            </div>
+        </div>
+        <form class="paty-ask" @onsubmit="EnviarAsync" @onsubmit:preventDefault="true">
+            <i class="fi fi-rr-sparkles"></i>
+            <input class="paty-in" autocomplete="off" maxlength="2000" placeholder="Pregúntale a @Paty.Nombre…" @bind="_texto" @bind:event="oninput" />
+            <button class="paty-send" type="submit" title="Enviar"><i class="fi fi-rr-paper-plane"></i></button>
+        </form>
+        <div class="paty-sugs">
+            @foreach (var s in Sugerencias)
+            {
+                var ss = s;
+                <button type="button" class="paty-sug" @onclick="() => Paty.PreguntarAsync(ss)">@ss</button>
+            }
+        </div>
+        <div class="paty-card-foot">
+            <span class="paty-agent"><i class="fi fi-rr-robot"></i> Funciona con <b>@ag.Nombre</b><span class="paty-prov">@ag.Proveedor</span></span>
+            @if (Paty.Config.PuedeCambiar)
+            {
+                <button type="button" class="paty-link" @onclick="Paty.PedirMenuAgente">Cambiar agente</button>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly string[] Sugerencias = { "\u00bfQu\u00e9 tengo pendiente hoy?", "\u00bfQu\u00e9 PQRSD vencen pronto?", "\u00bfQu\u00e9 contratos vencen pronto?", "Crear una tarea" };
+    private string _texto = "";
+
+    protected override void OnInitialized() => Paty.Cambio += OnCambio;
+
+    private void OnCambio() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task EnviarAsync()
+    {
+        var t = _texto;
+        _texto = "";
+        await Paty.PreguntarAsync(t);
+    }
+
+    public void Dispose() => Paty.Cambio -= OnCambio;
+}

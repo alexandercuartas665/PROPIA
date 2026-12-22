@@ -226,20 +226,68 @@ else
                     else if (_paso == 3)
                     {
                         <h6>Segmento de destinatarios</h6>
-                        <div class="mb-3">
-                            <select class="form-select form-select-sm w-50 d-inline-block" @bind="_segmentoTipo">
+                        <div class="com-seg-row mb-1">
+                            <select class="form-select form-select-sm com-seg-sel" aria-label="Tipo de segmento" @bind="_segmentoTipo" @bind:after="CambioTipoSegmentoAsync">
                                 <option value="Broadcast">Toda la comunidad</option>
+                                <option value="TipoPersona">Por tipo de persona</option>
+                                <option value="Unidad">Una unidad</option>
+                                <option value="GrupoUnidad">Torre o piso</option>
+                                <option value="EstadoCuenta">Por estado de cuenta</option>
                                 <option value="Etiqueta">Por etiqueta del Directorio</option>
                             </select>
-                            <button class="btn btn-sm btn-outline-dark ms-2" @onclick="AgregarSegmento">Aplicar</button>
+                            @if (_segmentoTipo != "Broadcast")
+                            {
+                                <select class="form-select form-select-sm com-seg-sel" aria-label="Valor del segmento" @bind="_segValor">
+                                    <option value="">Elige...</option>
+                                    @switch (_segmentoTipo)
+                                    {
+                                        case "TipoPersona":
+                                            <option value="1">Propietarios</option>
+                                            <option value="2">Residentes (quienes viven en la unidad)</option>
+                                            <option value="3">Arrendatarios</option>
+                                            break;
+                                        case "Unidad":
+                                            @foreach (var u in _segOpc?.Unidades ?? [])
+                                            {
+                                                <option value="@u.Id">@u.Numero</option>
+                                            }
+                                            break;
+                                        case "GrupoUnidad":
+                                            @foreach (var t in _segOpc?.Torres ?? [])
+                                            {
+                                                <option value="@("t:" + t)">Torre @t</option>
+                                            }
+                                            @foreach (var pi in _segOpc?.Pisos ?? [])
+                                            {
+                                                <option value="@("p:" + pi)">Piso @pi</option>
+                                            }
+                                            break;
+                                        case "EstadoCuenta":
+                                            <option value="@SegmentoComunicado.AlDia">Al día</option>
+                                            <option value="@SegmentoComunicado.EnMora">En mora</option>
+                                            <option value="@SegmentoComunicado.ConAcuerdo">Con acuerdo de pago</option>
+                                            break;
+                                        case "Etiqueta":
+                                            @foreach (var e in _segOpc?.Etiquetas ?? [])
+                                            {
+                                                <option value="@e">@e</option>
+                                            }
+                                            break;
+                                    }
+                                </select>
+                            }
+                            <button class="btn btn-sm btn-outline-dark" @onclick="AgregarSegmento">Aplicar</button>
                         </div>
+                        @if (_segMsg is not null) { <div class="alert alert-warning py-1 px-2 small mb-1">@_segMsg</div> }
+                        <div class="form-text mb-3">Los filtros de distinto tipo se cruzan (Propietarios + En mora = propietarios en mora); varios del mismo tipo se suman (Torre 1 + Torre 2).</div>
                         @if (_segmentosActuales.Count > 0)
                         {
                             <p class="small">
                                 <strong>Aplicados:</strong>
                                 @foreach (var s in _segmentosActuales)
                                 {
-                                    <span class="badge bg-light text-dark me-1">@s.Tipo</span>
+                                    var seg = s;
+                                    <span class="badge bg-light text-dark me-1 com-seg-chip">@SegmentoComunicado.Texto(seg.Tipo, seg.ValorJson)<button type="button" class="com-seg-x" title="Quitar" aria-label="Quitar filtro" @onclick="() => QuitarSegmentoAsync(seg)">&times;</button></span>
                                 }
                             </p>
                         }
@@ -815,6 +863,7 @@ else
         _crearTipo = TipoComunicadoBase.Circular;
         _crearRequiereAcuse = false;
         _segmentosActuales.Clear();
+        _segmentoTipo = "Broadcast"; _segValor = ""; _segMsg = null;
         _preview = null;
         _envioInmediato = true;
         _fechaProgramada = null;
@@ -861,11 +910,69 @@ else
         finally { _busy = false; }
     }
 
+    private SegmentoOpcionesDto? _segOpc;
+    private string _segValor = "";
+    private string? _segMsg;
+
+    private async Task CambioTipoSegmentoAsync()
+    {
+        _segValor = "";
+        if (_segOpc is null && _segmentoTipo is "Unidad" or "GrupoUnidad" or "Etiqueta")
+        {
+            try { _segOpc = await Auth().GetFromJsonAsync<SegmentoOpcionesDto>("/api/comunicaciones/segmentos/opciones"); }
+            catch { _segOpc = null; }
+        }
+    }
+
+    // ValorJson de cada capa (formato en SegmentoComunicado).
+    private string? ValorSegmento()
+    {
+        var v = _segValor;
+        if (_segmentoTipo == "Broadcast") return "{}";
+        if (string.IsNullOrEmpty(v)) return null;
+        return _segmentoTipo switch
+        {
+            "TipoPersona" => System.Text.Json.JsonSerializer.Serialize(new { tipoPersona = int.Parse(v) }),
+            "Unidad" => System.Text.Json.JsonSerializer.Serialize(new { unidadId = v, numero = _segOpc?.Unidades.FirstOrDefault(u => u.Id.ToString() == v)?.Numero }),
+            "GrupoUnidad" when v.StartsWith("t:") => System.Text.Json.JsonSerializer.Serialize(new { torre = v[2..] }),
+            "GrupoUnidad" when v.StartsWith("p:") => System.Text.Json.JsonSerializer.Serialize(new { piso = int.Parse(v[2..]) }),
+            "EstadoCuenta" => System.Text.Json.JsonSerializer.Serialize(new { estado = v }),
+            "Etiqueta" => System.Text.Json.JsonSerializer.Serialize(new { etiqueta = v }),
+            _ => null
+        };
+    }
+
+    private async Task QuitarSegmentoAsync(SegmentoDto seg)
+    {
+        if (_borradorId is null) return;
+        var resp = await Auth().DeleteAsync($"/api/comunicaciones/{_borradorId}/segmentos/{seg.Id}");
+        if (!resp.IsSuccessStatusCode) { _segMsg = await LeerErrorSegAsync(resp); return; }
+        _segMsg = null;
+        _segmentosActuales.Remove(seg);
+        _preview = _segmentosActuales.Count == 0 ? null
+            : await Auth().GetFromJsonAsync<PreviewDestinatariosDto>($"/api/comunicaciones/{_borradorId}/preview-destinatarios");
+    }
+
+    private static async Task<string> LeerErrorSegAsync(HttpResponseMessage resp)
+    {
+        try
+        {
+            using var d = System.Text.Json.JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+            if (d.RootElement.TryGetProperty("error", out var e) && e.GetString() is { } m) return m;
+        }
+        catch (System.Text.Json.JsonException) { }
+        return "No se pudo aplicar el filtro.";
+    }
+
     private async Task AgregarSegmento()
     {
         if (_borradorId is null) return;
         var tipo = Enum.Parse<TipoSegmento>(_segmentoTipo);
-        var req = new AgregarSegmentoRequest(tipo, "{}");
+        var valor = ValorSegmento();
+        _segMsg = null;
+        if (valor is null) { _segMsg = "Elige el valor del filtro antes de aplicarlo."; return; }
+        if (_segmentosActuales.Any(x => x.Tipo == tipo && SegmentoComunicado.Texto(x.Tipo, x.ValorJson) == SegmentoComunicado.Texto(tipo, valor))) return;
+        var req = new AgregarSegmentoRequest(tipo, valor);
         var resp = await Auth().PostAsJsonAsync($"/api/comunicaciones/{_borradorId}/segmentos", req);
         if (resp.IsSuccessStatusCode)
         {
@@ -874,11 +981,13 @@ else
             {
                 // Si fue Broadcast, los demas fueron removidos en el backend
                 if (tipo == TipoSegmento.Broadcast) _segmentosActuales.Clear();
+                else _segmentosActuales.RemoveAll(x => x.Tipo == TipoSegmento.Broadcast);
                 _segmentosActuales.Add(seg);
+                _segValor = "";
             }
             _preview = await Auth().GetFromJsonAsync<PreviewDestinatariosDto>($"/api/comunicaciones/{_borradorId}/preview-destinatarios");
         }
-        else { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; }
+        else { _segMsg = await LeerErrorSegAsync(resp); }
     }
 
     private async Task ConfirmarEnviar()

@@ -101,6 +101,12 @@ public class Tenant : BaseEntity
     // Vista de Documentos/expedientes de la copropiedad (Super Admin): Carpetas (arbol) o Plano (lista con ACCESO).
     public ModeloExpediente ModeloExpediente { get; set; } = ModeloExpediente.Carpetas;
 
+    /// <summary>Asistente Paty: agente de IA (ai_agents) que la respalda en esta copropiedad. Null = el
+    /// predeterminado (Copiloto administrativo / primer agente activo). Lo cambia el admin desde el panel.</summary>
+    public Guid? AsistenteAgentId { get; set; }
+    /// <summary>Nombre visible del asistente (null = "Paty").</summary>
+    public string? AsistenteNombre { get; set; }
+
     public DateTimeOffset? FechaActivacion { get; set; }
     public DateTimeOffset? FechaCancelacion { get; set; }
 

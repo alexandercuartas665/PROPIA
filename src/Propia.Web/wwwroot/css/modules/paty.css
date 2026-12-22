@@ -1,0 +1,143 @@
+/* =============================================================================
+   PATY - asistente de IA de la app (Shared/Paty/*). Copia de la maqueta (replica.css, seccion PATY,
+   js/rp-paty.js). Paty es la cara de un agente de IA conversacional de la copropiedad (/ia/agentes).
+   Tarjeta .paty-card (Inicio y Mi Copropiedad) + panel lateral .paty-drawer + boton flotante .paty-fab.
+   Solo tokens --propia-*.
+   ============================================================================= */
+.paty-ava { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; display: inline-flex;
+    background: var(--propia-brand-soft); box-shadow: 0 0 0 2px var(--propia-bg-card), 0 0 0 4px var(--propia-brand-border); }
+.paty-ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.paty-ava--lg { width: 64px; height: 64px; }
+.paty-hero { width: 100%; max-width: 230px; height: 250px; object-fit: cover; object-position: 50% 12%; border-radius: 16px;
+    border: 1px solid var(--propia-brand-border); box-shadow: var(--propia-shadow-card); margin-bottom: 6px; }
+.paty-badge { display: inline-block; vertical-align: middle; font-size: .62rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--propia-brand); background: var(--propia-brand-soft); border-radius: var(--propia-radius-pill); padding: 2px 8px; margin-left: 4px; }
+
+/* Tarjeta del Inicio */
+.paty-card { background: var(--propia-bg-card); border: 1px solid var(--propia-brand-border); border-radius: 14px; padding: 16px 18px;
+    display: grid; grid-template-columns: minmax(260px, 1fr) minmax(320px, 1.4fr); gap: 10px 18px; align-items: center;
+    background-image: linear-gradient(120deg, var(--propia-brand-soft) 0%, transparent 55%); }
+.paty-card-id { display: flex; align-items: center; gap: 12px; grid-row: span 2; }
+.paty-card-t { font-size: 1rem; font-weight: 800; color: var(--propia-text-h1); }
+.paty-card-s { font-size: .82rem; color: var(--propia-text-muted); margin-top: 2px; }
+.paty-card-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px dashed var(--propia-border-divider); padding-top: 9px; }
+@media (max-width: 1000px) { .paty-card { grid-template-columns: 1fr; } .paty-card-id { grid-row: auto; } }
+/* En /mi-copropiedad la tarjeta va dentro de la grilla de vistas (.pv-sum-grid, 6 col): fila completa */
+.pv-sum-grid > .paty-card { grid-column: 1 / -1; }
+
+.paty-ask { display: flex; align-items: center; gap: 8px; background: var(--propia-bg-input); border: 1px solid var(--propia-border-input);
+    border-radius: 12px; padding: 4px 4px 4px 12px; transition: border-color .12s, box-shadow .12s; }
+.paty-ask:focus-within { border-color: var(--propia-brand); box-shadow: 0 0 0 3px var(--propia-brand-soft); }
+.paty-ask > .fi { color: var(--propia-brand); }
+.paty-in { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: .86rem; color: var(--propia-text-body); padding: 7px 0; }
+.paty-in::placeholder { color: var(--propia-text-faint); }
+.paty-send { flex: 0 0 auto; width: 34px; height: 34px; border: 0; border-radius: 9px; background: var(--propia-brand); color: var(--propia-text-inverse);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.paty-send:hover { background: var(--propia-brand-hover); }
+.paty-sugs { display: flex; flex-wrap: wrap; gap: 6px; }
+.paty-sug { border: 1px solid var(--propia-border-card); background: var(--propia-bg-card); color: var(--propia-text-secondary); border-radius: var(--propia-radius-pill);
+    font-size: .74rem; font-weight: 700; padding: 4px 11px; cursor: pointer; transition: border-color .12s, color .12s; }
+.paty-sug:hover { border-color: var(--propia-brand); color: var(--propia-brand); }
+.paty-agent { display: inline-flex; align-items: center; gap: 6px; font-size: .74rem; color: var(--propia-text-muted); flex-wrap: wrap; }
+.paty-agent b { color: var(--propia-text-secondary); }
+.paty-prov { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: var(--propia-text-secondary); background: var(--propia-bg-card-soft);
+    border: 1px solid var(--propia-border-divider); border-radius: var(--propia-radius-pill); padding: 1px 8px; }
+.paty-prov-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; display: inline-block; }
+.paty-link { border: 0; background: transparent; padding: 0; color: var(--propia-brand); font-size: .74rem; font-weight: 700; cursor: pointer; margin-left: auto; }
+.paty-link:hover { text-decoration: underline; }
+
+/* Panel lateral */
+.paty-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 410px; max-width: 100vw; z-index: 1100; display: flex; flex-direction: column;
+    background: var(--propia-bg-card); border-left: 1px solid var(--propia-border-card); box-shadow: var(--propia-shadow-modal);
+    transform: translateX(105%); transition: transform .22s ease; }
+.paty-drawer.on { transform: none; }
+.paty-dh { display: flex; align-items: center; gap: 10px; padding: 14px 14px 12px 16px; border-bottom: 1px solid var(--propia-border-divider); }
+.paty-dh-id { flex: 1; min-width: 0; }
+.paty-dh-t { font-weight: 800; color: var(--propia-text-h1); font-size: .98rem; }
+.paty-dh-s .paty-agent { font-size: .7rem; }
+.paty-ib { flex: 0 0 auto; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--propia-text-muted);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.paty-ib:hover { background: var(--propia-bg-hover); color: var(--propia-text-h1); }
+.paty-msgs { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; background: var(--propia-bg-app); }
+.paty-empty { margin: auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; color: var(--propia-text-muted); font-size: .82rem; }
+.paty-empty b { color: var(--propia-text-h1); font-size: .95rem; }
+.paty-empty .paty-sugs { justify-content: center; margin-top: 6px; }
+.paty-msg { display: flex; align-items: flex-start; gap: 8px; }
+.paty-msg--yo { justify-content: flex-end; }
+.paty-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.paty-bub { background: var(--propia-bg-card); border: 1px solid var(--propia-border-divider); border-radius: 4px 14px 14px 14px; padding: 10px 12px;
+    font-size: .83rem; line-height: 1.45; color: var(--propia-text-body); }
+.paty-msg--yo .paty-bub { background: var(--propia-brand); border-color: var(--propia-brand); color: var(--propia-text-inverse); border-radius: 14px 4px 14px 14px; max-width: 82%; }
+.paty-bub--think { display: inline-flex; gap: 4px; padding: 12px 14px; }
+.paty-bub--think span { width: 6px; height: 6px; border-radius: 50%; background: var(--propia-brand); opacity: .35; animation: patyDot 1s infinite; }
+.paty-bub--think span:nth-child(2) { animation-delay: .15s; } .paty-bub--think span:nth-child(3) { animation-delay: .3s; }
+@keyframes patyDot { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+.paty-tools { display: flex; flex-wrap: wrap; gap: 5px; }
+.paty-tool { font-size: .66rem; font-weight: 700; color: var(--propia-text-muted); background: var(--propia-bg-card-soft); border: 1px dashed var(--propia-border-card);
+    border-radius: 6px; padding: 1px 7px; font-family: ui-monospace, Consolas, monospace; }
+.paty-ul { margin: 6px 0 8px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.paty-sec { font-size: .66rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--propia-text-muted); margin-top: 8px; }
+.paty-num { font-size: .66rem; font-weight: 800; color: var(--propia-text-secondary); background: var(--propia-bg-card-soft); border: 1px solid var(--propia-border-divider);
+    border-radius: 6px; padding: 0 5px; font-variant-numeric: tabular-nums; }
+.paty-due { font-size: .72rem; font-weight: 800; color: var(--propia-text-muted); }
+.paty-due.a { color: var(--propia-warning); } .paty-due.r { color: var(--propia-error-strong); }
+.paty-a { color: var(--propia-brand); font-weight: 700; text-decoration: none; }
+.paty-a:hover { text-decoration: underline; }
+.paty-prop { margin: 8px 0; border: 1px solid var(--propia-brand-border); background: var(--propia-brand-soft); border-radius: 10px; padding: 8px 10px; display: grid; gap: 4px; }
+.paty-prop div { display: flex; gap: 8px; font-size: .8rem; } .paty-prop span { flex: 0 0 70px; color: var(--propia-text-muted); }
+.paty-acts { display: flex; gap: 6px; margin-top: 4px; }
+.paty-btn { border: 1px solid var(--propia-border-card); background: var(--propia-bg-card); color: var(--propia-text-body); border-radius: 8px; font-size: .78rem; font-weight: 700; padding: 5px 12px; cursor: pointer; }
+.paty-btn--brand { background: var(--propia-brand); border-color: var(--propia-brand); color: var(--propia-text-inverse); }
+.paty-btn--brand:hover { background: var(--propia-brand-hover); }
+.paty-note { margin-top: 6px; font-size: .72rem; color: var(--propia-text-muted); font-style: italic; }
+.paty-sugs--in .paty-sug { font-size: .7rem; padding: 3px 9px; }
+.paty-ask--dock { margin: 10px 12px 4px; }
+.paty-dfoot { font-size: .66rem; color: var(--propia-text-faint); text-align: center; padding: 2px 12px 10px; }
+
+/* Boton flotante */
+.paty-fab { position: fixed; right: 22px; bottom: 22px; z-index: 1095; display: inline-flex; align-items: center; gap: 9px; border: 1px solid var(--propia-brand-border);
+    background: var(--propia-bg-card); color: var(--propia-text-h1); font-weight: 800; font-size: .86rem; border-radius: var(--propia-radius-pill); padding: 6px 16px 6px 6px;
+    box-shadow: var(--propia-shadow-card-hover); cursor: pointer; transition: transform .15s, opacity .15s; }
+.paty-fab:hover { transform: translateY(-2px); }
+.paty-fab .paty-ava { width: 36px; height: 36px; }
+.paty-fab.off { opacity: 0; pointer-events: none; transform: translateY(10px); }
+/* Canales: la columna de agentes llega al borde inferior derecho -> boton compacto (solo la cara) */
+body:has(.cnx) .paty-fab { padding: 4px; gap: 0; right: 14px; bottom: 14px; }
+body:has(.cnx) .paty-fab > span:not(.paty-ava) { display: none; }
+/* App: en pantallas medianas la franja de agentes (.rpa) queda abajo; su "Ver agentes" no debe quedar bajo la cara. */
+body:has(.cnx) .rpa-head { padding-right: 52px; }
+
+/* Menu "Cambiar agente" */
+.paty-menu { position: fixed; z-index: 1110; width: 280px; background: var(--propia-bg-card); border: 1px solid var(--propia-border-card); border-radius: 12px;
+    box-shadow: var(--propia-shadow-modal); padding: 6px; }
+.paty-menu-h { font-size: .66rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--propia-text-muted); padding: 6px 8px; }
+.paty-menu-i { width: 100%; display: flex; align-items: center; gap: 9px; border: 0; background: transparent; border-radius: 8px; padding: 7px 8px; text-align: left; cursor: pointer; color: var(--propia-text-body); }
+.paty-menu-i:hover:not([disabled]) { background: var(--propia-bg-hover); }
+.paty-menu-i.on { background: var(--propia-brand-soft); }
+.paty-menu-i[disabled] { opacity: .5; cursor: not-allowed; }
+.paty-menu-i .fi { color: var(--propia-brand); }
+.paty-menu-n { flex: 1; font-size: .82rem; font-weight: 700; display: flex; flex-direction: column; }
+.paty-menu-n small { font-size: .7rem; font-weight: 600; color: var(--propia-text-muted); }
+.paty-menu-foot { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--propia-border-divider); margin-top: 4px; padding: 8px 8px 4px; font-size: .76rem; font-weight: 700; color: var(--propia-brand); text-decoration: none; }
+/* Paty en Tareas: "en foco" (tarea abierta), codigos de tarea clicables, borrador de comentario */
+.paty-foco { display: flex; align-items: center; gap: 6px; padding: 7px 16px; font-size: .74rem; color: var(--propia-brand-text-on-soft, var(--propia-brand));
+    background: var(--propia-brand-soft); border-bottom: 1px solid var(--propia-brand-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.paty-foco b { overflow: hidden; text-overflow: ellipsis; }
+.paty-tk { border: 1px solid var(--propia-brand-border); background: var(--propia-brand-soft); color: var(--propia-brand); border-radius: 6px; padding: 0 6px;
+    font-size: .68rem; font-weight: 800; cursor: pointer; font-variant-numeric: tabular-nums; }
+.paty-tk:hover { background: var(--propia-brand); color: var(--propia-text-inverse); }
+.paty-muted { color: var(--propia-text-muted); font-size: .76rem; }
+.paty-prop--tx { display: block; font-size: .8rem; line-height: 1.45; color: var(--propia-text-body); white-space: pre-wrap; }
+/* Con Paty abierta, el modal de la tarea (.tb-modal-bd, z 1090) se corre a la izquierda para quedar lado a lado */
+@media (min-width: 1100px) { body.paty-open .tb-modal-bd { right: 410px; transition: right .22s ease; } }
+
+
+/* --- App (no estaba en la maqueta) --- */
+/* Texto de la IA: respeta los saltos de linea y las listas con guion que devuelve el modelo. */
+.paty-bub .paty-tx { white-space: pre-wrap; word-break: break-word; }
+.paty-bub--err { border-color: var(--propia-danger-soft, var(--propia-border-card)); color: var(--propia-text-muted); }
+.paty-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.paty-btn[disabled] { opacity: .6; cursor: default; }
+.paty-menu-backdrop { position: fixed; inset: 0; z-index: 1105; }
+.paty-in:disabled { opacity: .6; }
+@media (max-width: 700px) { .paty-fab { right: 12px; bottom: 12px; padding: 4px; gap: 0; } .paty-fab > span:not(.paty-ava) { display: none; } }

@@ -1,5 +1,63 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.370 (2026-12-22): asistente Paty + 6 consultas, Ola C de Asambleas, escrutinio de papeletas y filtros de Comunicaciones (commits acf582d6..abe5dfa1). 2 MIGRACIONES aditivas: `20261221145216_AddAsistentePatyCopropiedad` (tenants.asistente_agent_id / asistente_nombre) y `20261221224529_AddEscrutinioSalaVotacion` (votaciones.escrutinio_sala). Sin config nueva. PASOS MANUALES de Super Admin en los bloques de Paty. Detalle y verificacion en los bloques de abajo. API y Web.**
+
+> **MIGRACION `AddEscrutinioSalaVotacion` (2026-12-21, Asambleas - voto secreto en el salon): 1 COLUMNA NUEVA, aditiva.**
+> `votaciones.escrutinio_sala text NULL` (JSON con los totales por opcion del escrutinio de papeletas). `votaciones` ya tiene
+> RLS; sin backfill (null = no hubo escrutinio). Aplicada en dev y en el sandbox asmsb.
+> - Cambia comportamiento: en una votacion SECRETA la administracion ya NO marca la opcion de cada unidad (voto asistido y
+>   "Registrar votos de la sala" se rechazan con 400). En su lugar, boton "Escrutinio de papeletas": se marcan las unidades
+>   que depositaron papeleta y se digitan papeletas + coeficiente por opcion; debe cuadrar (tolerancia 0,001). Esas unidades
+>   quedan como votantes con `votos.opcion = '(papeleta)'`, sin su opcion. El voto por enlace (celular) no cambia.
+>   Votaciones publicas: sin cambios. `asambleas.css?v=7`.
+> - VERIFICAR en prod: abrir una votacion secreta de prueba -> aparece "Escrutinio de papeletas" y no los botones por opcion.
+
+> **Asambleas - hallazgos restantes del manual (2026-12-21): SIN migracion, SOLO CODIGO.**
+> - Rechazar un poder exige motivo (dialogo con confirmacion; la API devuelve 400 sin motivo). `asambleas.css?v=6`.
+> - El acta nombra todas las unidades presentes del presidente; parqueadero/deposito solo si no tiene otra.
+>   Solo aplica a actas que se generen despues del deploy (las ya redactadas no cambian).
+> - El menu de clic derecho de la bandeja ya no ofrece "Eliminar sesion" en sesiones citadas/cerradas.
+
+> **Ola C Asambleas + filtros de Comunicaciones (2026-12-21): SIN migracion, SOLO CODIGO. Cambia comportamiento.**
+> - Asamblea ORDINARIA: la citacion exige minimo 15 dias calendario (Ley 675 art. 39) aunque la copropiedad tenga 5
+>   configurado; la extraordinaria sigue con el plazo configurado. Una ordinaria en Borrador a menos de 15 dias ya NO se
+>   puede citar (hay que cambiar la fecha).
+> - Segunda convocatoria: copia los poderes aprobados y pendientes de la primera.
+> - Pagina publica del propietario: boton "Chat" en la sala virtual (CSS `asambleas.css?v=5`).
+> - Comunicaciones: los segmentos Tipo de persona / Unidad / Torre-piso / Estado de cuenta / Etiqueta AHORA filtran (antes
+>   todo iba a todo el directorio). Endpoint nuevo `GET /api/comunicaciones/segmentos/opciones`; CSS nuevo
+>   `comunicaciones.css?v=1`. Comunicados viejos con segmento `{}` en esas capas: se ignoran (sin valor = sin filtro).
+> - VERIFICAR en prod: Comunicaciones > Nuevo comunicado > paso 3 > "Por tipo de persona" > Propietarios: el conteo baja
+>   frente a "Toda la comunidad"; la bandeja muestra "Propietarios" en la columna Segmento.
+
+> **Paty - 6 consultas MCP de solo lectura (2026-12-21): SIN migracion, SOLO CODIGO.**
+> - Clase nueva `Mcp/AsistenteConsultaTools` registrada en el MCP de Api y Web: `listar_tareas` (vencidas/hoy/semana/abiertas,
+>   responsable "yo" o nombre, tablero), `pqrsd_por_vencer` (dias habiles), `mantenimientos_proximos`, `polizas_por_vencer`
+>   (+ siniestros abiertos), `reservas_proximas` (+ pendientes de aprobar) y `proxima_asamblea`. "Hoy" = fecha de Colombia.
+> - PASO MANUAL post-deploy: Super Admin > Plantillas de Agentes IA > plantilla del asistente de conversacion ("Asistente de
+>   {COPROPIEDAD_NOMBRE}") > marcar las 6 tools > guardar > "Actualizar copropiedades". Sin eso Paty no las tiene.
+> - VERIFICAR en prod: en IA > Agentes > Configurar > MCP Copropiedades aparecen las 6 (el contador sube en 6); a Paty:
+>   "¿Que tareas estan vencidas?" debe dar el mismo numero que la tarjeta "Tareas activas - N vencidas" del Inicio.
+
+> **MIGRACION `AddAsistentePatyCopropiedad` (2026-12-21, asistente Paty): 2 COLUMNAS NUEVAS en `tenants`, aditiva.**
+> `asistente_agent_id uuid NULL` (agente de IA que respalda a Paty en la copropiedad; null = el primer agente de
+> conversacion activo) y `asistente_nombre varchar(40) NULL` (null = "Paty"). `tenants` no tiene RLS: sin backfill ni
+> SQL extra. Down: borra las 2 columnas. Endpoints nuevos: `GET api/ia/asistente` (config: nombre + agente + agentes
+> elegibles), `PUT api/ia/asistente` (solo Administrador: cambia agente/nombre), `POST api/ia/asistente/mensajes`
+> (conversa con el token del usuario; origen de uso IA `asistente-paty`). Solo respaldan a Paty los agentes de
+> conversacion (sin plantilla o de plantilla SIN clave): los del sistema (Documental, Corrector, Paty de Canales...) no.
+> Las tools de creacion corren SIEMPRE en dry-run hasta que el usuario pulsa "Crear" (un "si, creala" escrito no ejecuta).
+> UI: boton flotante + panel lateral en toda pagina con menu, tarjeta "Hola, soy Paty" en Inicio y Mi Copropiedad, y en
+> Tareas "En foco" + "Usar en el chat". Sin agente de conversacion ACTIVO la copropiedad no ve a Paty.
+> - CANALES: el asistente de los canales se llama ahora **Paty** (`@Paty`; `@Propia` sigue funcionando). El seeder
+>   `AsistenteCanalSeeder`, si la plantilla `asistente-canal` tiene el prompt sembrado SIN editar, la renombra a Paty y
+>   sube su version (dev: v1 -> v2). PASO MANUAL post-deploy: Super Admin > Plantillas de Agentes IA > "Actualizar
+>   copropiedades" para llevar el prompt nuevo a los agentes de las copropiedades (el nombre del autor "Paty" ya sale sin eso).
+> - OJO cupo IA: cada mensaje a Paty es 1+ llamada al proveedor y cuenta en el cupo mensual del plan.
+> - VERIFICAR en prod: Inicio muestra la tarjeta de Paty (si la copropiedad tiene un agente de conversacion activo);
+>   preguntar "¿Que contratos vencen pronto?" con un agente que tenga `micopropiedad_contratos_por_vencer`; pedir crear
+>   una tarea -> sale la propuesta con Crear/Cancelar y Cancelar NO crea nada; en un canal `@Paty` responde como "Paty".
+
 > **v0.0.369 (2026-12-21): Calendario global + cierre de escalada de privilegios en Usuarios y Accesos (commits dad36239..fdfe2b53). SIN MIGRACION, SIN CONFIG NUEVA. API y Web.** Calendario: pagina nueva /calendario (menu Inicio > Calendario) con los eventos de las copropiedades del usuario. Seguridad (ef7b5f16): con solo "Ver" en Usuarios y Accesos ya no se pueden cambiar roles ni permisos (403). Tablas (fdfe2b53): la pagina se repinta al terminar una accion del menu de clic derecho. Asambleas (dad36239): manual, simuladores y arreglos hallados. VERIFICAR: Inicio > Calendario abre en vista Mes; clic derecho > Eliminar quita la fila sin recargar; usuario con solo "Ver" en Usuarios recibe 403 al cambiar un rol.**
 
 > **v0.0.368 (2026-12-18): Terceros y Residentes - Olas 1 a 4 del manual + una sola barra en las tablas (commits 00435f01..b17a5829). 2 MIGRACIONES, en orden: `20261217120000_SincronizarVehiculosPlacas` (solo datos: une unidad_placas y vehiculos_autorizados) y `20261217221525_CamposPropiosDirectorio` (2 tablas nuevas con RLS + copia de los campos de Residentes). Sin config nueva. CAMBIOS: el registro publico de terceros exige acepta=true (sin la casilla, 400); vincular una persona a una unidad ya NO crea usuario. propia-ui.js?v=63. Detalle en los bloques de abajo. API y Web.**
