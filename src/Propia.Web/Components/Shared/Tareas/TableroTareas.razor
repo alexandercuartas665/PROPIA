@@ -2120,7 +2120,7 @@ else
     // Paty creo una tarea desde el panel lateral: la tabla la muestra sin recargar la pagina.
     private void OnPatyEscribio(IReadOnlyList<string> tools)
     {
-        if (_board is null || !tools.Any(t => t.StartsWith("crear_tarea", StringComparison.OrdinalIgnoreCase))) return;
+        if (_board is null || !tools.Any(t => t.Contains("crear_tarea", StringComparison.OrdinalIgnoreCase))) return;
         _ = InvokeAsync(async () => { try { await RecargarBoard(); StateHasChanged(); } catch { } });
     }
 

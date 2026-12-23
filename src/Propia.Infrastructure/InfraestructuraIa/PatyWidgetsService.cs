@@ -32,6 +32,9 @@ public sealed class PatyWidgetsService : IPatyWidgetsService
 
     private IQueryable<PatyWidget> Mios(Guid usuarioId) => _db.PatyWidgets.Where(w => w.UsuarioId == usuarioId);
 
+    public async Task<bool> EliminarAsync(Guid usuarioId, Guid id, CancellationToken ct = default)
+        => await Mios(usuarioId).Where(w => w.Id == id).ExecuteDeleteAsync(ct) > 0;
+
     public async Task<IReadOnlyList<PatyWidgetDto>> ListarAsync(Guid usuarioId, bool soloFijados, CancellationToken ct = default)
     {
         // Los fijados viven por si mismos; los demas, mientras exista la conversacion donde se crearon.

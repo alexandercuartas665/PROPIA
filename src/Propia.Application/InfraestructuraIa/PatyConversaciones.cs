@@ -59,7 +59,8 @@ public static class PatyPropuestaEstado
     public const string ToolApagada = "tool_apagada";
 }
 
-public sealed record PatyConversacionDto(Guid Id, string Titulo, bool Fijada, DateTimeOffset ActividadAt);
+/// <summary>Modulo = nombre para mostrar (null = general).</summary>
+public sealed record PatyConversacionDto(Guid Id, string Titulo, bool Fijada, DateTimeOffset ActividadAt, string? Modulo = null);
 
 /// <summary>Propuesta = estado de la propuesta de la respuesta (null = no propuso nada).</summary>
 public sealed record PatyMensajeDto(Guid Id, bool Yo, string Texto, IReadOnlyList<string> Herramientas, string? Propuesta,
@@ -75,7 +76,7 @@ public sealed record PatyTurnoImportadoDto(string Rol, string Texto, IReadOnlyLi
 
 /// <summary>Texto = primera pregunta (da el titulo; se envia aparte con POST mensajes). Turnos = conversacion ya hecha.</summary>
 public sealed record CrearPatyConversacionRequest(string? Texto = null, IReadOnlyList<PatyTurnoImportadoDto>? Turnos = null,
-    string? Modo = null, IReadOnlyList<string>? ToolsApagadas = null);
+    string? Modo = null, IReadOnlyList<string>? ToolsApagadas = null, string? Modulo = null);
 
 /// <summary>PATCH es MERGE: solo cambia lo que se envia.</summary>
 public sealed record ActualizarPatyConversacionRequest(string? Titulo = null, bool? Fijada = null);
@@ -84,7 +85,8 @@ public interface IPatyConversacionesService
 {
     /// <summary>Primer nombre de la persona, para el saludo. Null = sin persona asociada.</summary>
     Task<string?> NombreDeAsync(Guid personaId, CancellationToken ct = default);
-    Task<IReadOnlyList<PatyConversacionDto>> ListarAsync(Guid usuarioId, CancellationToken ct = default);
+    /// <summary>modulo null = todas. Con modulo, solo las del panel en ese modulo, de la mas reciente a la mas antigua.</summary>
+    Task<IReadOnlyList<PatyConversacionDto>> ListarAsync(Guid usuarioId, CancellationToken ct = default, string? modulo = null);
     Task<PatyConversacionDetalleDto?> ObtenerAsync(Guid usuarioId, Guid id, CancellationToken ct = default);
     Task<PatyConversacionDto> CrearAsync(Guid usuarioId, CrearPatyConversacionRequest req, CancellationToken ct = default);
     Task<PatyConversacionDto?> ActualizarAsync(Guid usuarioId, Guid id, ActualizarPatyConversacionRequest req, CancellationToken ct = default);

@@ -37,7 +37,7 @@ public sealed class MiCopropiedadCreacionTools
             async () => await svc.CrearUnidadAsync(unidad, ct), ct);
 
     [McpServerTool(Name = "micopropiedad_crear_contrato")]
-    [Description("Crea un contrato de servicios (vigilancia, aseo, ascensores, etc.) en la copropiedad activa. Por defecto es dry-run; pasa dryRun=false para confirmar.")]
+    [Description("Crea un contrato de servicios (vigilancia, aseo, ascensores, etc.) en la copropiedad activa. NO sirve para registrar una poliza de seguro: esas se crean en el modulo Seguros. Por defecto es dry-run; pasa dryRun=false para confirmar.")]
     public static Task<ResultadoCreacionMcp> CrearContrato(
         [Description("Datos del contrato a crear (tipo, proveedor, fechas, valor, etc.).")] CrearContratoServicioRequest contrato,
         IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,

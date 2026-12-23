@@ -223,7 +223,13 @@ public partial class PqrsdArreglosHttpTests
             Assert.True(real.Exito, real.Mensaje);
             Assert.Equal(1L, await ContarAsync($"SELECT count(*) FROM pqrsd_expedientes WHERE tenant_id = '{t1.Id}' AND radicador_persona_id = '{vecino.Id}' AND unidad_privada_id = '{unidad.Id}'"));
             // Y el agente puede consultar su estado.
-            Assert.True((await PqrsdAgenteTools.EstadoPqr(pqrsd, db2, tc, call, default)).ToString()!.Contains("PQRSD", StringComparison.OrdinalIgnoreCase));
+            Assert.True((await PqrsdAgenteTools.EstadoPqr(pqrsd, db2, tc, call, s2.ServiceProvider.GetRequiredService<Propia.Application.UsuariosAccesos.IRolesService>(), HttpDe("sub", Propia.Infrastructure.InfraestructuraIa.AgentDispatcher.DispatcherServiceUserId), default)).ToString()!.Contains("PQRSD", StringComparison.OrdinalIgnoreCase));
+
+            // Desde la app, una persona sin rol en la copropiedad no lo ve.
+            var numero = await db2.PqrsdExpedientes.Where(x => x.RadicadorPersonaId == vecino.Id).Select(x => x.NumeroRadicado).FirstAsync();
+            var ajena = await PqrsdAgenteTools.EstadoPqr(pqrsd, db2, tc, s2.ServiceProvider.GetRequiredService<IAgentCallContext>(), s2.ServiceProvider.GetRequiredService<Propia.Application.UsuariosAccesos.IRolesService>(), HttpDe("persona_id", Guid.NewGuid()), default, numero);
+            Assert.False(ajena.Encontrado);
+            Assert.Contains("no tiene permiso", ajena.Mensaje);
 
             // ---- Automatizacion "PQRSD sin atender": una tarea por caso, una sola vez.
             db2.AutomationRules.Add(new AutomationRule { TenantId = t1.Id, Name = "Sin atender", Trigger = AutomationTrigger.PqrsSinRespuesta, Action = AutomationAction.CrearTarea, ThresholdMinutes = 60, IsActive = true });
@@ -237,4 +243,12 @@ public partial class PqrsdArreglosHttpTests
         }
         finally { await CleanAsync(new[] { t1.Id, t2.Id }, new[] { p1.Id, p2.Id, vecino.Id }); }
     }
+
+    private static Microsoft.AspNetCore.Http.IHttpContextAccessor HttpDe(string claim, Guid valor) => new Microsoft.AspNetCore.Http.HttpContextAccessor
+    {
+        HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+        {
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(new[] { new System.Security.Claims.Claim(claim, valor.ToString()) }, "prueba"))
+        }
+    };
 }

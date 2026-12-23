@@ -5,6 +5,8 @@ using Propia.Application.Common;
 using Propia.Application.Pqrsd;
 using Propia.Domain.Enums;
 using Propia.Infrastructure.Persistence;
+using Propia.Application.UsuariosAccesos;
+using Propia.Api.Middleware;
 
 namespace Propia.Api.Mcp;
 
@@ -120,13 +122,18 @@ public sealed class PqrsdAgenteTools
     }
 
     [McpServerTool(Name = "estado_pqr")]
-    [Description("Consulta el estado de un PQRSD por su numero de radicado, o lista los PQR del residente que escribe (por su numero real) si no se da radicado. Consulta abierta a nivel de conjunto: cualquiera puede consultar el estado por radicado, PERO de PQR que no son del contacto solo se devuelve estado/tipo/fecha/plazo/ultima actualizacion (nunca la narrativa ni datos personales del expediente ajeno).")]
+    [Description("Consulta el estado de un PQRSD por su numero de radicado, o lista los PQR del residente que escribe (por su numero real) si no se da radicado. Consulta abierta a nivel de conjunto: cualquiera puede consultar el estado por radicado, PERO de PQR que no son del contacto solo se devuelve estado/tipo/fecha/plazo/ultima actualizacion (nunca la narrativa ni datos personales del expediente ajeno). Si quien pregunta es del equipo de la copropiedad y su rol ve PQRSD, devuelve el caso completo (campo equipo).")]
     public static async Task<EstadoPqrResultado> EstadoPqr(
-        IPqrsdService pqrsd, PropiaDbContext db, ITenantContext tenant, IAgentCallContext call,
+        IPqrsdService pqrsd, PropiaDbContext db, ITenantContext tenant, IAgentCallContext call, IRolesService roles, IHttpContextAccessor http,
         CancellationToken ct,
         [Description("Numero de radicado (ej. PQRSD-2026-0001) o el Guid del expediente. Si se omite, se listan los PQR del residente que escribe.")] string? radicado_o_id = null)
     {
         if (tenant.CurrentTenantId is null) { return new EstadoPqrResultado(false, "No hay copropiedad activa en el contexto.", false, null, null); }
+
+        // Por WhatsApp pregunta un contacto (telefono real). Desde la app, una persona con sesion: ve el caso segun su rol.
+        var porWhatsapp = AgentCallContextMiddleware.EsPrincipalDispatcher(http.HttpContext?.User);
+        var equipo = !porWhatsapp && await PermisoMcp.EquipoVePqrsdAsync(http, roles, db, ct);
+        if (!porWhatsapp && !equipo) { return new EstadoPqrResultado(false, "Tu rol no tiene permiso para ver las PQRSD. P\u00eddelo al administrador.", false, null, null); }
 
         var unidades = await AgentContactoHelper.CargarUnidadesAsync(db, ct);
         var resol = await AgentContactoHelper.ResolverContactoAsync(db, call.ContactPhone, unidades, ct);
@@ -160,6 +167,14 @@ public sealed class PqrsdAgenteTools
             var vence = det.FechaVencimiento.ToString("yyyy-MM-dd");
             var tipoN = det.TipoNombre ?? det.Tipo.ToString();
 
+            if (equipo)
+            {
+                // El servicio ya quita nombre, unidad y contacto cuando el caso tiene identidad reservada.
+                var ficha = new EstadoPqrEquipo(det.CategoriaNombre, det.RadicadorNombre, det.IdentidadReservada, det.UnidadNumero, det.AsignadoNombre, det.TutelaActiva,
+                    det.CreatedAt.ToOffset(TimeSpan.FromHours(-5)).ToString("yyyy-MM-dd"), det.RespuestaDefinitiva, det.InconformidadTexto, det.Adjuntos.Count, det.Archivado);
+                var completo = new EstadoPqrDetalle(det.NumeroRadicado, tipoN, det.Estado.ToString(), vence, det.DiasHastaVencimiento, ultima, det.Descripcion, det.RespuestaAdmin);
+                return new EstadoPqrResultado(true, $"PQR {det.NumeroRadicado}: {det.Estado} (vence {vence}, {det.DiasHastaVencimiento} dias habiles).", false, completo, null, ficha);
+            }
             if (propio)
             {
                 var detalle = new EstadoPqrDetalle(det.NumeroRadicado, tipoN, det.Estado.ToString(), vence, det.DiasHastaVencimiento, ultima, det.Descripcion, det.RespuestaAdmin);
@@ -172,6 +187,8 @@ public sealed class PqrsdAgenteTools
                 return new EstadoPqrResultado(true, $"PQR {det.NumeroRadicado}: {det.Estado} (vence {vence}). Es un PQR de otra persona: por privacidad solo puedo darte el estado, el tipo y el plazo.", false, detalle, null);
             }
         }
+
+        if (equipo) { return new EstadoPqrResultado(false, "Indica el numero de radicado. Para la lista de casos sin responder usa pqrsd_por_vencer.", false, null, null); }
 
         // "Mis PQR": requiere identificar al contacto por su numero.
         if (contactoPersonaIds.Count == 0)
@@ -207,6 +224,10 @@ public sealed class PqrsdAgenteTools
         [property: Description("Narrativa del caso. SOLO se llena si el PQR es del contacto que consulta.")] string? Descripcion,
         [property: Description("Respuesta de la administracion. SOLO si el PQR es del contacto.")] string? RespuestaAdmin);
 
+    /// <summary>Lo que ademas ve el equipo de la copropiedad.</summary>
+    public sealed record EstadoPqrEquipo(string Categoria, string? Radicador, bool IdentidadReservada, string? Unidad, string? Responsable, bool TutelaActiva,
+        string Radicada, string? RespuestaDefinitiva, string? Inconformidad, int Adjuntos, bool Archivado);
+
     /// <summary>Item de la lista "mis PQR".</summary>
     public sealed record EstadoPqrItem(string Radicado, string Tipo, string Estado, string Vence, int DiasHabiles, string Semaforo);
 
@@ -216,5 +237,6 @@ public sealed class PqrsdAgenteTools
         [property: Description("Mensaje legible para responder al residente.")] string Mensaje,
         [property: Description("True si el PQR consultado es del propio contacto (se puede dar detalle completo).")] bool Propio,
         [property: Description("Detalle de un PQR puntual (por radicado/id). Null en modo 'mis PQR'.")] EstadoPqrDetalle? Pqr,
-        [property: Description("Lista de los PQR del contacto. Null cuando se consulto un radicado puntual.")] IReadOnlyList<EstadoPqrItem>? MisPqr);
+        [property: Description("Lista de los PQR del contacto. Null cuando se consulto un radicado puntual.")] IReadOnlyList<EstadoPqrItem>? MisPqr,
+        [property: Description("Datos internos del caso. SOLO si quien pregunta es del equipo.")] EstadoPqrEquipo? Equipo = null);
 }

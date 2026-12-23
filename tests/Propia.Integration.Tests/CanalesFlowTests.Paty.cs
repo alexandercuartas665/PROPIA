@@ -152,7 +152,7 @@ public partial class CanalesFlowTests
             // En modo Preguntar no existe el boton: si el modelo imita una propuesta, se cambia por la explicacion.
             var imita = new IaPatyFalsa("Te propongo la tarea. Pulsa el bot\u00f3n \"Crear\".");
             Assert.Contains("Cambia a Actuar", (await Paty(t, imita).ResponderAsync(new AsistenteMensajeRequest(turnos, Modo: PatyModo.Preguntar), "tok", Ct)).Texto);
-            Assert.Contains("Pulsa el bot", (await Paty(t, imita).ResponderAsync(new AsistenteMensajeRequest(turnos), "tok", Ct)).Texto);
+            Assert.DoesNotContain("Pulsa el bot", (await Paty(t, imita).ResponderAsync(new AsistenteMensajeRequest(turnos), "tok", Ct)).Texto);
             Assert.True(AsistentePaty.EsCreacion("micopropiedad_crear_zona"));
             Assert.True(AsistentePaty.EsCreacion("crear_tarea"));
             Assert.False(AsistentePaty.EsCreacion("tareas_listar"));

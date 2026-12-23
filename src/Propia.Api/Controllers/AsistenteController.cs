@@ -123,6 +123,10 @@ public class AsistenteController : ControllerBase
     public Task<IActionResult> GuardarVersion(Guid id, [FromBody] GuardarPatyDocumentoRequest req, CancellationToken ct)
         => DocumentoAsync(u => _documentos.GuardarVersionAsync(u, id, req.Html, ct));
 
+    [HttpDelete("documentos/{id:guid}")]
+    public async Task<IActionResult> EliminarDocumento(Guid id, CancellationToken ct)
+        => UsuarioId() is not Guid u ? Unauthorized() : await _documentos.EliminarAsync(u, id, ct) ? NoContent() : NotFound(new { error = SinDocumento });
+
     [HttpGet("documentos/{id:guid}/pdf")]
     public async Task<IActionResult> DocumentoPdf(Guid id, [FromQuery] int? version, CancellationToken ct)
     {
@@ -162,6 +166,10 @@ public class AsistenteController : ControllerBase
         if (UsuarioId() is not Guid u) return Unauthorized();
         return await _widgets.ObtenerAsync(u, id, ct) is { } w ? Ok(w) : NotFound(new { error = SinWidget });
     }
+
+    [HttpDelete("widgets/{id:guid}")]
+    public async Task<IActionResult> EliminarWidget(Guid id, CancellationToken ct)
+        => UsuarioId() is not Guid u ? Unauthorized() : await _widgets.EliminarAsync(u, id, ct) ? NoContent() : NotFound(new { error = SinWidget });
 
     [HttpGet("widgets/{id:guid}/datos")]
     public async Task<ActionResult<PatyWidgetDatosDto>> WidgetDatos(Guid id, [FromQuery] int? version, [FromQuery] bool refrescar, CancellationToken ct)
@@ -238,9 +246,10 @@ public class AsistenteController : ControllerBase
 
     private const string NoExiste = "Esa conversaci\u00f3n no existe o fue eliminada.";
 
+    /// <summary>?modulo=tareas = solo las del panel en ese modulo.</summary>
     [HttpGet("conversaciones")]
-    public async Task<ActionResult<IReadOnlyList<PatyConversacionDto>>> Conversaciones(CancellationToken ct)
-        => UsuarioId() is Guid u ? Ok(await _conversaciones.ListarAsync(u, ct)) : Unauthorized();
+    public async Task<ActionResult<IReadOnlyList<PatyConversacionDto>>> Conversaciones(CancellationToken ct, [FromQuery] string? modulo = null)
+        => UsuarioId() is Guid u ? Ok(await _conversaciones.ListarAsync(u, ct, modulo)) : Unauthorized();
 
     [HttpGet("conversaciones/{id:guid}")]
     public async Task<ActionResult<PatyConversacionDetalleDto>> Conversacion(Guid id, CancellationToken ct)

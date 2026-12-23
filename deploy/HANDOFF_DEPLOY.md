@@ -1,5 +1,21 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **MIGRACION `AddPatyModuloYDatosAdjunto` (2026-12-22, Paty: archivos, historial por modulo y PQRSD): 3 COLUMNAS + 1 INDICE, aditiva.**
+> `paty_conversaciones.modulo`, `paty_adjuntos.datos_json`, `paty_adjuntos.filas`. Sin backfill, sin tablas nuevas, sin config nueva.
+> Aplicada en dev; en asmsb NO. Las conversaciones que ya existen quedan como generales (se ven en /paty).
+> - Archivos en el panel lateral y en /paty: Excel, CSV y TXT con columnas se leen completos (hasta 20.000 filas). Las cuentas las hace
+>   el servidor (`archivo_consultar`), no el modelo. `archivo_crear_tareas` propone hasta 100 tareas desde un archivo.
+> - El panel guarda una conversacion por usuario y por modulo; al entrar a otro modulo abre la ultima de ese modulo. Boton Historial.
+> - Microfono (dictado del navegador) en el panel y en /paty. Artefactos: se eliminan desde la galeria; una integracion activa hay que
+>   pausarla antes. Lo ya guardado en Expedientes o Comunicaciones no se toca.
+> - PQRSD: el equipo ve el caso completo, radica a nombre de un residente, asigna, cambia de estado y deja respuestas en borrador.
+>   Radicar y cambiar de estado AVISAN al solicitante, igual que la pantalla. Enviar la respuesta y cerrar siguen siendo de una persona.
+> - Permisos: las herramientas de Paty piden el mismo permiso que la pantalla; contratos, finanzas y bitacora exigen ver Mi Copropiedad.
+> - Suma de coeficientes: el tipo principal sale de las unidades (asignar uno por tipo bajaba el total). Es solo lectura, no cambia datos.
+> - `paty.css?v=5`, `paty-studio.css?v=6`, `propia-dictado.css?v=12`, `propia-ui.js?v=69`.
+> - VERIFICAR en prod: en Tareas, preguntarle algo a Paty, ir a PQRSD (panel vacio o su conversacion) y volver a Tareas (sigue la
+>   anterior); adjuntar un Excel y pedir un total; "Cuantas unidades hay por tipo?" responde en segundos.
+
 > **El cliente ya no ve que proveedor de IA se usa (2026-12-22): SIN migracion, SOLO CODIGO.**
 > - Fuera el nombre y el modelo en Paty (panel, tarjeta, pagina y Contexto), Canales > Agentes PROPIA, chat de Expedientes, Agentes
 >   de IA y los mensajes de error. Los agentes tienen la regla de no decirlo si les preguntan (`MarcaIa.Regla`).

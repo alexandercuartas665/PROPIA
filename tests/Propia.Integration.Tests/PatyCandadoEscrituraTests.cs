@@ -51,7 +51,20 @@ public class PatyCandadoEscrituraTests
     [InlineData("Para crearla, pulsa el bot\u00f3n \"Crear\" que aparece debajo de la propuesta.", true)]
     [InlineData("Si est\u00e1s de acuerdo, pulsa \u00abConfirmar\u00bb.", true)]
     [InlineData("Hay 3 tareas; la \u00faltima es \"Crear acta\".", false)]
+    [InlineData("Si quiere, pulse el bot\u00f3n Crear y dejo una tarea.", true)]
+    [InlineData("Dime la fecha y te dejo la propuesta lista para que pulses \"Crear\".", false)]
     public void Reconoce_la_invitacion_al_boton(string texto, bool invita) => Assert.Equal(invita, AsistentePaty.InvitaAlBoton(texto));
+
+    [Fact]
+    public void Sin_propuesta_se_quita_la_invitacion_al_boton_y_se_conserva_lo_demas()
+    {
+        var t = AsistentePaty.SinInvitacionAlBoton("No tengo herramienta para registrar siniestros.\n\nSi quiere, pulse el bot\u00f3n Crear y dejo una tarea urgente.");
+        Assert.StartsWith("No tengo herramienta para registrar siniestros.\n\nSi quiere, dejo una tarea urgente.", t);
+        t = AsistentePaty.SinInvitacionAlBoton("T\u00edtulo: Aseo.\nPara crearla, pulsa el bot\u00f3n \"Crear\" que aparece debajo.");
+        Assert.StartsWith("T\u00edtulo: Aseo.", t);
+        Assert.DoesNotContain("pulsa", t);
+        Assert.Equal("Hola.", AsistentePaty.SinInvitacionAlBoton("Hola."));
+    }
 
     [Theory]
     [InlineData("micopropiedad_actualizar_finanzas")]
@@ -84,8 +97,9 @@ public class PatyCandadoEscrituraTests
     {
         Assert.Empty(PatyHerramientas.Propias.Except(Tools.Select(t => t.Nombre)));
         Assert.All(PatyHerramientas.Propias, t => Assert.True(McpConnectionCatalog.ToolBelongsTo(McpConnectionCatalog.Find(McpConnectionCatalog.Copropiedades)!, t)));
-        // Lo unico que escribe es crear_tarea, que valida el permiso de quien pregunta.
-        Assert.Equal(new[] { "crear_tarea" }, PatyHerramientas.Propias.Where(AsistentePaty.EsEscritura).ToArray());
+        // Las que escriben validan el permiso de quien pregunta (Toda_tool_que_escribe...).
+        Assert.Equal(new[] { "crear_tarea", "pqrsd_radicar", "pqrsd_asignar", "pqrsd_cambiar_estado", "pqrsd_guardar_borrador", "archivo_crear_tareas" }, PatyHerramientas.Propias.Where(AsistentePaty.EsEscritura).ToArray());
+        Assert.Empty(PatyHerramientas.Propias.Intersect(PatyHerramientas.SoloWhatsapp));
     }
 
     [Fact]

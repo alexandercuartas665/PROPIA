@@ -294,7 +294,7 @@ public partial class CanalesFlowTests
             {
                 new McpToolInfo("listar_tareas", null, "{}"), new McpToolInfo("pqrsd_por_vencer", null, "{}"),
                 new McpToolInfo("crear_tarea", null, Escribe), new McpToolInfo("herramienta_rara", null, Escribe),
-                new McpToolInfo("plataforma_estado_cuenta", null, "{}"),
+                new McpToolInfo("plataforma_estado_cuenta", null, "{}"), new McpToolInfo("archivo_consultar", null, "{}"),
             });
             m.Metodos["CallToolAsync"] = a => { Ejecutadas.Add(((string)a![1]!, (IReadOnlyDictionary<string, object?>)a[2]!)); AlEjecutar?.Invoke(); return Task.FromResult("{}"); };
             var (modelo, c) = Falso<IAiProviderClient>.Crear();

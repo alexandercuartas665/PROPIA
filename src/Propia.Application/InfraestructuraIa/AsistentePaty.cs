@@ -27,6 +27,8 @@ public static class AsistentePaty
         bajo tu propuesta ("Crear" o "Confirmar"): aunque escriba "si, hazlo", vuelve a proponer y dile que lo pulse.
         Cuando el ultimo mensaje sea exactamente la senal [BOTON CREAR PULSADO], el usuario SI pulso el boton:
         ejecuta ya la accion que propusiste (misma herramienta y mismos datos, con dryRun=false) y di el resultado.
+        El boton solo existe cuando en ESTA respuesta usaste una herramienta en modo propuesta; si no, no lo menciones. Para ofrecer algo, pregunta: "quieres que te lo proponga?".
+        Trata SIEMPRE de tu, nunca de usted.
         No ofrezcas ni prometas acciones para las que no tienes herramienta (por ejemplo, asignar o editar una tarea que ya existe): di donde se hace en PROPIA.
         Los estados y tipos llegan en codigo (EnRenovacion, EnMantenimiento): escribelos en espanol normal (En renovacion, En mantenimiento), con sus tildes.
         Sin Markdown pesado: usa guiones "- " para listas. Fechas como 15/01/2027 y valores como $1.250.000.
@@ -66,10 +68,22 @@ public static class AsistentePaty
         catch (JsonException) { return false; }
     }
 
-    /// <summary>El texto invita a pulsar "Crear" o "Confirmar". En modo Preguntar ese boton no existe: el modelo a veces
-    /// imita las propuestas anteriores de la conversacion.</summary>
-    public static bool InvitaAlBoton(string texto)
-        => Regex.IsMatch(texto, "(puls|presion|toc|clic|bot[o\u00f3]n)[^.\n]{0,40}[\"\u201c\u00ab](Crear|Confirmar)[\"\u201d\u00bb]", RegexOptions.IgnoreCase);
+    // "pulsa/pulse/presiona/toca/haz clic ... Crear|Confirmar", con comillas o sin ellas. No "para que pulses Crear".
+    private const string PatronBoton = "\\b(?i:pulsa|pulse|presiona|presione|toca|toque|haz clic|haga clic)\\b[^.\\n]{0,40}?[\"\\u201c\\u00ab]?\\b(Crear|Confirmar)\\b[\"\\u201d\\u00bb]?";
+
+    /// <summary>El texto invita a pulsar el boton "Crear" o "Confirmar".</summary>
+    public static bool InvitaAlBoton(string texto) => Regex.IsMatch(texto, PatronBoton);
+
+    /// <summary>La respuesta no trae propuesta, asi que no hay boton, pero el modelo invita a pulsarlo. "Si quiere, pulse el
+    /// boton Crear y dejo una tarea" queda en "Si quiere, dejo una tarea"; si no se puede, se quita la frase.</summary>
+    public static string SinInvitacionAlBoton(string texto)
+    {
+        if (!InvitaAlBoton(texto)) return texto;
+        var t = Regex.Replace(texto, PatronBoton + " (?i:y) ", "");
+        t = Regex.Replace(t, "[^.\\n]*" + PatronBoton + "[^.\\n]*\\.?", "");
+        t = Regex.Replace(t, "\\n{3,}", "\n\n").Trim();
+        return (t + "\n\nSi quieres que la proponga, dime que s\u00ed y te muestro la propuesta con su bot\u00f3n.").Trim();
+    }
 
     /// <summary>Marca de los chips de una tool en propuesta ("crear_tarea (propuesta)").</summary>
     public const string SufijoPropuesta = " (propuesta)";

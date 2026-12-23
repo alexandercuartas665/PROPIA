@@ -6,6 +6,7 @@ using Propia.Application.Asambleas;
 using Propia.Application.Common;
 using Propia.Application.Pqrsd;
 using Propia.Domain.Enums;
+using Propia.Application.UsuariosAccesos;
 using Propia.Infrastructure.Persistence;
 
 namespace Propia.Api.Mcp;
@@ -139,11 +140,13 @@ public sealed class AsistenteConsultaTools
     [McpServerTool(Name = "pqrsd_por_vencer")]
     [Description("Lista las PQRSD SIN RESPONDER (recibidas o en gestion, no archivadas) que ya vencieron o vencen dentro de N dias HABILES (por defecto 5). Cada una trae radicado, tipo, resumen, estado, fecha limite, dias habiles que faltan (negativo = vencida), responsable y si tiene tutela. Usala para 'que PQRSD vencen pronto?'.")]
     public static async Task<ConsultaResultado<PqrsdPorVencerItem>> PqrsdPorVencer(
-        IPqrsdService pqrsd, ITenantContext tenant,
+        IPqrsdService pqrsd, ITenantContext tenant, PropiaDbContext db, IRolesService roles, IHttpContextAccessor http,
         [Description("Dias habiles hacia adelante (1 a 60). Por defecto 5.")] int dias = 5,
         CancellationToken ct = default)
     {
         if (tenant.CurrentTenantId is null) return ConsultaResultado<PqrsdPorVencerItem>.Error("No hay copropiedad activa en el contexto.");
+        if (!await PermisoMcp.EquipoVePqrsdAsync(http, roles, db, ct))
+            return ConsultaResultado<PqrsdPorVencerItem>.Error("Tu rol no tiene permiso para ver las PQRSD. P\u00eddelo al administrador.");
         dias = Math.Clamp(dias, 1, 60);
         var bandeja = await pqrsd.GetBandejaAsync(null, null, null, null, false, ct);
         var lista = bandeja.Items
@@ -236,10 +239,11 @@ public sealed class AsistenteConsultaTools
     // ------------------------------------------------------------------ seguros
 
     [McpServerTool(Name = "polizas_por_vencer")]
-    [Description("Lista las polizas de seguros que vencen en los proximos N dias (por defecto 60) o que vencieron en los ultimos 90 dias, y los siniestros que siguen abiertos. Usala para 'que polizas vencen pronto?' o 'hay siniestros abiertos?'.")]
+    [Description("Lista las polizas de seguros que vencen en los proximos N dias (por defecto 60) o que vencieron en los ultimos 90 dias, y los siniestros que siguen abiertos. Pasa todas=true para la lista COMPLETA de polizas ('que polizas tenemos?'), sin importar cuando vencen o vencieron.")]
     public static async Task<PolizasPorVencerResultado> PolizasPorVencer(
         PropiaDbContext db, ITenantContext tenant,
         [Description("Dias calendario hacia adelante (1 a 365). Por defecto 60.")] int dias = 60,
+        [Description("true = todas las polizas registradas, tambien las vencidas hace tiempo y las que no tienen fecha.")] bool todas = false,
         CancellationToken ct = default)
     {
         if (tenant.CurrentTenantId is null) return new PolizasPorVencerResultado(false, "No hay copropiedad activa en el contexto.", new(), new());
@@ -249,13 +253,13 @@ public sealed class AsistenteConsultaTools
         var desde = hoy.AddDays(-90);
 
         var polizas = await db.Polizas.AsNoTracking()
-            .Where(p => p.FechaFin != null && p.FechaFin <= limite && p.FechaFin >= desde)
+            .Where(p => todas || (p.FechaFin != null && p.FechaFin <= limite && p.FechaFin >= desde))
             .OrderBy(p => p.FechaFin)
-            .Select(p => new { p.NumeroPoliza, p.Aseguradora, p.Cobertura, p.FechaFin, p.ValorAsegurado })
+            .Select(p => new { p.NumeroPoliza, p.Aseguradora, p.Cobertura, p.FechaFin, p.ValorAsegurado, p.ValorPoliza, p.Prima })
             .ToListAsync(ct);
         var itemsPol = polizas.Select(p => new PolizaPorVencerItem(
-            p.NumeroPoliza, p.Aseguradora, p.Cobertura, p.FechaFin!.Value.ToString("yyyy-MM-dd"),
-            p.FechaFin.Value.DayNumber - hoy.DayNumber, p.ValorAsegurado)).ToList();
+            p.NumeroPoliza, p.Aseguradora, p.Cobertura, p.FechaFin?.ToString("yyyy-MM-dd"),
+            p.FechaFin?.DayNumber - hoy.DayNumber, p.ValorAsegurado, p.ValorPoliza, p.Prima)).ToList();
 
         var siniestros = await db.Siniestros.AsNoTracking()
             .Where(s => s.FechaCierre == null && (s.Estado == null || s.Estado.Clave == null || s.Estado.Clave != "cerrado"))
@@ -274,7 +278,7 @@ public sealed class AsistenteConsultaTools
             s.Numero, s.Titulo, s.FechaOcurrencia.ToString("yyyy-MM-dd"), s.Estado, s.Poliza, s.Aseguradora)).ToList();
 
         var vencidas = itemsPol.Count(p => p.Dias < 0);
-        var msg = $"Polizas: {itemsPol.Count - vencidas} vencen en los proximos {dias} dias y {vencidas} vencieron en los ultimos 90 dias. "
+        var msg = todas ? $"{itemsPol.Count} polizas registradas, {vencidas} ya vencidas. Siniestros abiertos: {itemsSin.Count}." : $"Polizas: {itemsPol.Count - vencidas} vencen en los proximos {dias} dias y {vencidas} vencieron en los ultimos 90 dias. "
             + $"Siniestros abiertos: {itemsSin.Count}.";
         return new PolizasPorVencerResultado(true, msg, itemsPol.Take(MaxItems).ToList(), itemsSin);
     }
@@ -405,7 +409,7 @@ public sealed record PqrsdPorVencerItem(string Radicado, string Tipo, string? Ca
 public sealed record MantenimientoProximoItem(string Tipo, string Titulo, string? EquipoOZona, string Fecha, int Dias,
     string? Estado, string? Referencia, string? Proveedor);
 
-public sealed record PolizaPorVencerItem(string? Numero, string Aseguradora, string? Cobertura, string Vence, int Dias, decimal? ValorAsegurado);
+public sealed record PolizaPorVencerItem(string? Numero, string Aseguradora, string? Cobertura, string? Vence, int? Dias, decimal? ValorAsegurado, decimal? ValorPoliza, decimal? Prima);
 
 public sealed record SiniestroAbiertoItem(string Numero, string Titulo, string FechaOcurrencia, string? Estado, string? Poliza, string? Aseguradora);
 

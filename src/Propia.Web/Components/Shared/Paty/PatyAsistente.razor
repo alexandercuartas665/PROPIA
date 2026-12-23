@@ -10,8 +10,8 @@
 
 @* Asistente Paty (isla interactiva del MainLayout): boton flotante + panel lateral + menu "Cambiar agente".
    Paty es la cara de un agente de IA conversacional de la copropiedad (GET/PUT /api/ia/asistente) y conversa
-   por POST /api/ia/asistente/mensajes con el token del usuario. La conversacion vive en PatyEstado (circuito) hasta
-   que se abre en pantalla completa (/paty): ahi se guarda y el panel sigue sobre la guardada. En /paty no sale.
+   por POST /api/ia/asistente/mensajes con el token del usuario. Cada modulo tiene su conversacion, guardada por usuario: al
+   entrar a otro modulo el panel muestra la ultima de ese modulo (Historial = las anteriores). En /paty no sale.
    Maqueta: replica/js/rp-paty.js. Sin agente activo (o sin acceso, p. ej. residente) no se muestra nada. *@
 
 @if (Paty.Config is not null && !Paty.Disponible)
@@ -39,7 +39,8 @@
             {
                 <button type="button" class="paty-ib" title="Cambiar agente" @onclick="ToggleMenu"><i class="fi fi-rr-exchange"></i></button>
             }
-            <button type="button" class="paty-ib" title="Abrir en pantalla completa" disabled="@(Paty.Ocupado || _abriendo)" @onclick="PantallaCompletaAsync"><i class="fi fi-rr-expand"></i></button>
+            <button type="button" class="paty-ib" title="Historial de @NombreModulo" @onclick="ToggleHistorialAsync"><i class="fi fi-rr-time-past"></i></button>
+            <button type="button" class="paty-ib" title="Abrir en pantalla completa" disabled="@Paty.Ocupado" @onclick="PantallaCompleta"><i class="fi fi-rr-expand"></i></button>
             <button type="button" class="paty-ib" title="Nueva conversación" @onclick="NuevaConversacion"><i class="fi fi-rr-rotate-right"></i></button>
             <button type="button" class="paty-ib" title="Cerrar" @onclick="Cerrar"><i class="fi fi-rr-cross-small"></i></button>
         </div>
@@ -48,7 +49,11 @@
             <div class="paty-foco"><i class="fi fi-rr-bullseye"></i> En foco: <b>@Paty.Foco</b></div>
         }
         <div class="paty-msgs" id="paty-msgs">
-            @if (Paty.Mensajes.Count == 0)
+            @if (_cargandoHist)
+            {
+                <div class="paty-empty"><span class="spinner-border spinner-border-sm"></span><span>Abriendo tu conversación de @NombreModulo…</span></div>
+            }
+            else if (Paty.Mensajes.Count == 0)
             {
                 <div class="paty-empty">
                     <img class="paty-hero" src="img/paty/paty.webp" alt="@Paty.Nombre, asistente de IA de PROPIA" />
@@ -97,6 +102,10 @@
                                         <button type="button" class="paty-btn paty-btn--brand" @onclick="() => UsarEnChatAsync(mm)">Usar en el chat</button>
                                     </div>
                                 }
+                                @if (m.Artefacto is { } art && Paty.ConversacionId is Guid artConv)
+                                {
+                                    <a class="paty-art" href="/paty/@artConv"><i class="fi @art.Icono"></i><span>@art.Titulo</span><b>Abrir</b></a>
+                                }
                                 @if (m.Enlaces.Count > 0)
                                 {
                                     <div class="paty-links">
@@ -128,14 +137,57 @@
                 }
             }
         </div>
+        @if (Paty.Adjuntos.Count > 0 || _leyendo is not null || _error is not null)
+        {
+            <div class="paty-adj">
+                @foreach (var a in Paty.Adjuntos)
+                {
+                    var aa = a;
+                    <span class="pst-adj-i" @key="a.Id" title="@a.Nombre"><i class="fi @PatyArchivos.Icono(a)"></i><span>@a.Nombre</span>
+                        @if (a.Filas is not null) { <small>@PatyArchivos.Detalle(a)</small> }
+                        <button type="button" title="Quitar" @onclick="() => QuitarAdjuntoAsync(aa)"><i class="fi fi-rr-cross-small"></i></button></span>
+                }
+                @if (_leyendo is not null)
+                {
+                    <span class="pst-adj-i is-load"><span class="spinner-border spinner-border-sm"></span><span>Leyendo @_leyendo…</span></span>
+                }
+                @if (_error is not null)
+                {
+                    <span class="paty-adj-err">@_error <button type="button" title="Cerrar" @onclick="() => _error = null"><i class="fi fi-rr-cross-small"></i></button></span>
+                }
+            </div>
+        }
         <form class="paty-ask paty-ask--dock" @onsubmit="EnviarDesdeCajaAsync" @onsubmit:preventDefault="true">
-            <input id="paty-in" class="paty-in" autocomplete="off" maxlength="2000" placeholder="Escríbele a @Paty.Nombre…"
-                   @bind="_texto" @bind:event="oninput" disabled="@Paty.Ocupado" />
+            <label class="paty-clip @(_leyendo is not null || Paty.Ocupado ? "is-off" : "")" title="Adjuntar un archivo: Excel, CSV, texto, PDF, Word o imagen">
+                <i class="fi fi-rr-clip"></i>
+                <InputFile @key="_archivoN" class="pst-file" accept="@PatyArchivos.Acepta" OnChange="ArchivoAsync" disabled="@(_leyendo is not null || Paty.Ocupado)" />
+            </label>
+            <textarea id="paty-in" class="paty-in" rows="1" autocomplete="off" maxlength="@AsistentePaty.MaxTextoTurno" placeholder="Escríbele a @Paty.Nombre…" aria-label="Mensaje para @Paty.Nombre"
+                      data-dictado data-sin-mejora @bind="_texto" @bind:event="oninput" disabled="@Paty.Ocupado"></textarea>
             <button class="paty-send" type="submit" title="Enviar" disabled="@Paty.Ocupado"><i class="fi fi-rr-paper-plane"></i></button>
         </form>
         <div class="paty-dfoot">@Paty.Nombre puede equivocarse. Revisa antes de confirmar acciones.</div>
     </aside>
 
+    @if (_historial is not null)
+    {
+        <div class="paty-menu-backdrop" @onclick="() => _historial = null"></div>
+        <div class="paty-menu paty-menu--hist" style="top:58px; right:16px;">
+            <div class="paty-menu-h">Tus conversaciones en @NombreModulo</div>
+            @if (_historial.Count == 0) { <div class="paty-menu-vacio">Aún no tienes conversaciones aquí.</div> }
+            <div class="paty-menu-sc">
+                @foreach (var c in _historial)
+                {
+                    var cc = c;
+                    <button type="button" class="paty-menu-i @(c.Id == Paty.ConversacionId ? "on" : "")" @key="c.Id" @onclick="() => AbrirDelHistorialAsync(cc.Id)">
+                        <i class="fi fi-rr-comment-alt"></i>
+                        <span class="paty-menu-n">@c.Titulo<small>@PatyConversaciones.GrupoDe(false, c.ActividadAt, DateTimeOffset.UtcNow) · @c.ActividadAt.ToOffset(TimeSpan.FromHours(-5)).ToString("dd/MM/yyyy HH:mm")</small></span>
+                    </button>
+                }
+            </div>
+            <a class="paty-menu-foot" href="/paty"><i class="fi fi-rr-expand"></i> Ver las de todos los módulos</a>
+        </div>
+    }
     @if (_menu)
     {
         <div class="paty-menu-backdrop" @onclick="() => _menu = false"></div>
@@ -159,7 +211,16 @@
 @code {
     private string? _jwt;
     private string _texto = "";
-    private bool _menu, _guardando, _abriendo, _scrollPend, _abiertoAntes;
+    private bool _menu, _guardando, _scrollPend, _abiertoAntes, _cargandoHist;
+    private List<PatyConversacionDto>? _historial;   // null = menu cerrado
+    private string? _leyendo, _error;
+    private int _archivoN;   // al terminar, la caja de archivo se recrea vacia: si no, elegir otra vez el mismo no avisa
+    private int _carga;   // sube al cambiar de conversacion: lo que llegue de una anterior no se pinta en la nueva
+    private const string Api = "/api/ia/asistente";
+
+    /// <summary>Modulo de la ruta actual: decide que conversacion muestra el panel.</summary>
+    private string ModuloClave => PatyModulos.Clave(new Uri(Nav.Uri).AbsolutePath) ?? "inicio";
+    private string NombreModulo => PatyModulos.Nombre(ModuloClave) ?? "Inicio";
     private DotNetObjectReference<PatyAsistente>? _self;
 
     /// <summary>Ya esta en la pagina dedicada: ni boton flotante ni panel.</summary>
@@ -240,14 +301,15 @@
         // Cada pagina fija su contexto al montarse; al navegar se limpia el anterior (modulo y foco).
         Paty.FijarContexto(null);
         _menu = false;
-        _ = InvokeAsync(() => { if (EnStudio && Paty.Abierto) Paty.Cerrar(); StateHasChanged(); });
+        _historial = null;
+        _ = InvokeAsync(async () => { if (EnStudio && Paty.Abierto) Paty.Cerrar(); StateHasChanged(); if (Paty.Abierto) await SincronizarModuloAsync(); });
     }
 
     private Task OnPreguntaPedida(string texto) => InvokeAsync(() => EnviarAsync(texto));
     private void OnMenuAgentePedido() => _ = InvokeAsync(async () => { Paty.Abrir(); _menu = true; StateHasChanged(); await CargarConfigAsync(); });
 
     [JSInvokable]
-    public Task CerrarDesdeJs() => InvokeAsync(() => { _menu = false; Paty.Cerrar(); });
+    public Task CerrarDesdeJs() => InvokeAsync(Cerrar);
 
     // La configuracion (agentes activos/apagados) se relee al abrir el panel y el menu: el admin pudo crear,
     // encender o apagar agentes en /ia/agentes sin recargar la pagina.
@@ -255,55 +317,142 @@
     {
         Paty.Abrir();
         await CargarConfigAsync();
-        await RecargarGuardadaAsync();
+        if (!await SincronizarModuloAsync()) await RecargarGuardadaAsync();
     }
 
-    /// <summary>La conversacion guardada pudo seguir en /paty: se relee. Si se elimino, el panel empieza de cero.</summary>
+    /// <summary>Si el panel no tiene la conversacion de este modulo, trae la ultima que el usuario dejo aqui. False = ya la tenia.</summary>
+    private async Task<bool> SincronizarModuloAsync(bool forzar = false)
+    {
+        var modulo = ModuloClave;
+        if (EnStudio || !Paty.Disponible || (!forzar && Paty.ModuloCargado == modulo)) return false;
+        var carga = ++_carga;
+        Paty.CambiarModulo(modulo);
+        (_cargandoHist, _error, _leyendo) = (true, null, null);
+        StateHasChanged();
+        try
+        {
+            var lista = await ListarAsync(modulo);
+            if (carga == _carga && lista.Count > 0) await MostrarAsync(lista[0].Id, carga);
+        }
+        finally
+        {
+            if (carga == _carga) { _cargandoHist = false; _scrollPend = true; StateHasChanged(); }
+        }
+        return true;
+    }
+
+    private async Task<List<PatyConversacionDto>> ListarAsync(string modulo)
+    {
+        var resp = await SendAsync(h => h.GetAsync($"{Api}/conversaciones?modulo={Uri.EscapeDataString(modulo)}"));
+        return resp is { IsSuccessStatusCode: true } ? await resp.Content.ReadFromJsonAsync<List<PatyConversacionDto>>() ?? new() : new();
+    }
+
+    /// <summary>Pinta una conversacion guardada. False = ya no existe.</summary>
+    private async Task<bool> MostrarAsync(Guid id, int carga)
+    {
+        var resp = await SendAsync(h => h.GetAsync($"{Api}/conversaciones/{id}"));
+        if (carga != _carga) return true;
+        if (resp?.StatusCode == System.Net.HttpStatusCode.NotFound) return false;
+        if (resp is not { IsSuccessStatusCode: true } || await resp.Content.ReadFromJsonAsync<PatyConversacionDetalleDto>() is not { } d || carga != _carga) return true;
+        Paty.ConversacionId = d.Id;
+        Paty.Mensajes.Clear();
+        Paty.Mensajes.AddRange(d.Mensajes.Select(m => new PatyEstado.Mensaje(m.Yo, m.Texto, m.Herramientas,
+            m.Propuesta == PatyPropuestaEstado.Pendiente, m.Enlaces.Where(e => PatyModulos.Clave(e.Url) != ModuloClave).ToList(), Array.Empty<string>(), m.Error)
+        { Artefacto = ArtefactoDe(m.Documento, m.Widget, m.Integracion) }));
+        Paty.Adjuntos.Clear();
+        Paty.Adjuntos.AddRange(d.Adjuntos);
+        Paty.Avisar();
+        return true;
+    }
+
+    private static (string Icono, string Titulo)? ArtefactoDe(PatyDocumentoTarjetaDto? d, PatyWidgetTarjetaDto? w, Propia.Application.Integraciones.IntegracionTarjetaDto? i)
+        => d is not null ? ("fi-rr-document", d.Titulo) : w is not null ? (w.Icono, w.Titulo) : i is not null ? (i.Icono, i.Nombre) : null;
+
+    private async Task ToggleHistorialAsync()
+    {
+        if (_historial is not null) { _historial = null; return; }
+        _menu = false;
+        _historial = await ListarAsync(ModuloClave);
+    }
+
+    private async Task AbrirDelHistorialAsync(Guid id)
+    {
+        _historial = null;
+        if (id == Paty.ConversacionId) return;
+        var carga = ++_carga;
+        Paty.CambiarModulo(ModuloClave);
+        _cargandoHist = true;
+        StateHasChanged();
+        try { await MostrarAsync(id, carga); }
+        finally { if (carga == _carga) { _cargandoHist = false; _scrollPend = true; StateHasChanged(); } }
+    }
+
+    /// <summary>La conversacion del panel; si es nueva, se crea en este modulo. Null = no se pudo guardar.</summary>
+    private async Task<Guid?> AsegurarConversacionAsync(string? primeraPregunta)
+    {
+        if (Paty.ConversacionId is Guid id) return id;
+        var carga = _carga;
+        var resp = await SendAsync(h => h.PostAsJsonAsync(Api + "/conversaciones", new CrearPatyConversacionRequest(Texto: primeraPregunta, Modulo: Paty.ModuloCargado ?? ModuloClave)));
+        if (resp is not { IsSuccessStatusCode: true } || await resp.Content.ReadFromJsonAsync<PatyConversacionDto>() is not { } c) return null;
+        if (carga == _carga) Paty.ConversacionId = c.Id;
+        return c.Id;
+    }
+
+    // ---- archivos ----
+
+    private async Task ArchivoAsync(Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs e)
+    {
+        var f = e.File;
+        _error = null;
+        if (f.Size > PatyContexto.MaxBytesAdjunto) { _error = "El archivo pesa m\u00e1s de 25 MB."; return; }
+        var carga = _carga;
+        _leyendo = f.Name;
+        StateHasChanged();
+        try
+        {
+            var bytes = await PatyArchivos.LeerAsync(f);
+            var id = await AsegurarConversacionAsync(null);
+            var resp = id is Guid conv ? await PatyArchivos.SubirAsync(Js, SendAsync, conv, f.Name, f.ContentType, bytes) : null;
+            if (carga != _carga) return;
+            if (resp is { IsSuccessStatusCode: true } && await resp.Content.ReadFromJsonAsync<PatyAdjuntoDto>() is { } a) { if (Paty.Adjuntos.All(x => x.Id != a.Id)) Paty.Adjuntos.Add(a); }
+            else _error = await PatyArchivos.ErrorAsync(resp, "No se pudo adjuntar. Intenta de nuevo.");
+        }
+        catch (IOException) { _error = "No se pudo leer el archivo. Intenta de nuevo."; }
+        finally { _archivoN++; if (carga == _carga) _leyendo = null; StateHasChanged(); }
+        try { await Js.InvokeVoidAsync("propiaUI.focusBySelector", "#paty-in"); } catch { }
+    }
+
+    private async Task QuitarAdjuntoAsync(PatyAdjuntoDto a)
+    {
+        if (Paty.ConversacionId is not Guid id) return;
+        var resp = await SendAsync(h => h.DeleteAsync($"{Api}/conversaciones/{id}/adjuntos/{a.Id}"));
+        if (resp is { IsSuccessStatusCode: true } or { StatusCode: System.Net.HttpStatusCode.NotFound }) Paty.Adjuntos.RemoveAll(x => x.Id == a.Id);
+        else _error = "No se pudo quitar. Intenta de nuevo.";
+    }
+
+    /// <summary>La conversacion pudo seguir en /paty: se relee. Si se elimino alla, el panel muestra la anterior del modulo.</summary>
     private async Task RecargarGuardadaAsync()
     {
         if (Paty.ConversacionId is not Guid id || Paty.Ocupado) return;
-        var resp = await SendAsync(h => h.GetAsync($"/api/ia/asistente/conversaciones/{id}"));
-        if (resp?.StatusCode == System.Net.HttpStatusCode.NotFound) { Paty.NuevaConversacion(); return; }
-        if (resp is not { IsSuccessStatusCode: true } || await resp.Content.ReadFromJsonAsync<PatyConversacionDetalleDto>() is not { } d) return;
-        Paty.Mensajes.Clear();
-        Paty.Mensajes.AddRange(d.Mensajes.Select(m => new PatyEstado.Mensaje(m.Yo, m.Texto, m.Herramientas,
-            m.Propuesta == PatyPropuestaEstado.Pendiente, m.Enlaces, Array.Empty<string>(), m.Error)));
-        Paty.Avisar();
+        if (!await MostrarAsync(id, _carga)) await SincronizarModuloAsync(forzar: true);
     }
 
-    /// <summary>Abre /paty con esta misma conversacion; si aun no esta guardada, se guarda primero.</summary>
-    private async Task PantallaCompletaAsync()
+    /// <summary>Abre /paty con esta misma conversacion.</summary>
+    private void PantallaCompleta()
     {
-        if (Paty.Ocupado || _abriendo) return;
-        _abriendo = true;
-        try
-        {
-            if (Paty.ConversacionId is null && Paty.Mensajes.Any(m => m.Yo))
-            {
-                var turnos = Paty.Mensajes.Select(m => new PatyTurnoImportadoDto(m.Yo ? "user" : "assistant", m.Texto, m.Herramientas, m.Propuesta && !m.Resuelta, m.Error)).ToList();
-                var resp = await SendAsync(h => h.PostAsJsonAsync("/api/ia/asistente/conversaciones", new CrearPatyConversacionRequest(Turnos: turnos)));
-                if (resp is not { IsSuccessStatusCode: true } || await resp.Content.ReadFromJsonAsync<PatyConversacionDto>() is not { } c)
-                {
-                    Paty.Mensajes.Add(new PatyEstado.Mensaje(false, "No pude guardar la conversaci\u00f3n para abrirla en pantalla completa. Intenta de nuevo.", Array.Empty<string>(), false,
-                        Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>(), Error: true));
-                    Paty.Avisar();
-                    return;
-                }
-                Paty.ConversacionId = c.Id;
-            }
-            Cerrar();
-            Nav.NavigateTo(Paty.ConversacionId is Guid id ? $"/paty/{id}" : "/paty");
-        }
-        finally { _abriendo = false; }
+        if (Paty.Ocupado) return;
+        Cerrar();
+        Nav.NavigateTo(Paty.ConversacionId is Guid id && Paty.Mensajes.Count > 0 ? $"/paty/{id}" : "/paty");
     }
 
-    private void Cerrar() { _menu = false; Paty.Cerrar(); }
+    private void Cerrar() { _menu = false; _historial = null; Paty.Cerrar(); }
     private async Task ToggleMenu()
     {
+        _historial = null;
         _menu = !_menu;
         if (_menu) await CargarConfigAsync();
     }
-    private void NuevaConversacion() { _texto = ""; Paty.NuevaConversacion(); }
+    private void NuevaConversacion() { _carga++; (_texto, _error, _leyendo, _cargandoHist) = ("", null, null, false); Paty.Ocupado = false; Paty.NuevaConversacion(); }
 
     private Task EnviarDesdeCajaAsync()
     {
@@ -317,6 +466,8 @@
         texto = (texto ?? "").Trim();
         if (texto.Length == 0 || Paty.Ocupado || !Paty.Disponible) return;
         if (!Paty.Abierto) Paty.Abrir();
+        await SincronizarModuloAsync();   // preguntar desde una tarjeta sigue la conversacion de ese modulo
+        _error = null;
         // Una propuesta pendiente que el usuario ignora (sigue conversando) queda cerrada.
         foreach (var p in Paty.Mensajes.Where(x => x.Propuesta && !x.Resuelta)) p.Resuelta = true;
         Paty.Mensajes.Add(new PatyEstado.Mensaje(true, texto, Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), Array.Empty<string>()));
@@ -345,9 +496,12 @@
     private async Task PedirAsync(bool confirmar, bool borrador, IReadOnlyList<string>? propuestas = null)
     {
         Paty.Ocupado = true;
+        var carga = _carga;
         Paty.Avisar();
         try
         {
+            var pregunta = Paty.Mensajes.LastOrDefault(x => x.Yo)?.Texto;
+            if (!confirmar) await AsegurarConversacionAsync(pregunta);
             // Historial para el modelo: los mensajes de "Crear"/"Cancelar" de la UI no se envian como texto
             // (Crear viaja como ConfirmarAccion; el servidor agrega la instruccion).
             var turnos = Paty.Mensajes
@@ -364,18 +518,18 @@
                 req = req with { ConversacionId = null };
                 resp = await SendAsync(h => h.PostAsJsonAsync("/api/ia/asistente/mensajes", req));
             }
+            if (carga != _carga) return;   // el usuario ya esta en otra conversacion: la respuesta quedo guardada en la suya
             AsistenteRespuestaDto? r = null;
             if (resp is { IsSuccessStatusCode: true }) { try { r = await resp.Content.ReadFromJsonAsync<AsistenteRespuestaDto>(); } catch { } }
             if (r is { Ok: true })
-                Paty.Mensajes.Add(new PatyEstado.Mensaje(false, r.Texto ?? "", r.Herramientas, r.Propuesta, r.Enlaces, r.Sugerencias) { Borrador = borrador && !r.Propuesta });
+                Paty.Mensajes.Add(new PatyEstado.Mensaje(false, r.Texto ?? "", r.Herramientas, r.Propuesta, r.Enlaces, r.Sugerencias) { Borrador = borrador && !r.Propuesta, Artefacto = ArtefactoDe(r.Documento, r.Widget, r.Integracion) });
             else
                 Paty.Mensajes.Add(new PatyEstado.Mensaje(false, r?.Error ?? $"{Paty.Nombre} no pudo responder. Intenta de nuevo.",
                     Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), r?.Sugerencias ?? Array.Empty<string>(), Error: true));
         }
         finally
         {
-            Paty.Ocupado = false;
-            Paty.Avisar();
+            if (carga == _carga) { Paty.Ocupado = false; Paty.Avisar(); }
         }
         // Tambien si la respuesta fallo: la accion pudo alcanzar a aplicarse.
         if (confirmar) Paty.AvisarDatos(propuestas ?? Array.Empty<string>());

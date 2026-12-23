@@ -35,12 +35,18 @@ public sealed class ServiciosCreacionTools
         [Description("Si true (por defecto) solo valida sin persistir. Pasa false para guardar.")] bool dryRun = true)
         => EjecutarAsync(http, roles, db, bitacora, tenant, dryRun, "ServiciosPublicos",
             r => $"Consumo registrado por agente documental ({((RegistroConsumoDto)r!).PeriodoLabel}: {((RegistroConsumoDto)r!).Consumo}, valor {((RegistroConsumoDto)r!).Valor}).",
-            async () => await sp.AgregarRegistroAsync(cuentaId, registro, ct), ct);
+            async () =>
+            {
+                // Dos recibos del mismo mes duplican el gasto: se corrige el que ya esta, desde Servicios publicos.
+                if ((await sp.GetCuentaAsync(cuentaId, ct))?.Registros.FirstOrDefault(r => r.Anio == registro.Anio && r.Mes == registro.Mes) is { } ya)
+                    throw new InvalidOperationException($"Ya hay un recibo de {ya.PeriodoLabel} en esa cuenta (consumo {ya.Consumo:0.##}, valor {ya.Valor:N0}). No se registra otro del mismo mes: si es una correcci\u00f3n, elim\u00ednalo o corr\u00edgelo en Servicios p\u00fablicos.");
+                return await sp.AgregarRegistroAsync(cuentaId, registro, ct);
+            }, ct);
 
     [McpServerTool(Name = "serviciospublicos_crear_cuenta")]
     [Description("Crea una cuenta de servicio publico (energia, agua, gas, internet) cuando el recibo es de un prestador que aun no tiene cuenta. Requiere tipo, alias, prestador y opcionalmente numero de cuenta, metodo de pago, unidad de medida y umbral de alerta (%). Por defecto es dry-run; pasa dryRun=false para confirmar.")]
     public static Task<ResultadoCreacionMcp> CrearCuentaServicioPublico(
-        [Description("Datos de la cuenta: Tipo (Electricidad|Agua|Gas|Internet|Otros), Alias, Prestador, NumeroCuenta?, MetodoPago?, UnidadMedida?, UmbralAlertaPct.")] CrearCuentaServicioRequest cuenta,
+        [Description("Datos de la cuenta: Tipo (EnergiaElectrica|Acueducto|Gas|TelefoniaFija|Internet|Aseo), Alias, Prestador, NumeroCuenta?, MetodoPago?, UnidadMedida?, UmbralAlertaPct.")] CrearCuentaServicioRequest cuenta,
         IServiciosPublicosService sp, IMiCopropiedadService bitacora, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,
         [Description("Si true (por defecto) solo valida sin persistir. Pasa false para guardar.")] bool dryRun = true)
         => EjecutarAsync(http, roles, db, bitacora, tenant, dryRun, "ServiciosPublicos",
@@ -59,7 +65,7 @@ public sealed class ServiciosCreacionTools
             async () => await sp.AgregarReclamacionAsync(cuentaId, reclamacion, ct), ct);
 
     [McpServerTool(Name = "servicios_crear")]
-    [Description("Crea un servicio contratado de la copropiedad (incluye polizas de seguro: usa Tipo=SeguroPH). Util cuando una factura o poliza corresponde a un servicio que aun no existe. Requiere tipo, nombre y opcionalmente ejecutor (tercero del Directorio), costo mensual y anual. Por defecto es dry-run; pasa dryRun=false para confirmar.")]
+    [Description("Crea un servicio contratado de la copropiedad . NO sirve para registrar una poliza de seguro: las polizas viven en el modulo Seguros y aqui no apareceria como poliza. Util cuando una factura corresponde a un servicio que aun no existe. Requiere tipo, nombre y opcionalmente ejecutor (tercero del Directorio), costo mensual y anual. Por defecto es dry-run; pasa dryRun=false para confirmar.")]
     public static Task<ResultadoCreacionMcp> CrearServicio(
         [Description("Datos del servicio: Tipo (Aseo|Seguridad|Mantenimiento|...|SeguroPH|...), Nombre, Descripcion?, EjecutorPersonaId?, EjecutorEmpresaId?, EjecutorNombre?, CostoMensual?, CostoAnual?.")] CrearServicioRequest servicio,
         IServiciosService svc, IMiCopropiedadService bitacora, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,

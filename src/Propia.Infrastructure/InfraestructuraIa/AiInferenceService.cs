@@ -311,6 +311,7 @@ public sealed class AiInferenceService : IAiInferenceService
                 var tools = await _mcp.ListToolsAsync(grupo.Key, bearerToken, ct);
                 foreach (var t in tools.Where(t => habilitadas.Contains(t.Name)))
                 {
+                    if (IaOrigen.Actual == IaOrigen.AsistentePaty && PatyHerramientas.SoloWhatsapp.Contains(t.Name)) continue;
                     var escribe = t.InputSchemaJson?.Contains("\"dryRun\"", StringComparison.OrdinalIgnoreCase) == true;
                     if (!AsistentePaty.ToolExpuesta(t.Name, escribe)) continue;
                     _toolToConnection[t.Name] = grupo.Key;

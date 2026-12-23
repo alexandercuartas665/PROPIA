@@ -40,40 +40,49 @@ else
         @foreach (var w in ws)
         {
             var ww = w;
-            <button type="button" class="pst-gal-card" @key="w.Id" @onclick="() => OnWidget.InvokeAsync(ww)">
-                <div class="pst-gal-prev"><PatyWidgetView Datos="@Datos.GetValueOrDefault(w.Id)" Vista="@w.Config.Vista" Mini="true" /></div>
-                <div class="pst-gal-b">
-                    <span class="pst-gal-t"><i class="fi @w.Icono"></i> @w.Titulo</span>
-                    <span class="pst-gal-m">Widget · @w.Config.Tool</span>
-                    @if (w.Fijado) { <span class="pst-gal-chip"><i class="fi fi-rr-thumbtack"></i> En el Inicio</span> }
-                </div>
-            </button>
+            <div class="pst-gal-w" @key="w.Id">
+                <button type="button" class="pst-gal-card" @onclick="() => OnWidget.InvokeAsync(ww)">
+                    <div class="pst-gal-prev"><PatyWidgetView Datos="@Datos.GetValueOrDefault(w.Id)" Vista="@w.Config.Vista" Mini="true" /></div>
+                    <div class="pst-gal-b">
+                        <span class="pst-gal-t"><i class="fi @w.Icono"></i> @w.Titulo</span>
+                        <span class="pst-gal-m">Widget · @w.Config.Tool</span>
+                        @if (w.Fijado) { <span class="pst-gal-chip"><i class="fi fi-rr-thumbtack"></i> En el Inicio</span> }
+                    </div>
+                </button>
+                <button type="button" class="pst-gal-del" title="Eliminar" aria-label="Eliminar @w.Titulo" @onclick="@(() => OnEliminar.InvokeAsync(("widget", ww.Id, ww.Titulo)))"><i class="fi fi-rr-trash"></i></button>
+            </div>
         }
         @foreach (var i in ins)
         {
             var ii = i;
-            <button type="button" class="pst-gal-card" @key="i.Id" @onclick="() => OnIntegracion.InvokeAsync(ii)">
-                <div class="pst-gal-prev pst-gal-prev--integracion">
-                    <div class="pst-gal-flow"><span>@(i.Entrada ? i.Sistema : "PROPIA")</span><i class="fi fi-rr-arrow-right"></i><span>@(i.Entrada ? "PROPIA" : i.Sistema)</span></div>
-                    <small>@i.Modulo · @i.Disparador</small>
-                </div>
-                <div class="pst-gal-b">
-                    <span class="pst-gal-t"><i class="fi @i.Icono"></i> @i.Nombre</span>
-                    <span class="pst-gal-m">Integración · @(i.Entrada ? "trae datos" : "envía avisos")</span>
-                    <span class="pig-est @PatyIntegracionPanel.ClaseEstado(i.Estado)">@PatyIntegracionPanel.NombreEstado(i.Estado)</span>
-                </div>
-            </button>
+            <div class="pst-gal-w" @key="i.Id">
+                <button type="button" class="pst-gal-card" @onclick="() => OnIntegracion.InvokeAsync(ii)">
+                    <div class="pst-gal-prev pst-gal-prev--integracion">
+                        <div class="pst-gal-flow"><span>@(i.Entrada ? i.Sistema : "PROPIA")</span><i class="fi fi-rr-arrow-right"></i><span>@(i.Entrada ? "PROPIA" : i.Sistema)</span></div>
+                        <small>@i.Modulo · @i.Disparador</small>
+                    </div>
+                    <div class="pst-gal-b">
+                        <span class="pst-gal-t"><i class="fi @i.Icono"></i> @i.Nombre</span>
+                        <span class="pst-gal-m">Integración · @(i.Entrada ? "trae datos" : "envía avisos")</span>
+                        <span class="pig-est @PatyIntegracionPanel.ClaseEstado(i.Estado)">@PatyIntegracionPanel.NombreEstado(i.Estado)</span>
+                    </div>
+                </button>
+                <button type="button" class="pst-gal-del" title="Eliminar" aria-label="Eliminar @i.Nombre" @onclick="@(() => OnEliminar.InvokeAsync(("integ", ii.Id, ii.Nombre)))"><i class="fi fi-rr-trash"></i></button>
+            </div>
         }
         @foreach (var d in ds)
         {
             var dd = d;
-            <button type="button" class="pst-gal-card" @key="d.Id" @onclick="() => OnDocumento.InvokeAsync(dd)">
-                <div class="pst-gal-prev"><div class="pst-gal-doc">@d.Extracto</div></div>
-                <div class="pst-gal-b">
-                    <span class="pst-gal-t"><i class="fi @PatyDocumentoPanel.Icono(d.Tipo)"></i> @d.Titulo</span>
-                    <span class="pst-gal-m">@PatyDocumentoPanel.Etiqueta(d.Tipo) · v@(d.Version) · @d.Conversacion</span>
-                </div>
-            </button>
+            <div class="pst-gal-w" @key="d.Id">
+                <button type="button" class="pst-gal-card" @onclick="() => OnDocumento.InvokeAsync(dd)">
+                    <div class="pst-gal-prev"><div class="pst-gal-doc">@d.Extracto</div></div>
+                    <div class="pst-gal-b">
+                        <span class="pst-gal-t"><i class="fi @PatyDocumentoPanel.Icono(d.Tipo)"></i> @d.Titulo</span>
+                        <span class="pst-gal-m">@PatyDocumentoPanel.Etiqueta(d.Tipo) · v@(d.Version) · @d.Conversacion</span>
+                    </div>
+                </button>
+                <button type="button" class="pst-gal-del" title="Eliminar" aria-label="Eliminar @d.Titulo" @onclick="@(() => OnEliminar.InvokeAsync(("doc", dd.Id, dd.Titulo)))"><i class="fi fi-rr-trash"></i></button>
+            </div>
         }
     </div>
 }
@@ -86,6 +95,7 @@ else
     [Parameter] public IReadOnlyList<IntegracionDto>? Integraciones { get; set; }
     [Parameter] public EventCallback<IntegracionDto> OnIntegracion { get; set; }
     [Parameter] public EventCallback<string> OnNuevo { get; set; }
+    [Parameter] public EventCallback<(string Tipo, Guid Id, string Nombre)> OnEliminar { get; set; }
     [Parameter] public EventCallback<PatyWidgetDto> OnWidget { get; set; }
     [Parameter] public EventCallback<PatyDocumentoResumenDto> OnDocumento { get; set; }
 

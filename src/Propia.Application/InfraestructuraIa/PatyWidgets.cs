@@ -128,6 +128,8 @@ public interface IPatyWidgetsService
     Task<IReadOnlyList<PatyWidgetDto>> ListarAsync(Guid usuarioId, bool soloFijados, CancellationToken ct = default);
     Task<PatyWidgetDto?> ObtenerAsync(Guid usuarioId, Guid id, CancellationToken ct = default);
     Task<PatyWidgetDto?> ActualizarAsync(Guid usuarioId, Guid id, ActualizarPatyWidgetRequest req, CancellationToken ct = default);
+    /// <summary>Elimina el widget; si estaba en el Inicio, sale de ahi.</summary>
+    Task<bool> EliminarAsync(Guid usuarioId, Guid id, CancellationToken ct = default);
     /// <summary>Ejecuta la consulta con el token de quien mira. version null = la ultima. Null = el widget no es del usuario.</summary>
     Task<PatyWidgetDatosDto?> DatosAsync(Guid usuarioId, Guid id, int? version, string bearerToken, bool refrescar, CancellationToken ct = default);
 }

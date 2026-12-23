@@ -996,6 +996,13 @@ window.propiaUI.copiarDe = async function (sel) {
         return true;
     } catch (e) { return window.propiaUI.copiarTexto(el.innerText); }
 };
+// Panel lateral de Paty: Enter envia y Shift+Enter hace salto de linea (Blazor Server no puede frenar el Enter solo a veces).
+document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || !t || t.id !== 'paty-in') return;
+    e.preventDefault();
+    if (t.value.trim() && !t.disabled) t.form.requestSubmit();
+});
 // Paty Studio: teclado del compositor. Enter envia (Shift+Enter = salto de linea); Esc cierra el menu de agente, luego
 // el historial en celular y, si no hay nada abierto, detiene la respuesta. Un solo listener delegado para toda la app.
 document.addEventListener('keydown', function (e) {

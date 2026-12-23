@@ -32,7 +32,7 @@
                 var cc = c;
                 <div class="pst-hi @(c.Id == Actual && !EnGaleria ? "on" : "")" @key="c.Id" role="button" tabindex="0" title="@c.Titulo"
                      @onclick="() => OnAbrir.InvokeAsync(cc.Id)" @onkeydown="e => TeclaAsync(e, cc.Id)">
-                    <span class="pst-hi-t">@c.Titulo</span>
+                    <span class="pst-hi-t">@c.Titulo@if (c.Modulo is not null) { <small>@c.Modulo</small> }</span>
                     <button type="button" class="pst-hi-b" title="@(c.Fijada ? "Desfijar" : "Fijar")" @onclick="() => OnFijar.InvokeAsync(cc)" @onclick:stopPropagation="true"><i class="fi fi-rr-thumbtack"></i></button>
                     <button type="button" class="pst-hi-b" title="Eliminar" @onclick="() => OnEliminar.InvokeAsync(cc)" @onclick:stopPropagation="true"><i class="fi fi-rr-trash"></i></button>
                 </div>

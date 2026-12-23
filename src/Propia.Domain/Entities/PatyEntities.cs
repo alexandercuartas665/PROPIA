@@ -18,6 +18,8 @@ public class PatyConversacion : TenantEntity
     public string? Modo { get; set; }
     /// <summary>JSON: tools del agente que el usuario apago en esta conversacion.</summary>
     public string? ToolsApagadasJson { get; set; }
+    /// <summary>Modulo donde se abrio el panel (PatyModulos.Clave). Null = general: se creo en /paty.</summary>
+    public string? Modulo { get; set; }
 
     public ICollection<PatyMensaje> Mensajes { get; set; } = new List<PatyMensaje>();
 }
@@ -68,6 +70,10 @@ public class PatyAdjunto : TenantEntity
     public Guid? FolderDocumentoId { get; set; }
     public string? Texto { get; set; }
     public int Caracteres { get; set; }
+    /// <summary>JSON de PatyTabla: las filas de un Excel o CSV. Lo leen las tools archivo_*; al modelo solo va Texto (la forma y una muestra).</summary>
+    public string? DatosJson { get; set; }
+    /// <summary>Filas de datos (null = no es una tabla).</summary>
+    public int? Filas { get; set; }
 }
 
 /// <summary>Documento que Paty redacto en una conversacion (comunicado, cartas de cobro, informe...).</summary>

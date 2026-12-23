@@ -19,7 +19,8 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
     private const int MaxTextoImportado = 20000;
     private const string Detenida = "Respuesta detenida.";
 
-    private sealed record PropuestaGuardada(string Estado, IReadOnlyList<string>? Tools = null);
+    /// <summary>Llamadas = lo que se propuso, con sus datos exactos: al confirmar se ejecuta eso y no lo que el modelo recuerde.</summary>
+    private sealed record PropuestaGuardada(string Estado, IReadOnlyList<string>? Tools = null, string? Llamadas = null);
 
     // =============================== historial ===============================
 
@@ -27,11 +28,16 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         => (await _db.Personas.AsNoTracking().Where(x => x.Id == personaId).Select(x => x.Nombres).FirstOrDefaultAsync(ct))?
             .Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
 
-    public async Task<IReadOnlyList<PatyConversacionDto>> ListarAsync(Guid usuarioId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<PatyConversacionDto>> ListarAsync(Guid usuarioId, CancellationToken ct = default, string? modulo = null)
+    {
         // Sin mensajes = solo se adjunto un archivo y no se llego a preguntar: no ensucia el historial.
-        => await Mias(usuarioId).AsNoTracking().Where(x => x.Mensajes.Any())
-            .OrderByDescending(x => x.Fijada).ThenByDescending(x => x.ActividadAt).Take(PatyConversaciones.MaxLista)
-            .Select(x => new PatyConversacionDto(x.Id, x.Titulo, x.Fijada, x.ActividadAt)).ToListAsync(ct);
+        var q = Mias(usuarioId).AsNoTracking().Where(x => x.Mensajes.Any());
+        var clave = PatyModulos.Clave(modulo);
+        q = modulo is null ? q.OrderByDescending(x => x.Fijada).ThenByDescending(x => x.ActividadAt)
+            : q.Where(x => x.Modulo == clave).OrderByDescending(x => x.ActividadAt);
+        return (await q.Take(PatyConversaciones.MaxLista).Select(x => new { x.Id, x.Titulo, x.Fijada, x.ActividadAt, x.Modulo }).ToListAsync(ct))
+            .Select(x => new PatyConversacionDto(x.Id, x.Titulo, x.Fijada, x.ActividadAt, PatyModulos.Nombre(x.Modulo))).ToList();
+    }
 
     public async Task<PatyConversacionDetalleDto?> ObtenerAsync(Guid usuarioId, Guid id, CancellationToken ct = default)
     {
@@ -56,6 +62,7 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
             ActividadAt = ahora,
             Modo = PatyModo.Normalizar(req.Modo),
             ToolsApagadasJson = Json(req.ToolsApagadas),
+            Modulo = PatyModulos.Clave(req.Modulo),
             Titulo = PatyConversaciones.TituloDe(string.IsNullOrWhiteSpace(req.Texto) ? turnos.FirstOrDefault(t => t.Rol != RolPaty)?.Texto : req.Texto),
         };
         _db.PatyConversaciones.Add(c);
@@ -78,7 +85,7 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
             });
         }
         await _db.SaveChangesAsync(ct);
-        return new PatyConversacionDto(c.Id, c.Titulo, c.Fijada, c.ActividadAt);
+        return new PatyConversacionDto(c.Id, c.Titulo, c.Fijada, c.ActividadAt, PatyModulos.Nombre(c.Modulo));
     }
 
     public async Task<PatyConversacionDto?> ActualizarAsync(Guid usuarioId, Guid id, ActualizarPatyConversacionRequest req, CancellationToken ct = default)
@@ -94,7 +101,7 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         }
         if (req.Fijada is bool f) c.Fijada = f;
         await _db.SaveChangesAsync(ct);
-        return new PatyConversacionDto(c.Id, c.Titulo, c.Fijada, c.ActividadAt);
+        return new PatyConversacionDto(c.Id, c.Titulo, c.Fijada, c.ActividadAt, PatyModulos.Nombre(c.Modulo));
     }
 
     public async Task<bool> EliminarAsync(Guid usuarioId, Guid id, CancellationToken ct = default)
@@ -137,6 +144,7 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         if (req.Modo is not null) c.Modo = PatyModo.Normalizar(req.Modo);
         if (req.ToolsApagadas is not null) c.ToolsApagadasJson = Json(req.ToolsApagadas.Distinct(StringComparer.OrdinalIgnoreCase).Take(100).ToList());
         var op = new Opciones(PatyModo.Normalizar(c.Modo), LeerLista(c.ToolsApagadasJson), usuarioId, await TextoAdjuntosAsync(c.Id, ct),
+            ConTablas: await _db.PatyAdjuntos.AnyAsync(a => a.ConversacionId == c.Id && a.Filas != null, ct),
             Documentos: true, DocumentoAbierto: await TextoDocumentoAsync(c.Id, req.DocumentoId, ct),
             WidgetAbierto: await TextoWidgetAsync(usuarioId, req.WidgetId, ct), Integraciones: _integraciones is null ? null : integraciones,
             IntegracionAbierta: _integraciones is not null && req.IntegracionId is Guid iid ? await _integraciones.TextoAbiertaAsync(usuarioId, iid, ct) : null);
@@ -148,6 +156,7 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
             if (ultimo is null || g?.Tools is not { Count: > 0 } || !await ResolverPropuestaAsync(ultimo, PatyPropuestaEstado.Confirmada, ct))
                 return Falla("Esa propuesta ya no est\u00e1 pendiente. P\u00eddela de nuevo si la necesitas.", ctx);
             (propuesta, permitidas) = (ultimo, g.Tools);
+            op = op with { Confirmada = g.Llamadas };
             boton = Agregar(c, ultimo.Orden + 1, RolUsuario, AsistentePaty.BotonConfirmar(g.Tools.Select(t => t + AsistentePaty.SufijoPropuesta)),
                 propuesta: new PropuestaGuardada(PatyPropuestaEstado.Boton));
         }
@@ -204,7 +213,7 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
         else if (!r.Ok && req.ConfirmarAccion && !tools.Any(AsistentePaty.EsEscritura))
         {
             // Fallo antes de ejecutar nada: la propuesta vuelve a quedar pendiente para poder pulsar el boton otra vez.
-            var pendiente = JsonSerializer.Serialize(new PropuestaGuardada(PatyPropuestaEstado.Pendiente, permitidas));
+            var pendiente = JsonSerializer.Serialize(new PropuestaGuardada(PatyPropuestaEstado.Pendiente, permitidas, op.Confirmada));
             await _db.PatyMensajes.Where(m => m.Id == propuesta!.Id)
                 .ExecuteUpdateAsync(u => u.SetProperty(m => m.PropuestaJson, pendiente), CancellationToken.None);
             _db.PatyMensajes.Remove(boton!);
@@ -214,7 +223,7 @@ public sealed partial class AsistentePatyService : IPatyConversacionesService
 
         var orden = (boton ?? msgs[^1]).Orden + 1;
         var nuevas = r.Propuesta ? r.Herramientas.Where(h => h.EndsWith(AsistentePaty.SufijoPropuesta, StringComparison.Ordinal)).Select(SinSufijo).ToList() : null;
-        var guardada = nuevas is not null ? new PropuestaGuardada(PatyPropuestaEstado.Pendiente, nuevas)
+        var guardada = nuevas is not null ? new PropuestaGuardada(PatyPropuestaEstado.Pendiente, nuevas, creados.Llamadas)
             : r.ToolApagada is not null ? new PropuestaGuardada(PatyPropuestaEstado.ToolApagada, new[] { r.ToolApagada }) : null;
         var msg = Agregar(c, orden, RolPaty, r.Ok ? r.Texto! : r.Error!, tools, guardada, ms, !r.Ok);
         if (r.Ok && creados.Documento is not null) await GuardarDocumentoAsync(c.Id, creados.Documento, req.DocumentoId, msg);
