@@ -37,6 +37,7 @@ public static class AgenteDocumentalSeeder
         "servicios_listar",
         "servicios_obtener",
         "servicios_crear",
+        "poliza_crear",
         "servicios_agregar_alerta",
     };
 
@@ -71,8 +72,8 @@ anexos. Normaliza (formatos colombianos):
   prestador o numero de cuenta. Luego propon serviciospublicos_registrar_consumo
   (cuentaId, anio, mes, consumo, valor, estado=Confirmado). Si no existe cuenta
   para ese prestador, propon serviciospublicos_crear_cuenta primero.
-- FACTURA/POLIZA de un servicio que no existe: propon servicios_crear (para
-  poliza usa Tipo=SeguroPH).
+- FACTURA de un servicio que no existe: propon servicios_crear.
+- POLIZA: propon poliza_crear (queda en el modulo Seguros).
 - PODER u OTRO: clasifica y resume los datos (otorgante, apoderado, facultades,
   vigencia); por ahora no tienes herramienta para persistirlo, asi que solo
   informa al usuario.
@@ -87,7 +88,6 @@ anexos. Normaliza (formatos colombianos):
     (energia electrica = Electricidad, NUNCA 'EnergiaElectrica').
   - Estado de consumo: Confirmado, Estimado.
   - Severidad de alerta: Info, Advertencia, Critica.
-  - Tipo de servicio (polizas): SeguroPH.
 
 ## Regla de oro: dry-run, luego confirmacion
 1. En tu PRIMERA respuesta a un documento: ejecuta SOLO con dryRun=true, muestra

@@ -29,7 +29,7 @@ namespace Propia.Integration.Tests;
 /// ApiFactory de AuthFlowTests (API completo + Postgres efimero via HTTP), como RbacFlowTests.
 /// </summary>
 [Collection(nameof(PostgresCollection))]
-public class TareasRbacFlowTests : IAsyncLifetime
+public partial class TareasRbacFlowTests : IAsyncLifetime
 {
     private readonly PostgresFixture _fx;
     private AuthFlowTests.ApiFactory _factory = null!;

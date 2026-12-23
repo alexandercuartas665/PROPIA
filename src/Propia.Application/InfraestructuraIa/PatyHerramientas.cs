@@ -8,6 +8,11 @@ public static class PatyHerramientas
         ["listar_tareas"] = "Tareas por estado, responsable y vencimiento",
         ["estado_tarea"] = "Avance y responsable de una tarea",
         ["crear_tarea"] = "Crea tareas en un tablero",
+        ["tarea_actualizar"] = "Cambia los datos de una tarea",
+        ["tarea_cambiar_estado"] = "Mueve, cierra o reabre una tarea",
+        ["mantenimiento_crear"] = "Programa un mantenimiento",
+        ["poliza_crear"] = "Crea una p\u00f3liza en Seguros",
+        ["siniestro_crear"] = "Registra un siniestro",
         ["archivo_consultar"] = "Consulta y calcula sobre un archivo adjunto",
         ["archivo_crear_tareas"] = "Crea tareas desde un archivo adjunto",
         ["pqrsd_por_vencer"] = "PQRSD abiertas y sus plazos",
@@ -77,9 +82,10 @@ public static class PatyHerramientas
     /// WhatsApp el agente sigue con las suyas. PQRSD: el equipo radica con pqrsd_radicar, no con crear_pqr.</summary>
     public static readonly IReadOnlyList<string> Propias = new[]
     {
-        "crear_tarea", "listar_tareas", "estado_tarea", "tareas_por_responsable",
+        "crear_tarea", "tarea_actualizar", "tarea_cambiar_estado", "listar_tareas", "estado_tarea", "tareas_por_responsable",
         "pqrsd_por_vencer", "pqrsd_por_estado", "estado_pqr",
         "pqrsd_radicar", "pqrsd_asignar", "pqrsd_cambiar_estado", "pqrsd_guardar_borrador",
+        "mantenimiento_crear", "poliza_crear", "siniestro_crear",
         "mantenimientos_proximos", "polizas_por_vencer", "vencimientos_por_plazo", "reservas_proximas", "proxima_asamblea",
         "cartera_en_mora", "mora_por_rango", "recaudo_por_mes",
         "micopropiedad_resumen", "micopropiedad_contratos_por_vencer",

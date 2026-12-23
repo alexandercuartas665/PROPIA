@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
@@ -63,7 +62,7 @@ public sealed class TareasAgenteTools
         DateOnly? vence = null;
         if (!string.IsNullOrWhiteSpace(vencimiento))
         {
-            if (!TryFecha(vencimiento, out var fv)) return Fail(dryRun, $"No entendi la fecha de vencimiento '{vencimiento}'. Usa el formato yyyy-MM-dd.");
+            if (!McpEquipo.TryFecha(vencimiento, out var fv)) return Fail(dryRun, $"No entendi la fecha de vencimiento '{vencimiento}'. Usa el formato yyyy-MM-dd.");
             vence = fv;
         }
         var venceTxt = vence is { } v ? $"vence {v:yyyy-MM-dd}" : "sin fecha de vencimiento";
@@ -261,10 +260,6 @@ public sealed class TareasAgenteTools
         d.NumeroTarea, d.Titulo, d.Estado.Nombre, d.Prioridad.ToString(), d.Progreso,
         d.AsignadoNombre, d.FechaVencimiento?.ToString("yyyy-MM-dd"), d.Descripcion);
 
-    /// <summary>yyyy-MM-dd o dd/MM/yyyy (como la escribe el usuario).</summary>
-    private static bool TryFecha(string s, out DateOnly f)
-        => DateOnly.TryParseExact(s.Trim(), new[] { "yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out f);
-
     private static bool TryPrioridad(string s, out PrioridadTarea p)
     {
         var n = new string((s ?? "").ToLowerInvariant().Where(char.IsLetter).ToArray());
@@ -279,28 +274,14 @@ public sealed class TareasAgenteTools
         }
     }
 
-    /// <summary>Resuelve un nombre libre a una persona del directorio de la copropiedad (tenant-scoped). Best-effort.</summary>
+    /// <summary>Resuelve un nombre libre a una persona de la copropiedad (Directorio o usuario activo). Best-effort.</summary>
     private static async Task<(Guid? Id, string? Nombre, string? Error)> ResolverPersonaDirectorioAsync(
         PropiaDbContext db, string nombre, CancellationToken ct)
     {
-        static string N(string? s) => new string((s ?? "").ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
-        var qn = N(nombre);
-        if (qn.Length == 0) { return (null, null, null); }
-
-        var personaIds = await db.DirectorioVinculos.AsNoTracking()
-            .Where(v => v.EntidadTipo == EntidadDirectorio.Persona && v.Estado == EstadoVinculo.Activo)
-            .Select(v => v.EntidadId).Distinct().ToListAsync(ct);
-        if (personaIds.Count == 0) { return (null, null, $"No pude resolver el asignado '{nombre}': el directorio esta vacio."); }
-
-        var personas = await db.Personas.AsNoTracking()
-            .Where(p => personaIds.Contains(p.Id))
-            .Select(p => new { p.Id, Nombre = (p.Nombres + " " + p.Apellidos).Trim() })
-            .ToListAsync(ct);
-
-        var matches = personas.Where(p => { var n = N(p.Nombre); return n.Length > 0 && (n.Contains(qn) || qn.Contains(n)); }).ToList();
-        if (matches.Count == 1) { return (matches[0].Id, matches[0].Nombre, null); }
-        if (matches.Count == 0) { return (null, null, $"No encontre a '{nombre}' en el directorio; la tarea queda sin asignar."); }
-        return (null, null, $"'{nombre}' es ambiguo ({matches.Count} coincidencias); la tarea queda sin asignar.");
+        var l = await McpEquipo.PersonasAsync(db, nombre, ct);
+        return l.Count == 1 ? (l[0].Id, l[0].Nombre, null)
+            : (null, null, l.Count == 0 ? $"No encontre a '{nombre}' en el directorio; la tarea queda sin asignar."
+                : $"'{nombre}' es ambiguo ({l.Count} coincidencias); la tarea queda sin asignar.");
     }
 
     /// <summary>Detalle de una tarea consultada.</summary>

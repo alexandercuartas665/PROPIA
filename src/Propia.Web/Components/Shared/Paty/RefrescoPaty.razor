@@ -1,0 +1,19 @@
+@* Recarga la pagina que lo contiene cuando el usuario confirma en Paty una accion de su modulo. Sin interfaz. *@
+@inject Propia.Web.Services.PatyEstado Paty
+@implements IDisposable
+
+@code {
+    /// <summary>Parte del nombre de las herramientas del modulo (ej. "poliza").</summary>
+    [Parameter, EditorRequired] public string Herramienta { get; set; } = "";
+    [Parameter, EditorRequired] public EventCallback AlCambiar { get; set; }
+
+    protected override void OnAfterRender(bool firstRender) { if (firstRender) Paty.DatosCambiaron += Cambio; }
+
+    private void Cambio(IReadOnlyList<string> tools)
+    {
+        if (!tools.Any(t => t.Contains(Herramienta, StringComparison.OrdinalIgnoreCase))) return;
+        _ = InvokeAsync(async () => { try { await AlCambiar.InvokeAsync(); } catch { } });
+    }
+
+    public void Dispose() => Paty.DatosCambiaron -= Cambio;
+}

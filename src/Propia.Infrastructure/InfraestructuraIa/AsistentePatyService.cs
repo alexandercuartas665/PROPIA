@@ -200,6 +200,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         if (creados is not null) (creados.Documento, creados.Widget, creados.Integracion) = (documento, widget, integracion);
         if (op.Modo == PatyModo.Preguntar && AsistentePaty.InvitaAlBoton(texto) && !texto.Contains("Actuar", StringComparison.Ordinal)) texto = PedirEnPreguntar;
         if (!propuesta && !confirmar && op.Modo != PatyModo.Preguntar) texto = AsistentePaty.SinInvitacionAlBoton(texto);
+        if (propuesta) texto = AsistentePaty.ConBoton(texto, AsistentePaty.BotonConfirmar(chips));
         var falta = ToolQueFalta(ref texto, apagadas);
         if (texto.Length == 0) texto = falta is null ? "No tengo una respuesta para eso." : $"Para responder eso necesito \u00ab{PatyHerramientas.Descripcion(falta)}\u00bb, que est\u00e1 apagada en Contexto.";
         return (new AsistenteRespuestaDto(true, texto, null, chips, propuesta, Enlaces(tools, ctx.Modulo), Sugerencias(ctx, propuesta), ToolApagada: falta), tools);
@@ -276,6 +277,8 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
             if (n.Contains("tarea") && modulo != "tareas") Add("Ir a Tareas", "/tareas");
             else if (n.Contains("pqr")) Add("Ir a PQRSD", "/pqrs");
             else if (n.Contains("contrato")) Add("Ir a Contratos", "/contratos");
+            else if (n.Contains("siniestro")) Add("Ir a Siniestros", "/siniestros");
+            else if (n.Contains("mantenimiento")) Add("Ir a Mantenimiento", "/mantenimiento");
             else if (n.Contains("poliza") || n.Contains("seguro")) Add("Ir a Seguros", "/seguros");
             else if (n.Contains("servicios")) Add("Ir a Servicios", "/servicios");
         }

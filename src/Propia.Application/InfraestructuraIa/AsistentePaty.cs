@@ -29,7 +29,7 @@ public static class AsistentePaty
         ejecuta ya la accion que propusiste (misma herramienta y mismos datos, con dryRun=false) y di el resultado.
         El boton solo existe cuando en ESTA respuesta usaste una herramienta en modo propuesta; si no, no lo menciones. Para ofrecer algo, pregunta: "quieres que te lo proponga?".
         Trata SIEMPRE de tu, nunca de usted.
-        No ofrezcas ni prometas acciones para las que no tienes herramienta (por ejemplo, asignar o editar una tarea que ya existe): di donde se hace en PROPIA.
+        No ofrezcas ni prometas acciones para las que no tienes herramienta (por ejemplo, eliminar algo o cerrar una PQRSD): di donde se hace en PROPIA.
         Los estados y tipos llegan en codigo (EnRenovacion, EnMantenimiento): escribelos en espanol normal (En renovacion, En mantenimiento), con sus tildes.
         Sin Markdown pesado: usa guiones "- " para listas. Fechas como 15/01/2027 y valores como $1.250.000.
         Si te piden redactar una actualizacion o un comentario, responde SOLO con el texto listo para publicar:
@@ -73,6 +73,10 @@ public static class AsistentePaty
 
     /// <summary>El texto invita a pulsar el boton "Crear" o "Confirmar".</summary>
     public static bool InvitaAlBoton(string texto) => Regex.IsMatch(texto, PatronBoton);
+
+    /// <summary>El modelo a veces nombra el otro boton ("pulsa Crear" cuando dice Confirmar): queda el que se ve.</summary>
+    public static string ConBoton(string texto, string boton)
+        => Regex.Replace(texto, PatronBoton, m => m.Value.Remove(m.Groups[1].Index - m.Index, m.Groups[1].Length).Insert(m.Groups[1].Index - m.Index, boton));
 
     /// <summary>La respuesta no trae propuesta, asi que no hay boton, pero el modelo invita a pulsarlo. "Si quiere, pulse el
     /// boton Crear y dejo una tarea" queda en "Si quiere, dejo una tarea"; si no se puede, se quita la frase.</summary>

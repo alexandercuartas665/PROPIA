@@ -98,7 +98,8 @@ public class PatyCandadoEscrituraTests
         Assert.Empty(PatyHerramientas.Propias.Except(Tools.Select(t => t.Nombre)));
         Assert.All(PatyHerramientas.Propias, t => Assert.True(McpConnectionCatalog.ToolBelongsTo(McpConnectionCatalog.Find(McpConnectionCatalog.Copropiedades)!, t)));
         // Las que escriben validan el permiso de quien pregunta (Toda_tool_que_escribe...).
-        Assert.Equal(new[] { "crear_tarea", "pqrsd_radicar", "pqrsd_asignar", "pqrsd_cambiar_estado", "pqrsd_guardar_borrador", "archivo_crear_tareas" }, PatyHerramientas.Propias.Where(AsistentePaty.EsEscritura).ToArray());
+        Assert.Equal(new[] { "crear_tarea", "tarea_actualizar", "tarea_cambiar_estado", "pqrsd_radicar", "pqrsd_asignar", "pqrsd_cambiar_estado", "pqrsd_guardar_borrador",
+            "mantenimiento_crear", "poliza_crear", "siniestro_crear", "archivo_crear_tareas" }, PatyHerramientas.Propias.Where(AsistentePaty.EsEscritura).ToArray());
         Assert.Empty(PatyHerramientas.Propias.Intersect(PatyHerramientas.SoloWhatsapp));
     }
 
@@ -119,5 +120,8 @@ public class PatyCandadoEscrituraTests
         Assert.Equal("Crear", AsistentePaty.BotonConfirmar(new[] { "listar_tareas", "crear_tarea (propuesta)" }));
         Assert.Equal("Confirmar", AsistentePaty.BotonConfirmar(new[] { "micopropiedad_cambiar_estado_zona (propuesta)" }));
         Assert.Equal("Confirmar", AsistentePaty.BotonConfirmar(new[] { "crear_tarea (propuesta)", "servicios_agregar_alerta (propuesta)" }));
+        // El texto nombra el boton que se ve.
+        Assert.Equal("Crear acta: pulsa el bot\u00f3n \"Confirmar\" de abajo.", AsistentePaty.ConBoton("Crear acta: pulsa el bot\u00f3n \"Crear\" de abajo.", "Confirmar"));
+        Assert.Equal("Pulsa Crear.", AsistentePaty.ConBoton("Pulsa Crear.", "Crear"));
     }
 }

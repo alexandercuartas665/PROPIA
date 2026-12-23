@@ -65,7 +65,7 @@ public sealed class ServiciosCreacionTools
             async () => await sp.AgregarReclamacionAsync(cuentaId, reclamacion, ct), ct);
 
     [McpServerTool(Name = "servicios_crear")]
-    [Description("Crea un servicio contratado de la copropiedad . NO sirve para registrar una poliza de seguro: las polizas viven en el modulo Seguros y aqui no apareceria como poliza. Util cuando una factura corresponde a un servicio que aun no existe. Requiere tipo, nombre y opcionalmente ejecutor (tercero del Directorio), costo mensual y anual. Por defecto es dry-run; pasa dryRun=false para confirmar.")]
+    [Description("Crea un servicio contratado de la copropiedad. NO sirve para una poliza de seguro: esa se crea con poliza_crear. Util cuando una factura corresponde a un servicio que aun no existe. Requiere tipo, nombre y opcionalmente ejecutor (tercero del Directorio), costo mensual y anual. Por defecto es dry-run; pasa dryRun=false para confirmar.")]
     public static Task<ResultadoCreacionMcp> CrearServicio(
         [Description("Datos del servicio: Tipo (Aseo|Seguridad|Mantenimiento|...|SeguroPH|...), Nombre, Descripcion?, EjecutorPersonaId?, EjecutorEmpresaId?, EjecutorNombre?, CostoMensual?, CostoAnual?.")] CrearServicioRequest servicio,
         IServiciosService svc, IMiCopropiedadService bitacora, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,

@@ -347,6 +347,9 @@
         return resp is { IsSuccessStatusCode: true } ? await resp.Content.ReadFromJsonAsync<List<PatyConversacionDto>>() ?? new() : new();
     }
 
+    /// <summary>Sin el enlace al modulo donde ya esta el usuario.</summary>
+    private List<AsistenteEnlaceDto> SinEsteModulo(IReadOnlyList<AsistenteEnlaceDto> enlaces) => enlaces.Where(e => PatyModulos.Clave(e.Url) != ModuloClave).ToList();
+
     /// <summary>Pinta una conversacion guardada. False = ya no existe.</summary>
     private async Task<bool> MostrarAsync(Guid id, int carga)
     {
@@ -357,7 +360,7 @@
         Paty.ConversacionId = d.Id;
         Paty.Mensajes.Clear();
         Paty.Mensajes.AddRange(d.Mensajes.Select(m => new PatyEstado.Mensaje(m.Yo, m.Texto, m.Herramientas,
-            m.Propuesta == PatyPropuestaEstado.Pendiente, m.Enlaces.Where(e => PatyModulos.Clave(e.Url) != ModuloClave).ToList(), Array.Empty<string>(), m.Error)
+            m.Propuesta == PatyPropuestaEstado.Pendiente, SinEsteModulo(m.Enlaces), Array.Empty<string>(), m.Error)
         { Artefacto = ArtefactoDe(m.Documento, m.Widget, m.Integracion) }));
         Paty.Adjuntos.Clear();
         Paty.Adjuntos.AddRange(d.Adjuntos);
@@ -522,7 +525,7 @@
             AsistenteRespuestaDto? r = null;
             if (resp is { IsSuccessStatusCode: true }) { try { r = await resp.Content.ReadFromJsonAsync<AsistenteRespuestaDto>(); } catch { } }
             if (r is { Ok: true })
-                Paty.Mensajes.Add(new PatyEstado.Mensaje(false, r.Texto ?? "", r.Herramientas, r.Propuesta, r.Enlaces, r.Sugerencias) { Borrador = borrador && !r.Propuesta, Artefacto = ArtefactoDe(r.Documento, r.Widget, r.Integracion) });
+                Paty.Mensajes.Add(new PatyEstado.Mensaje(false, r.Texto ?? "", r.Herramientas, r.Propuesta, SinEsteModulo(r.Enlaces), r.Sugerencias) { Borrador = borrador && !r.Propuesta, Artefacto = ArtefactoDe(r.Documento, r.Widget, r.Integracion) });
             else
                 Paty.Mensajes.Add(new PatyEstado.Mensaje(false, r?.Error ?? $"{Paty.Nombre} no pudo responder. Intenta de nuevo.",
                     Array.Empty<string>(), false, Array.Empty<AsistenteEnlaceDto>(), r?.Sugerencias ?? Array.Empty<string>(), Error: true));

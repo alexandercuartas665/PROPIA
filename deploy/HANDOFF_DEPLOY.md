@@ -1,5 +1,16 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **Paty edita tareas y crea mantenimientos, polizas y siniestros (2026-12-22, Ola 3): SIN migracion, SOLO CODIGO.**
+> - Tareas: `tarea_actualizar` (titulo, descripcion, fechas, prioridad, responsable, avance) y `tarea_cambiar_estado` (mover, cerrar
+>   con motivo, reabrir). El responsable nuevo recibe el mismo aviso que desde la pantalla.
+> - `mantenimiento_crear` (uno, para un equipo o zona; crea su tarea y avisa dentro de la app), `poliza_crear` (modulo Seguros) y
+>   `siniestro_crear` (enlazado a su poliza, solo si estaba vigente ese dia).
+> - Todas proponen y esperan el boton, piden el permiso de su pantalla y no corren por WhatsApp. Ninguna elimina.
+> - PQRSD, Mantenimiento, Seguros y Siniestros se refrescan solos cuando se confirma algo en Paty.
+> - Agente Documental: la semilla nueva crea polizas con `poliza_crear`. Las plantillas que YA existen no se tocan: se ajustan en Super
+>   Admin > Plantillas de Agentes IA (quitar "Tipo=SeguroPH", marcar `poliza_crear`) y "Actualizar copropiedades".
+> - VERIFICAR en prod: "Ponle prioridad alta a la tarea T-..." -> propuesta con boton; pulsarlo y ver el cambio en Tareas.
+
 > **MIGRACION `AddPatyModuloYDatosAdjunto` (2026-12-22, Paty: archivos, historial por modulo y PQRSD): 3 COLUMNAS + 1 INDICE, aditiva.**
 > `paty_conversaciones.modulo`, `paty_adjuntos.datos_json`, `paty_adjuntos.filas`. Sin backfill, sin tablas nuevas, sin config nueva.
 > Aplicada en dev; en asmsb NO. Las conversaciones que ya existen quedan como generales (se ven en /paty).

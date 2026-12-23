@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Net;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
 using Propia.Application.Common;
@@ -8,6 +7,7 @@ using Propia.Application.Pqrsd;
 using Propia.Application.UsuariosAccesos;
 using Propia.Domain.Enums;
 using Propia.Infrastructure.Persistence;
+using static Propia.Api.Mcp.McpEquipo;
 
 namespace Propia.Api.Mcp;
 
@@ -34,7 +34,7 @@ public sealed class PqrsdEquipoTools
         [Description("true = guardar la identidad del denunciante. Solo sirve para el tipo Denuncia.")] bool identidadReservada = false,
         [Description("Si true (por defecto) solo propone. Pasa false para radicar.")] bool dryRun = true)
     {
-        if (await FaltaAsync(db, tenant, roles, http, AccionPermiso.Crear, ct) is { } falta) return Fail(dryRun, falta);
+        if (await FaltaPqrsdAsync(db, tenant, roles, http, AccionPermiso.Crear, ct) is { } falta) return Fail(dryRun, falta);
 
         var desc = (descripcion ?? "").Trim();
         if (desc.Length is < 20 or > 2000) return Fail(dryRun, "La descripcion debe tener entre 20 y 2000 caracteres. Pide mas detalle del caso.");
@@ -99,7 +99,7 @@ public sealed class PqrsdEquipoTools
         CancellationToken ct,
         [Description("Si true (por defecto) solo propone. Pasa false para asignar.")] bool dryRun = true)
     {
-        if (await FaltaAsync(db, tenant, roles, http, AccionPermiso.Editar, ct) is { } falta) return Fail(dryRun, falta);
+        if (await FaltaPqrsdAsync(db, tenant, roles, http, AccionPermiso.Editar, ct) is { } falta) return Fail(dryRun, falta);
         var (caso, error) = await CasoAbiertoAsync(pqrsd, db, radicado, ct);
         if (caso is null) return Fail(dryRun, error!);
 
@@ -132,7 +132,7 @@ public sealed class PqrsdEquipoTools
         CancellationToken ct,
         [Description("Si true (por defecto) solo propone. Pasa false para cambiarlo.")] bool dryRun = true)
     {
-        if (await FaltaAsync(db, tenant, roles, http, AccionPermiso.Editar, ct) is { } falta) return Fail(dryRun, falta);
+        if (await FaltaPqrsdAsync(db, tenant, roles, http, AccionPermiso.Editar, ct) is { } falta) return Fail(dryRun, falta);
         var (caso, error) = await CasoAbiertoAsync(pqrsd, db, radicado, ct);
         if (caso is null) return Fail(dryRun, error!);
 
@@ -167,7 +167,7 @@ public sealed class PqrsdEquipoTools
         [Description("Asunto (opcional).")] string? asunto = null,
         [Description("Si true (por defecto) solo propone. Pasa false para guardar el borrador.")] bool dryRun = true)
     {
-        if (await FaltaAsync(db, tenant, roles, http, AccionPermiso.Crear, ct) is { } falta) return Fail(dryRun, falta);
+        if (await FaltaPqrsdAsync(db, tenant, roles, http, AccionPermiso.Crear, ct) is { } falta) return Fail(dryRun, falta);
         var cuerpo = (texto ?? "").Trim();
         if (cuerpo.Length is < 20 or > 8000) return Fail(dryRun, "El texto de la respuesta debe tener entre 20 y 8000 caracteres.");
         var (caso, error) = await CasoAbiertoAsync(pqrsd, db, radicado, ct);
@@ -185,7 +185,7 @@ public sealed class PqrsdEquipoTools
 
     // ---------- helpers ----------
 
-    private static async Task<string?> FaltaAsync(PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, AccionPermiso accion, CancellationToken ct)
+    private static async Task<string?> FaltaPqrsdAsync(PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, AccionPermiso accion, CancellationToken ct)
         => tenant.CurrentTenantId is null ? "No hay copropiedad activa en el contexto."
             : await PermisoMcp.EquipoPuedePqrsdAsync(http, roles, db, accion, ct) ? null
             : "Tu rol no tiene permiso para hacer esto en PQRSD. P\u00eddelo al administrador.";
@@ -202,33 +202,7 @@ public sealed class PqrsdEquipoTools
             : (det, null);
     }
 
-    private static string Norm(string? s) => new((s ?? "").Normalize(NormalizationForm.FormD).ToLowerInvariant().Where(char.IsAsciiLetterOrDigit).ToArray());
-    private static string[] Palabras(string? s) => (s ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(Norm).Where(p => p.Length > 0).ToArray();
-
-    /// <summary>Todas las palabras dichas estan en el nombre: "Alex Suarez" es "Alex Alvis Suarez".</summary>
-    private static bool Coincide(string nombre, string? dicho)
-    {
-        var q = Palabras(dicho);
-        var n = Palabras(nombre);
-        return q.Length > 0 && q.All(p => n.Any(x => x.StartsWith(p, StringComparison.Ordinal)));
-    }
-
-    /// <summary>El unico elemento con ese nombre (sin tildes ni mayusculas). Null si no hay o si es ambiguo.</summary>
-    private static T? Uno<T>(IReadOnlyCollection<T> items, Func<T, string> nombre, string? dicho) where T : class
-    {
-        var q = Norm(dicho);
-        if (q.Length == 0) return null;
-        if (items.FirstOrDefault(x => Norm(nombre(x)) == q) is { } exacto) return exacto;
-        var parecidos = items.Where(x => Norm(nombre(x)).Contains(q)).ToList();
-        return parecidos.Count == 1 ? parecidos[0] : null;
-    }
-
     private static string AHtml(string texto)
         => string.Concat(texto.Replace("\r", "").Split("\n\n", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(p => $"<p>{WebUtility.HtmlEncode(p).Replace("\n", "<br>")}</p>"));
-
-    private static ResultadoCreacionMcp Fail(bool dryRun, string mensaje) => new(dryRun, false, mensaje, null);
-    private static ResultadoCreacionMcp Hecho(string mensaje, object recurso) => new(false, true, mensaje, recurso);
-    private static ResultadoCreacionMcp Propuesta(string mensaje, string? aviso, object recurso)
-        => new(true, true, mensaje + (aviso is null ? "" : $" DILE al usuario antes del boton: {aviso}") + " Vuelve a llamar con dryRun=false para confirmar.", recurso);
 }
