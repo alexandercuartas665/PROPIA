@@ -52,9 +52,12 @@
         </select>
     }
     else { <span class="pst-doc-hint">Pídele cambios en el chat: «muéstralo como tabla»…</span> }
+    @if (Propia.Web.Services.PatyEstado.TarjetaVisible)
+    {
     <button type="button" class="paty-btn @(Widget.Fijado ? "" : "paty-btn--brand")" disabled="@Ocupado" @onclick="() => OnFijar.InvokeAsync(!Widget.Fijado)">
         <i class="fi @(Widget.Fijado ? "fi-rr-cross-small" : "fi-rr-thumbtack")"></i> @(Widget.Fijado ? "Quitar del Inicio" : "Fijar en el Inicio")
     </button>
+    }
 </div>
 
 @code {

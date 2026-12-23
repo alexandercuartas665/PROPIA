@@ -3,9 +3,10 @@
 @implements IDisposable
 
 @* Tarjeta "Hola, soy Paty" (Inicio y Mi Copropiedad). No llama al API: pide a la isla PatyAsistente
-   (MainLayout) que abra el panel y envie la pregunta. Sin agente activo no se muestra. Maqueta: RP.paty.cardHtml. *@
+   (MainLayout) que abra el panel y envie la pregunta. Sin agente activo no se muestra.
+   OCULTA por ahora: ver PatyEstado.TarjetaVisible. Maqueta: RP.paty.cardHtml. *@
 
-@if (Paty.Disponible)
+@if (PatyEstado.TarjetaVisible && Paty.Disponible)
 {
     var ag = Paty.Config!.Agente!;
     <div class="paty-card">

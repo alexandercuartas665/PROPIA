@@ -27,6 +27,11 @@ public sealed class PatyEstado
         public (string Icono, string Titulo)? Artefacto { get; init; }
     }
 
+    /// <summary>Tarjeta "Hola, soy Paty" del Inicio y de Mi Copropiedad. OCULTA por ahora (Alex, 2026-12-23) mientras define que
+    /// hace Paty dentro del tablero de indicadores. Para volver a mostrarla: true. Con la tarjeta oculta tampoco se ofrece fijar
+    /// widgets en el Inicio, porque ahi es donde se ven. El boton flotante y /paty no dependen de esto.</summary>
+    public static bool TarjetaVisible => false;
+
     public AsistenteConfigDto? Config { get; private set; }
     public List<Mensaje> Mensajes { get; } = new();
     /// <summary>Conversacion guardada que muestra el panel. Null = nueva: se crea con la primera pregunta o el primer archivo.</summary>
