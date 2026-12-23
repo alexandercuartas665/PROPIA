@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Propia.Api.Mcp;
 using Propia.Application.Asambleas;
 using Propia.Application.Common;
+using Propia.Application.UsuariosAccesos;
 using Propia.Application.Pqrsd;
 using Propia.Domain.Entities;
 using Propia.Domain.Enums;
@@ -196,7 +197,12 @@ public class PatyConsultaToolsTests : IAsyncLifetime
         Assert.False((await AsistenteConsultaTools.ListarTareas(app, tc, Usuario(null), null, "yo")).Exito);
 
         // PQRSD: vencida + manana; ni la lejana, ni la cerrada, ni las de B.
-        var pq = await AsistenteConsultaTools.PqrsdPorVencer(sp.GetRequiredService<IPqrsdService>(), tc);
+        var roles = sp.GetRequiredService<IRolesService>();
+        http = Usuario(yo);   // el Usuario(null) de arriba comparte el AsyncLocal del accessor
+        Assert.Contains("no tiene permiso", (await AsistenteConsultaTools.PqrsdPorVencer(sp.GetRequiredService<IPqrsdService>(), tc, app, roles, http)).Mensaje);
+        await using (var db = OwnerDb())
+            await db.Database.ExecuteSqlRawAsync("INSERT INTO usuarios_tenant (id, tenant_id, persona_id, rol, estado, created_at) VALUES ({0}, {1}, {2}, 'Administrador', 1, now())", Guid.NewGuid(), a, yo);
+        var pq = await AsistenteConsultaTools.PqrsdPorVencer(sp.GetRequiredService<IPqrsdService>(), tc, app, roles, http);
         Assert.True(pq.Exito, pq.Mensaje);
         Assert.Equal(2, pq.Total);
         Assert.StartsWith("PQ-VENC-", pq.Items[0].Radicado);
@@ -215,6 +221,7 @@ public class PatyConsultaToolsTests : IAsyncLifetime
         // Seguros.
         var pol = await AsistenteConsultaTools.PolizasPorVencer(app, tc);
         Assert.Equal(new[] { "POL-PRONTO" }, pol.Polizas.Select(x => x.Numero));
+        Assert.True((await AsistenteConsultaTools.PolizasPorVencer(app, tc, todas: true)).Polizas.Count > pol.Polizas.Count);
         Assert.Equal(new[] { "SIN-ABIERTO" }, pol.SiniestrosAbiertos.Select(x => x.Numero));
 
         // Reservas.

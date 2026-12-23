@@ -1,0 +1,141 @@
+@* Ayuda de la barra superior (2026-12-23, pedido de Alex): boton "?" junto a la campana. Abre un panel con los
+   "Primeros pasos" (unidades, residentes, equipo), que antes eran una tarjeta fija en Mi Copropiedad.
+   Cada paso se marca solo cuando ya hay datos. Solo la ve el Administrador (es quien configura la copropiedad).
+   Vive dentro de HeaderTools (misma isla interactiva) y reusa sus estilos ht-*. *@
+@inject IHttpClientFactory HttpFactory
+@inject IJSRuntime Js
+@inject Propia.Web.Services.MisPermisos Permisos
+
+@if (_datos is not null)
+{
+    <div class="ay-wrap">
+        <button class="ht-icon-btn" type="button" title="Ayuda" aria-label="@(Hechos < 3 ? $"Ayuda. Primeros pasos: {Hechos} de 3" : "Ayuda")"
+                aria-expanded="@(_abierto ? "true" : "false")" @onclick="AlternarAsync">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" />
+                <path d="M9.2 9.2a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.6-2.8 4" />
+                <path d="M12 17.4h.01" />
+            </svg>
+            @if (Hechos < 3) { <span class="ay-dot"></span> }
+        </button>
+
+        @if (_abierto)
+        {
+            <div class="ht-backdrop" @onclick="Cerrar"></div>
+            <div class="ht-panel ay-panel" role="dialog" aria-label="Ayuda">
+                <div class="ht-panel-head">
+                    <span>Ayuda</span>
+                    <button type="button" class="ay-x" title="Cerrar" aria-label="Cerrar" @onclick="Cerrar">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                    </button>
+                </div>
+                <div class="ay-body">
+                    <div class="pp-title">Primeros pasos</div>
+                    <div class="pp-sub">
+                        @(Hechos < 3 ? $"Deja lista tu copropiedad en tres pasos. Llevas {Hechos} de 3."
+                                     : "Completaste los tres pasos: tu copropiedad est\u00e1 lista.")
+                    </div>
+                    <div class="pp-bar" role="progressbar" aria-label="Primeros pasos" aria-valuemin="0" aria-valuemax="3" aria-valuenow="@Hechos">
+                        <div class="pp-bar-fill" style="width:@(Hechos * 100 / 3)%"></div>
+                    </div>
+                    <ol class="pp-list">
+                        @Paso(1, _datos.Unidades > 0, "Carga las unidades",
+                              "Apartamentos, casas, locales y parqueaderos. Puedes subirlas con una plantilla de Excel.",
+                              "/distribucion", "Ir a Unidades", _datos.Unidades, "unidad", "unidades")
+                        @Paso(2, _datos.Residentes > 0, "Agrega los residentes",
+                              "Propietarios y arrendatarios de cada unidad, con su correo y celular.",
+                              "/residentes", "Ir a Residentes", _datos.Residentes, "residente", "residentes")
+                        @Paso(3, _datos.Equipo > 0, "Invita a tu equipo",
+                              "Consejo, contador, revisor fiscal y porter\u00eda, cada uno con su rol.",
+                              "/usuarios", "Ir a Usuarios", _datos.Equipo, "persona invitada", "personas invitadas")
+                    </ol>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<style>
+    .ay-wrap { position: relative; }
+    .ay-dot { position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; border-radius: 50%; background: var(--propia-brand); border: 2px solid var(--bs-body-bg); }
+    .ht-panel.ay-panel { width: 400px; }
+    .ay-x { display: inline-flex; padding: 4px; border: 0; border-radius: 7px; background: transparent; color: var(--propia-text-muted); cursor: pointer; }
+    .ay-x:hover { background: var(--propia-brand-soft); color: var(--propia-brand); }
+    .ay-body { padding: 16px; overflow-y: auto; }
+    .pp-title { font-size: 16px; font-weight: 700; color: var(--propia-text-h1); }
+    .pp-sub { font-size: 13px; color: var(--propia-text-secondary); margin-top: 2px; }
+    .pp-bar { height: 8px; margin: 12px 0 14px; border-radius: 99px; background: var(--propia-border-card); overflow: hidden; }
+    .pp-bar-fill { height: 100%; background: var(--propia-brand); border-radius: 99px; transition: width .2s; }
+    .pp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .pp-step { display: flex; gap: 12px; padding: 14px; border: 1px solid var(--propia-border-card); border-radius: 12px; background: var(--propia-bg-card); }
+    .pp-step.is-done { background: var(--propia-ok-soft); border-color: transparent; }
+    .pp-num { flex: 0 0 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; background: var(--propia-brand-soft); color: var(--propia-brand); }
+    .pp-step.is-done .pp-num { background: var(--propia-ok); color: var(--propia-text-inverse); }
+    .pp-body { min-width: 0; }
+    .pp-step-t { font-size: 14px; font-weight: 600; color: var(--propia-text-h1); }
+    .pp-step-d { font-size: 12.5px; color: var(--propia-text-secondary); margin: 2px 0 8px; }
+    .pp-step-ok { font-size: 12.5px; font-weight: 600; color: var(--propia-ok); }
+    .pp-link { font-size: 12.5px; font-weight: 700; color: var(--propia-brand); text-decoration: none; }
+    .pp-link:hover { text-decoration: underline; }
+</style>
+
+@code {
+    private Propia.Application.MiCopropiedad.PrimerosPasosDto? _datos;
+    private bool _cargado;
+    private bool _abierto;
+
+    private int Hechos => _datos is null ? 0
+        : (_datos.Unidades > 0 ? 1 : 0) + (_datos.Residentes > 0 ? 1 : 0) + (_datos.Equipo > 0 ? 1 : 0);
+
+    private RenderFragment Paso(int n, bool hecho, string titulo, string detalle, string href, string accion,
+        int cantidad, string singular, string plural) => __builder =>
+    {
+        <li class="pp-step @(hecho ? "is-done" : null)">
+            <div class="pp-num">@(hecho ? "\u2713" : n.ToString())</div>
+            <div class="pp-body">
+                <div class="pp-step-t">@titulo</div>
+                <div class="pp-step-d">@detalle</div>
+                @if (hecho)
+                {
+                    <span class="pp-step-ok">@cantidad @(cantidad == 1 ? singular : plural)</span>
+                }
+                else
+                {
+                    <a class="pp-link" href="@href" @onclick="Cerrar">@accion &rarr;</a>
+                }
+            </div>
+        </li>
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _cargado) return;
+        _cargado = true;
+        await CargarAsync();
+        StateHasChanged();
+    }
+
+    private void Cerrar() => _abierto = false;
+
+    // Al abrir se vuelven a leer los conteos: la barra no se recarga al navegar entre modulos.
+    private async Task AlternarAsync()
+    {
+        _abierto = !_abierto;
+        if (_abierto) await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        try
+        {
+            var p = await Permisos.ObtenerAsync();
+            if (p is null || !p.EsAdministrador) return;
+            var jwt = await Js.InvokeAsync<string?>("sessionStorage.getItem", "propia_jwt");
+            if (string.IsNullOrWhiteSpace(jwt)) return;
+            var http = HttpFactory.CreateClient("PropiaApi");
+            http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", jwt);
+            _datos = await http.GetFromJsonAsync<Propia.Application.MiCopropiedad.PrimerosPasosDto>("/api/mi-copropiedad/primeros-pasos") ?? _datos;
+        }
+        catch { /* la ayuda es opcional: si falla, queda como estaba */ }
+    }
+}

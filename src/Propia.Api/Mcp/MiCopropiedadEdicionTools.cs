@@ -4,6 +4,7 @@ using ModelContextProtocol.Server;
 using Propia.Application.Common;
 using Propia.Application.MiCopropiedad;
 using Propia.Domain.Enums;
+using Propia.Application.UsuariosAccesos;
 using Propia.Infrastructure.Persistence;
 
 namespace Propia.Api.Mcp;
@@ -27,9 +28,9 @@ public sealed class MiCopropiedadEdicionTools
     [Description("Actualiza los parametros financieros de la copropiedad activa (moneda, dia de corte, tasa de mora legal/fija, periodo de gracia). Provee el set COMPLETO. Dry-run por defecto; pasa dryRun=false para confirmar. (Seccion 8)")]
     public static Task<ResultadoCreacionMcp> ActualizarFinanzas(
         [Description("Parametros financieros completos a guardar.")] ActualizarFinanzasRequest finanzas,
-        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, CancellationToken ct,
+        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,
         [Description("Si true (por defecto) valida sin persistir. Pasa false para guardar.")] bool dryRun = true)
-        => RunAsync(db, svc, tenant, dryRun, bitacoraCategoria: null, bitacoraDesc: null,
+        => RunAsync(http, roles, db, svc, tenant, dryRun, bitacoraCategoria: null, bitacoraDesc: null,
             accion: tid => svc.ActualizarFinanzasAsync(tid, finanzas, ct), ct);
 
     [McpServerTool(Name = "micopropiedad_actualizar_contrato")]
@@ -37,9 +38,9 @@ public sealed class MiCopropiedadEdicionTools
     public static Task<ResultadoCreacionMcp> ActualizarContrato(
         [Description("Identificador (Guid) del contrato.")] Guid contratoId,
         [Description("Nuevo estado y dias de anticipacion de alerta.")] ActualizarContratoRequest cambios,
-        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, CancellationToken ct,
+        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,
         [Description("Si true (por defecto) valida sin persistir. Pasa false para guardar.")] bool dryRun = true)
-        => RunAsync(db, svc, tenant, dryRun, bitacoraCategoria: "Servicio",
+        => RunAsync(http, roles, db, svc, tenant, dryRun, bitacoraCategoria: "Servicio",
             bitacoraDesc: $"Contrato actualizado: estado {cambios.Estado}, alerta {cambios.DiasAnticipacionAlerta} dias (agente MCP).",
             accion: async _ => await svc.ActualizarContratoAsync(contratoId, cambios, ct), ct);
 
@@ -48,9 +49,9 @@ public sealed class MiCopropiedadEdicionTools
     public static Task<ResultadoCreacionMcp> CambiarEstadoZona(
         [Description("Identificador (Guid) de la zona comun.")] Guid zonaId,
         [Description("Nuevo estado operativo de la zona.")] EstadoZonaComunMantenimiento estado,
-        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, CancellationToken ct,
+        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,
         [Description("Si true (por defecto) valida sin persistir. Pasa false para guardar.")] bool dryRun = true)
-        => RunAsync(db, svc, tenant, dryRun, bitacoraCategoria: null, bitacoraDesc: null,
+        => RunAsync(http, roles, db, svc, tenant, dryRun, bitacoraCategoria: null, bitacoraDesc: null,
             accion: async _ => await svc.CambiarEstadoZonaAsync(zonaId, new CambiarEstadoZonaRequest(estado), ct), ct);
 
     [McpServerTool(Name = "micopropiedad_cambiar_estado_equipo")]
@@ -58,9 +59,9 @@ public sealed class MiCopropiedadEdicionTools
     public static Task<ResultadoCreacionMcp> CambiarEstadoEquipo(
         [Description("Identificador (Guid) del equipo.")] Guid equipoId,
         [Description("Nuevo estado operativo del equipo.")] EstadoEquipoActivo estado,
-        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, CancellationToken ct,
+        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,
         [Description("Si true (por defecto) valida sin persistir. Pasa false para guardar.")] bool dryRun = true)
-        => RunAsync(db, svc, tenant, dryRun, bitacoraCategoria: null, bitacoraDesc: null,
+        => RunAsync(http, roles, db, svc, tenant, dryRun, bitacoraCategoria: null, bitacoraDesc: null,
             accion: async _ => await svc.CambiarEstadoEquipoAsync(equipoId, new CambiarEstadoEquipoRequest(estado), ct), ct);
 
     [McpServerTool(Name = "micopropiedad_set_coeficiente_unidad")]
@@ -69,15 +70,15 @@ public sealed class MiCopropiedadEdicionTools
         [Description("Identificador (Guid) de la unidad.")] Guid unidadId,
         [Description("Identificador (Guid) del tipo de coeficiente.")] Guid tipoCoeficienteId,
         [Description("Valor del coeficiente a asignar (>= 0).")] decimal valor,
-        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, CancellationToken ct,
+        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,
         [Description("Si true (por defecto) valida sin persistir. Pasa false para guardar.")] bool dryRun = true)
-        => RunAsync(db, svc, tenant, dryRun, bitacoraCategoria: null, bitacoraDesc: null,
+        => RunAsync(http, roles, db, svc, tenant, dryRun, bitacoraCategoria: null, bitacoraDesc: null,
             accion: async _ => await svc.SetCoeficienteUnidadAsync(unidadId, new SetCoeficienteUnidadRequest(tipoCoeficienteId, valor), ct), ct);
 
     [McpServerTool(Name = "micopropiedad_actualizar_identidad")]
     [Description("Actualiza datos de identidad de la copropiedad por MERGE: solo cambia los campos que envies; el resto se conserva. Campos editables: nombre, nit, direccion, ciudad, departamento, descripcion, telefono y email de contacto. Dry-run por defecto. (Seccion 1)")]
     public static Task<ResultadoCreacionMcp> ActualizarIdentidad(
-        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, CancellationToken ct,
+        IMiCopropiedadService svc, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, CancellationToken ct,
         [Description("Nuevo nombre (opcional).")] string? nombre = null,
         [Description("Nuevo NIT (opcional).")] string? nit = null,
         [Description("Nueva direccion (opcional).")] string? direccion = null,
@@ -87,7 +88,7 @@ public sealed class MiCopropiedadEdicionTools
         [Description("Nuevo telefono de contacto (opcional).")] string? telefonoContacto = null,
         [Description("Nuevo email de contacto (opcional).")] string? emailContacto = null,
         [Description("Si true (por defecto) valida sin persistir. Pasa false para guardar.")] bool dryRun = true)
-        => RunAsync(db, svc, tenant, dryRun, bitacoraCategoria: "Identidad",
+        => RunAsync(http, roles, db, svc, tenant, dryRun, bitacoraCategoria: "Identidad",
             bitacoraDesc: "Identidad actualizada (agente MCP).",
             accion: async tid =>
             {
@@ -121,12 +122,15 @@ public sealed class MiCopropiedadEdicionTools
     // ---------- Motor comun de edicion (dry-run via transaccion + rollback) ----------
 
     private static async Task<ResultadoCreacionMcp> RunAsync<T>(
-        PropiaDbContext db, IMiCopropiedadService svc, ITenantContext tenant,
+        IHttpContextAccessor http, IRolesService roles, PropiaDbContext db, IMiCopropiedadService svc, ITenantContext tenant,
         bool dryRun, string? bitacoraCategoria, string? bitacoraDesc,
         Func<Guid, Task<T>> accion, CancellationToken ct)
     {
         var tid = tenant.CurrentTenantId
             ?? throw new InvalidOperationException("No hay copropiedad activa en el contexto. El token debe incluir tenant_id.");
+
+        if (await PermisoMcp.FaltaAsync(http, roles, ModuloCodigo.MiCopropiedad, AccionPermiso.Editar, ct) is { } falta)
+            return new ResultadoCreacionMcp(dryRun, false, falta, null);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         try

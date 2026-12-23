@@ -70,6 +70,9 @@ public sealed class PatyDocumentosService : IPatyDocumentosService
     private IQueryable<PatyDocumento> Mios(Guid usuarioId)
         => _db.PatyDocumentos.Where(d => d.Conversacion!.UsuarioId == usuarioId && d.Conversacion.EliminadaAt == null);
 
+    public async Task<bool> EliminarAsync(Guid usuarioId, Guid documentoId, CancellationToken ct = default)
+        => await Mios(usuarioId).Where(d => d.Id == documentoId).ExecuteDeleteAsync(ct) > 0;   // las versiones se van en cascada
+
     public async Task<IReadOnlyList<PatyDocumentoResumenDto>> ListarAsync(Guid usuarioId, CancellationToken ct = default)
     {
         var docs = await Mios(usuarioId).AsNoTracking().Select(d => new { d.Id, d.ConversacionId, Conversacion = d.Conversacion!.Titulo, d.Tipo, d.Titulo })

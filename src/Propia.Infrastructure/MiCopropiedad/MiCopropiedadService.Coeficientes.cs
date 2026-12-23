@@ -208,14 +208,9 @@ public partial class MiCopropiedadService
 
         return tipos.Select(t =>
         {
-            var suma = sumas.GetValueOrDefault(t.Id, 0m);
-            if (t.EsPrincipal) suma += sumaLegacyPropiedad - (sumas.GetValueOrDefault(t.Id, 0m) > 0 ? 0m : 0m);
-            // Para principal: si hay valores en UnidadCoeficientes los usamos; si no, caemos al legacy.
-            // Simplificacion: para el tipo principal sumamos LO QUE HAYA en UnidadCoeficientes;
-            // si no hay registros (suma == 0), exponemos el legacy.
-            var sumaReal = t.EsPrincipal && sumas.GetValueOrDefault(t.Id, 0m) == 0m
-                ? sumaLegacyPropiedad
-                : sumas.GetValueOrDefault(t.Id, 0m);
+            // El principal vive en la unidad (CoeficientePropiedad) y SetCoeficienteUnidadAsync lo mantiene igual. Sumar solo
+            // UnidadCoeficientes dejaba por fuera a todas las unidades sin fila: asignar una bajaba el total de 104 a 0,75.
+            var sumaReal = t.EsPrincipal ? sumaLegacyPropiedad : sumas.GetValueOrDefault(t.Id, 0m);
             return new TipoCoeficienteDto(t.Id, t.Nombre, t.Descripcion, t.EsPrincipal, t.Activo, sumaReal);
         }).ToList();
     }

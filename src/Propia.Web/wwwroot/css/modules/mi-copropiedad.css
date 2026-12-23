@@ -1,10 +1,8 @@
 /* MiCopropiedad (R-02): CSS movido desde el <style> inline del componente a un modulo global
    (patron de tareas.css/pqrs.css). Enlazado en App.razor. Reglas identicas; @@->@ desescapado. */
     .mc-layout { display: flex; gap: 18px; align-items: flex-start; }
-    /* Presentacion + Primeros pasos: primeras tarjetas de la grilla de widgets (Vistas del sistema), 1/2 cada una. */
-    .pv-sum-grid > .mc-hero, .pv-sum-grid > .pp-card { grid-column: span 3; margin-bottom: 0; }
-    .pv-sum-grid .mc-kpis { grid-template-columns: repeat(2, 1fr); }
-    @media (max-width: 1000px) { .pv-sum-grid > .mc-hero, .pv-sum-grid > .pp-card { grid-column: 1 / -1; } }
+    /* Presentacion: primera tarjeta de la grilla de widgets (Vistas del sistema), a todo el ancho. */
+    .pv-sum-grid > .mc-hero { grid-column: 1 / -1; margin-bottom: 0; }
     .mc-main { flex: 1; min-width: 0; }
     @media (max-width: 1200px) {
         .mc-layout { flex-direction: column; align-items: stretch; }
@@ -34,20 +32,20 @@
         font-family: var(--propia-font-base, 'Lexend', sans-serif);
     }
     .mc-hero-banner {
-        height: 150px; position: relative;
+        height: 260px; position: relative;
         background: linear-gradient(135deg, #1B2540 0%, #4A3DA8 60%, var(--propia-brand) 100%);
         overflow: visible;   /* la foto sobresale hacia el cuerpo; el recorte redondeado lo hace .mc-hero */
         background-size: cover; background-position: center;
     }
     .mc-hero-skyline { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.18; pointer-events: none; }
     .mc-hero-sun {
-        position: absolute; top: 24px; right: 90px;
-        width: 46px; height: 46px; border-radius: 50%;
+        position: absolute; top: 46px; right: 130px;
+        width: 64px; height: 64px; border-radius: 50%;
         background: radial-gradient(circle, #FFE9A8, #FFC24B);
         box-shadow: 0 0 50px 14px rgba(255,193,75,.55);
     }
     .mc-hero-logo-wrap {
-        position: absolute; left: 22px; bottom: -72px;
+        position: absolute; left: 26px; bottom: -92px;
         width: 180px; height: 180px; border-radius: 26px;
         background: var(--propia-bg-card); padding: 6px;
         box-shadow: 0 8px 22px rgba(27,42,58,.22);
@@ -61,7 +59,14 @@
     .mc-hero-logo-img {
         width: 100%; height: 100%; border-radius: 13px; object-fit: cover; background: var(--propia-bg-card);
     }
-    .mc-hero-body { padding: 86px 26px 22px; }
+    /* Los datos van al lado del logo (26 + 180 + 24), que baja 92px sobre el cuerpo. */
+    .mc-hero-body { padding: 20px 26px 22px 230px; min-height: 116px; }
+    @media (max-width: 760px) {
+        .mc-hero-banner { height: 170px; }
+        .mc-hero-sun { top: 28px; right: 40px; width: 46px; height: 46px; }
+        .mc-hero-logo-wrap { left: 18px; bottom: -56px; width: 130px; height: 130px; border-radius: 22px; }
+        .mc-hero-body { padding: 70px 18px 20px; min-height: 0; }
+    }
     .mc-hero-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
     .mc-hero-title-row { display: flex; align-items: center; gap: 10px; }
     .mc-hero-title {
@@ -81,25 +86,6 @@
         font-size: 11.5px; font-weight: 600; color: var(--propia-text-secondary);
         background: var(--propia-bg-app); border: 1px solid var(--propia-border-card); padding: 4px 10px; border-radius: 7px;
     }
-    .mc-kpis {
-        display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px;
-    }
-    .mc-kpi {
-        background: var(--propia-bg-app); border: 1px solid var(--propia-border-card); border-radius: 12px;
-        padding: 14px 16px;
-    }
-    .mc-kpi-val {
-        font-size: 26px; font-weight: 800; color: var(--propia-text-h1, var(--propia-text-h1)); letter-spacing: -0.5px;
-    }
-    .mc-kpi-pct { font-size: 16px; }
-    .mc-kpi-lbl {
-        font-size: 11.5px; color: var(--propia-text-secondary, var(--propia-text-muted));
-        font-weight: 600; margin-top: 1px;
-    }
-    .mc-kpi--brand { background: var(--propia-brand-soft, var(--propia-brand-soft)); border-color: var(--propia-brand-border); }
-    .mc-kpi--brand .mc-kpi-val { color: var(--propia-brand, var(--propia-brand)); }
-    .mc-kpi--brand .mc-kpi-lbl { color: var(--propia-brand-hover); }
-
     .mc-actions { display: flex; justify-content: flex-end; margin-top: 4px; gap: 8px; }
 
     /* Carnet Identidad (v2): resumen a la izquierda (gradiente violeta suave) + datos en lista label/valor con
@@ -167,8 +153,6 @@
     [data-bs-theme="dark"] .mc-pagesub,
     [data-bs-theme="dark"] .mc-hero-addr { color: #8696B5; }
     [data-bs-theme="dark"] .mc-hero { background: var(--propia-bg-card); border-color: var(--propia-border-card); }
-    [data-bs-theme="dark"] .mc-kpi { background: var(--propia-bg-card-soft); border-color: var(--propia-border-card); }
-    [data-bs-theme="dark"] .mc-kpi-val { color: var(--propia-text-body); }
     [data-bs-theme="dark"] .mc-chip { background: var(--propia-bg-card-soft); border-color: var(--propia-border-card); color: #B6C6DC; }
     [data-bs-theme="dark"] .mc-hero-code { background: var(--propia-bg-card-soft); border-color: var(--propia-border-card); color: #B6C6DC; }
 
@@ -344,9 +328,8 @@
     }
     .fin-kpi-label { font-size: .72rem; text-transform: uppercase; color: var(--bs-secondary-color); letter-spacing: .02em; }
     .fin-kpi-val { font-size: 1.25rem; font-weight: 700; color: var(--bs-heading-color); }
-    /* === Movil (hasta 640px): colapsar KPIs del hero y dar scroll horizontal a las vistas Lista === */
+    /* === Movil (hasta 640px): dar scroll horizontal a las vistas Lista === */
     @media (max-width: 640px) {
-        .mc-kpis { grid-template-columns: repeat(2, 1fr); }
         .mc-list { overflow-x: auto; }
         .mc-zn-grid, .mc-eqlist-grid { min-width: 600px; }
     }

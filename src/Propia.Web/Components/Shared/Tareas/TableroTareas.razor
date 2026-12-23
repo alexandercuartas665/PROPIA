@@ -2117,6 +2117,13 @@ else
         else Paty.FijarContexto("tareas", null, null, BoardIdActual);
     }
 
+    // Paty creo o cambio una tarea desde el panel lateral: la tabla lo muestra sin recargar la pagina.
+    private void OnPatyEscribio(IReadOnlyList<string> tools)
+    {
+        if (_board is null || !tools.Any(t => t.Contains("tarea", StringComparison.OrdinalIgnoreCase) || t.StartsWith("mantenimiento_crear", StringComparison.OrdinalIgnoreCase))) return;
+        _ = InvokeAsync(async () => { try { await RecargarBoard(); StateHasChanged(); } catch { } });
+    }
+
     private Task UsarBorradorPatyAsync(string texto) => InvokeAsync(() =>
     {
         if (_cardDraft?.Id is null) return;
@@ -2128,6 +2135,7 @@ else
 
     public void Dispose()
     {
+        Paty.DatosCambiaron -= OnPatyEscribio;
         if (EsInstanciaDePagina && Paty.Modulo == "tareas") Paty.FijarContexto(null);
         try { _ = Js.InvokeVoidAsync("propiaUI.subfilaTabOff", _uid); } catch { }
         _selfTbl?.Dispose();
@@ -3593,6 +3601,7 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         SincronizarPaty();
+        if (firstRender && EsInstanciaDePagina) Paty.DatosCambiaron += OnPatyEscribio;
         // Foco del compositor: al abrir o tras crear una tarea el input de titulo se recrea (@key),
         // asi que hay que devolverle el foco a mano (autofocus solo aplica en la carga inicial).
         if (_composerFocusPending)

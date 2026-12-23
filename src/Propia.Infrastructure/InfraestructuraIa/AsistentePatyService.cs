@@ -118,12 +118,14 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
 
     private const string ConfirmarEnPreguntar = "Est\u00e1s en modo Preguntar: no creo ni cambio nada. Cambia a Actuar y pulsa el bot\u00f3n otra vez.";
 
+    private const string PedirEnPreguntar = "Est\u00e1s en modo Preguntar, as\u00ed que no puedo crear ni cambiar nada. Cambia a Actuar, abajo junto al bot\u00f3n de enviar, y p\u00eddemelo de nuevo.";
+
     /// <summary>Lo que el usuario fijo para la conversacion.</summary>
     private sealed record Opciones(string Modo, IReadOnlyList<string>? ToolsApagadas, Guid? UsuarioId, string? Adjuntos = null, bool Documentos = false, string? DocumentoAbierto = null, string? WidgetAbierto = null, Guid? AgenteId = null,
-        IReadOnlyCollection<string>? Integraciones = null, string? IntegracionAbierta = null);
+        IReadOnlyCollection<string>? Integraciones = null, string? IntegracionAbierta = null, bool ConTablas = false, string? Confirmada = null);
 
     /// <summary>Lo que la respuesta creo ademas del texto.</summary>
-    private sealed class Artefactos { public PatyDocumentoBloque? Documento; public PatyWidgetBloque? Widget; public IntegracionBloque? Integracion; }
+    private sealed class Artefactos { public PatyDocumentoBloque? Documento; public PatyWidgetBloque? Widget; public IntegracionBloque? Integracion; public string? Llamadas; }
 
     /// <summary>Un turno con la IA. confirmar = el usuario pulso el boton de la propuesta; permitidas = las unicas tools
     /// que pueden escribir en ese caso (null = no se sabe cuales propuso: cualquiera del agente).</summary>
@@ -152,9 +154,13 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         var apagadas = await ApagadasAsync(cfg.Agente!.Id, op.ToolsApagadas, ct);
         prompt.Append(await ComplementosAsync(op with { AgenteId = cfg.Agente.Id }, apagadas, ct));
 
+        if (confirmar && !string.IsNullOrWhiteSpace(op.Confirmada))
+            prompt.Append("\n\nPROPUESTA QUE EL USUARIO ACABA DE CONFIRMAR CON EL BOTON. Haz exactamente estas llamadas, con estos mismos datos y dryRun=false, y luego di el resultado:\n").Append(op.Confirmada);
+
         AiChatResult res;
         using (IaOrigen.Fijar(IaOrigen.AsistentePaty))
-        using (AsistentePaty.FijarFiltro(op.Modo == PatyModo.Preguntar, apagadas))
+        // Sin un archivo de datos adjunto, sus tools solo gastarian tokens.
+        using (AsistentePaty.FijarFiltro(op.Modo == PatyModo.Preguntar, op.ConTablas ? apagadas : apagadas.Concat(PatyHerramientas.DeArchivo)))
         using (confirmar && permitidas is null ? null : AsistentePaty.FijarSoloPropuestas(confirmar ? permitidas : null))
             res = await _ia.TestChatAsync(cfg.Agente!.Id, turnos, prompt.ToString(), bearerToken, ct: ct);
 
@@ -166,8 +172,12 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         }
         if (!res.Ok) return (Falla(res.Error ?? $"{cfg.Nombre} no pudo responder. Intenta de nuevo.", ctx), tools);
 
-        bool Propone(string t) => AsistentePaty.EsEscritura(t) && (!confirmar || permitidas?.Contains(t, StringComparer.OrdinalIgnoreCase) == false);
+        // Si todas las llamadas a una tool fallaron (sin permiso, tablero inexistente...) no hay nada que confirmar: sin boton.
+        var fallidas = (res.Llamadas ?? Array.Empty<AiToolCall>()).GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.All(c => c.Fallo)).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool Propone(string t) => AsistentePaty.EsEscritura(t) && !fallidas.Contains(t) && (!confirmar || permitidas?.Contains(t, StringComparer.OrdinalIgnoreCase) == false);
         var propuesta = tools.Any(Propone);
+        if (creados is not null && propuesta) creados.Llamadas = LlamadasPropuestas(res.Llamadas, Propone);
         var chips = tools.Select(t => Propone(t) ? t + AsistentePaty.SufijoPropuesta : t).ToList();
         var texto = (res.Text ?? "").Trim();
         var cortado = false;
@@ -188,9 +198,20 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         if (cortado) texto = (texto + "\n\nEl documento qued\u00f3 muy largo y se cort\u00f3, as\u00ed que no lo guard\u00e9. P\u00eddemelo m\u00e1s corto o por partes.").Trim();
         if (texto.Length == 0 && documento is not null) texto = "Te dej\u00e9 el documento a la derecha. Rev\u00edsalo antes de usarlo.";
         if (creados is not null) (creados.Documento, creados.Widget, creados.Integracion) = (documento, widget, integracion);
+        if (op.Modo == PatyModo.Preguntar && AsistentePaty.InvitaAlBoton(texto) && !texto.Contains("Actuar", StringComparison.Ordinal)) texto = PedirEnPreguntar;
+        if (!propuesta && !confirmar && op.Modo != PatyModo.Preguntar) texto = AsistentePaty.SinInvitacionAlBoton(texto);
+        if (propuesta) texto = AsistentePaty.ConBoton(texto, AsistentePaty.BotonConfirmar(chips));
         var falta = ToolQueFalta(ref texto, apagadas);
         if (texto.Length == 0) texto = falta is null ? "No tengo una respuesta para eso." : $"Para responder eso necesito \u00ab{PatyHerramientas.Descripcion(falta)}\u00bb, que est\u00e1 apagada en Contexto.";
         return (new AsistenteRespuestaDto(true, texto, null, chips, propuesta, Enlaces(tools, ctx.Modulo), Sugerencias(ctx, propuesta), ToolApagada: falta), tools);
+    }
+
+    /// <summary>Las llamadas que se propusieron, una por linea. Si el modelo corrigio una (la primera fallo), queda la que paso.
+    /// Null = son demasiado largas: el modelo confirma con lo que hay en la conversacion.</summary>
+    private static string? LlamadasPropuestas(IReadOnlyList<AiToolCall>? llamadas, Func<string, bool> propone)
+    {
+        var l = string.Join('\n', (llamadas ?? Array.Empty<AiToolCall>()).Where(c => !c.Fallo && propone(c.Name)).Select(c => $"{c.Name} {c.ArgumentsJson}").Distinct());
+        return l.Length is 0 or > 12_000 ? null : l;
     }
 
     private static AsistenteRespuestaDto Falla(string error, AsistenteContextoDto ctx)
@@ -256,6 +277,8 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
             if (n.Contains("tarea") && modulo != "tareas") Add("Ir a Tareas", "/tareas");
             else if (n.Contains("pqr")) Add("Ir a PQRSD", "/pqrs");
             else if (n.Contains("contrato")) Add("Ir a Contratos", "/contratos");
+            else if (n.Contains("siniestro")) Add("Ir a Siniestros", "/siniestros");
+            else if (n.Contains("mantenimiento")) Add("Ir a Mantenimiento", "/mantenimiento");
             else if (n.Contains("poliza") || n.Contains("seguro")) Add("Ir a Seguros", "/seguros");
             else if (n.Contains("servicios")) Add("Ir a Servicios", "/servicios");
         }

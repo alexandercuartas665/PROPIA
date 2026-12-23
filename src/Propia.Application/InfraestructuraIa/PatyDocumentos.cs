@@ -88,4 +88,6 @@ public interface IPatyDocumentosService
     Task<PatyAccionResultadoDto?> CrearComunicadoAsync(Guid usuarioId, Guid documentoId, int version, CancellationToken ct = default);
     /// <summary>Informe, otro -> un PDF en Expedientes. Cartas de cobro -> un PDF por unidad en el expediente de cada una.</summary>
     Task<PatyAccionResultadoDto?> GuardarEnExpedientesAsync(Guid usuarioId, Guid documentoId, int version, CancellationToken ct = default);
+    /// <summary>Elimina el documento con sus versiones. Lo que ya se guardo en Expedientes o Comunicaciones no se toca.</summary>
+    Task<bool> EliminarAsync(Guid usuarioId, Guid documentoId, CancellationToken ct = default);
 }

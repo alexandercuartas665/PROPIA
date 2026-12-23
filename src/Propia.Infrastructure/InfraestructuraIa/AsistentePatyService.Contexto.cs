@@ -28,10 +28,11 @@ public sealed partial class AsistentePatyService : IPatyContextoService
         return new PatyContextoDto(cfg.Copropiedad, cfg.Agente, tools, memoria, string.IsNullOrWhiteSpace(instrucciones) ? null : instrucciones.Trim());
     }
 
-    /// <summary>Las tools del agente mas las propias de Paty (misma union que arma el motor de IA).</summary>
+    /// <summary>Las tools del agente mas las propias de Paty (misma union que arma el motor de IA). Un agente viejo puede tener
+    /// marcadas tools que ya no existen (las de torres): sin texto en PatyHerramientas no se muestran.</summary>
     private async Task<List<string>> ToolsDelAgenteAsync(Guid agenteId, CancellationToken ct)
         => (await _db.AiAgentMcpTools.AsNoTracking().Where(t => t.AgentId == agenteId).Select(t => t.ToolName).ToListAsync(ct))
-            .Union(PatyHerramientas.Propias, StringComparer.OrdinalIgnoreCase).ToList();
+            .Where(t => PatyHerramientas.TieneTexto(t) && !PatyHerramientas.SoloWhatsapp.Contains(t)).Union(PatyHerramientas.Propias, StringComparer.OrdinalIgnoreCase).ToList();
 
     // =============================== memoria ===============================
 
@@ -59,6 +60,13 @@ public sealed partial class AsistentePatyService : IPatyContextoService
         await ValidarCupoAdjuntosAsync(conversacionId, ct);
         if (contenido.Length == 0) throw new InvalidOperationException("El archivo est\u00e1 vac\u00edo.");
         if (contenido.LongLength > PatyContexto.MaxBytesAdjunto) throw new InvalidOperationException("El archivo pesa m\u00e1s de 25 MB.");
+        if (PatyLectorTablas.PuedeSerTabla(nombre))
+        {
+            IReadOnlyList<PatyTabla> tablas;
+            try { tablas = PatyLectorTablas.Leer(nombre, contenido); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { throw new InvalidOperationException("No pude abrir ese archivo. Revisa que no est\u00e9 da\u00f1ado ni protegido con contrase\u00f1a.", ex); }
+            if (tablas.Count > 0) return await GuardarAdjuntoAsync(conversacionId, nombre, null, null, ct, tablas: tablas);
+        }
         var texto = textoCliente?.Trim();
         if (string.IsNullOrWhiteSpace(texto))
         {
@@ -99,7 +107,7 @@ public sealed partial class AsistentePatyService : IPatyContextoService
             throw new InvalidOperationException($"Una conversaci\u00f3n admite m\u00e1ximo {PatyContexto.MaxAdjuntos} documentos.");
     }
 
-    private async Task<PatyAdjuntoDto> GuardarAdjuntoAsync(Guid conversacionId, string nombre, Guid? documentoId, string? texto, CancellationToken ct, int caracteres = 0)
+    private async Task<PatyAdjuntoDto> GuardarAdjuntoAsync(Guid conversacionId, string nombre, Guid? documentoId, string? texto, CancellationToken ct, int caracteres = 0, IReadOnlyList<PatyTabla>? tablas = null)
     {
         nombre = Path.GetFileName(nombre.Trim());
         if (nombre.Length == 0) nombre = "documento";
@@ -112,14 +120,22 @@ public sealed partial class AsistentePatyService : IPatyContextoService
             Texto = texto?.Replace("\0", ""),
             Caracteres = texto?.Length ?? caracteres,
         };
+        if (tablas is not null)
+        {
+            a.DatosJson = PatyTablas.AJson(tablas);
+            if (a.DatosJson.Length > PatyTablas.MaxJson) throw new InvalidOperationException("El archivo tiene demasiados datos. Prueba con menos filas o menos columnas.");
+            a.Filas = tablas.Sum(t => t.Filas.Count);
+            a.Texto = PatyTablas.Resumen(a.Id, tablas);
+            a.Caracteres = a.Texto.Length;
+        }
         _db.PatyAdjuntos.Add(a);
         await _db.SaveChangesAsync(ct);
-        return new PatyAdjuntoDto(a.Id, a.Nombre, documentoId is not null, a.Caracteres);
+        return new PatyAdjuntoDto(a.Id, a.Nombre, documentoId is not null, a.Caracteres, a.Filas);
     }
 
     private async Task<IReadOnlyList<PatyAdjuntoDto>> AdjuntosAsync(Guid conversacionId, CancellationToken ct)
         => await _db.PatyAdjuntos.AsNoTracking().Where(a => a.ConversacionId == conversacionId).OrderBy(a => a.CreatedAt)
-            .Select(a => new PatyAdjuntoDto(a.Id, a.Nombre, a.FolderDocumentoId != null, a.Caracteres)).ToListAsync(ct);
+            .Select(a => new PatyAdjuntoDto(a.Id, a.Nombre, a.FolderDocumentoId != null, a.Caracteres, a.Filas)).ToListAsync(ct);
 
     private async Task<bool> PuedeVerCarpetaAsync(Guid folderId, CancellationToken ct)
         => _acceso is null || (await _acceso.ContextoAsync(ct)).PuedeVer(folderId);
@@ -128,7 +144,8 @@ public sealed partial class AsistentePatyService : IPatyContextoService
     /// el permiso que el usuario tiene HOY sobre la carpeta (si se lo quitaron, Paty deja de leerlos).</summary>
     private async Task<string?> TextoAdjuntosAsync(Guid conversacionId, CancellationToken ct)
     {
-        var filas = await _db.PatyAdjuntos.AsNoTracking().Where(a => a.ConversacionId == conversacionId).OrderBy(a => a.CreatedAt).ToListAsync(ct);
+        var filas = await _db.PatyAdjuntos.AsNoTracking().Where(a => a.ConversacionId == conversacionId).OrderBy(a => a.CreatedAt)
+            .Select(a => new { a.Nombre, a.FolderDocumentoId, a.Texto }).ToListAsync(ct);   // sin DatosJson: pesa y no va al modelo
         if (filas.Count == 0) return null;
         var sb = new StringBuilder();
         var porDocumento = PatyContexto.MaxTextoAdjuntosPrompt / filas.Count;

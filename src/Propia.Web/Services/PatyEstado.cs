@@ -23,12 +23,23 @@ public sealed class PatyEstado
         public bool Resuelta { get; set; }
         /// <summary>Respuesta a "redacta una actualizacion" en una tarea en foco: ofrece "Usar en el chat".</summary>
         public bool Borrador { get; set; }
+        /// <summary>Documento, widget o integracion que creo la respuesta: se abre en /paty.</summary>
+        public (string Icono, string Titulo)? Artefacto { get; init; }
     }
+
+    /// <summary>Tarjeta "Hola, soy Paty" del Inicio y de Mi Copropiedad. OCULTA por ahora (Alex, 2026-12-23) mientras define que
+    /// hace Paty dentro del tablero de indicadores. Para volver a mostrarla: true. Con la tarjeta oculta tampoco se ofrece fijar
+    /// widgets en el Inicio, porque ahi es donde se ven. El boton flotante y /paty no dependen de esto.</summary>
+    public static bool TarjetaVisible => false;
 
     public AsistenteConfigDto? Config { get; private set; }
     public List<Mensaje> Mensajes { get; } = new();
-    /// <summary>La conversacion del panel ya esta guardada (paso a /paty): sigue guardandose. Null = solo en memoria.</summary>
+    /// <summary>Conversacion guardada que muestra el panel. Null = nueva: se crea con la primera pregunta o el primer archivo.</summary>
     public Guid? ConversacionId { get; set; }
+    /// <summary>Modulo (PatyModulos.Clave) cuya conversacion esta en el panel: cada modulo tiene la suya. Null = sin cargar.</summary>
+    public string? ModuloCargado { get; private set; }
+    /// <summary>Archivos de la conversacion.</summary>
+    public List<PatyAdjuntoDto> Adjuntos { get; } = new();
     public bool Abierto { get; private set; }
     public bool Ocupado { get; set; }
     /// <summary>La copropiedad tiene un agente activo para Paty (si no, no se muestra nada).</summary>
@@ -47,6 +58,8 @@ public sealed class PatyEstado
 
     /// <summary>Algo cambio (configuracion, mensajes, panel o contexto): los componentes se repintan.</summary>
     public event Action? Cambio;
+    /// <summary>El usuario confirmo una propuesta en el panel y estas tools escribieron: la pagina abierta recarga lo suyo.</summary>
+    public event Action<IReadOnlyList<string>>? DatosCambiaron;
     /// <summary>Una pagina (PatyCard) pidio preguntar: la isla abre el panel y envia el texto.</summary>
     public event Func<string, Task>? PreguntaPedida;
     /// <summary>Una pagina pidio abrir el menu "Cambiar agente".</summary>
@@ -57,7 +70,11 @@ public sealed class PatyEstado
     public void Abrir() { Abierto = true; Avisar(); }
     public void Cerrar() { Abierto = false; Avisar(); }
 
-    public void NuevaConversacion() { Mensajes.Clear(); ConversacionId = null; Avisar(); }
+    public void NuevaConversacion() { Mensajes.Clear(); Adjuntos.Clear(); ConversacionId = null; Avisar(); }
+
+    /// <summary>El panel pasa a otro modulo: queda vacio hasta cargar la ultima conversacion de ese modulo. Una respuesta en
+    /// curso del anterior sigue en el servidor y aparece en su historial.</summary>
+    public void CambiarModulo(string modulo) { ModuloCargado = modulo; Ocupado = false; NuevaConversacion(); }
 
     public void FijarContexto(string? modulo, string? registroTipo = null, Guid? registroId = null, Guid? tableroId = null,
         string? foco = null, Func<string, Task>? usarEnChat = null)
@@ -75,6 +92,8 @@ public sealed class PatyEstado
     {
         if (PreguntaPedida is { } h) await h(texto);
     }
+
+    public void AvisarDatos(IReadOnlyList<string> tools) => DatosCambiaron?.Invoke(tools);
 
     public void PedirMenuAgente() => MenuAgentePedido?.Invoke();
 

@@ -642,6 +642,32 @@ public partial class PatyStudio
         (_galWidgets, _galDocs, _galInteg, _galDatos) = (_galWidgets ?? new(), _galDocs ?? new(), _galInteg ?? new(), new());
     }
 
+    /// <summary>Elimina un artefacto desde la galeria. La copia ya guardada en Expedientes o Comunicaciones no se toca.</summary>
+    private async Task EliminarArtefactoAsync((string Tipo, Guid Id, string Nombre) a)
+    {
+        var (ruta, titulo, aviso) = a.Tipo switch
+        {
+            "widget" => ($"{Api}/widgets/{a.Id}", "Eliminar widget", "Si est\u00e1 fijado en el Inicio, tambi\u00e9n sale de ah\u00ed."),
+            "integ" => ($"{ApiInteg}/{a.Id}", "Eliminar integraci\u00f3n", "Se va con su credencial y su historial de ejecuciones."),
+            _ => ($"{Api}/documentos/{a.Id}", "Eliminar documento", "Se van todas sus versiones. Si ya lo guardaste en Expedientes o como comunicado, esa copia sigue ah\u00ed."),
+        };
+        if (!await Modals.ConfirmAsync($"Se elimina \u00ab{a.Nombre}\u00bb. {aviso} No se puede deshacer.", titulo: titulo, confirmar: "Eliminar")) return;
+        var resp = await SendAsync(h => h.DeleteAsync(ruta));
+        if (resp is not ({ IsSuccessStatusCode: true } or { StatusCode: HttpStatusCode.NotFound })) { Toast(await ErrorAsync(resp, "No se pudo eliminar. Intenta de nuevo.")); return; }
+        _galWidgets?.RemoveAll(w => w.Id == a.Id);
+        _galDocs?.RemoveAll(d => d.Id == a.Id);
+        _galInteg?.RemoveAll(i => i.Id == a.Id);
+        if (_widget?.Id == a.Id || _doc?.Id == a.Id || _integracion?.Id == a.Id) SoltarDocumento();
+        // Su tarjeta en la conversacion abierta tambien se va.
+        for (var n = 0; n < _mensajes.Count; n++)
+        {
+            var m = _mensajes[n];
+            _mensajes[n] = m with { Documento = m.Documento?.Id == a.Id ? null : m.Documento, Widget = m.Widget?.Id == a.Id ? null : m.Widget, Integracion = m.Integracion?.Id == a.Id ? null : m.Integracion };
+        }
+        Toast("Eliminado.");
+        StateHasChanged();
+    }
+
     private async Task NuevoArtefactoAsync(string pregunta)
     {
         await NuevaAsync();
@@ -788,48 +814,13 @@ public partial class PatyStudio
         StateHasChanged();
         try
         {
-            byte[] bytes;
-            using (var ms = new MemoryStream())
-            {
-                await using var s = f.OpenReadStream(PatyContexto.MaxBytesAdjunto);
-                await s.CopyToAsync(ms);
-                bytes = ms.ToArray();
-            }
-            var mime = string.IsNullOrWhiteSpace(f.ContentType) ? "application/octet-stream" : f.ContentType;
-            // PDF: el texto lo lee el navegador (pdf.js), sin gastar IA. Si casi no trae texto (escaneado), lo lee el servidor.
-            string? texto = null;
-            var pobre = false;
-            if (f.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || mime.Contains("pdf", StringComparison.OrdinalIgnoreCase))
-            {
-                try
-                {
-                    var info = await Js.InvokeAsync<TextoPdf?>("propiaPdfThumb.extraerTextoInfo", Convert.ToBase64String(bytes), "application/pdf", 150, PatyContexto.MaxTextoAdjunto);
-                    texto = string.IsNullOrWhiteSpace(info?.Texto) ? null : info!.Texto;
-                    pobre = texto is not null && texto.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 40 * Math.Max(1, info!.Paginas);
-                }
-                catch (JSException) { }
-            }
+            var bytes = await PatyArchivos.LeerAsync(f);
             if (await AsegurarConversacionAsync() is not Guid id) { Toast("No se pudo adjuntar. Intenta de nuevo."); return; }
-            var resp = await SubirAsync(id, f.Name, mime, bytes, pobre ? null : texto);
-            if (pobre && resp is not { IsSuccessStatusCode: true }) resp = await SubirAsync(id, f.Name, mime, bytes, texto);
-            await AdjuntadoAsync(id, resp);
+            await AdjuntadoAsync(id, await PatyArchivos.SubirAsync(Js, x => SendAsync(x), id, f.Name, f.ContentType, bytes));
         }
         catch (IOException) { Toast("No se pudo leer el archivo. Intenta de nuevo."); }
         finally { _leyendo = null; StateHasChanged(); }
     }
-
-    private sealed record TextoPdf(string? Texto, int Paginas);
-
-    private Task<HttpResponseMessage?> SubirAsync(Guid id, string nombre, string mime, byte[] bytes, string? texto)
-        => SendAsync(h =>
-        {
-            var form = new MultipartFormDataContent();
-            var archivo = new ByteArrayContent(bytes);
-            archivo.Headers.TryAddWithoutValidation("Content-Type", mime);
-            form.Add(archivo, "file", nombre);
-            if (texto is not null) form.Add(new StringContent(texto), "texto");
-            return h.PostAsync($"{Api}/conversaciones/{id}/adjuntos", form);
-        });
 
     private async Task AdjuntadoAsync(Guid id, HttpResponseMessage? resp)
     {
@@ -871,15 +862,7 @@ public partial class PatyStudio
         else Toast("No se pudo quitar. Intenta de nuevo.");
     }
 
-    private static async Task<string> ErrorAsync(HttpResponseMessage? resp, string porDefecto)
-    {
-        try
-        {
-            if (resp is not null && JsonDocument.Parse(await resp.Content.ReadAsStringAsync()).RootElement.TryGetProperty("error", out var e) && e.GetString() is { Length: > 0 } t) return t;
-        }
-        catch (JsonException) { }
-        return porDefecto;
-    }
+    private static Task<string> ErrorAsync(HttpResponseMessage? resp, string porDefecto) => PatyArchivos.ErrorAsync(resp, porDefecto);
 
     private void Detener()
     {

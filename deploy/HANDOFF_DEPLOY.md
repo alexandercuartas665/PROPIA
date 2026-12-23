@@ -1,5 +1,34 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.375 (2026-12-23): Paty lee Excel y CSV completos, guarda su historial por modulo, gestiona PQRSD, edita y cierra tareas y crea mantenimientos, polizas y siniestros; Primeros pasos pasan a la Ayuda de la barra superior, banner de Mi Copropiedad a todo el ancho y tarjeta de Paty oculta; arreglo del chat del expediente (commits 595b998e, f57f364d, bf758a65, 736bc295 y bb9ae2f8). MIGRACION AddPatyModuloYDatosAdjunto (3 columnas + 1 indice, aditiva), aplicada a prod antes de publicar. Sin config nueva. Detalle y verificacion en los bloques de abajo. API y Web.**
+
+> **Paty edita tareas y crea mantenimientos, polizas y siniestros (2026-12-22, Ola 3): SIN migracion, SOLO CODIGO.**
+> - Tareas: `tarea_actualizar` (titulo, descripcion, fechas, prioridad, responsable, avance) y `tarea_cambiar_estado` (mover, cerrar
+>   con motivo, reabrir). El responsable nuevo recibe el mismo aviso que desde la pantalla.
+> - `mantenimiento_crear` (uno, para un equipo o zona; crea su tarea y avisa dentro de la app), `poliza_crear` (modulo Seguros) y
+>   `siniestro_crear` (enlazado a su poliza, solo si estaba vigente ese dia).
+> - Todas proponen y esperan el boton, piden el permiso de su pantalla y no corren por WhatsApp. Ninguna elimina.
+> - PQRSD, Mantenimiento, Seguros y Siniestros se refrescan solos cuando se confirma algo en Paty.
+> - Agente Documental: la semilla nueva crea polizas con `poliza_crear`. Las plantillas que YA existen no se tocan: se ajustan en Super
+>   Admin > Plantillas de Agentes IA (quitar "Tipo=SeguroPH", marcar `poliza_crear`) y "Actualizar copropiedades".
+> - VERIFICAR en prod: "Ponle prioridad alta a la tarea T-..." -> propuesta con boton; pulsarlo y ver el cambio en Tareas.
+
+> **MIGRACION `AddPatyModuloYDatosAdjunto` (2026-12-22, Paty: archivos, historial por modulo y PQRSD): 3 COLUMNAS + 1 INDICE, aditiva.**
+> `paty_conversaciones.modulo`, `paty_adjuntos.datos_json`, `paty_adjuntos.filas`. Sin backfill, sin tablas nuevas, sin config nueva.
+> Aplicada en dev; en asmsb NO. Las conversaciones que ya existen quedan como generales (se ven en /paty).
+> - Archivos en el panel lateral y en /paty: Excel, CSV y TXT con columnas se leen completos (hasta 20.000 filas). Las cuentas las hace
+>   el servidor (`archivo_consultar`), no el modelo. `archivo_crear_tareas` propone hasta 100 tareas desde un archivo.
+> - El panel guarda una conversacion por usuario y por modulo; al entrar a otro modulo abre la ultima de ese modulo. Boton Historial.
+> - Microfono (dictado del navegador) en el panel y en /paty. Artefactos: se eliminan desde la galeria; una integracion activa hay que
+>   pausarla antes. Lo ya guardado en Expedientes o Comunicaciones no se toca.
+> - PQRSD: el equipo ve el caso completo, radica a nombre de un residente, asigna, cambia de estado y deja respuestas en borrador.
+>   Radicar y cambiar de estado AVISAN al solicitante, igual que la pantalla. Enviar la respuesta y cerrar siguen siendo de una persona.
+> - Permisos: las herramientas de Paty piden el mismo permiso que la pantalla; contratos, finanzas y bitacora exigen ver Mi Copropiedad.
+> - Suma de coeficientes: el tipo principal sale de las unidades (asignar uno por tipo bajaba el total). Es solo lectura, no cambia datos.
+> - `paty.css?v=5`, `paty-studio.css?v=6`, `propia-dictado.css?v=12`, `propia-ui.js?v=69`.
+> - VERIFICAR en prod: en Tareas, preguntarle algo a Paty, ir a PQRSD (panel vacio o su conversacion) y volver a Tareas (sigue la
+>   anterior); adjuntar un Excel y pedir un total; "Cuantas unidades hay por tipo?" responde en segundos.
+
 > **v0.0.374 (2026-12-22): el cliente ya no ve que proveedor de IA usa PROPIA (Paty, Canales, Agentes de IA, chat de Expedientes, errores y manuales; la copropiedad ya no elige proveedor ni modelo) (commit cdbc0b0c). SIN migracion, sin config nueva. Detalle y verificacion en el bloque de abajo. API y Web.**
 
 > **El cliente ya no ve que proveedor de IA se usa (2026-12-22): SIN migracion, SOLO CODIGO.**

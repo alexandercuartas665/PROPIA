@@ -2,7 +2,6 @@ using System.ComponentModel;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
-using Propia.Api.Middleware;
 using Propia.Application.Common;
 using Propia.Application.InfraestructuraIa;
 using Propia.Application.Tareas;
@@ -34,13 +33,13 @@ public sealed class TareasAgenteTools
         [Description("Nombre del tablero destino (opcional). Si se omite se usa el tablero por defecto.")] string? tablero = null,
         [Description("Prioridad: Urgente, Alta, Normal o Baja. Por defecto Normal.")] string? prioridad = null,
         [Description("Nombre de la persona a asignar (opcional). Se resuelve contra el directorio de la copropiedad.")] string? asignado = null,
+        [Description("Fecha de vencimiento (opcional), en formato yyyy-MM-dd. Convierte aqui las fechas relativas ('manana', 'el viernes') segun la fecha de hoy.")] string? vencimiento = null,
         [Description("Si true (por defecto) solo propone sin crear. Pasa false para crear la tarea.")] bool dryRun = true)
     {
         if (tenant.CurrentTenantId is null) { return Fail(dryRun, "No hay copropiedad activa en el contexto."); }
 
         // Mismo permiso que POST /api/tareas cuando pregunta una persona. El agente de WhatsApp corre como servicio, sin rol.
-        if (!AgentCallContextMiddleware.EsPrincipalDispatcher(http.HttpContext?.User)
-            && !await AsistenteCarteraTools.PuedeAsync(http, roles, ModuloCodigo.Tareas, AccionPermiso.Crear, ct))
+        if (await PermisoMcp.FaltaAsync(http, roles, ModuloCodigo.Tareas, AccionPermiso.Crear, ct) is not null)
             return Fail(dryRun, "Tu rol no tiene permiso para crear tareas. P\u00eddelo al administrador.");
 
         var tit = (titulo ?? "").Trim();
@@ -59,6 +58,14 @@ public sealed class TareasAgenteTools
         {
             return Fail(dryRun, $"Prioridad '{prioridad}' no valida. Usa Urgente, Alta, Normal o Baja.");
         }
+
+        DateOnly? vence = null;
+        if (!string.IsNullOrWhiteSpace(vencimiento))
+        {
+            if (!McpEquipo.TryFecha(vencimiento, out var fv)) return Fail(dryRun, $"No entendi la fecha de vencimiento '{vencimiento}'. Usa el formato yyyy-MM-dd.");
+            vence = fv;
+        }
+        var venceTxt = vence is { } v ? $"vence {v:yyyy-MM-dd}" : "sin fecha de vencimiento";
 
         // Tablero: por nombre, o el por defecto, acotado por la WHITELIST del agente (Ola H).
         // allowed == null => sin restriccion (todos). allowed con 1+ ids => solo esos. Semantica ECOREX:
@@ -155,8 +162,8 @@ public sealed class TareasAgenteTools
         {
             return new ResultadoCreacionMcp(
                 DryRun: true, Exito: true,
-                Mensaje: $"Propuesta de tarea (aun no creada): '{tit}' en el tablero {tableroNombre}, prioridad {prio}, {asigTxt}. Vuelve a llamar con dryRun=false para crearla.",
-                Recurso: new { titulo = tit, tablero = tableroNombre, prioridad = prio.ToString(), asignado = asignadoNombre, nota = asignadoNota });
+                Mensaje: $"Propuesta de tarea (aun no creada): '{tit}' en el tablero {tableroNombre}, prioridad {prio}, {venceTxt}, {asigTxt}. Vuelve a llamar con dryRun=false para crearla.",
+                Recurso: new { titulo = tit, tablero = tableroNombre, prioridad = prio.ToString(), descripcion = descripcion?.Trim(), vencimiento = vence?.ToString("yyyy-MM-dd"), asignado = asignadoNombre, nota = asignadoNota });
         }
 
         var req = new CrearTareaRequest(
@@ -166,7 +173,7 @@ public sealed class TareasAgenteTools
             EstadoId: null,                 // el servicio asigna la primera columna del tablero
             AsignadoPersonaId: asignadoId,
             FechaInicio: null,
-            FechaVencimiento: null,
+            FechaVencimiento: vence,
             PadreId: null,
             EtiquetaIds: null,
             TableroId: tableroId);
@@ -184,8 +191,8 @@ public sealed class TareasAgenteTools
         var nota = asignadoNota is not null ? $" Nota: {asignadoNota}" : "";
         return new ResultadoCreacionMcp(
             DryRun: false, Exito: true,
-            Mensaje: $"Tarea creada: {det.NumeroTarea} '{det.Titulo}' ({det.Estado.Nombre}), prioridad {det.Prioridad}, {asigTxt}.{nota}",
-            Recurso: new { numero = det.NumeroTarea, id = det.Id, titulo = det.Titulo, tablero = tableroNombre, estado = det.Estado.Nombre, prioridad = det.Prioridad.ToString(), asignado = det.AsignadoNombre });
+            Mensaje: $"Tarea creada: {det.NumeroTarea} '{det.Titulo}' ({det.Estado.Nombre}), prioridad {det.Prioridad}, {venceTxt}, {asigTxt}.{nota}",
+            Recurso: new { numero = det.NumeroTarea, id = det.Id, titulo = det.Titulo, tablero = tableroNombre, estado = det.Estado.Nombre, prioridad = det.Prioridad.ToString(), vencimiento = det.FechaVencimiento?.ToString("yyyy-MM-dd"), asignado = det.AsignadoNombre });
     }
 
     [McpServerTool(Name = "estado_tarea")]
@@ -267,28 +274,14 @@ public sealed class TareasAgenteTools
         }
     }
 
-    /// <summary>Resuelve un nombre libre a una persona del directorio de la copropiedad (tenant-scoped). Best-effort.</summary>
+    /// <summary>Resuelve un nombre libre a una persona de la copropiedad (Directorio o usuario activo). Best-effort.</summary>
     private static async Task<(Guid? Id, string? Nombre, string? Error)> ResolverPersonaDirectorioAsync(
         PropiaDbContext db, string nombre, CancellationToken ct)
     {
-        static string N(string? s) => new string((s ?? "").ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
-        var qn = N(nombre);
-        if (qn.Length == 0) { return (null, null, null); }
-
-        var personaIds = await db.DirectorioVinculos.AsNoTracking()
-            .Where(v => v.EntidadTipo == EntidadDirectorio.Persona && v.Estado == EstadoVinculo.Activo)
-            .Select(v => v.EntidadId).Distinct().ToListAsync(ct);
-        if (personaIds.Count == 0) { return (null, null, $"No pude resolver el asignado '{nombre}': el directorio esta vacio."); }
-
-        var personas = await db.Personas.AsNoTracking()
-            .Where(p => personaIds.Contains(p.Id))
-            .Select(p => new { p.Id, Nombre = (p.Nombres + " " + p.Apellidos).Trim() })
-            .ToListAsync(ct);
-
-        var matches = personas.Where(p => { var n = N(p.Nombre); return n.Length > 0 && (n.Contains(qn) || qn.Contains(n)); }).ToList();
-        if (matches.Count == 1) { return (matches[0].Id, matches[0].Nombre, null); }
-        if (matches.Count == 0) { return (null, null, $"No encontre a '{nombre}' en el directorio; la tarea queda sin asignar."); }
-        return (null, null, $"'{nombre}' es ambiguo ({matches.Count} coincidencias); la tarea queda sin asignar.");
+        var l = await McpEquipo.PersonasAsync(db, nombre, ct);
+        return l.Count == 1 ? (l[0].Id, l[0].Nombre, null)
+            : (null, null, l.Count == 0 ? $"No encontre a '{nombre}' en el directorio; la tarea queda sin asignar."
+                : $"'{nombre}' es ambiguo ({l.Count} coincidencias); la tarea queda sin asignar.");
     }
 
     /// <summary>Detalle de una tarea consultada.</summary>

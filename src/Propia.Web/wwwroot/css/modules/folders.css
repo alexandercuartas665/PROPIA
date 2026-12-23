@@ -702,6 +702,7 @@ select.fd-lead.fd-logic { flex:0 0 58px; text-align:left; border:1px solid var(-
    desliza encima por la derecha (boton Mostrar/Ocultar chat). Celular (<=700px): pantalla completa y las 3
    columnas pasan a pestañas (.xf-mtabs: Folders / Documentos / Chat IA), una a la vez.
    (Antes, por debajo de 1180px las columnas se apilaban y solo se veia la primera.) */
+.xpd .xf-modal .xf-chat-tog { white-space: nowrap; flex-shrink: 0; }
 .xpd .xf-mtabs { display: none; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--propia-border-divider); flex-shrink: 0; overflow-x: auto; }
 .xpd .xf-mtab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 8px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent;
     background: transparent; color: var(--propia-text-muted); font-size: 12.5px; font-weight: 700; white-space: nowrap; cursor: pointer; }
@@ -711,7 +712,8 @@ select.fd-lead.fd-logic { flex:0 0 58px; text-align:left; border:1px solid var(-
     .xpd .exp-modal.fbrowse .exp-cols.fbrowse-flex { flex-wrap: nowrap; overflow: hidden; position: relative; }
     .xpd .fbrowse-flex .exp-col.exp-col-struct { flex: 0 0 230px !important; }
     .xpd .fbrowse-flex .exp-col.exp-col-docs { flex: 1 1 0 !important; }
-    .xpd .fbrowse-flex .exp-col.exp-col-chat { position: absolute; top: 0; right: 0; bottom: 0; z-index: 5; width: min(360px, 88%); flex: none !important;
+    /* z-index por encima del encabezado fijo de la tabla (.tbl thead th = 6): con menos, el encabezado tapaba el chat. */
+    .xpd .fbrowse-flex .exp-col.exp-col-chat { position: absolute; top: 0; right: 0; bottom: 0; z-index: 20; width: min(360px, 88%); flex: none !important;
         border-left: 1px solid var(--propia-border-divider); box-shadow: -14px 0 32px rgba(27, 42, 58, .18); }
 }
 @media (max-width: 700px) {

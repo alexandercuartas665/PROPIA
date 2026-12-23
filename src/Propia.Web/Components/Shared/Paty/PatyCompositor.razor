@@ -10,7 +10,8 @@
             @foreach (var a in Adjuntos)
             {
                 var aa = a;
-                <span class="pst-adj-i" @key="a.Id" title="@a.Nombre"><i class="fi @(a.DeExpediente ? "fi-rr-folder" : "fi-rr-document")"></i><span>@a.Nombre</span>
+                <span class="pst-adj-i" @key="a.Id" title="@a.Nombre"><i class="fi @Propia.Web.Services.PatyArchivos.Icono(a)"></i><span>@a.Nombre</span>
+                    @if (a.Filas is not null) { <small>@Propia.Web.Services.PatyArchivos.Detalle(a)</small> }
                     <button type="button" title="Quitar" @onclick="() => OnQuitarAdjunto.InvokeAsync(aa)"><i class="fi fi-rr-cross-small"></i></button></span>
             }
             @if (Leyendo is not null)
@@ -19,7 +20,7 @@
             }
         </div>
     }
-    <textarea class="pst-in" rows="1" maxlength="@AsistentePaty.MaxTextoTurno" placeholder="Escríbele a @Nombre…" aria-label="Mensaje para @Nombre"
+    <textarea class="pst-in" rows="1" maxlength="@AsistentePaty.MaxTextoTurno" placeholder="Escríbele a @Nombre…" aria-label="Mensaje para @Nombre" data-dictado data-sin-mejora
               @bind="_texto" @bind:event="oninput"></textarea>
     <div class="pst-cbar">
         <div class="pst-agwrap">
@@ -29,8 +30,8 @@
                 <div class="pst-menu-bd" @onclick="() => _adjuntar = false"></div>
                 <div class="paty-menu pst-menu pst-menu--izq">
                     <label class="paty-menu-i">
-                        <i class="fi fi-rr-upload"></i><span class="paty-menu-n">Subir archivo<small>PDF, Word, Excel, texto o imagen · hasta 25 MB</small></span>
-                        <InputFile class="pst-file" accept=".pdf,.docx,.xlsx,.xlsm,.txt,.csv,.md,.png,.jpg,.jpeg,.webp" OnChange="ArchivoAsync" />
+                        <i class="fi fi-rr-upload"></i><span class="paty-menu-n">Subir archivo<small>Excel, CSV, texto, PDF, Word o imagen · hasta 25 MB</small></span>
+                        <InputFile class="pst-file" accept="@Propia.Web.Services.PatyArchivos.Acepta" OnChange="ArchivoAsync" />
                     </label>
                     <button type="button" class="paty-menu-i" @onclick="ExpedientesAsync">
                         <i class="fi fi-rr-folder"></i><span class="paty-menu-n">De Expedientes<small>Un documento que ya está en la copropiedad</small></span>

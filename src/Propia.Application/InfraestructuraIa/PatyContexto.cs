@@ -15,7 +15,7 @@ public static class PatyContexto
 
 public sealed record PatyToolDto(string Nombre, string Descripcion, bool Escribe);
 public sealed record PatyMemoriaDto(Guid Id, string Texto);
-public sealed record PatyAdjuntoDto(Guid Id, string Nombre, bool DeExpediente, int Caracteres);
+public sealed record PatyAdjuntoDto(Guid Id, string Nombre, bool DeExpediente, int Caracteres, int? Filas = null);
 
 public sealed record PatyContextoDto(string? Copropiedad, AsistenteAgenteDto? Agente, IReadOnlyList<PatyToolDto> Tools,
     IReadOnlyList<PatyMemoriaDto> Memoria, string? Instrucciones);

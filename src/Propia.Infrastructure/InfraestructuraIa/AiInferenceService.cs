@@ -311,6 +311,7 @@ public sealed class AiInferenceService : IAiInferenceService
                 var tools = await _mcp.ListToolsAsync(grupo.Key, bearerToken, ct);
                 foreach (var t in tools.Where(t => habilitadas.Contains(t.Name)))
                 {
+                    if (IaOrigen.Actual == IaOrigen.AsistentePaty && PatyHerramientas.SoloWhatsapp.Contains(t.Name)) continue;
                     var escribe = t.InputSchemaJson?.Contains("\"dryRun\"", StringComparison.OrdinalIgnoreCase) == true;
                     if (!AsistentePaty.ToolExpuesta(t.Name, escribe)) continue;
                     _toolToConnection[t.Name] = grupo.Key;
@@ -384,6 +385,7 @@ public sealed class AiInferenceService : IAiInferenceService
                     AsistentePaty.EmitirPaso(call.Name);
                     try { resultado = await ejecutar(call); }
                     catch (Exception ex) when (ex is not OperationCanceledException) { resultado = $"Error ejecutando '{call.Name}': {ex.Message}"; ok = false; }
+                    if (!ok || AsistentePaty.ResultadoFallido(resultado)) llamadas[^1] = call with { Fallo = true };
                     AsistentePaty.EmitirPaso(call.Name, (int)reloj.ElapsedMilliseconds, ok);
 
                     pasoSb.AppendLine($"{call.Name}({call.ArgumentsJson})");

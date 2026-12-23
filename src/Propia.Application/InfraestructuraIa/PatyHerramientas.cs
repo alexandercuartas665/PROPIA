@@ -8,9 +8,20 @@ public static class PatyHerramientas
         ["listar_tareas"] = "Tareas por estado, responsable y vencimiento",
         ["estado_tarea"] = "Avance y responsable de una tarea",
         ["crear_tarea"] = "Crea tareas en un tablero",
+        ["tarea_actualizar"] = "Cambia los datos de una tarea",
+        ["tarea_cambiar_estado"] = "Mueve, cierra o reabre una tarea",
+        ["mantenimiento_crear"] = "Programa un mantenimiento",
+        ["poliza_crear"] = "Crea una p\u00f3liza en Seguros",
+        ["siniestro_crear"] = "Registra un siniestro",
+        ["archivo_consultar"] = "Consulta y calcula sobre un archivo adjunto",
+        ["archivo_crear_tareas"] = "Crea tareas desde un archivo adjunto",
         ["pqrsd_por_vencer"] = "PQRSD abiertas y sus plazos",
         ["estado_pqr"] = "Estado de una PQRSD",
-        ["crear_pqr"] = "Radica una PQRSD",
+        ["crear_pqr"] = "Radica una PQRSD por WhatsApp",
+        ["pqrsd_radicar"] = "Radica una PQRSD a nombre de un residente",
+        ["pqrsd_asignar"] = "Asigna el responsable de una PQRSD",
+        ["pqrsd_cambiar_estado"] = "Cambia el estado de una PQRSD",
+        ["pqrsd_guardar_borrador"] = "Deja en borrador la respuesta de una PQRSD",
         ["mantenimientos_proximos"] = "Mantenimientos programados",
         ["polizas_por_vencer"] = "P\u00f3lizas y su vigencia",
         ["recaudo_por_mes"] = "Recaudo confirmado de los \u00faltimos meses",
@@ -38,7 +49,7 @@ public static class PatyHerramientas
         ["micopropiedad_listar_unidades"] = "Unidades privadas",
         ["micopropiedad_obtener_unidad"] = "Detalle de una unidad",
         ["micopropiedad_crear_unidad"] = "Crea una unidad",
-        ["micopropiedad_listar_vinculos_unidad"] = "Propietarios y residentes de una unidad",
+        ["micopropiedad_listar_vinculos_unidad"] = "Parqueaderos y dep\u00f3sitos asociados a una unidad",
         ["micopropiedad_listar_coeficientes_unidad"] = "Coeficientes de una unidad",
         ["micopropiedad_listar_tipos_coeficiente"] = "Tipos de coeficiente",
         ["micopropiedad_listar_tipos_unidad"] = "Tipos de unidad",
@@ -68,15 +79,25 @@ public static class PatyHerramientas
 
     /// <summary>Tools que Paty tiene SIEMPRE, sin importar que agente la respalde (los agentes viejos solo traen las de
     /// Mi Copropiedad y "Actualizar copropiedades" no los alcanza). Se suman a las del agente solo cuando conversa Paty: en
-    /// WhatsApp el agente sigue con las suyas. No va crear_pqr: radica a nombre del telefono que escribe por WhatsApp.</summary>
+    /// WhatsApp el agente sigue con las suyas. PQRSD: el equipo radica con pqrsd_radicar, no con crear_pqr.</summary>
     public static readonly IReadOnlyList<string> Propias = new[]
     {
-        "crear_tarea", "listar_tareas", "estado_tarea", "tareas_por_responsable",
+        "crear_tarea", "tarea_actualizar", "tarea_cambiar_estado", "listar_tareas", "estado_tarea", "tareas_por_responsable",
         "pqrsd_por_vencer", "pqrsd_por_estado", "estado_pqr",
+        "pqrsd_radicar", "pqrsd_asignar", "pqrsd_cambiar_estado", "pqrsd_guardar_borrador",
+        "mantenimiento_crear", "poliza_crear", "siniestro_crear",
         "mantenimientos_proximos", "polizas_por_vencer", "vencimientos_por_plazo", "reservas_proximas", "proxima_asamblea",
         "cartera_en_mora", "mora_por_rango", "recaudo_por_mes",
         "micopropiedad_resumen", "micopropiedad_contratos_por_vencer",
+        "archivo_consultar", "archivo_crear_tareas",
     };
+
+    /// <summary>Tools de los archivos adjuntos: solo se entregan cuando la conversacion tiene uno con filas.</summary>
+    public static readonly IReadOnlyList<string> DeArchivo = new[] { "archivo_consultar", "archivo_crear_tareas" };
+
+    /// <summary>Tools que solo sirven con el telefono real de una conversacion de WhatsApp. Dentro de la app no hay telefono:
+    /// a Paty no se le entregan aunque el agente las tenga (le hacian pedirle al administrador que escribiera por WhatsApp).</summary>
+    public static readonly IReadOnlySet<string> SoloWhatsapp = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "crear_pqr", "verificar_residencia" };
 
     public static bool TieneTexto(string tool) => Textos.ContainsKey(tool);
 

@@ -12686,6 +12686,14 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("DatosJson")
+                        .HasColumnType("text")
+                        .HasColumnName("datos_json");
+
+                    b.Property<int?>("Filas")
+                        .HasColumnType("integer")
+                        .HasColumnName("filas");
+
                     b.Property<Guid?>("FolderDocumentoId")
                         .HasColumnType("uuid")
                         .HasColumnName("folder_documento_id");
@@ -12751,6 +12759,11 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("modo");
 
+                    b.Property<string>("Modulo")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("modulo");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -12780,6 +12793,8 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "UsuarioId", "ActividadAt");
+
+                    b.HasIndex("TenantId", "UsuarioId", "Modulo", "ActividadAt");
 
                     b.ToTable("paty_conversaciones", (string)null);
                 });
