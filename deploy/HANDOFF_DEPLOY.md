@@ -1,5 +1,13 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **Paty crea por lote desde un archivo: unidades, terceros, PQRSD y mantenimientos (2026-12-23): SIN migracion, SOLO CODIGO.**
+> - `archivo_crear_unidades` (500 filas), `archivo_crear_terceros` (200), `archivo_crear_pqrsd` (50), `archivo_crear_mantenimientos` (100; si la
+>   fila trae frecuencia queda como programacion que se repite, solo Administrador). Un solo boton; avisa las filas malas y no duplica.
+> - Los lotes esperan hasta 2 minutos (las demas herramientas, 20 s). PQRSD y mantenimientos se detienen a los 70 s y dicen cuantas faltan.
+> - PQRSD: cada solicitante recibe su aviso real al confirmar.
+> - Las herramientas MCP se registran en un solo lugar (`RegistroToolsMcp`), para la API y el Web.
+> - VERIFICAR en prod: adjuntar un Excel de unidades en Paty -> propuesta con el total y un solo boton. Pulsar Cancelar.
+
 > **Paty edita tareas y crea mantenimientos, polizas y siniestros (2026-12-22, Ola 3): SIN migracion, SOLO CODIGO.**
 > - Tareas: `tarea_actualizar` (titulo, descripcion, fechas, prioridad, responsable, avance) y `tarea_cambiar_estado` (mover, cerrar
 >   con motivo, reabrir). El responsable nuevo recibe el mismo aviso que desde la pantalla.

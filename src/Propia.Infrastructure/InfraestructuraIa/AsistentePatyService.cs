@@ -190,7 +190,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         var sinCaso = false;
         var integracion = op.Documentos ? IntegracionesCatalogo.Extraer(ref texto, out sinCaso) : null;
         if (integracion is not null && op.Integraciones?.Contains(integracion.Caso) != true) (integracion, sinCaso) = (null, true);
-        texto = texto.Replace("**", "").Trim();
+        texto = texto.Replace("**", "").Replace("`", "").Trim();
         if (invalido) texto = (texto + "\n\nNo pude armar ese widget: a\u00fan no tengo un indicador para esos datos.").Trim();
         if (sinCaso) texto = (texto + "\n\nNo pude armar esa integraci\u00f3n: ese tipo de conexi\u00f3n no existe o no tienes permiso sobre ese m\u00f3dulo.").Trim();
         if (texto.Length == 0 && integracion is not null) texto = "Te dej\u00e9 el borrador de la integraci\u00f3n a la derecha. Completa la conexi\u00f3n y pru\u00e9bala.";
@@ -276,6 +276,8 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         {
             if (n.Contains("tarea") && modulo != "tareas") Add("Ir a Tareas", "/tareas");
             else if (n.Contains("pqr")) Add("Ir a PQRSD", "/pqrs");
+            else if (n.Contains("crear_unidad")) Add("Ir a Unidades", "/distribucion");
+            else if (n.Contains("tercero")) Add("Ir a Terceros", "/directorio");
             else if (n.Contains("contrato")) Add("Ir a Contratos", "/contratos");
             else if (n.Contains("siniestro")) Add("Ir a Siniestros", "/siniestros");
             else if (n.Contains("mantenimiento")) Add("Ir a Mantenimiento", "/mantenimiento");

@@ -15,6 +15,10 @@ public static class PatyHerramientas
         ["siniestro_crear"] = "Registra un siniestro",
         ["archivo_consultar"] = "Consulta y calcula sobre un archivo adjunto",
         ["archivo_crear_tareas"] = "Crea tareas desde un archivo adjunto",
+        ["archivo_crear_unidades"] = "Crea unidades desde un archivo adjunto",
+        ["archivo_crear_terceros"] = "Crea terceros desde un archivo adjunto",
+        ["archivo_crear_pqrsd"] = "Radica PQRSD desde un archivo adjunto",
+        ["archivo_crear_mantenimientos"] = "Programa mantenimientos desde un archivo adjunto",
         ["pqrsd_por_vencer"] = "PQRSD abiertas y sus plazos",
         ["estado_pqr"] = "Estado de una PQRSD",
         ["crear_pqr"] = "Radica una PQRSD por WhatsApp",
@@ -89,11 +93,11 @@ public static class PatyHerramientas
         "mantenimientos_proximos", "polizas_por_vencer", "vencimientos_por_plazo", "reservas_proximas", "proxima_asamblea",
         "cartera_en_mora", "mora_por_rango", "recaudo_por_mes",
         "micopropiedad_resumen", "micopropiedad_contratos_por_vencer",
-        "archivo_consultar", "archivo_crear_tareas",
+        "archivo_consultar", "archivo_crear_tareas", "archivo_crear_unidades", "archivo_crear_terceros", "archivo_crear_pqrsd", "archivo_crear_mantenimientos",
     };
 
     /// <summary>Tools de los archivos adjuntos: solo se entregan cuando la conversacion tiene uno con filas.</summary>
-    public static readonly IReadOnlyList<string> DeArchivo = new[] { "archivo_consultar", "archivo_crear_tareas" };
+    public static readonly IReadOnlyList<string> DeArchivo = new[] { "archivo_consultar", "archivo_crear_tareas", "archivo_crear_unidades", "archivo_crear_terceros", "archivo_crear_pqrsd", "archivo_crear_mantenimientos" };
 
     /// <summary>Tools que solo sirven con el telefono real de una conversacion de WhatsApp. Dentro de la app no hay telefono:
     /// a Paty no se le entregan aunque el agente las tenga (le hacian pedirle al administrador que escribiera por WhatsApp).</summary>

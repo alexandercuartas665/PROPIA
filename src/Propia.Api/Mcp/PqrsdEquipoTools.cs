@@ -79,7 +79,7 @@ public sealed class PqrsdEquipoTools
         if (dryRun)
             return Propuesta($"Propuesta (aun sin radicar): {tipoDto.Nombre}, categoria {cat.Nombre}, a nombre de {persona.Nombre}, unidad {unidadTxt ?? "sin unidad"}, plazo {tipoDto.DiasHabiles} dias habiles.",
                 "al confirmar, el sistema le avisa el radicado al solicitante por sus canales y a los administradores.",
-                new { tipo = tipoDto.Nombre, categoria = cat.Nombre, solicitante = persona.Nombre, unidad = unidadTxt, medio = medio?.ToString(), identidadReservada, descripcion = desc });
+                new PropuestaPqrsd(tipoDto.Nombre, cat.Nombre, persona.Nombre, unidadTxt, medio?.ToString(), identidadReservada, desc));
         try
         {
             await pqrsd.ValidarSolicitanteAsync(persona.Id, ct);
@@ -185,7 +185,7 @@ public sealed class PqrsdEquipoTools
 
     // ---------- helpers ----------
 
-    private static async Task<string?> FaltaPqrsdAsync(PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, AccionPermiso accion, CancellationToken ct)
+    internal static async Task<string?> FaltaPqrsdAsync(PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http, AccionPermiso accion, CancellationToken ct)
         => tenant.CurrentTenantId is null ? "No hay copropiedad activa en el contexto."
             : await PermisoMcp.EquipoPuedePqrsdAsync(http, roles, db, accion, ct) ? null
             : "Tu rol no tiene permiso para hacer esto en PQRSD. P\u00eddelo al administrador.";

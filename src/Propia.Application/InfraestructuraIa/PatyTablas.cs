@@ -227,7 +227,7 @@ public static class PatyTablas
     /// <summary>La forma del archivo y una muestra, con la instruccion de usar las tools para todo lo demas.</summary>
     public static string Resumen(Guid id, IReadOnlyList<PatyTabla> tablas)
     {
-        var sb = new StringBuilder("ARCHIVO DE DATOS. archivoId=").Append(id).Append(". Aqui solo ves la forma y una muestra: para contar, sumar, filtrar, buscar u ordenar usa SIEMPRE archivo_consultar; nunca calcules con la muestra.\n");
+        var sb = new StringBuilder("ARCHIVO DE DATOS. archivoId=").Append(id).Append(". Aqui solo ves la forma y una muestra: para contar, sumar, filtrar, buscar u ordenar usa SIEMPRE archivo_consultar; nunca calcules con la muestra. Para crear registros con sus filas usa la herramienta archivo_crear_* que corresponda, con un solo llamado para todo el archivo; nunca las de una en una. Si no hay archivo_crear_* para eso (zonas, equipos, contratos), propon como maximo 10 filas, con un llamado por fila, y di cuantas propusiste de verdad: el boton solo crea lo que propusiste. Para mas, dile que use la carga por plantilla de ese modulo.\n");
         foreach (var t in tablas)
         {
             sb.Append("Hoja \"").Append(t.Nombre).Append("\": ").Append(t.Filas.Count).Append(" filas").Append(t.Recortada ? " (el archivo tiene mas; solo se leyeron estas)" : "").Append(". Columnas: ");

@@ -1,3 +1,4 @@
+using Propia.Api.Mcp;
 using Propia.Api.Security;
 using System.Text;
 using System.Text.Json;
@@ -263,21 +264,7 @@ var mcpJsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
 mcpJsonOptions.Converters.Add(new JsonStringEnumConverter());
 builder.Services.AddMcpServer()
     .WithHttpTransport(o => { o.Stateless = true; })
-    .WithTools<Propia.Api.Mcp.MiCopropiedadConsultaTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.MiCopropiedadCreacionTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.MiCopropiedadEdicionTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.ServiciosConsultaTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.ServiciosCreacionTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.VerificarResidenciaTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.PqrsdAgenteTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.PqrsdEquipoTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.TareasEquipoTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.MantenimientoSegurosEquipoTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.PatyArchivoTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.TareasAgenteTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.AsistenteConsultaTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.AsistenteCarteraTools>(mcpJsonOptions)
-    .WithTools<Propia.Api.Mcp.AsistenteIndicadoresTools>(mcpJsonOptions)
+    .ConToolsDeCopropiedad(mcpJsonOptions)
     .WithTools<Propia.Api.Mcp.PlataformaBienvenidaTools>(mcpJsonOptions);
 
 var app = builder.Build();
