@@ -39,8 +39,10 @@ public record RegistroConsumoDto(
     DateOnly? FechaLimitePago = null, decimal? LecturaAnterior = null, decimal? LecturaActual = null,
     OrigenRegistroConsumo Origen = OrigenRegistroConsumo.Manual, string? ArchivoKey = null, string? ArchivoNombre = null,
     IReadOnlyList<ConceptoReciboDto>? Conceptos = null, RangoRecibo Rango = RangoRecibo.Nada, IReadOnlyList<string>? Motivos = null,
-    /// <summary>URL para abrir el recibo original (resuelta por el storage: /uploads en dev, R2 en prod).</summary>
-    string? ArchivoUrl = null);
+    /// <summary>El recibo original quedo guardado: se descarga por GET registros/{id}/documento (nunca por un enlace al storage).</summary>
+    bool TieneDocumento = false);
+
+public record DocumentoReciboDto(string Nombre, string Mime, byte[] Contenido);
 
 public record CrearRegistroConsumoRequest(
     int Anio, int Mes, decimal Consumo, decimal Valor, EstadoRegistroConsumo Estado, string? NotaAdmin,

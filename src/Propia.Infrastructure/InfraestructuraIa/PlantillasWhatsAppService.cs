@@ -232,6 +232,8 @@ public sealed class PlantillasWhatsAppService : IPlantillasWhatsAppService
             if (plantillas.Any(p => string.Equals(p.Name, nombre, StringComparison.OrdinalIgnoreCase)))
                 usos.Add(Evaluar("Usuarios", uso, nombre, "es"));
         }
+        if (plantillas.Any(p => string.Equals(p.Name, Application.Comunicaciones.PlantillaComunicado.Nombre, StringComparison.OrdinalIgnoreCase)))
+            usos.Add(Evaluar("Comunicaciones", "Aviso de un comunicado nuevo", Application.Comunicaciones.PlantillaComunicado.Nombre, "es"));
 
         return usos;
     }

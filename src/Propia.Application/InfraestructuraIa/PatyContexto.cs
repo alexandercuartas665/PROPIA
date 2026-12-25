@@ -21,6 +21,8 @@ public sealed record PatyContextoDto(string? Copropiedad, AsistenteAgenteDto? Ag
     IReadOnlyList<PatyMemoriaDto> Memoria, string? Instrucciones);
 
 public sealed record AgregarPatyMemoriaRequest(string? Texto);
+public sealed record PatyArchivoOriginal(string Nombre, byte[]? Contenido, string? Problema);
+
 public sealed record AdjuntarPatyExpedienteRequest(Guid DocumentoId);
 
 public interface IPatyContextoService
@@ -31,8 +33,11 @@ public interface IPatyContextoService
 
     /// <summary>Adjunta un archivo a la conversacion. textoCliente = texto que el navegador ya leyo del PDF (pdf.js).
     /// Null = la conversacion no es del usuario. InvalidOperationException = no se pudo leer (con el motivo).</summary>
-    Task<PatyAdjuntoDto?> AdjuntarAsync(Guid usuarioId, Guid conversacionId, string nombre, string mime, byte[] contenido, string? textoCliente, CancellationToken ct = default);
+    Task<PatyAdjuntoDto?> AdjuntarAsync(Guid usuarioId, Guid conversacionId, string nombre, string mime, byte[] contenido, string? textoCliente, CancellationToken ct = default, bool sinTexto = false);
     /// <summary>Adjunta un documento de Expedientes que el usuario puede ver.</summary>
     Task<PatyAdjuntoDto?> AdjuntarExpedienteAsync(Guid usuarioId, Guid conversacionId, Guid documentoId, CancellationToken ct = default);
     Task<bool> QuitarAdjuntoAsync(Guid usuarioId, Guid conversacionId, Guid adjuntoId, CancellationToken ct = default);
+    /// <summary>El archivo original de un adjunto de una conversacion del usuario (PDF, JPG o PNG), para usarlo en otro modulo.
+    /// Null = no existe o no es suyo. Problema = por que no se puede usar.</summary>
+    Task<PatyArchivoOriginal?> OriginalAsync(Guid usuarioId, Guid adjuntoId, bool conContenido, CancellationToken ct = default);
 }

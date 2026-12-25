@@ -93,7 +93,10 @@ public class ServiciosPublicosService : IServiciosPublicosService
             UmbralAlertaPct = req.UmbralAlertaPct <= 0 ? 25 : req.UmbralAlertaPct,
             Periodicidad = req.Periodicidad ?? PeriodicidadServicio.Mensual,
             DiaPago = req.DiaPago,
-            ValorMin = req.ValorMin, ValorMax = req.ValorMax, ConsumoMin = req.ConsumoMin, ConsumoMax = req.ConsumoMax
+            ValorMin = req.ValorMin,
+            ValorMax = req.ValorMax,
+            ConsumoMin = req.ConsumoMin,
+            ConsumoMax = req.ConsumoMax
         };
         _db.CuentasServicioPublico.Add(c);
         await _db.SaveChangesAsync(ct);
@@ -185,6 +188,26 @@ public class ServiciosPublicosService : IServiciosPublicosService
         var previo = c.Registros.Where(x => x.Id != r.Id && Orden(x) < Orden(r)).OrderByDescending(Orden).FirstOrDefault();
         await AlertarSiFueraAsync(c, r, previo, ct);
         return ToRegistroDto(c, r, previo);
+    }
+
+    public async Task<DocumentoReciboDto?> DocumentoDeRegistroAsync(Guid registroId, CancellationToken ct)
+    {
+        var r = await _db.RegistrosConsumoServicio.AsNoTracking().Where(x => x.Id == registroId)
+            .Select(x => new { x.ArchivoKey, x.ArchivoNombre, x.Anio, x.Mes }).FirstOrDefaultAsync(ct);
+        // La key la manda el navegador al confirmar el recibo: solo sirve si es de esta copropiedad.
+        if (string.IsNullOrWhiteSpace(r?.ArchivoKey) || _tenant.CurrentTenantId is not Guid tid
+            || r.ArchivoKey.Contains("..", StringComparison.Ordinal) || !r.ArchivoKey.StartsWith($"tenants/{tid}/", StringComparison.OrdinalIgnoreCase)) return null;
+        if (await _blob.DownloadAsync(r.ArchivoKey, ct) is not { Length: > 0 } bytes) return null;
+        var (ext, mime) = Path.GetExtension(r.ArchivoKey).ToLowerInvariant() switch
+        {
+            ".jpg" => (".jpg", "image/jpeg"),
+            ".png" => (".png", "image/png"),
+            ".webp" => (".webp", "image/webp"),
+            ".pdf" => (".pdf", "application/pdf"),
+            _ => ("", "application/octet-stream")
+        };
+        var nombre = string.IsNullOrWhiteSpace(r.ArchivoNombre) ? $"recibo-{r.Anio}-{r.Mes:00}{ext}" : Path.GetFileName(r.ArchivoNombre.Trim());
+        return new DocumentoReciboDto(Path.HasExtension(nombre) ? nombre : nombre + ext, mime, bytes);
     }
 
     public async Task<bool> EliminarRegistroAsync(Guid registroId, CancellationToken ct)
@@ -570,7 +593,7 @@ public class ServiciosPublicosService : IServiciosPublicosService
             varPct, alerta, r.NotaAdmin,
             r.FechaLimitePago, r.LecturaAnterior, r.LecturaActual, r.Origen, r.ArchivoKey, r.ArchivoNombre,
             r.Conceptos.OrderBy(x => x.Orden).Select(x => new ConceptoReciboDto(x.Concepto, x.Valor)).ToList(),
-            ev.Estado, ev.Motivos, string.IsNullOrWhiteSpace(r.ArchivoKey) ? null : _blob.ResolveUrl(r.ArchivoKey));
+            ev.Estado, ev.Motivos, !string.IsNullOrWhiteSpace(r.ArchivoKey));
     }
 
     private static ReclamacionServicioDto ToReclDto(ReclamacionServicio r)

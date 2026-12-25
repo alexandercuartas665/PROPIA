@@ -49,7 +49,8 @@ public sealed class McpGateway : IMcpGateway
         {
             throw new InvalidOperationException($"La tool '{toolName}' no pertenece a la conexion '{connectionCode}'.");
         }
-        await using var client = await ConnectAsync(connectionCode, bearerToken, contactPhone, conversationId, agentId, ct);
+        await using var client = await ConnectAsync(connectionCode, bearerToken, contactPhone, conversationId, agentId, ct,
+            PatyHerramientas.DeArchivo.Contains(toolName) ? EsperaLote : null);
         // El SDK espera IReadOnlyDictionary<string, object> (sin null); filtramos los nulos.
         var args = arguments
             .Where(kv => kv.Value is not null)
@@ -70,8 +71,11 @@ public sealed class McpGateway : IMcpGateway
         return text;
     }
 
+    // Un lote desde un archivo crea cientos de registros: con los 20 s de las demas tools se cortaria a mitad de camino.
+    private static readonly TimeSpan EsperaLote = TimeSpan.FromMinutes(2);
+
     private async Task<McpClient> ConnectAsync(string connectionCode, string bearerToken,
-        string? contactPhone, Guid? conversationId, Guid? agentId, CancellationToken ct)
+        string? contactPhone, Guid? conversationId, Guid? agentId, CancellationToken ct, TimeSpan? espera = null)
     {
         if (McpConnectionCatalog.Find(connectionCode) is null)
         {
@@ -79,6 +83,7 @@ public sealed class McpGateway : IMcpGateway
         }
 
         var http = _httpFactory.CreateClient("Mcp");
+        if (espera is { } e) http.Timeout = e;
         // El telefono y la conversacion viajan como headers server-set: el lado servidor los deposita
         // en IAgentCallContext para tools como verificar_residencia. Nunca son argumentos del LLM.
         // X-Agent-Id (Ola H) identifica al agente para que crear_tarea lea su whitelist/round-robin.

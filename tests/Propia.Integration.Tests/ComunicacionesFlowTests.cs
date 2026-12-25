@@ -21,7 +21,7 @@ namespace Propia.Integration.Tests;
 /// plantillas globales, RN-07 reenvio no crea nuevo comunicado.
 /// </summary>
 [Collection(nameof(PostgresCollection))]
-public class ComunicacionesFlowTests : IAsyncLifetime
+public partial class ComunicacionesFlowTests : IAsyncLifetime
 {
     private readonly PostgresFixture _fx;
     private IServiceProvider _services = null!;
@@ -123,9 +123,10 @@ public class ComunicacionesFlowTests : IAsyncLifetime
         await SeedPersonaConApplicationUser(tenantId);
 
         // 3 personas vinculadas al tenant:
-        //  A: autoriza datos + tiene WhatsApp -> elegible
-        //  B: NO autoriza datos -> excluida (RN-01)
-        //  C: autoriza pero sin WhatsApp -> excluida (RN-02)
+        //  A: autoriza datos + tiene WhatsApp
+        //  B: NO autoriza datos -> por WhatsApp no (RN-01)
+        //  C: autoriza pero sin WhatsApp -> por WhatsApp no (RN-02)
+        // Por correo, las tres (decision de Alex 2026-12-24): el WhatsApp se prueba en ComunicacionesFlowTests.Envio.cs.
         await SeedPersonaVinculadaAsync(tenantId, "Ana", "Garcia", autoriza: true, whatsapp: "+573001111111");
         await SeedPersonaVinculadaAsync(tenantId, "Beto", "Lopez", autoriza: false, whatsapp: "+573002222222");
         await SeedPersonaVinculadaAsync(tenantId, "Carla", "Mora", autoriza: true, whatsapp: null);
@@ -137,7 +138,8 @@ public class ComunicacionesFlowTests : IAsyncLifetime
         await svc.AgregarSegmentoAsync(c.Id, new AgregarSegmentoRequest(TipoSegmento.Broadcast, "{}"), CancellationToken.None);
 
         var preview = await svc.PreviewDestinatariosAsync(c.Id, CancellationToken.None);
-        Assert.Equal(1, preview.Total);             // Solo Ana
+        Assert.Equal(3, preview.Total);
+        Assert.Equal(3, preview.PorCorreo);
         Assert.Equal(1, preview.TotalSinWhatsapp);  // Carla
         Assert.Equal(1, preview.TotalSinAutorizacion); // Beto
 
@@ -145,7 +147,7 @@ public class ComunicacionesFlowTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Enviar_inmediato_marca_destinatarios_Entregado_y_simula_T2()
+    public async Task Enviar_inmediato_marca_destinatarios_Entregado()
     {
         var tenantId = await SeedTenantAsync("Com Send");
         await SeedPersonaConApplicationUser(tenantId);
@@ -158,6 +160,7 @@ public class ComunicacionesFlowTests : IAsyncLifetime
         await svc.AgregarSegmentoAsync(c.Id, new AgregarSegmentoRequest(TipoSegmento.Broadcast, "{}"), CancellationToken.None);
 
         await svc.EnviarAsync(c.Id, new EnviarRequest(null), CancellationToken.None);
+        await svc.ProcesarPendientesAsync(Pasada, CancellationToken.None);
 
         var actualizado = await svc.GetComunicadoAsync(c.Id, CancellationToken.None);
         Assert.Equal(EstadoComunicado.Enviado, actualizado!.Estado);
@@ -207,6 +210,7 @@ public class ComunicacionesFlowTests : IAsyncLifetime
             "Asunto original", "<p>Cuerpo original del comunicado.</p>", null, false), CancellationToken.None);
         await svc.AgregarSegmentoAsync(c.Id, new AgregarSegmentoRequest(TipoSegmento.Broadcast, "{}"), CancellationToken.None);
         await svc.EnviarAsync(c.Id, new EnviarRequest(null), CancellationToken.None);
+        await svc.ProcesarPendientesAsync(Pasada, CancellationToken.None);
 
         // Service rechaza la edicion
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -308,6 +312,7 @@ public class ComunicacionesFlowTests : IAsyncLifetime
         await svc.AgregarSegmentoAsync(c.Id, new AgregarSegmentoRequest(TipoSegmento.Broadcast, "{}"), CancellationToken.None);
         await svc.EnviarAsync(c.Id, new EnviarRequest(null), CancellationToken.None);
 
+        await svc.ProcesarPendientesAsync(Pasada, CancellationToken.None);
         // 1 de 2 abre el comunicado
         var primero = await db.ComunicadoDestinatarios.AsNoTracking()
             .Where(d => d.ComunicadoId == c.Id).OrderBy(d => d.PersonaId).Select(d => d.Token).FirstAsync();
@@ -319,6 +324,8 @@ public class ComunicacionesFlowTests : IAsyncLifetime
 
         Assert.Equal(1, pendientes);
         Assert.Equal(totalAntes, totalDespues);  // No se creo nuevo comunicado
+        await svc.ProcesarPendientesAsync(Pasada, CancellationToken.None);
+        Assert.Equal(3, _correo.Enviados.Count); // 2 del envio + 1 a quien no lo habia abierto
 
         await CleanTenant(tenantId);
     }
@@ -343,6 +350,9 @@ public class ComunicacionesFlowTests : IAsyncLifetime
         await svc.AgregarSegmentoAsync(c2.Id, new AgregarSegmentoRequest(TipoSegmento.Broadcast, "{}"), CancellationToken.None);
         await svc.EnviarAsync(c2.Id, new EnviarRequest(null), CancellationToken.None);
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            svc.CancelarAsync(c2.Id, new CancelarRequest("ya va saliendo"), CancellationToken.None));
+        await svc.ProcesarPendientesAsync(Pasada, CancellationToken.None);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
             svc.CancelarAsync(c2.Id, new CancelarRequest("tarde"), CancellationToken.None));
 
         await CleanTenant(tenantId);
@@ -358,8 +368,7 @@ public class ComunicacionesFlowTests : IAsyncLifetime
         var ctx = scope.ServiceProvider.GetRequiredService<ITenantContext>();
         ctx.SetTenant(tenantId);
         var db = scope.ServiceProvider.GetRequiredService<PropiaDbContext>();
-        var http = scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
-        return (new ComunicacionesService(db, ctx, http, _services.GetRequiredService<Propia.Application.Notificaciones.INotificacionDispatcher>()), db, scope);
+        return (Servicio(db, ctx), db, scope);
     }
 
     private static HttpContext BuildFakeHttpContext(Guid userId, Guid personaId)

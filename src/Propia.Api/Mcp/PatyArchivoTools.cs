@@ -141,7 +141,7 @@ public sealed class PatyArchivoTools
             : $"{hechas.Count} tareas creadas.{(problemas.Count > 0 ? $" {problemas.Count} filas no se crearon." : "")}", resumen);
     }
 
-    private static async Task<PatyTabla> TablaAsync(PropiaDbContext db, IHttpContextAccessor http, Guid archivoId, string? hoja, CancellationToken ct)
+    internal static async Task<PatyTabla> TablaAsync(PropiaDbContext db, IHttpContextAccessor http, Guid archivoId, string? hoja, CancellationToken ct)
     {
         var json = Guid.TryParse(http.HttpContext?.User.FindFirst("user_id")?.Value, out var uid)
             ? await db.PatyAdjuntos.AsNoTracking().Where(a => a.Id == archivoId && a.Conversacion!.UsuarioId == uid && a.Conversacion.EliminadaAt == null)

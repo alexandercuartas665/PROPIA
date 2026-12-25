@@ -10,10 +10,12 @@
 
 <PageTitle>Comunicaciones - PROPIA</PageTitle>
 
+<Propia.Web.Components.Shared.Paty.RefrescoPaty Herramienta="comunicado" AlCambiar="CargarAsync" />
+
 <div class="dst-pagehead">
     <div>
         <h1 class="dst-pagetitle">Comunicaciones</h1>
-        <p class="dst-pagesub">Circulares, avisos y anuncios a la comunidad con entrega por WhatsApp</p>
+        <p class="dst-pagesub">Circulares, avisos y anuncios a la comunidad por correo y WhatsApp</p>
     </div>
     <div class="dst-head-actions">
         <button class="propia-btn-brand" type="button" @onclick="AbrirCrear">
@@ -163,7 +165,7 @@ else
             <div class="modal-content">
                 <div class="modal-header">
                     <div>
-                        <h5 class="modal-title">Nuevo comunicado - Paso @_paso de 3</h5>
+                        <h5 class="modal-title">@(_continuando ? "Comunicado" : "Nuevo comunicado") - Paso @_paso de 3</h5>
                         <small class="text-muted">@(_paso == 1 ? "Punto de partida" : _paso == 2 ? "Editor" : "Envio")</small>
                     </div>
                     <button type="button" class="btn-close" @onclick="CancelarCrearAsync"></button>
@@ -225,6 +227,23 @@ else
                     }
                     else if (_paso == 3)
                     {
+                        <h6>Archivos adjuntos</h6>
+                        <div class="com-adj mb-3">
+                            @foreach (var a in _adjuntos)
+                            {
+                                var adj = a;
+                                <span class="badge bg-light text-dark com-seg-chip"><i class="fi @IconoAdjunto(adj)"></i> <button type="button" class="com-adj-ver" title="Descargar" @onclick="() => DescargarAdjuntoAsync(_borradorId!.Value, adj)">@adj.NombreArchivo</button> <small>@Tamano(adj.TamanoBytes)</small><button type="button" class="com-seg-x" title="Quitar" aria-label="Quitar archivo" @onclick="() => QuitarAdjuntoAsync(adj)">&times;</button></span>
+                            }
+                            @if (_adjuntos.Count < ArchivoComunicado.Maximo)
+                            {
+                                <label class="btn btn-sm btn-outline-dark com-adj-add @(_subiendo ? "disabled" : "")">
+                                    <i class="fi fi-rr-clip"></i> @(_subiendo ? "Subiendo..." : "Adjuntar archivo")
+                                    <InputFile @key="_adjN" class="com-adj-file" accept=".pdf,.jpg,.jpeg,.png" OnChange="SubirAdjuntoAsync" disabled="@_subiendo" />
+                                </label>
+                            }
+                            <small class="text-muted">PDF, JPG o PNG. Hasta 5 archivos de 10 MB.</small>
+                        </div>
+                        @if (_adjMsg is not null) { <div class="alert alert-warning py-1 px-2 small mb-2">@_adjMsg</div> }
                         <h6>Segmento de destinatarios</h6>
                         <div class="com-seg-row mb-1">
                             <select class="form-select form-select-sm com-seg-sel" aria-label="Tipo de segmento" @bind="_segmentoTipo" @bind:after="CambioTipoSegmentoAsync">
@@ -294,11 +313,11 @@ else
                         @if (_preview is not null)
                         {
                             <div class="card bg-light p-3 mb-3">
-                                <strong>@_preview.Total destinatario(s) elegibles</strong>
+                                <strong>Le llega a @_preview.Total @(_preview.Total == 1 ? "persona" : "personas")</strong>
                                 <small class="text-muted">
-                                    @_preview.TotalSinWhatsapp sin WhatsApp registrado &middot;
-                                    @_preview.TotalSinAutorizacion sin autorizacion de datos
+                                    @_preview.PorCorreo por correo &middot; @_preview.PorWhatsapp por WhatsApp@(_preview.SinCanal > 0 ? $" \u00b7 {_preview.SinCanal} por fuera: sin correo ni WhatsApp autorizado" : "")
                                 </small>
+                                @if (_preview.AvisoWhatsapp is not null) { <small class="text-muted">Por WhatsApp no sale: @_preview.AvisoWhatsapp.</small> }
                             </div>
                         }
                         <hr>
@@ -319,16 +338,16 @@ else
                                 <div class="col-md-6">
                                     <label class="form-label small">Fecha y hora *</label>
                                     <input type="datetime-local" class="form-control form-control-sm"
-                                           value="@(_fechaProgramada?.LocalDateTime.ToString("yyyy-MM-ddTHH:mm"))"
-                                           @onchange="(e) => _fechaProgramada = string.IsNullOrEmpty(e.Value?.ToString()) ? null : new DateTimeOffset(DateTime.Parse(e.Value!.ToString()!), TimeZoneInfo.Local.BaseUtcOffset)" />
-                                    <small class="text-muted">Mínimo 5 minutos en el futuro.</small>
+                                           value="@(_fechaProgramada?.ToCo().ToString("yyyy-MM-ddTHH:mm"))"
+                                           @onchange="(e) => _fechaProgramada = DateTime.TryParse(e.Value?.ToString(), out var f) ? new DateTimeOffset(f, FechaColombia.Offset) : null" />
+                                    <small class="text-muted">Hora de Colombia, mínimo 5 minutos en el futuro.</small>
                                 </div>
                             }
                         </div>
                     }
                 </div>
                 <div class="modal-footer">
-                    @if (_paso > 1)
+                    @if (_paso > (_continuando ? 2 : 1))
                     {
                         <button class="btn btn-sm btn-outline-dark" @onclick="() => _paso--">&larr; Atrás</button>
                     }
@@ -381,8 +400,8 @@ else
                 </div>
                 <div class="modal-body">
                     <div class="row mb-3">
-                        @if (c.FechaEnvio.HasValue) { <div class="col-md-3"><small class="text-muted">Enviado</small><br>@c.FechaEnvio.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</div> }
-                        @if (c.FechaProgramada.HasValue) { <div class="col-md-3"><small class="text-muted">Programado</small><br>@c.FechaProgramada.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</div> }
+                        @if (c.FechaEnvio.HasValue) { <div class="col-md-3"><small class="text-muted">Enviado</small><br>@c.FechaEnvio.Value.ToCo().ToString("yyyy-MM-dd HH:mm")</div> }
+                        @if (c.FechaProgramada.HasValue) { <div class="col-md-3"><small class="text-muted">Programado</small><br>@c.FechaProgramada.Value.ToCo().ToString("yyyy-MM-dd HH:mm")</div> }
                         <div class="col-md-3"><small class="text-muted">Acuse</small><br>@(c.RequiereAcuse ? "Si" : "No")</div>
                         <div class="col-md-3"><small class="text-muted">Destinatarios</small><br>@(c.TotalDestinatarios ?? 0)</div>
                     </div>
@@ -390,12 +409,63 @@ else
                     <h6>Contenido</h6>
                     <div class="card bg-light p-3 mb-3"><div>@((MarkupString)c.CuerpoHtml)</div></div>
 
+                    @if (c.Segmentos.Count > 0)
+                    {
+                        <p class="small mb-2"><strong>Para:</strong> @string.Join(", ", c.Segmentos.Select(s => SegmentoComunicado.Texto(s.Tipo, s.ValorJson)))</p>
+                    }
+                    @if (c.Adjuntos.Count > 0)
+                    {
+                        <h6>Archivos adjuntos</h6>
+                        <div class="com-adj mb-3">
+                            @foreach (var adj in c.Adjuntos)
+                            {
+                                var a = adj;
+                                <span class="badge bg-light text-dark com-seg-chip"><i class="fi @IconoAdjunto(a)"></i> <button type="button" class="com-adj-ver" title="Descargar" @onclick="() => DescargarAdjuntoAsync(c.Id, a)">@a.NombreArchivo</button> <small>@Tamano(a.TamanoBytes)</small></span>
+                            }
+                        </div>
+                    }
+
+                    @if (_adjMsg is not null) { <div class="alert alert-warning py-1 px-2 small mb-2">@_adjMsg</div> }
+
+                    @if (c.Envio is { } env && (env.Correos + env.Whatsapps + env.Pendientes + env.SinEntregar.Count) > 0)
+                    {
+                        <h6>Envío</h6>
+                        <p class="small mb-2">
+                            @env.Correos por correo &middot; @env.Whatsapps por WhatsApp@(env.Pendientes > 0 ? $" \u00b7 {env.Pendientes} en camino" : "")@(env.SinEntregar.Count > 0 ? $" \u00b7 {env.SinEntregar.Count} sin entregar" : "")
+                        </p>
+                        @if (env.SinEntregar.Count > 0)
+                        {
+                            <div class="mb-3">
+                                @foreach (var s in env.SinEntregar.Take(20))
+                                {
+                                    <div class="small">@s.NombreCompleto <small class="text-muted">@s.Motivo</small></div>
+                                }
+                                @if (env.SinEntregar.Count > 20) { <small class="text-muted">y @(env.SinEntregar.Count - 20) más</small> }
+                            </div>
+                        }
+                    }
+
+                    @if (c.Estado == EstadoComunicado.Enviado && c.Envio?.SinEntregar.Count is > 0 and var fallaron)
+                    {
+                        <button class="btn btn-sm btn-outline-dark" disabled="@_busy" @onclick="() => ReenviarAsync(c.Id, true)">@(fallaron == 1 ? "Reintentar el que falta" : $"Reintentar los {fallaron} que faltan")</button>
+                    }
+
                     @if (c.Estado == EstadoComunicado.Enviado && c.RequiereAcuse && _acuses is not null)
                     {
                         <hr>
-                        <div class="d-flex justify-content-between align-items-center">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                             <h6 class="mb-0">Acuse de recibo</h6>
-                            <button class="btn btn-sm btn-outline-dark" @onclick="() => ReenviarPendientes(c.Id)">Reenviar a pendientes</button>
+                            @if (_acuses.Pendientes > 0 && !_confirmaReenvio)
+                            {
+                                <button class="btn btn-sm btn-outline-dark" @onclick="() => _confirmaReenvio = true">Reenviar a quienes no lo han abierto</button>
+                            }
+                            else if (_acuses.Pendientes > 0)
+                            {
+                                <span class="small">¿Enviarlo otra vez a @_acuses.Pendientes @(_acuses.Pendientes == 1 ? "persona" : "personas")?
+                                    <button class="btn btn-sm btn-primary" disabled="@_busy" @onclick="() => ReenviarAsync(c.Id, false)">Sí, reenviar</button>
+                                    <button class="btn btn-sm btn-outline-dark" @onclick="() => _confirmaReenvio = false">No</button>
+                                </span>
+                            }
                         </div>
                         <div class="my-2">
                             <div class="progress" style="height: 8px;">
@@ -408,7 +478,7 @@ else
                                 <h6 class="small">Confirmados (@_acuses.Confirmados)</h6>
                                 @foreach (var a in _acuses.Confirmadas.Take(20))
                                 {
-                                    <div class="small"><span class="text-success">&#10004;</span> @a.NombreCompleto - <small class="text-muted">@a.AbiertoAt?.LocalDateTime.ToString("yyyy-MM-dd HH:mm")</small></div>
+                                    <div class="small"><span class="text-success">&#10004;</span> @a.NombreCompleto - <small class="text-muted">@a.AbiertoAt?.ToCo().ToString("yyyy-MM-dd HH:mm")</small></div>
                                 }
                             </div>
                             <div class="col-md-6">
@@ -424,6 +494,7 @@ else
                     @if (c.Estado == EstadoComunicado.Borrador || c.Estado == EstadoComunicado.Programado)
                     {
                         <hr>
+                        <button class="btn btn-sm btn-primary" @onclick="() => ContinuarAsync(c)">@(c.Estado == EstadoComunicado.Borrador ? "Continuar y enviar" : "Editar o reprogramar")</button>
                         <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelarComunicado(c.Id)">Cancelar comunicado</button>
                     }
                 </div>
@@ -436,6 +507,11 @@ else
     /* La barra y la tabla son las canonicas (bandeja-canonica.css + tabla-base.css). Aqui solo lo propio. */
     .com-td-asunto strong { font-weight: 600; color: var(--propia-text-h1); }
     .com-row td.com-td { cursor: pointer; }
+    .com-adj { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .com-adj-ver { background: none; border: 0; padding: 0; font: inherit; color: var(--propia-brand); cursor: pointer; }
+    .com-adj-ver:hover { text-decoration: underline; }
+    .com-adj-add { position: relative; overflow: hidden; }
+    .com-adj-file { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 </style>
 
 @code {
@@ -510,7 +586,7 @@ else
         "tipo" => c.TipoComunicado.ToString(),
         "segmento" => c.SegmentoResumen,
         "estado" => c.Estado.ToString(),
-        "fecha" => FechaDe(c).LocalDateTime.ToString("yyyy-MM-dd"),
+        "fecha" => FechaDe(c).ToCo().ToString("yyyy-MM-dd"),
         _ => null,
     };
 
@@ -577,7 +653,7 @@ else
     {
         if (k == "fecha")
         {
-            var d = DateOnly.FromDateTime(FechaDe(c).LocalDateTime);
+            var d = DateOnly.FromDateTime(FechaDe(c).ToCo().DateTime);
             yield return new ValorGrupo(d.ToString("yyyy-MM-dd"), d.ToString("yyyy-MM-dd"), Orden: -d.DayNumber);
             yield break;
         }
@@ -590,7 +666,7 @@ else
         "asunto" => c.Asunto ?? "",
         "tipo" => LblTipoCom(c.TipoComunicado),
         "segmento" => c.SegmentoResumen ?? "",
-        "fecha" => FechaDe(c).LocalDateTime.ToString("yyyy-MM-dd HH:mm"),
+        "fecha" => FechaDe(c).ToCo().ToString("yyyy-MM-dd HH:mm"),
         "estado" => c.Estado.ToString(),
         "acuse" => c.RequiereAcuse && c.Estado == EstadoComunicado.Enviado && c.TotalDestinatarios > 0
             ? $"{c.TotalAbiertos}/{c.TotalDestinatarios} ({c.TasaApertura ?? 0m:0.0}%)" : "",
@@ -785,7 +861,7 @@ else
                 builder.AddContent(0, c.SegmentoResumen);
                 break;
             case "fecha":
-                builder.AddContent(0, FechaDe(c).LocalDateTime.ToString("yyyy-MM-dd HH:mm"));
+                builder.AddContent(0, FechaDe(c).ToCo().ToString("yyyy-MM-dd HH:mm"));
                 break;
             case "estado":
                 builder.AddContent(0, RenderEstado(c.Estado));
@@ -856,6 +932,8 @@ else
     private async Task AbrirCrear()
     {
         _showCrear = true;
+        _continuando = false;
+        _adjuntos.Clear(); _adjMsg = null;
         _paso = 1;
         _borradorId = null;
         _plantillaSeleccionada = null;
@@ -903,7 +981,8 @@ else
             else
             {
                 var req = new ActualizarBorradorRequest(_crearTipo, _crearAsunto!, _crearCuerpoHtml!, null, _crearRequiereAcuse);
-                await Auth().PutAsJsonAsync($"/api/comunicaciones/{_borradorId}", req);
+                var resp = await Auth().PutAsJsonAsync($"/api/comunicaciones/{_borradorId}", req);
+                if (!resp.IsSuccessStatusCode) { _msg = await LeerErrorSegAsync(resp, "No se pudo guardar el comunicado."); _msgClass = "alert-danger"; return; }
             }
             _paso = 3;
         }
@@ -953,7 +1032,7 @@ else
             : await Auth().GetFromJsonAsync<PreviewDestinatariosDto>($"/api/comunicaciones/{_borradorId}/preview-destinatarios");
     }
 
-    private static async Task<string> LeerErrorSegAsync(HttpResponseMessage resp)
+    private static async Task<string> LeerErrorSegAsync(HttpResponseMessage resp, string porDefecto = "No se pudo aplicar el filtro.")
     {
         try
         {
@@ -961,7 +1040,7 @@ else
             if (d.RootElement.TryGetProperty("error", out var e) && e.GetString() is { } m) return m;
         }
         catch (System.Text.Json.JsonException) { }
-        return "No se pudo aplicar el filtro.";
+        return porDefecto;
     }
 
     private async Task AgregarSegmento()
@@ -998,8 +1077,9 @@ else
         {
             var req = new EnviarRequest(_envioInmediato ? null : _fechaProgramada);
             var resp = await Auth().PostAsJsonAsync($"/api/comunicaciones/{_borradorId}/enviar", req);
-            if (!resp.IsSuccessStatusCode) { _msg = await resp.Content.ReadAsStringAsync(); _msgClass = "alert-danger"; return; }
-            _msg = _envioInmediato ? "Comunicado enviado." : "Comunicado programado."; _msgClass = "alert-success";
+            // Dentro del paso: el aviso de la pagina queda tapado por la ventana.
+            if (!resp.IsSuccessStatusCode) { _segMsg = await LeerErrorSegAsync(resp, "No se pudo enviar el comunicado."); return; }
+            _msg = _envioInmediato ? "Tu comunicado se est\u00e1 enviando. Te avisamos cuando termine." : $"Comunicado programado para el {_fechaProgramada!.Value.ToCo():yyyy-MM-dd HH:mm}."; _msgClass = "alert-success";
             CerrarCrear();
             await CargarAsync();
         }
@@ -1015,6 +1095,8 @@ else
 
     private async Task AbrirFicha(Guid id)
     {
+        _confirmaReenvio = false;
+        _adjMsg = null;
         try
         {
             _ficha = await Auth().GetFromJsonAsync<ComunicadoDetalleDto>($"/api/comunicaciones/{id}");
@@ -1025,19 +1107,104 @@ else
         catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
     }
 
+    // Un borrador (o un programado) se retoma en el mismo asistente con lo que ya tiene.
+    private bool _continuando;
+    private async Task ContinuarAsync(ComunicadoDetalleDto c)
+    {
+        _ficha = null;
+        await AbrirCrear();
+        _continuando = true;
+        _borradorId = c.Id;
+        _crearTipo = c.TipoComunicado;
+        _crearAsunto = c.Asunto;
+        _crearCuerpoHtml = c.CuerpoHtml;
+        _crearRequiereAcuse = c.RequiereAcuse;
+        _segmentosActuales = c.Segmentos.ToList();
+        _adjuntos = c.Adjuntos.ToList();
+        _envioInmediato = c.FechaProgramada is null;
+        _fechaProgramada = c.FechaProgramada;
+        _paso = 2;
+        if (_segmentosActuales.Count > 0)
+            try { _preview = await Auth().GetFromJsonAsync<PreviewDestinatariosDto>($"/api/comunicaciones/{c.Id}/preview-destinatarios"); } catch (HttpRequestException) { }
+    }
+
+    // ===== Archivos adjuntos (paso 3: ya existe el borrador) =====
+    private List<AdjuntoDto> _adjuntos = new();
+    private bool _subiendo;
+    private int _adjN;
+    private string? _adjMsg;
+
+    private static string IconoAdjunto(AdjuntoDto a) => a.TipoMime.StartsWith("image/", StringComparison.Ordinal) ? "fi-rr-picture" : "fi-rr-document";
+    private static string Tamano(long b) => b >= 1_000_000 ? $"{b / 1_000_000m:0.0} MB" : $"{Math.Max(1, b / 1000)} KB";
+
+    private async Task SubirAdjuntoAsync(InputFileChangeEventArgs e)
+    {
+        if (_borradorId is not Guid id) return;
+        _adjMsg = null;
+        var f = e.File;
+        if (f.Size > ArchivoComunicado.MaxBytes) { _adjMsg = "El archivo pesa m\u00e1s de 10 MB."; _adjN++; return; }
+        try
+        {
+            using var ms = new MemoryStream();
+            await using (var s = f.OpenReadStream(ArchivoComunicado.MaxBytes)) await s.CopyToAsync(ms);
+            _subiendo = true;
+            StateHasChanged();
+            using var form = new MultipartFormDataContent();
+            form.Add(new ByteArrayContent(ms.ToArray()), "file", f.Name);
+            var resp = await Auth().PostAsync($"/api/comunicaciones/{id}/adjuntos/archivo", form);
+            if (resp.IsSuccessStatusCode && await resp.Content.ReadFromJsonAsync<AdjuntoDto>() is { } a) _adjuntos.Add(a);
+            else _adjMsg = await LeerErrorSegAsync(resp, "No se pudo adjuntar el archivo.");
+        }
+        catch (Exception ex) when (ex is IOException or HttpRequestException) { _adjMsg = "No se pudo adjuntar el archivo. Intenta de nuevo."; }
+        finally { _subiendo = false; _adjN++; }
+    }
+
+    private async Task DescargarAdjuntoAsync(Guid comunicadoId, AdjuntoDto a)
+    {
+        try
+        {
+            var resp = await Auth().GetAsync($"/api/comunicaciones/{comunicadoId}/adjuntos/{a.Id}/archivo");
+            if (resp.IsSuccessStatusCode)
+            {
+                await Js.InvokeVoidAsync("propiaUI.downloadBase64", a.NombreArchivo, a.TipoMime, Convert.ToBase64String(await resp.Content.ReadAsByteArrayAsync()));
+                return;
+            }
+            _adjMsg = await LeerErrorSegAsync(resp, "No se pudo descargar el archivo.");
+        }
+        catch (HttpRequestException) { _adjMsg = "No se pudo descargar el archivo. Intenta de nuevo."; }
+    }
+
+    private async Task QuitarAdjuntoAsync(AdjuntoDto a)
+    {
+        var resp = await Auth().DeleteAsync($"/api/comunicaciones/{_borradorId}/adjuntos/{a.Id}");
+        if (resp.IsSuccessStatusCode) _adjuntos.Remove(a);
+        else _adjMsg = await LeerErrorSegAsync(resp, "No se pudo quitar el archivo.");
+    }
+
     private async Task CancelarComunicado(Guid id)
     {
         var resp = await Auth().PostAsJsonAsync($"/api/comunicaciones/{id}/cancelar", new CancelarRequest("Cancelado por administrador"));
         if (resp.IsSuccessStatusCode) { _ficha = null; await CargarAsync(); }
     }
 
-    private async Task ReenviarPendientes(Guid id)
+    private bool _confirmaReenvio;
+    private async Task ReenviarAsync(Guid id, bool soloSinEntregar)
     {
-        var resp = await Auth().PostAsync($"/api/comunicaciones/{id}/reenviar-pendientes", null);
-        if (resp.IsSuccessStatusCode)
+        _busy = true;
+        try
         {
-            _msg = "Reenvio encolado a destinatarios pendientes."; _msgClass = "alert-success";
+            var resp = await Auth().PostAsync($"/api/comunicaciones/{id}/reenviar-pendientes?soloSinEntregar={soloSinEntregar}", null);
+            if (!resp.IsSuccessStatusCode) { _msg = await LeerErrorSegAsync(resp, "No se pudo reenviar el comunicado."); _msgClass = "alert-danger"; }
+            else
+            {
+                var n = (await resp.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("reencolados").GetInt32();
+                _msg = n == 0 ? "No hay a qui\u00e9n reenviarlo: todos lo abrieron o ya no tienen correo." : $"Se est\u00e1 reenviando a {n} {(n == 1 ? "persona" : "personas")}.";
+                _msgClass = n == 0 ? "alert-info" : "alert-success";
+            }
+            _ficha = null;
+            await CargarAsync();
         }
+        finally { _busy = false; }
     }
 
     // Ola 4b-2: 'tipo de comunicado' lee su copia POR TENANT (lista_opciones, lista comunicacion.tipocomunicado).

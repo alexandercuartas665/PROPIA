@@ -83,6 +83,8 @@ public partial class PropiaDbContext
             b.Property(x => x.Nombre).IsRequired().HasMaxLength(260);
             b.Property(x => x.Texto).HasColumnType("text");
             b.Property(x => x.DatosJson).HasColumnType("text");
+            b.Property(x => x.ArchivoKey).HasMaxLength(500);
+            b.Property(x => x.ArchivoMime).HasMaxLength(100);
             b.HasIndex(x => x.ConversacionId);
             b.HasOne(x => x.Conversacion).WithMany().HasForeignKey(x => x.ConversacionId).OnDelete(DeleteBehavior.Cascade);
             b.HasQueryFilter(x => _tenantContext.CurrentTenantId == null || x.TenantId == _tenantContext.CurrentTenantId);

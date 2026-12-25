@@ -100,6 +100,26 @@ public sealed class R2BlobStorage : IBlobStorage, IDisposable
         return $"{_options.Endpoint}/{_options.BucketName}/{key}";
     }
 
+    public string? KeyDe(string? storedValueOrKey)
+    {
+        var val = storedValueOrKey?.Trim();
+        if (string.IsNullOrEmpty(val) || val.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return null;
+        if (Uri.TryCreate(val, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && !EsBlobPropio(uri!)) return null;
+        var key = uri is { IsAbsoluteUri: true, Scheme: "http" or "https" } ? KeyDeUrl(uri) : val.TrimStart('/').Split('?')[0];
+        // Lo guardado con el almacenamiento local quedo como /uploads/{key}.
+        var i = ("/" + key).IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
+        if (i >= 0) key = key[(i + "uploads/".Length)..];
+        return key.Length == 0 || key.Contains("..", StringComparison.Ordinal) ? null : key;
+    }
+
+    private string KeyDeUrl(Uri uri)
+    {
+        var key = Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/');
+        // Forma fallback {endpoint}/{bucket}/{key}: quitar el bucket del path.
+        var bucketPrefix = _options.BucketName + "/";
+        return key.StartsWith(bucketPrefix, StringComparison.OrdinalIgnoreCase) ? key[bucketPrefix.Length..] : key;
+    }
+
     public string? ResolveUrl(string? storedValueOrKey)
     {
         if (string.IsNullOrWhiteSpace(storedValueOrKey)) return null;
@@ -118,11 +138,7 @@ public sealed class R2BlobStorage : IBlobStorage, IDisposable
             // se le extraia el path y se colgaba del endpoint de R2, con lo que daba 404.
             if (!EsBlobPropio(uri)) return val;
 
-            key = Uri.UnescapeDataString(uri.AbsolutePath).TrimStart('/');
-            // Forma fallback {endpoint}/{bucket}/{key}: quitar el bucket del path.
-            var bucketPrefix = _options.BucketName + "/";
-            if (key.StartsWith(bucketPrefix, StringComparison.OrdinalIgnoreCase))
-                key = key.Substring(bucketPrefix.Length);
+            key = KeyDeUrl(uri);
         }
         return GetPublicUrl(key);
     }

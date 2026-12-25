@@ -74,6 +74,10 @@ public class PatyAdjunto : TenantEntity
     public string? DatosJson { get; set; }
     /// <summary>Filas de datos (null = no es una tabla).</summary>
     public int? Filas { get; set; }
+    /// <summary>Key del archivo original (PDF, JPG o PNG), para adjuntarlo tal cual a un comunicado. Null = solo se guardo el texto.</summary>
+    public string? ArchivoKey { get; set; }
+    public string? ArchivoMime { get; set; }
+    public long? ArchivoBytes { get; set; }
 }
 
 /// <summary>Documento que Paty redacto en una conversacion (comunicado, cartas de cobro, informe...).</summary>

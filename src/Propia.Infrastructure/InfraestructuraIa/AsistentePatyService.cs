@@ -8,6 +8,7 @@ using Propia.Application.InfraestructuraIa;
 using Propia.Application.Integraciones;
 using Propia.Application.Ocr;
 using Propia.Infrastructure.Persistence;
+using Propia.Infrastructure.Storage;
 
 namespace Propia.Infrastructure.InfraestructuraIa;
 
@@ -31,10 +32,11 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
     private readonly IIntegracionesService? _integraciones;
     private readonly IPatyAccesoService? _control;
     private readonly ILogger<AsistentePatyService>? _log;
+    private readonly IBlobStorage? _storage;
 
     public AsistentePatyService(PropiaDbContext db, ITenantContext tenant, IAiInferenceService ia, IAiDocumentExtractor? extractor = null,
         IFolderChatService? expedientes = null, IAccesoFolders? acceso = null, IIntegracionesService? integraciones = null,
-        IPatyAccesoService? control = null, ILogger<AsistentePatyService>? log = null)
+        IPatyAccesoService? control = null, ILogger<AsistentePatyService>? log = null, IBlobStorage? storage = null)
     {
         _db = db;
         _tenant = tenant;
@@ -45,6 +47,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         _integraciones = integraciones;
         _control = control;
         _log = log;
+        _storage = storage;
     }
 
     // =============================== configuracion ===============================
@@ -190,7 +193,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         var sinCaso = false;
         var integracion = op.Documentos ? IntegracionesCatalogo.Extraer(ref texto, out sinCaso) : null;
         if (integracion is not null && op.Integraciones?.Contains(integracion.Caso) != true) (integracion, sinCaso) = (null, true);
-        texto = texto.Replace("**", "").Trim();
+        texto = texto.Replace("**", "").Replace("`", "").Trim();
         if (invalido) texto = (texto + "\n\nNo pude armar ese widget: a\u00fan no tengo un indicador para esos datos.").Trim();
         if (sinCaso) texto = (texto + "\n\nNo pude armar esa integraci\u00f3n: ese tipo de conexi\u00f3n no existe o no tienes permiso sobre ese m\u00f3dulo.").Trim();
         if (texto.Length == 0 && integracion is not null) texto = "Te dej\u00e9 el borrador de la integraci\u00f3n a la derecha. Completa la conexi\u00f3n y pru\u00e9bala.";
@@ -276,10 +279,13 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         {
             if (n.Contains("tarea") && modulo != "tareas") Add("Ir a Tareas", "/tareas");
             else if (n.Contains("pqr")) Add("Ir a PQRSD", "/pqrs");
+            else if (n.Contains("crear_unidad")) Add("Ir a Unidades", "/distribucion");
+            else if (n.Contains("tercero")) Add("Ir a Terceros", "/directorio");
             else if (n.Contains("contrato")) Add("Ir a Contratos", "/contratos");
             else if (n.Contains("siniestro")) Add("Ir a Siniestros", "/siniestros");
             else if (n.Contains("mantenimiento")) Add("Ir a Mantenimiento", "/mantenimiento");
             else if (n.Contains("poliza") || n.Contains("seguro")) Add("Ir a Seguros", "/seguros");
+            else if (n.Contains("comunicado")) Add("Ir a Comunicaciones", "/comunicaciones");
             else if (n.Contains("servicios")) Add("Ir a Servicios", "/servicios");
         }
         return res.Take(3).ToList();

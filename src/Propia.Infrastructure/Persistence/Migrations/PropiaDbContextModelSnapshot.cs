@@ -3522,6 +3522,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("comunicado_id");
 
+                    b.Property<int?>("Correo")
+                        .HasColumnType("integer")
+                        .HasColumnName("correo");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -3530,6 +3534,11 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("ErrorEnvio")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("error_envio");
+
                     b.Property<int>("EstadoEntrega")
                         .HasColumnType("integer")
                         .HasColumnName("estado_entrega");
@@ -3537,6 +3546,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("FechaEntrega")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("fecha_entrega");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("integer")
+                        .HasColumnName("intentos");
 
                     b.Property<Guid>("PersonaId")
                         .HasColumnType("uuid")
@@ -3561,6 +3574,10 @@ namespace Propia.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("updated_by");
+
+                    b.Property<int?>("Whatsapp")
+                        .HasColumnType("integer")
+                        .HasColumnName("whatsapp");
 
                     b.HasKey("Id");
 
@@ -12669,6 +12686,20 @@ namespace Propia.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<long?>("ArchivoBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("archivo_bytes");
+
+                    b.Property<string>("ArchivoKey")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("archivo_key");
+
+                    b.Property<string>("ArchivoMime")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("archivo_mime");
 
                     b.Property<int>("Caracteres")
                         .HasColumnType("integer")

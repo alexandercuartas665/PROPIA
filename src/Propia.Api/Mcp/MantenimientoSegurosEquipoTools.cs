@@ -22,7 +22,7 @@ namespace Propia.Api.Mcp;
 public sealed class MantenimientoSegurosEquipoTools
 {
     [McpServerTool(Name = "mantenimiento_crear")]
-    [Description("Programa UN mantenimiento (intervencion) para un equipo o una zona comun que ya existe en la copropiedad. Crea tambien su tarea en el tablero General. Los mantenimientos que se repiten (cada mes, cada ano) y los que ya se hicieron se registran en el modulo Mantenimiento. No inventes la fecha: si no la dijeron, preguntala. Dry-run por defecto.")]
+    [Description("Programa UN mantenimiento (intervencion) para un equipo o una zona comun que ya existe en la copropiedad. Crea tambien su tarea en el tablero General. Si vienen en un archivo adjunto, usa archivo_crear_mantenimientos. Los mantenimientos que se repiten (cada mes, cada ano) y los que ya se hicieron se registran en el modulo Mantenimiento. No inventes la fecha: si no la dijeron, preguntala. Dry-run por defecto.")]
     public static async Task<ResultadoCreacionMcp> CrearMantenimiento(
         IMantenimientoService mantenimiento, PropiaDbContext db, ITenantContext tenant, IRolesService roles, IHttpContextAccessor http,
         [Description("Nombre del equipo o de la zona comun. Si hay varios iguales, agrega su ubicacion.")] string activo,
@@ -171,13 +171,13 @@ public sealed class MantenimientoSegurosEquipoTools
 
     // ---------- helpers ----------
 
-    private sealed record Activo(Guid Id, bool EsZona, string Nombre, string? Ubicacion)
+    internal sealed record Activo(Guid Id, bool EsZona, string Nombre, string? Ubicacion)
     {
         public string Texto => $"{Nombre} ({(EsZona ? "zona comun" : "equipo")}{(string.IsNullOrWhiteSpace(Ubicacion) ? "" : $", {Ubicacion}")})";
     }
 
     /// <summary>Equipos y zonas con ese nombre; con la ubicacion se distinguen los que se llaman igual.</summary>
-    private static async Task<List<Activo>> ActivosAsync(PropiaDbContext db, string? dicho, CancellationToken ct)
+    internal static async Task<List<Activo>> ActivosAsync(PropiaDbContext db, string? dicho, CancellationToken ct)
     {
         var q = Norm(dicho);
         if (q.Length == 0) return new();

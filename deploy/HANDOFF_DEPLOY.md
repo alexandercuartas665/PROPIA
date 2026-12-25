@@ -1,5 +1,40 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **v0.0.376 (2026-12-24): Comunicados con ENVIO REAL por correo y WhatsApp, y Paty los crea desde un PDF; Paty crea por lote desde un archivo (unidades, terceros, PQRSD y mantenimientos); el recibo original de Servicios se descarga por la app (commits 520e2744, d0d9b3c9 y 9df36f10). MIGRACION AddEnvioComunicados (7 columnas, aditiva), aplicada a prod antes de publicar. Sin variables nuevas. OJO: prod usa Storage__Provider=Local con volumen de Railway montado en /app/wwwroot/uploads (no R2); los archivos se conservan entre deploys. Detalle y verificacion en los bloques de abajo. API y Web.**
+
+> **Servicios publicos: el recibo original se descarga (2026-12-24): SIN migracion, SOLO CODIGO.**
+> - El boton "Ver" enlazaba directo al almacenamiento (R2) y en produccion no abria. Ahora "Descargar" lo entrega la app con la sesion del
+>   Administrador (`GET /api/servicios-publicos/registros/{id}/documento`), igual que Seguros. Sirve para los recibos ya cargados.
+> - Si el archivo no esta en el almacenamiento lo dice con un mensaje. OJO: si eso pasa con recibos recien cargados, revisar en Railway que
+>   `Storage__Provider=R2` y `Storage__R2__*` esten puestos (sin R2 los archivos se pierden en cada deploy). Diagnostico (token de Super Admin): `GET /admin/storage/health`.
+> - Los archivos de los comunicados salen por la app con el mismo criterio. `servicios.css?v=43`.
+> - VERIFICAR en prod: Servicios > Recibos y consumo > un recibo leido con IA > Descargar -> baja el PDF con su nombre.
+
+> **MIGRACION `AddEnvioComunicados` (2026-12-24, comunicados: envio real y desde Paty): 7 COLUMNAS, aditiva.**
+> `comunicado_destinatarios.correo/whatsapp/intentos/error_envio`, `paty_adjuntos.archivo_key/archivo_mime/archivo_bytes`. Sin backfill, sin
+> tablas nuevas. Aplicada en dev; en asmsb NO.
+> - OJO, CAMBIA EL COMPORTAMIENTO: hasta hoy "Enviar" y "Programar" en Comunicaciones eran simulados (no le llegaba a nadie). Desde este deploy
+>   SALEN CORREOS REALES a todos los destinatarios elegidos que tengan correo, con o sin autorizacion de datos (decision de Alex 2026-12-24).
+> - Job nuevo `EnvioComunicados` (cada 2 min). Un programado con mas de 2 horas de atraso NO sale: vuelve a borrador y se avisa a su autor
+>   (asi los que quedaron "Programado" de antes no se disparan al desplegar). Antes de desplegar conviene mirar si hay alguno programado para despues.
+> - Cada persona recibe un enlace propio (/c/{token}). Usa `App:PublicBaseUrl` (ya esta en appsettings.Production.json) y el correo de la plataforma.
+> - WhatsApp: solo con autorizacion de datos y WhatsApp registrado en el Directorio, y si la copropiedad tiene aprobada por Meta la plantilla
+>   `propia_comunicado` ({{1}} nombre, {{2}} copropiedad, {{3}} asunto, {{4}} enlace). Sin ella sale solo por correo y la pantalla lo dice.
+> - Paty: `comunicado_crear`. Se le sube un PDF, JPG o PNG, pregunta a quien va y cuando sale, propone y espera el boton. Pide el permiso de Crear
+>   en Comunicaciones y, para enviar o programar, el de Aprobar. Los archivos adjuntos a Paty se guardan en el storage (`tenants/{id}/paty/`).
+> - Pantalla: adjuntar archivos (5 de 10 MB), retomar un borrador o programado, a quien no le llego y por que, reintentar y reenviar.
+> - En Development NO se envia nada (salvo `Comunicados__EnviarEnDesarrollo=true`).
+> - VERIFICAR en prod SIN avisarle a nadie: Paty con un PDF -> "este documento es un comunicado" -> pregunta destinatarios y fecha -> "dejalo en
+>   borrador" -> Crear -> aparece en Comunicaciones con el PDF. Para probar el envio, elegir UNA unidad propia (filtro "Una unidad").
+
+> **Paty crea por lote desde un archivo: unidades, terceros, PQRSD y mantenimientos (2026-12-23): SIN migracion, SOLO CODIGO.**
+> - `archivo_crear_unidades` (500 filas), `archivo_crear_terceros` (200), `archivo_crear_pqrsd` (50), `archivo_crear_mantenimientos` (100; si la
+>   fila trae frecuencia queda como programacion que se repite, solo Administrador). Un solo boton; avisa las filas malas y no duplica.
+> - Los lotes esperan hasta 2 minutos (las demas herramientas, 20 s). PQRSD y mantenimientos se detienen a los 70 s y dicen cuantas faltan.
+> - PQRSD: cada solicitante recibe su aviso real al confirmar.
+> - Las herramientas MCP se registran en un solo lugar (`RegistroToolsMcp`), para la API y el Web.
+> - VERIFICAR en prod: adjuntar un Excel de unidades en Paty -> propuesta con el total y un solo boton. Pulsar Cancelar.
+
 > **v0.0.375 (2026-12-23): Paty lee Excel y CSV completos, guarda su historial por modulo, gestiona PQRSD, edita y cierra tareas y crea mantenimientos, polizas y siniestros; Primeros pasos pasan a la Ayuda de la barra superior, banner de Mi Copropiedad a todo el ancho y tarjeta de Paty oculta; arreglo del chat del expediente (commits 595b998e, f57f364d, bf758a65, 736bc295 y bb9ae2f8). MIGRACION AddPatyModuloYDatosAdjunto (3 columnas + 1 indice, aditiva), aplicada a prod antes de publicar. Sin config nueva. Detalle y verificacion en los bloques de abajo. API y Web.**
 
 > **Paty edita tareas y crea mantenimientos, polizas y siniestros (2026-12-22, Ola 3): SIN migracion, SOLO CODIGO.**

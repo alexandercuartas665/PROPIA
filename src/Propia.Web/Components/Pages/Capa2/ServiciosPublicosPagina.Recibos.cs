@@ -122,8 +122,13 @@ public partial class ServiciosPublicosPagina
         var ext = Path.GetExtension(nombre).TrimStart('.').ToLowerInvariant();
         var mime = !string.IsNullOrWhiteSpace(contentType) ? contentType : ext switch
         {
-            "pdf" => "application/pdf", "jpg" or "jpeg" => "image/jpeg", "png" => "image/png", "webp" => "image/webp",
-            "heic" => "image/heic", "heif" => "image/heif", _ => "application/octet-stream"
+            "pdf" => "application/pdf",
+            "jpg" or "jpeg" => "image/jpeg",
+            "png" => "image/png",
+            "webp" => "image/webp",
+            "heic" => "image/heic",
+            "heif" => "image/heif",
+            _ => "application/octet-stream"
         };
         var etiqueta = mime.Contains("pdf") ? "PDF" : ext is "jpeg" ? "JPG" : (ext.Length > 0 ? ext.ToUpperInvariant() : "ARCHIVO");
         return new ReciboEnCola { FileName = nombre, Bytes = bytes, Mime = mime, Ext = etiqueta };
@@ -237,9 +242,14 @@ public partial class ServiciosPublicosPagina
                         .Where(k => k.Concepto.Length > 0).ToList();
                 outp.Add(baseRecibo with
                 {
-                    TipoServicio = tipo, Consumo = D("consumo"), UnidadMedida = S("unidad"),
-                    LecturaAnterior = D("lectura_anterior"), LecturaActual = D("lectura_actual"),
-                    ValorPeriodo = valor, SaldoAnterior = null, ValorTotal = valor,
+                    TipoServicio = tipo,
+                    Consumo = D("consumo"),
+                    UnidadMedida = S("unidad"),
+                    LecturaAnterior = D("lectura_anterior"),
+                    LecturaActual = D("lectura_actual"),
+                    ValorPeriodo = valor,
+                    SaldoAnterior = null,
+                    ValorTotal = valor,
                     Conceptos = conceptos is { Count: > 0 } ? conceptos : new List<ConceptoReciboDto> { new("Valor del servicio", valor.Value) }
                 });
             }
@@ -285,11 +295,23 @@ public partial class ServiciosPublicosPagina
     // Etiqueta de cada clave del perfil (chips "datos encontrados" de la transicion).
     private static string? EtiquetaRecibo(string clave) => clave switch
     {
-        "referencia_contrato" => "Referencia", "prestador" => "Prestador", "nit_prestador" => "NIT", "titular" => "Titular",
-        "direccion_suministro" => "Dirección", "tipo_servicio" => "Servicio", "periodo_desde" or "periodo_hasta" => "Periodo",
-        "fecha_expedicion" => "Expedición", "fecha_limite_pago" => "Fecha límite", "lectura_anterior" or "lectura_actual" => "Lecturas",
-        "consumo" => "Consumo", "valor_periodo" => "Valor del periodo", "saldo_anterior" => "Saldo anterior",
-        "valor_total" => "Total a pagar", "conceptos" => "Desglose", "servicios" => "Servicios de la factura", _ => null
+        "referencia_contrato" => "Referencia",
+        "prestador" => "Prestador",
+        "nit_prestador" => "NIT",
+        "titular" => "Titular",
+        "direccion_suministro" => "Dirección",
+        "tipo_servicio" => "Servicio",
+        "periodo_desde" or "periodo_hasta" => "Periodo",
+        "fecha_expedicion" => "Expedición",
+        "fecha_limite_pago" => "Fecha límite",
+        "lectura_anterior" or "lectura_actual" => "Lecturas",
+        "consumo" => "Consumo",
+        "valor_periodo" => "Valor del periodo",
+        "saldo_anterior" => "Saldo anterior",
+        "valor_total" => "Total a pagar",
+        "conceptos" => "Desglose",
+        "servicios" => "Servicios de la factura",
+        _ => null
     };
 
     private void Descartar(ReciboEnCola q) { _cola.Remove(q); StateHasChanged(); }
@@ -502,8 +524,27 @@ public partial class ServiciosPublicosPagina
     private async Task VerDesgloseAsync(CuentaServicioDto c, RegistroConsumoDto r)
     {
         // El modal devuelve true cuando el usuario pide "Eliminar este recibo".
-        var eliminar = await Modals.OpenAsync<DesgloseReciboModal, bool>(new ModalParameters().Set("Cuenta", c).Set("R", r), new ModalOptions { Width = "560px" });
+        var eliminar = await Modals.OpenAsync<DesgloseReciboModal, bool>(new ModalParameters().Set("Cuenta", c).Set("R", r).Set("Descargar", (Func<Task>)(() => DescargarReciboAsync(r))), new ModalOptions { Width = "560px" });
         if (eliminar) PedirEliminarRecibo(c, r);
+    }
+
+    // ===== Recibo original: lo entrega la app con la sesion (el enlace directo al storage no abria en produccion) =====
+    private Guid? _docBajando;
+    private async Task DescargarReciboAsync(RegistroConsumoDto r)
+    {
+        if (_docBajando is not null) return;
+        _docBajando = r.Id;
+        StateHasChanged();
+        try
+        {
+            var resp = await AuthLong().GetAsync($"/api/servicios-publicos/registros/{r.Id}/documento");
+            if (!resp.IsSuccessStatusCode) { Mensaje(await SpxFormato.ErrorDeAsync(resp, "No se pudo descargar el documento."), true); return; }
+            var cd = resp.Content.Headers.ContentDisposition;
+            await Js.InvokeVoidAsync("propiaUI.downloadBase64", cd?.FileNameStar ?? cd?.FileName?.Trim('"') ?? r.ArchivoNombre ?? "recibo.pdf",
+                resp.Content.Headers.ContentType?.MediaType ?? "application/octet-stream", Convert.ToBase64String(await resp.Content.ReadAsByteArrayAsync()));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { Mensaje("No se pudo descargar el documento. Intenta de nuevo.", true); }
+        finally { _docBajando = null; StateHasChanged(); }
     }
 
     // ===== Desglose en linea en el historial (flecha de cada mes) =====
@@ -598,13 +639,18 @@ public partial class ServiciosPublicosPagina
     }
     private static string EstadoRecl(EstadoReclamacionServicio e) => e switch
     {
-        EstadoReclamacionServicio.EnTramite => "En trámite", EstadoReclamacionServicio.Resuelta => "Resuelta",
-        EstadoReclamacionServicio.Rechazada => "Rechazada", EstadoReclamacionServicio.Cerrada => "Cerrada", _ => "Radicada"
+        EstadoReclamacionServicio.EnTramite => "En trámite",
+        EstadoReclamacionServicio.Resuelta => "Resuelta",
+        EstadoReclamacionServicio.Rechazada => "Rechazada",
+        EstadoReclamacionServicio.Cerrada => "Cerrada",
+        _ => "Radicada"
     };
     private static string ClaseRecl(EstadoReclamacionServicio e) => e switch
     {
-        EstadoReclamacionServicio.Resuelta => "ok", EstadoReclamacionServicio.Rechazada => "danger",
-        EstadoReclamacionServicio.Cerrada => "muted", _ => "warn"
+        EstadoReclamacionServicio.Resuelta => "ok",
+        EstadoReclamacionServicio.Rechazada => "danger",
+        EstadoReclamacionServicio.Cerrada => "muted",
+        _ => "warn"
     };
     private async Task CambiarEstadoReclAsync(ReclamacionServicioDto rc, string? v)
     {

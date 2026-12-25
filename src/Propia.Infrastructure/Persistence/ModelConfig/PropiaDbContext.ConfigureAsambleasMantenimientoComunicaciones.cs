@@ -329,6 +329,9 @@ public partial class PropiaDbContext
         {
             b.ToTable("comunicado_destinatarios");
             b.Property(x => x.EstadoEntrega).HasConversion<int>();
+            b.Property(x => x.Correo).HasConversion<int?>();
+            b.Property(x => x.Whatsapp).HasConversion<int?>();
+            b.Property(x => x.ErrorEnvio).HasMaxLength(300);
             b.HasOne(x => x.Comunicado).WithMany(c => c.Destinatarios).HasForeignKey(x => x.ComunicadoId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne(x => x.Persona).WithMany().HasForeignKey(x => x.PersonaId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x => x.TenantId);

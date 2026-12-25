@@ -392,6 +392,7 @@ public static class DependencyInjection
         services.AddScoped<Jobs.IBackgroundJob, Jobs.CorreoEntranteJob>();  // lector de buzon: cada 10 min
         services.AddScoped<Jobs.IBackgroundJob, Jobs.CanalesResumenDiarioJob>();  // Canales: resumen diario sin IA (7:00)
         services.AddScoped<Jobs.IBackgroundJob, Jobs.IntegracionesJob>();  // integraciones: avisos y consultas (2 min)
+        services.AddScoped<Jobs.IBackgroundJob, Jobs.EnvioComunicadosJob>();  // Comunicados: programados y envio real (2 min)
         services.AddScoped<Jobs.IBackgroundJob, Jobs.CanalesPuenteSalidaJob>();  // Canales: salida por WhatsApp (2 min)
 
         // Storage de blobs (logos, fachadas, portadas, futuros adjuntos).

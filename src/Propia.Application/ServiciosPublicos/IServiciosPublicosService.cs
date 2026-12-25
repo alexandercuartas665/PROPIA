@@ -17,6 +17,8 @@ public interface IServiciosPublicosService
 
     Task<RegistroConsumoDto> AgregarRegistroAsync(Guid cuentaId, CrearRegistroConsumoRequest req, CancellationToken ct);
     Task<bool> EliminarRegistroAsync(Guid registroId, CancellationToken ct);
+    /// <summary>El recibo original que se cargo. Null si el registro no existe, no tiene documento o el archivo ya no esta.</summary>
+    Task<DocumentoReciboDto?> DocumentoDeRegistroAsync(Guid registroId, CancellationToken ct);
 
     // ----- Recibos leidos con IA -----
     /// <summary>Valida un recibo leido: cuenta ACTIVA por referencia normalizada, periodo duplicado y topes. No guarda.</summary>
