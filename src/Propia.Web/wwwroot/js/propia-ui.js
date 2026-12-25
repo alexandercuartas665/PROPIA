@@ -1414,6 +1414,91 @@ window.propiaUI.explorerSplits = function (rootSelector, storageKey) {
             f[n].focus();
         } catch (x) { }
     }, true);
+    // Voto del propietario por su enlace: si el clic en "Confirmar" se pierde por falta de red, el servidor no se entera y
+    // la pantalla quedaba igual, sin decir que el voto no salio. El navegador recuerda el clic (sessionStorage, sirve
+    // aunque la pagina se recargue) y, si a los segundos la unidad sigue sin voto, muestra el aviso junto al boton.
+    var PRE_VOTO = 'propia-voto:', ESPERA_VOTO = 8000, tmVoto = null;
+    function votosPendientes() {
+        var r = [];
+        try { for (var i = 0; i < sessionStorage.length; i++) { var k = sessionStorage.key(i); if (k && k.indexOf(PRE_VOTO) === 0) r.push(k); } } catch (e) { }
+        return r;
+    }
+    function revisarVotos() {
+        var ks = votosPendientes();
+        if (!ks.length) { clearInterval(tmVoto); tmVoto = null; return; }
+        ks.forEach(function (k) {
+            var caja = document.querySelector('[data-voto-clave="' + k.slice(PRE_VOTO.length) + '"]');
+            var dato = String(sessionStorage.getItem(k) || '0|0').split('|');
+            var hace = Date.now() - Number(dato[0]);
+            // Ya quedo registrado, o el clic si llego al servidor (que da su propia respuesta), o la votacion se cerro: se olvida.
+            if (caja && (caja.getAttribute('data-voto-listo') === 'si' || Number(caja.getAttribute('data-voto-recibidos')) > Number(dato[1]))) { sessionStorage.removeItem(k); return; }
+            if (!caja) { if (hace > 600000) sessionStorage.removeItem(k); return; }
+            var b = caja.querySelector('[data-voto-confirmar]'), av = caja.querySelector('.asmp-voto-perdido');
+            if (av && hace > ESPERA_VOTO && !(b && b.disabled)) av.hidden = false;
+        });
+    }
+    document.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('[data-voto-confirmar]') : null;
+        var caja = b && b.closest('[data-voto-clave]');
+        if (!caja) return;
+        try { sessionStorage.setItem(PRE_VOTO + caja.getAttribute('data-voto-clave'), Date.now() + '|' + (caja.getAttribute('data-voto-recibidos') || 0)); } catch (x) { return; }
+        var av = caja.querySelector('.asmp-voto-perdido'); if (av) av.hidden = true;
+        if (!tmVoto) tmVoto = setInterval(revisarVotos, 1500);
+    }, true);
+    if (votosPendientes().length) tmVoto = setInterval(revisarVotos, 1500);
+
+    // Escape CANCELA la edicion de una celda de tabla (2026-12-25; regla de Tareas: Enter o salir guarda, Escape deja el
+    // valor anterior y no guarda). Las celdas son <input value=... @onchange=...>: sin esto, al salir el navegador dispara
+    // "change" y lo descartado se guardaba. Se recuerda el valor al entrar; mientras se edita, los "change" intermedios
+    // (partes de una fecha, flechas de un numero) se retienen y sale UNO solo al confirmar, asi Escape nunca llega tarde.
+    // Las listas (select) no entran: elegir una opcion ya es confirmar. Las filas de alta manejan su propio Escape.
+    var SEL_CELDA = 'input.tbl-cell, input.dtab-cell, input.utb-cell, input.res-editcell, input.veh-editcell, input.mas-editcell, '
+        + 'input.zc-cell, input.ea-cell, input.mtp-nf-inp, input.pk-cfg-name, input.pk-cfg-dias, input[data-celda]';
+    function celdaDe(e) {
+        var t = e.target;
+        return t && t.matches && t.matches(SEL_CELDA) && !t.readOnly && t.type !== 'checkbox' && !t.closest('[data-alta-fila]') ? t : null;
+    }
+    // antes: valor de partida; editada: hubo cambios desde ahi; emitiendo: el "change" es el nuestro; descartada: hubo Escape.
+    function empezarCelda(c) { return (c._celda = { antes: c.value, editada: false, emitiendo: false, descartada: false }); }
+    function emitirCelda(c, s) {
+        if (c.value === s.antes) return;
+        s.emitiendo = true;
+        try { c.dispatchEvent(new Event('change', { bubbles: true })); } finally { s.emitiendo = false; }
+    }
+    window.addEventListener('focusin', function (e) { var c = celdaDe(e); if (c) empezarCelda(c); }, true);
+    window.addEventListener('beforeinput', function (e) {
+        var c = celdaDe(e);
+        if (!c || e.inputType === 'insertLineBreak') return;   // Enter
+        // Primer cambio: el valor de partida es el que hay AHORA (tras un Enter el servidor pudo corregirlo).
+        if (!c._celda || !c._celda.editada) empezarCelda(c).editada = true;
+    }, true);
+    window.addEventListener('change', function (e) {
+        var c = celdaDe(e), s = c && c._celda;
+        if (!s || s.emitiendo) return;
+        e.stopImmediatePropagation();   // sale uno solo: con Enter o al salir
+        if (c.value !== s.antes) s.editada = true;
+    }, true);
+    window.addEventListener('focusout', function (e) {
+        var c = celdaDe(e), s = c && c._celda;
+        if (!s) return;
+        if (!s.descartada) { emitirCelda(c, s); s.antes = c.value; }
+        // El estado se suelta un instante despues, para frenar el "change" del navegador que llega tras salir.
+        setTimeout(function () { if (c._celda === s) c._celda = null; }, 0);
+    }, true);
+    window.addEventListener('keydown', function (e) {
+        var c = celdaDe(e);
+        if (!c || e.isComposing) return;
+        var s = c._celda || empezarCelda(c);   // el foco pudo llegar sin "focusin"
+        if (e.key === 'Enter') { emitirCelda(c, s); empezarCelda(c); return; }
+        if (e.key !== 'Escape') return;
+        // Solo cancela la celda: no cierra ademas la ficha o el panel de atras.
+        e.preventDefault(); e.stopImmediatePropagation();
+        // Sin ediciones y con otro valor = lo corrigio el servidor tras un Enter: no se toca.
+        if (s.editada || c.value === s.antes) c.value = s.antes;
+        s.descartada = true;
+        c.blur();
+    }, true);
+
     // Escape cierra TODO (auditoria UX S-06 y relacionados, 2026-11-25; decision de Alex: siempre cierra, sin confirmar).
     // Regla UNICA: Escape cierra la capa flotante MAS RECIENTE (la ultima visible en el documento: un popover dentro de
     // un modal va despues del modal) haciendo lo mismo que el clic fuera = clic sobre su fondo. Capas = fondos que cierran

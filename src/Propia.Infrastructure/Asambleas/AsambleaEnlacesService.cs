@@ -162,16 +162,18 @@ public sealed class AsambleaEnlacesService : IAsambleaEnlacesService
             errores.AddRange(r.Errores);
             if (r.Enviados > 0) break;
         }
+        // El "ultimo envio" de la ficha es el del lote: reenviar a personas puntuales no lo reemplaza.
+        var lote = personaIds is null;
         if (enviados == 0)
         {
-            GuardarEstado(tenantId, sesionId, new EstadoEnvioEnlacesDto(inicio, false, conCorreo.Count, 0, fallidos, errores));
+            if (lote) GuardarEstado(tenantId, sesionId, new EstadoEnvioEnlacesDto(inicio, false, conCorreo.Count, 0, fallidos, errores));
             var motivo = errores.FirstOrDefault() ?? "sin detalle";
             throw new InvalidOperationException(
                 $"No se pudo enviar ning\u00fan correo ({motivo}). Revisa la configuraci\u00f3n de correo saliente de la plataforma; no se envi\u00f3 nada m\u00e1s.");
         }
 
         var resto = conCorreo.Skip(intentados).ToList();
-        GuardarEstado(tenantId, sesionId,
+        if (lote || resto.Count > 0) GuardarEstado(tenantId, sesionId,
             new EstadoEnvioEnlacesDto(inicio, resto.Count > 0, conCorreo.Count, enviados, fallidos, errores));
 
         if (resto.Count > 0)

@@ -137,6 +137,47 @@ public partial class AsambleaFlowTests
     }
 
     [Fact]
+    public async Task Bloque_de_600_votos_se_guarda_de_una_vez_y_respeta_los_que_ya_votaron()
+    {
+        const int n = 600;
+        var tenantId = await SeedTenantAsync("Asam Bloque grande");
+        await SeedPersonaConApplicationUser(tenantId);
+        var u = await SeedUnidadesAsync(tenantId, n, coeficientes: Enumerable.Repeat(100m / n, n).ToArray());
+        var (svc, sid) = await SesionEnCursoAsync(tenantId, TipoSesion.AsambleaOrdinaria, PuntoReq(1, "Presupuesto"));
+        foreach (var x in u.Take(n - 1)) await svc.CheckInParticipanteAsync(sid, new CheckInParticipanteRequest(x, true), Ct);
+        await svc.InstalarAsync(sid, new InstalarSesionRequest(u[0], null), Ct);
+        var punto = (await svc.GetSesionAsync(sid, Ct))!.Puntos[0];
+        var v = await svc.AbrirVotacionAsync(sid, new AbrirVotacionRequest(punto.Id), Ct);
+        await svc.EmitirVotoAsync(v.Id, new EmitirVotoRequest(u[0], "No"), Ct);   // ya voto por su enlace
+
+        var reloj = System.Diagnostics.Stopwatch.StartNew();
+        var r = await svc.VotarBloqueAsync(v.Id, new VotarBloqueRequest(u.Select(x => new VotoBloqueItem(x, "Si")).ToList()), Ct);
+        reloj.Stop();
+
+        Assert.Equal(n - 2, r.Registrados);          // menos quien ya voto y la unica ausente
+        Assert.Equal(2, r.Errores.Count);
+        Assert.True(reloj.Elapsed < TimeSpan.FromSeconds(10), $"600 votos tardaron {reloj.Elapsed.TotalSeconds:0.0} s");
+        var votos = (await svc.GetSesionAsync(sid, Ct))!.Puntos[0].Votacion!.Votos;
+        Assert.Equal(n - 1, votos.Count);
+        Assert.Equal("No", votos.Single(x => x.UnidadPrivadaId == u[0]).Opcion);
+    }
+
+    [Fact]
+    public async Task Justificacion_del_quorum_queda_aunque_coincida_con_lo_calculado()
+    {
+        var tenantId = await SeedTenantAsync("Asam Justificacion");
+        await SeedPersonaConApplicationUser(tenantId);
+        var u = await SeedUnidadesAsync(tenantId, 2, coeficientes: new[] { 50m, 50m });
+        var (svc, sid) = await SesionEnCursoAsync(tenantId, TipoSesion.AsambleaOrdinaria, PuntoReq(1, "Informe"));
+        foreach (var x in u) await svc.CheckInParticipanteAsync(sid, new CheckInParticipanteRequest(x, true), Ct);
+        await svc.InstalarAsync(sid, new InstalarSesionRequest(u[0], null), Ct);
+        await svc.CerrarSesionAsync(sid, new CerrarSesionRequest(true, "Se verifico con la lista firmada."), Ct);
+        var s = (await svc.GetSesionAsync(sid, Ct))!;
+        Assert.Equal(EstadoSesion.Cerrada, s.Estado);
+        Assert.Equal("Se verifico con la lista firmada.", s.JustificacionQuorum);
+    }
+
+    [Fact]
     public async Task Votos_en_bloque_y_eleccion_por_planchas_con_empate_sin_resultado()
     {
         var tenantId = await SeedTenantAsync("Asam Planchas");

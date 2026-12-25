@@ -72,9 +72,11 @@ public partial class AsambleaFlowTests
     {
         public List<string> Llamadas { get; } = new();
         public Guid IdCreado { get; } = Guid.NewGuid();
+        public CrearBorradorRequest? Borrador { get; private set; }
         protected override object? Invoke(MethodInfo? m, object?[]? args)
         {
             Llamadas.Add(m!.Name);
+            Borrador = args?.OfType<CrearBorradorRequest>().FirstOrDefault() ?? Borrador;
             if (m.ReturnType == typeof(Task)) return Task.CompletedTask;
             var t = m.ReturnType.GetGenericArguments()[0];
             object? valor = null;
@@ -256,6 +258,9 @@ public partial class AsambleaFlowTests
         Assert.Equal(com.IdCreado, pub.ComunicadoId);
         Assert.Contains("CrearBorradorAsync", com.Llamadas);
         Assert.DoesNotContain("EnviarAsync", com.Llamadas);
+        // El comunicado cita la fecha REAL (la de apertura, igual que el acta), no la programada.
+        var hoy = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).ToString("d 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("es-CO"));
+        Assert.Contains(hoy, com.Borrador!.CuerpoHtml);
         var fin = (await svc.GetSesionAsync(sid, Ct))!;
         Assert.NotNull(fin.Acta!.PublicadaEn);
         // Se publica el PDF sellado (con la hoja de evidencias), no uno regenerado.
@@ -263,6 +268,20 @@ public partial class AsambleaFlowTests
         Assert.Equal(sellado.FirmadoHash, Convert.ToHexString(SHA256.HashData(publicado!)).ToLowerInvariant());
         Assert.Contains(fin.Documentos, x => x.Tipo == TipoDocumentoSesion.Acta && x.UrlStorage == pub.DocumentoUrl);
         await Assert.ThrowsAsync<InvalidOperationException>(() => acta.PublicarAsync(actaId, null, Ct));
+
+        // La copia del acta en Documentos (expediente de la asamblea) lleva el distintivo "Firmado" del sobre.
+        var copia = new Propia.Domain.Entities.FolderDocumento { TenantId = tenantId, Nombre = "Acta firmada", ArchivoUrl = pub.DocumentoUrl["/uploads/".Length..], ArchivoNombre = "acta.pdf" };
+        var otra = new Propia.Domain.Entities.FolderDocumento { TenantId = tenantId, Nombre = "Convocatoria", ArchivoUrl = "tenants/x/asambleas/y/convocatoria.pdf", ArchivoNombre = "c.pdf" };
+        await using (var o = new PropiaDbContext(new DbContextOptionsBuilder<PropiaDbContext>().UseNpgsql(_fx.OwnerConnectionString).Options, new TenantContext()))
+        {
+            var carpeta = new Propia.Domain.Entities.Folder { TenantId = tenantId, Nombre = "Asamblea" };
+            o.Folders.Add(carpeta);
+            copia.FolderId = otra.FolderId = carpeta.Id;
+            o.FolderDocumentos.AddRange(copia, otra);
+            await o.SaveChangesAsync();
+        }
+        var est = Assert.Single(await firmas.EstadoDocumentosAsync(new[] { copia.Id, otra.Id }, autorId, Ct));
+        Assert.Equal((copia.Id, solId, EstadoSolicitudFirma.Firmada), (est.DocumentoId, est.SolicitudId, est.Estado));
 
         await LimpiarActaAsync(tenantId);
     }
@@ -278,6 +297,8 @@ public partial class AsambleaFlowTests
         var baseHtml = (await svc.GetSesionAsync(sid, Ct))!.Acta!.BorradorHtml;
         // Citar no envia mensajes: el acta cita la fecha de la convocatoria sin afirmar que se envio.
         Assert.Contains("previa convocatoria del ", baseHtml);
+        // Punto 1 votado (la frase contradecia su propio resultado) y punto 2 sin tratar: en ninguno sale.
+        Assert.DoesNotContain("sin intervenciones registradas", baseHtml);
         Assert.DoesNotContain("convocatoria enviada", baseHtml);
         // Votacion de mayoria simple: el porcentaje es sobre los coeficientes presentes; el presidente lleva su unidad.
         Assert.Contains("de los coeficientes presentes", baseHtml);

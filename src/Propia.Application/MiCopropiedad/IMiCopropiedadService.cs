@@ -140,6 +140,8 @@ public interface IMiCopropiedadService
 
     // Seccion 4 - Gobierno (Revisor Fiscal)
     Task<RevisorFiscalDto?> GetRevisorFiscalActivoAsync(CancellationToken ct);
+    /// <summary>Avisos de independencia (Ley 675 art. 56) de una persona como revisor fiscal. No bloquean: la administracion decide.</summary>
+    Task<IReadOnlyList<string>> AvisosRevisorFiscalAsync(Guid personaId, CancellationToken ct);
     Task<RevisorFiscalDto> DesignarRevisorFiscalAsync(DesignarRevisorFiscalRequest req, CancellationToken ct);
     Task<bool> RetirarRevisorFiscalAsync(Guid revisorId, CancellationToken ct);
 

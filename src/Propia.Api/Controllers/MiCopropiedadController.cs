@@ -952,6 +952,9 @@ public class MiCopropiedadController : ControllerBase
         return r is null ? NoContent() : Ok(r);
     }
     [RequierePermiso(ModuloCodigo.MiCopropiedad, AccionPermiso.Crear)]
+    [HttpGet("revisor-fiscal/avisos/{personaId:guid}")]
+    public async Task<IActionResult> AvisosRevisorFiscal(Guid personaId, CancellationToken ct) => Ok(await _svc.AvisosRevisorFiscalAsync(personaId, ct));
+    [RequierePermiso(ModuloCodigo.MiCopropiedad, AccionPermiso.Crear)]
     [HttpPost("revisor-fiscal")]
     public async Task<IActionResult> DesignarRevisorFiscal([FromBody] DesignarRevisorFiscalRequest req, CancellationToken ct)
     {

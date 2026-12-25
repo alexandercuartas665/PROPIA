@@ -247,6 +247,16 @@
     private int _current;
     private bool _busy;
     private string? _errorMsg;
+    private WizardStep? _pasoConAviso;   // paso cuya validacion dejo el aviso visible (null = aviso de otro origen)
+
+    internal void RevisarAviso(WizardStep paso)
+    {
+        if (_errorMsg is null || !ReferenceEquals(paso, _pasoConAviso)) return;
+        var nuevo = paso.CanAdvance?.Invoke() == false ? paso.MensajeError ?? _errorMsg : null;
+        if (nuevo == _errorMsg) return;
+        _errorMsg = nuevo;
+        StateHasChanged();
+    }
 
     private int ProgressPct => _steps.Count == 0
         ? 0
@@ -279,6 +289,7 @@
         if (!SkipValidation && actual.CanAdvance is not null && !actual.CanAdvance())
         {
             _errorMsg = actual.MensajeError ?? "Completa los campos requeridos antes de continuar.";
+            _pasoConAviso = actual;
             return;
         }
 
@@ -316,6 +327,7 @@
             if (!SkipValidation && actual.CanAdvance is not null && !actual.CanAdvance())
             {
                 _errorMsg = actual.MensajeError ?? "Completa los campos requeridos antes de finalizar.";
+                _pasoConAviso = actual;
                 return;
             }
         }
@@ -327,7 +339,7 @@
         }
         catch (Exception ex)
         {
-            _errorMsg = $"Error al finalizar: {ex.Message}";
+            _errorMsg = $"Error al finalizar: {ex.Message}"; _pasoConAviso = null;
         }
         finally
         {

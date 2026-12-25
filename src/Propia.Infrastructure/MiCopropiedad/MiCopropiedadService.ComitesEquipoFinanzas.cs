@@ -109,6 +109,23 @@ public partial class MiCopropiedadService
             .FirstOrDefaultAsync(ct);
     }
 
+    // Alex 2026-12-25: solo avisar, no bloquear. En lo comercial o mixto la ley no deja que sea propietario ni tenedor; en
+    // lo residencial si puede. El parentesco y los vinculos comerciales no estan en el sistema: no se pueden revisar aqui.
+    public async Task<IReadOnlyList<string>> AvisosRevisorFiscalAsync(Guid personaId, CancellationToken ct)
+    {
+        var avisos = new List<string>();
+        if (await _db.UsuariosTenant.AsNoTracking().AnyAsync(v => v.Estado == EstadoUsuarioTenant.Activo && v.PersonaId == personaId
+                && (v.Rol == "Administrador" || _db.UsuarioTenantRoles.Any(r => r.UsuarioTenantId == v.Id
+                    && _db.RolesCopropiedad.Any(x => x.Id == r.RolId && x.Nombre == "Administrador"))), ct))
+            avisos.Add("Tiene rol de Administrador en esta copropiedad: el revisor fiscal debe ser independiente de la administraci\u00f3n.");
+        if (await _db.MiembrosConsejo.AsNoTracking().AnyAsync(m => m.Activo && m.PersonaId == personaId, ct))
+            avisos.Add("Es miembro activo del consejo de administraci\u00f3n: el revisor fiscal debe ser independiente del consejo.");
+        if (await _db.UnidadPersonas.AsNoTracking().AnyAsync(x => x.Activo && x.PersonaId == personaId
+                && (x.Rol == RolUnidadPersona.Propietario || x.Rol == RolUnidadPersona.Residente || x.Rol == RolUnidadPersona.Arrendatario), ct))
+            avisos.Add("Es propietario, residente o arrendatario de una unidad: en un conjunto comercial o mixto la Ley 675 (art. 56) no lo permite; en uno residencial s\u00ed.");
+        return avisos;
+    }
+
     public async Task<RevisorFiscalDto> DesignarRevisorFiscalAsync(DesignarRevisorFiscalRequest req, CancellationToken ct)
     {
         var persona = await _db.Personas.FirstOrDefaultAsync(p => p.Id == req.PersonaId, ct)

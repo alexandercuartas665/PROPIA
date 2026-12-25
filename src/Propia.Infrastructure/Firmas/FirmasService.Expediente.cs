@@ -106,14 +106,42 @@ public partial class FirmasService
             .Where(x => x.DocumentoArchivoId != null && ids.Contains(x.DocumentoArchivoId.Value)
                 && x.Estado != EstadoSolicitudFirma.Borrador && x.Estado != EstadoSolicitudFirma.Cancelada)
             .ToListAsync(ct);
-        return sobres.GroupBy(x => x.DocumentoArchivoId!.Value)
-            .Select(g => g.OrderByDescending(x => x.CreatedAt).First())
-            .Select(s =>
+        var porDoc = sobres.GroupBy(x => x.DocumentoArchivoId!.Value).ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.CreatedAt).First());
+        await AgregarActasFirmadasAsync(porDoc, ids, ct);
+        return porDoc
+            .Select(kv =>
             {
-                var r = Resumen(s, personaId);
-                return new FirmaDocumentoEstadoDto(s.DocumentoArchivoId!.Value, s.Id, s.Codigo, r.Estado, r.Firmados, r.Total, r.MeToca);
+                var r = Resumen(kv.Value, personaId);
+                return new FirmaDocumentoEstadoDto(kv.Key, kv.Value.Id, kv.Value.Codigo, r.Estado, r.Firmados, r.Total, r.MeToca);
             })
             .ToList();
+    }
+
+    // El acta firmada llega a Documentos por el expediente de la asamblea (copia de sesion_documentos), no por el sobre:
+    // no lleva DocumentoArchivoId y salia sin el distintivo "Firmado". Se une por el archivo: documento -> sesion -> acta -> sobre.
+    private async Task AgregarActasFirmadasAsync(Dictionary<Guid, SolicitudFirma> porDoc, List<Guid> ids, CancellationToken ct)
+    {
+        var faltan = ids.Where(i => !porDoc.ContainsKey(i)).ToList();
+        if (faltan.Count == 0) return;
+        var docs = await _db.FolderDocumentos.AsNoTracking()
+            .Where(d => faltan.Contains(d.Id) && d.ArchivoUrl != null && d.ArchivoUrl.Contains("/asambleas/"))
+            .Select(d => new { d.Id, d.ArchivoUrl }).ToListAsync(ct);
+        if (docs.Count == 0) return;
+        var actas = await (from sd in _db.SesionDocumentos.AsNoTracking()
+                           join a in _db.Actas.AsNoTracking() on sd.SesionId equals a.SesionId
+                           where sd.Tipo == TipoDocumentoSesion.Acta
+                           select new { sd.UrlStorage, ActaId = a.Id }).ToListAsync(ct);
+        var actaPorArchivo = actas.Where(a => _storage.KeyDe(a.UrlStorage) is not null)
+            .GroupBy(a => _storage.KeyDe(a.UrlStorage)!).ToDictionary(g => g.Key, g => g.First().ActaId);
+        var actaIds = actaPorArchivo.Values.Distinct().ToList();
+        if (actaIds.Count == 0) return;
+        var firmados = await _db.SolicitudesFirma.AsNoTracking().Include(x => x.Firmantes)
+            .Where(x => x.RelacionadoModulo == Propia.Infrastructure.Asambleas.AsambleaActaService.ModuloFirma && x.RelacionadoId != null && actaIds.Contains(x.RelacionadoId.Value)
+                && x.Estado == EstadoSolicitudFirma.Firmada).ToListAsync(ct);
+        foreach (var d in docs)
+            if (_storage.KeyDe(d.ArchivoUrl) is { } k && actaPorArchivo.TryGetValue(k, out var actaId)
+                && firmados.Where(f => f.RelacionadoId == actaId).MaxBy(f => f.SelladoAt) is { } s)
+                porDoc[d.Id] = s;
     }
 
     public async Task<IReadOnlyList<FirmaPdfOrigenDto>> PdfsDeContratoAsync(Guid contratoId, CancellationToken ct)

@@ -109,7 +109,7 @@ else if (_dto is not null)
                     <div class="asm-ctrls">
                         <button type="button" class="asm-ctrl @(_mic ? "on" : "")" title="@(_mic ? "Silenciar" : "Activar micrófono")" @onclick="MicAsync"><i class="fi fi-rr-@(_mic ? "microphone" : "microphone-slash")"></i><span>@(_mic ? "Silenciar" : "Micrófono")</span></button>
                         <button type="button" class="asm-ctrl @(_cam ? "on" : "")" title="@(_cam ? "Apagar cámara" : "Encender cámara")" @onclick="CamAsync"><i class="fi fi-rr-@(_cam ? "video-camera-alt" : "video-slash")"></i><span>@(_cam ? "Apagar cámara" : "Cámara")</span></button>
-                        <button type="button" class="asm-ctrl @(_mano ? "on" : "")" title="@(_mano ? "Bajar la mano" : "Pedir la palabra")" @onclick="ManoAsync"><i class="fi fi-rr-hand"></i><span>@(_mano ? "Bajar la mano" : "Pedir la palabra")</span></button>
+                        <button type="button" class="asm-ctrl @(_mano ? "on" : "")" title="@(_mano ? "Bajar la mano" : "Pedir la palabra")" @onclick="ManoAsync"><i class="fi fi-rr-hand-paper"></i><span>@(_mano ? "Bajar la mano" : "Pedir la palabra")</span></button>
                         <button type="button" class="asm-ctrl @(_chatAbierto ? "on" : "")" title="Chat de la sala" @onclick="AlternarChat"><i class="fi fi-rr-comments"></i><span>Chat</span>@if (_chatNoLeidos > 0 && !_chatAbierto) { <b class="asm-ctrl-badge">@_chatNoLeidos</b> }</button>
                         <button type="button" class="asm-ctrl asm-ctrl--salir" title="Salir de la sala" @onclick="SalirSalaAsync"><i class="fi fi-rr-phone-slash"></i><span>Salir</span></button>
                     </div>
@@ -221,7 +221,7 @@ else if (_dto is not null)
                     {
                         var voto = u.Votos.FirstOrDefault(v => v.VotacionId == p.VotacionId);
                         var clave = (p.VotacionId!.Value, u.UnidadPrivadaId);
-                        <div class="asmp-voto">
+                        <div class="asmp-voto" data-voto-clave="@($"{p.VotacionId}:{u.UnidadPrivadaId}")" data-voto-listo="@(voto is null ? "no" : "si")" data-voto-recibidos="@_confirmaciones">
                             @if (_dto.MisUnidades.Count > 1) { <div class="asmp-voto-unidad">Unidad @u.UnidadNumero</div> }
                             @if (voto is not null)
                             {
@@ -244,9 +244,11 @@ else if (_dto is not null)
                                 {
                                     <div class="asmp-confirmar">
                                         <span class="asmp-small">Tu voto no se puede cambiar después de enviarlo.</span>
-                                        <button class="asmp-btn" disabled="@_ocupado" @onclick="() => VotarAsync(p.VotacionId!.Value, u.UnidadPrivadaId, elegida)">Confirmar: @OpcionTexto(elegida)</button>
+                                        <button class="asmp-btn" data-voto-confirmar disabled="@_ocupado" @onclick="() => VotarAsync(p.VotacionId!.Value, u.UnidadPrivadaId, elegida)">Confirmar: @OpcionTexto(elegida)</button>
                                     </div>
                                 }
+                                @* Lo muestra propiaVoto (propia-ui.js) si el clic en Confirmar se perdio por falta de conexion. *@
+                                <div class="asmp-aviso is-err asmp-voto-perdido" role="alert" hidden>Tu voto NO se ha registrado: se perdió la conexión. Elige tu opción y confírmala de nuevo.</div>
                             }
                         </div>
                     }
@@ -360,6 +362,7 @@ else if (_dto is not null)
     private bool _avisoOk;
     private SesionResidenteDto? _dto;
     private readonly Dictionary<(Guid VotacionId, Guid UnidadId), string> _seleccion = new();
+    private int _confirmaciones;
     private CancellationTokenSource? _cts;
 
     private string BaseUrl => $"/api/publico/asambleas/{TenantId}/sesion/{Uri.EscapeDataString(Token)}";
@@ -399,9 +402,15 @@ else if (_dto is not null)
                 if (_ocupado || _dto is null) continue;
                 if (_dto.Estado is not (EstadoSesion.Citada or EstadoSesion.EnCurso)) break;
                 if (!_dto.TranscripcionActiva && !_salaConectada && ++ticks % 3 != 0) continue;
-                var resp = await Http().GetAsync(BaseUrl, ct);
-                if (!resp.IsSuccessStatusCode) continue;
-                var nuevo = await resp.Content.ReadFromJsonAsync<SesionResidenteDto>(cancellationToken: ct);
+                SesionResidenteDto? nuevo;
+                try
+                {
+                    var resp = await Http().GetAsync(BaseUrl, ct);
+                    if (!resp.IsSuccessStatusCode) continue;
+                    nuevo = await resp.Content.ReadFromJsonAsync<SesionResidenteDto>(cancellationToken: ct);
+                }
+                catch (HttpRequestException) { continue; }   // un corte del API no apaga la actualizacion automatica
+                catch (TaskCanceledException) when (!ct.IsCancellationRequested) { continue; }
                 if (nuevo is null || _ocupado) continue;
                 _dto = nuevo;
                 if (_salaConectada && nuevo.Estado != EstadoSesion.EnCurso) await InvokeAsync(SalirSalaAsync);
@@ -432,13 +441,15 @@ else if (_dto is not null)
 
     private async Task VotarAsync(Guid votacionId, Guid unidadId, string opcion)
     {
-        await EnviarAsync($"{BaseUrl}/voto", new MiVotoRequest(votacionId, unidadId, opcion), "Tu voto quedó registrado.");
-        _seleccion.Remove((votacionId, unidadId));
+        _confirmaciones++;   // el clic llego al servidor: el aviso de "voto perdido" del navegador no aplica
+        // Si no se pudo registrar, la opcion elegida se conserva para volver a confirmarla.
+        if (await EnviarAsync($"{BaseUrl}/voto", new MiVotoRequest(votacionId, unidadId, opcion), "Tu voto quedó registrado."))
+            _seleccion.Remove((votacionId, unidadId));
     }
 
-    private async Task EnviarAsync<T>(string url, T body, string ok)
+    private async Task<bool> EnviarAsync<T>(string url, T body, string ok)
     {
-        if (_ocupado) return;
+        if (_ocupado) return false;
         _ocupado = true;
         _aviso = null;
         try
@@ -448,6 +459,7 @@ else if (_dto is not null)
             {
                 _dto = await resp.Content.ReadFromJsonAsync<SesionResidenteDto>() ?? _dto;
                 Avisar(ok, true);
+                return true;
             }
             else
             {
@@ -457,8 +469,14 @@ else if (_dto is not null)
                 if (r.IsSuccessStatusCode) _dto = await r.Content.ReadFromJsonAsync<SesionResidenteDto>() ?? _dto;
             }
         }
-        catch (Exception ex) { Avisar(ex.Message, false); }
+        catch (Exception)
+        {
+            // Sin respuesta: puede haber quedado o no. Se vuelve a leer la sesion para que la pantalla diga la verdad.
+            Avisar("No recibimos respuesta del servidor. Revisa abajo si qued\u00f3 registrado; si no, int\u00e9ntalo de nuevo.", false);
+            try { _dto = await Http().GetFromJsonAsync<SesionResidenteDto>(BaseUrl) ?? _dto; } catch (Exception) { }
+        }
         finally { _ocupado = false; }
+        return false;
     }
 
     private void Elegir((Guid, Guid) clave, string op) => _seleccion[clave] = op;
@@ -552,7 +570,7 @@ else if (_dto is not null)
             _miIdentidad = a.Identidad;
             _ref ??= DotNetObjectReference.Create(this);
             var res = await Js.InvokeAsync<string>("propiaSala.conectar", _ref, GridId, a.Url, a.Token, _conMic, _conCam);
-            if (res.StartsWith("error:")) { _salaAviso = "No se pudo entrar a la sala: " + res[6..]; return; }
+            if (res.StartsWith("error:")) { _salaAviso = "No se pudo entrar a la sala. " + res[6..]; return; }
             _salaConectada = true; _salaEstado = "conectado";
             _mic = _conMic && res != "ok:sin-microfono"; _cam = _conCam && res != "ok:sin-camara";
             if (res == "ok:sin-microfono") _salaAviso = "Tu navegador no dio permiso para el micrófono: entraste sin audio.";

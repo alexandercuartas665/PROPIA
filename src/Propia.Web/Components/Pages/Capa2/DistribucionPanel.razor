@@ -1236,6 +1236,12 @@ else
     private void AbrirAlta() { _altaAbierta = true; _focoPrimerCampo = true; }
     private bool _focoPrimerCampo;
     private void CerrarAlta() => _altaAbierta = false;
+    // Lo escrito en la fila nueva: se limpia al crear y al descartar con Escape (si no, reaparecia al volver a abrirla).
+    private void LimpiarAlta()
+    {
+        _nuNum = ""; _nuPiso = ""; _nuArea = ""; _nuCoef = ""; _nuTipoKey = "e:Apartamento"; _nuMatricula = ""; _nuRefPago = ""; _nuCampos.Clear();
+        _nuEstado = ""; _nuHab = ""; _nuBanos = ""; _nuParq = ""; _nuPagaAdmin = "true"; _nuCuota = ""; _nuObs = ""; _nuMod.Clear();
+    }
 
     // ===== Alta en la ficha grande (Alex 2026-12-14): el expander del alta sin codigo abre la ficha en modo
     // "nueva unidad", precargada con lo escrito en la fila; se crea y se completa ahi mismo (sin formulario chico).
@@ -1267,7 +1273,7 @@ else
     }
     private async Task OnAltaKeydown(KeyboardEventArgs e)
     {
-        if (e.Key == "Escape") CerrarAlta();
+        if (e.Key == "Escape") { LimpiarAlta(); CerrarAlta(); }
         else if (e.Key == "Enter" && !e.ShiftKey && !_creandoUnidad)
         {
             await CrearUnidadDesdeAltaAsync(false);
@@ -2265,8 +2271,7 @@ else
                     _uniRecienCreados.Add(creada.Id);
                     _inlineMsgU = $"Unidad {creada.Numero} creada.";
                     if (creada.CoeficientePropiedad != 0m) AvisarSumaCoef();
-                    _nuNum = ""; _nuPiso = ""; _nuArea = ""; _nuCoef = ""; _nuTipoKey = "e:Apartamento"; _nuMatricula = ""; _nuRefPago = ""; _nuCampos.Clear();
-                    _nuEstado = ""; _nuHab = ""; _nuBanos = ""; _nuParq = ""; _nuPagaAdmin = "true"; _nuCuota = ""; _nuObs = ""; _nuMod.Clear();
+                    LimpiarAlta();
                     _altaAbierta = false;  // la fila nueva se cierra al guardar (vuelve al CTA "Agregar registro")
                     if (abrir) await AbrirModalAsync(creada.Id);
                 }

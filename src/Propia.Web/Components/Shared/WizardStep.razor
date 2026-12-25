@@ -28,6 +28,9 @@
         Parent?.RegisterStep(this);
     }
 
+    // Al corregir el dato, el aviso del paso se quita (o cambia) sin esperar a "Siguiente".
+    protected override void OnParametersSet() => Parent?.RevisarAviso(this);
+
     public void Dispose()
     {
         Parent?.UnregisterStep(this);

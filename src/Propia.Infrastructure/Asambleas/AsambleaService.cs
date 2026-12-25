@@ -761,8 +761,9 @@ public partial class AsambleaService : IAsambleaService
             if (string.IsNullOrWhiteSpace(req.Justificacion))
                 throw new InvalidOperationException("Para corregir el qu\u00f3rum calculado escribe la justificaci\u00f3n (queda en el acta).");
             final = q;
-            s.JustificacionQuorum = Recortar(req.Justificacion.Trim(), 1000);
         }
+        // Lo que se escriba queda SIEMPRE en el acta, aunque el valor elegido sea el mismo calculado (Alex 2026-12-25).
+        if (!string.IsNullOrWhiteSpace(req.Justificacion)) s.JustificacionQuorum = Recortar(req.Justificacion.Trim(), 1000);
 
         foreach (var p in s.Puntos)
         {

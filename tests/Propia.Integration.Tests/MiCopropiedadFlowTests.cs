@@ -499,6 +499,11 @@ public class MiCopropiedadFlowTests
         Assert.NotNull(actual);
         Assert.Equal(p2.Id, actual!.PersonaId);
 
+        // Avisos de independencia (no bloquean): ninguno para un tercero, uno si es del consejo.
+        Assert.Empty(await svc.AvisosRevisorFiscalAsync(p1.Id, CancellationToken.None));
+        await svc.AgregarMiembroConsejoAsync(new AgregarMiembroConsejoRequest(p1.Id, CargoConsejo.Vocal, new DateOnly(2026, 1, 1), null), CancellationToken.None);
+        Assert.Contains("consejo", Assert.Single(await svc.AvisosRevisorFiscalAsync(p1.Id, CancellationToken.None)));
+
         await CleanupTenantAsync(tenantId, personaIds: new[] { p1.Id, p2.Id });
     }
 

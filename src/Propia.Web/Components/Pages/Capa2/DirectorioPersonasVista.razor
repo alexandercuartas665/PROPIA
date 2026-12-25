@@ -281,7 +281,7 @@ else
             @* Ola C (canon Unidades): por defecto CTA colapsada; al pulsarla o el FAB se abre la fila de edicion. *@
             @if (_altaAbierta)
             {
-            <div class="dtab-newrow dvp-grid" data-alta-fila @key="_nonce" style="grid-template-columns:@GridCols">
+            <div class="dtab-newrow dvp-grid" data-alta-fila @onkeydown="RowEscape" @key="_nonce" style="grid-template-columns:@GridCols">
                 <div class="dtab-sel-cell"></div>
                 <div class="dtab-exp-col">
                     <button type="button" class="dtab-exp" tabindex="-1" title="Abrir el modal para crear" @onclick="CrearPersonaAbrirInline" disabled="@_busy">
@@ -686,8 +686,9 @@ else
             await CrearPersonaInline();
             _focoCtaAlta = !_altaAbierta;   // como Tareas: guarda, cierra y foco en "Agregar registro"
         }
-        else if (e.Key == "Escape") CerrarAlta();
     }
+    // Esc va en la FILA (no en cada input): tambien cancela con el foco en una lista o en un boton.
+    private void RowEscape(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e) { if (e.Key == "Escape") CerrarAlta(); }
 
     // Guardado invisible: lo invoca propiaUI.altaAutoSave al SALIR de la fila (clic fuera o Tab tras el
     // ultimo campo). Con borrador valido crea; incompleto descarta sin error.

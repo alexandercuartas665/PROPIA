@@ -549,7 +549,7 @@ else
     }
     [JSInvokable] public Task CargarMas() => Task.CompletedTask;
     [JSInvokable] public void SetCtaVisible(bool visible) { if (_ctaVisibleV != visible) { _ctaVisibleV = visible; StateHasChanged(); } }
-    private void FabAgregarV() { _altaAbierta = true; _focusPending = true; _scrollBottomPendingV = true; }
+    private void FabAgregarV() { if (!_altaAbierta) AbrirAlta(); _focusPending = true; _scrollBottomPendingV = true; }   // abre limpia, igual que el boton de la tabla
 
     // Alta inline "nace fila".
     private bool _altaAbierta;

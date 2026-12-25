@@ -21,6 +21,15 @@ window.propiaSala = (function () {
         });
         return cargando;
     }
+    // Al usuario se le dice en espanol que hacer; el detalle tecnico de la libreria (en ingles) queda en la consola.
+    function enEspanol(e, camara) {
+        try { console.error('[sala]', e); } catch (x) { }
+        var n = e && e.name;
+        if (n === 'NotReadableError' || n === 'TrackStartError') return 'Otra aplicación está usando la cámara o el micrófono: ciérrala e inténtalo de nuevo.';
+        if (n === 'NotFoundError' || n === 'DevicesNotFoundError') return 'No se encontró una cámara conectada.';
+        if (camara) return 'Revisa que esté conectada e inténtalo de nuevo.';
+        return 'Revisa tu conexión a internet e inténtalo de nuevo. Si sigue igual, recarga la página o prueba con otra red.';
+    }
     function ini(n) { return String(n || '?').trim().split(/\s+/).slice(0, 2).map(function (x) { return x.charAt(0); }).join('').toUpperCase(); }
     function nombreDe(p) { return p.name || p.identity; }
     function esMod(p) { try { return !!JSON.parse(p.metadata || '{}').moderador; } catch (e) { return false; } }
@@ -189,7 +198,7 @@ window.propiaSala = (function () {
             } catch (e) {
                 if (room) { try { await room.disconnect(); } catch (e2) { } }
                 limpiar();
-                return 'error:' + (e && e.message ? e.message : e);
+                return 'error:' + enEspanol(e, false);
             }
         },
         /* Re-ubica el mosaico si Blazor volvio a crear el contenedor (cambio de pestana). */
@@ -213,7 +222,7 @@ window.propiaSala = (function () {
         /* "Probar camara" antes de abrir la sala: vista previa local (getUserMedia), sin conectarse a LiveKit.
            Devuelve 'ok', 'ok:sin-microfono' (solo video), 'denegado' (sin permiso) o 'error:<mensaje>'. */
         probar: async function (videoId) {
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'error:este navegador no permite usar la cámara';
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'error:Este navegador no permite usar la cámara.';
             var aviso = 'ok';
             try {
                 if (prueba) { prueba.getTracks().forEach(function (t) { t.stop(); }); prueba = null; }
@@ -222,7 +231,7 @@ window.propiaSala = (function () {
                     if (e && e.name === 'NotAllowedError') return 'denegado';
                     prueba = await navigator.mediaDevices.getUserMedia({ video: true }); aviso = 'ok:sin-microfono';
                 }
-            } catch (e) { return e && e.name === 'NotAllowedError' ? 'denegado' : 'error:' + (e && e.message ? e.message : e); }
+            } catch (e) { return e && e.name === 'NotAllowedError' ? 'denegado' : 'error:' + enEspanol(e, true); }
             var v = document.getElementById(videoId);
             if (v) { v.srcObject = prueba; v.muted = true; try { await v.play(); } catch (e) { } }
             return aviso;

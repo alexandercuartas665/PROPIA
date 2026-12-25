@@ -364,7 +364,8 @@ public class AsambleaActaService : IAsambleaActaService, IFirmaSelladaHandler
         string? aviso = null;
         try
         {
-            var fecha = s.FechaSesion.ToOffset(Co).ToString("d 'de' MMMM 'de' yyyy", Es);
+            // La misma fecha del acta: la real de apertura, no la programada (Alex 2026-12-25).
+            var fecha = (s.HoraApertura ?? s.FechaSesion).ToOffset(Co).ToString("d 'de' MMMM 'de' yyyy", Es);
             var asunto = Recortar($"Acta No. {a.Numero} - {s.Titulo}", 150);
             var enlace = string.IsNullOrWhiteSpace(baseUrl) ? a.DocumentoUrl! : new Uri(new Uri(baseUrl), a.DocumentoUrl).ToString();
             var cuerpo = $"<p>Se pone a disposici\u00f3n de los propietarios el <b>Acta No. {WebUtility.HtmlEncode(a.Numero)}</b> de la "
@@ -425,7 +426,7 @@ public class AsambleaActaService : IAsambleaActaService, IFirmaSelladaHandler
         }
         var s = ctx.Sesion;
         var datos = MembreteTokens.DatosCopropiedad(ctx.Tenant, null);
-        var f = s.FechaSesion.ToOffset(Co);
+        var f = (s.HoraApertura ?? s.FechaSesion).ToOffset(Co);   // la real; la programada solo si no se abrio
         datos["asamblea.tipo"] = WebUtility.HtmlEncode(ActaRedaccion.TipoTexto(s.Tipo));
         datos["asamblea.fecha"] = WebUtility.HtmlEncode(f.ToString("dddd d 'de' MMMM 'de' yyyy", Es));
         datos["asamblea.hora"] = WebUtility.HtmlEncode(f.ToString("h:mm tt", Es));
@@ -546,7 +547,10 @@ internal static class ActaRedaccion
             if (p.Estado == EstadoPunto.NoTratado) { h.Append("<p><i>Este punto no se trat\u00f3 y queda pendiente para una pr\u00f3xima reuni\u00f3n.</i></p>"); continue; }
             // Intervenciones del punto (transcripcion, ola 4): resumen extractivo como la replica; la IA lo redacta mejor.
             var voz = c.Lineas.Where(l => l.Tipo == TipoLineaTranscripcion.Voz && l.PuntoId == p.Id).ToList();
-            if (voz.Count == 0)
+            var cerrada = c.Votaciones.Any(x => x.PuntoId == p.Id && x.Estado == EstadoVotacion.Cerrada);
+            if (voz.Count == 0 && cerrada)   // el resultado de la votacion va enseguida: decir "sin intervenciones" se contradecia
+                h.Append(string.IsNullOrWhiteSpace(p.Descripcion) ? "" : $"<p>{E(p.Descripcion)}</p>");
+            else if (voz.Count == 0)
                 h.Append($"<p>{(string.IsNullOrWhiteSpace(p.Descripcion) ? "" : E(p.Descripcion) + " ")}Se trat\u00f3 sin intervenciones registradas.</p>");
             else
             {

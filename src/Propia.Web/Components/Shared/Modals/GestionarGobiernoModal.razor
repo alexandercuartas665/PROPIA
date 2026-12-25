@@ -148,7 +148,7 @@
                         · posesión @_revisor.FechaPosesion.ToString("yyyy-MM-dd")
                     </div>
                 </div>
-                <button class="ggov-btn-ghost" type="button" @onclick="() => RetirarRevisor(_revisor!.Id)">Retirar</button>
+                <button class="ggov-btn-ghost" type="button" @onclick="() => RetirarRevisor(_revisor!.Id)" disabled="@_busy">Retirar</button>
             </div>
         }
         else
@@ -156,13 +156,24 @@
             <div class="ggov-empty">Sin revisor fiscal designado.</div>
             <div class="ggov-form">
                 <div class="ggov-form-title">+ Designar revisor fiscal</div>
-                <SelectorPersona Jwt="@Jwt" @bind-Seleccionada="_revisorSel"
+                <SelectorPersona Jwt="@Jwt" Seleccionada="_revisorSel" SeleccionadaChanged="ElegirRevisorAsync"
                                  Placeholder="Buscar al revisor fiscal..." />
                 <div class="ggov-form-row">
-                    <input class="ggov-input ggov-grow" @bind="_revisorForm.TarjetaProfesional" @bind:event="oninput" placeholder="TP (opcional)" />
+                    <input class="ggov-input ggov-grow" @bind="_revisorForm.TarjetaProfesional" @bind:event="oninput" placeholder="Tarjeta profesional (TP)" />
                     <input type="date" class="ggov-input" @bind="_revisorForm.FechaPosesion" />
                     <button class="ggov-btn-brand" type="button" @onclick="DesignarRevisor" disabled="@(_busy || !RevisorFormValido)">Designar</button>
                 </div>
+                @* Solo avisa (Alex 2026-12-25): no impide designar. *@
+                @if (_revisorSel is not null && (_revisorAvisos.Count > 0 || string.IsNullOrWhiteSpace(_revisorForm.TarjetaProfesional)))
+                {
+                    <div class="ggov-aviso">
+                        <b>Revisa antes de designar</b>
+                        <ul>
+                            @if (string.IsNullOrWhiteSpace(_revisorForm.TarjetaProfesional)) { <li>Falta la tarjeta profesional (TP): el revisor fiscal debe ser contador público con matrícula vigente.</li> }
+                            @foreach (var a in _revisorAvisos) { <li>@a</li> }
+                        </ul>
+                    </div>
+                }
             </div>
         }
     }
@@ -311,6 +322,8 @@
     }
     .ggov-btn-ghost:hover { border-color: #D7263D; color: #D7263D; background: var(--propia-danger-soft); }
 
+    .ggov-aviso { margin-top: 10px; padding: 9px 12px; font-size: 12.5px; border-radius: 9px; color: var(--propia-text-body); background: var(--propia-warn-soft); border: 1px solid var(--propia-warn); }
+    .ggov-aviso ul { margin: 4px 0 0; padding-left: 18px; }
     .ggov-msg { margin-top: 12px; padding: 9px 12px; font-size: 12.5px; border-radius: 9px; border: 1px solid; }
     .ggov-msg--ok { color: #15703F; background: var(--propia-ok-soft); border-color: #B6E2C9; }
     .ggov-msg--err { color: #B91C1C; background: #FEE2E2; border-color: #FECACA; }
@@ -382,6 +395,14 @@
 
     private bool ConsejoFormValido => _consejoSel is not null;
     private bool RevisorFormValido => _revisorSel is not null;
+    private List<string> _revisorAvisos = new();
+    private async Task ElegirRevisorAsync(Propia.Application.Directorio.PersonaCandidatoDto? p)
+    {
+        _revisorSel = p; _revisorAvisos = new();
+        if (p is null) return;
+        try { _revisorAvisos = await Auth().GetFromJsonAsync<List<string>>($"/api/mi-copropiedad/revisor-fiscal/avisos/{p.PersonaId}") ?? new(); }
+        catch (Exception) { }   // el aviso es una ayuda: si no carga, se puede designar igual
+    }
 
     // Ola 4b-2: cargos del consejo desde la copia POR TENANT (lista_opciones, gobierno.cargoconsejo). El
     // record guarda el enum CargoConsejo; A&D/la copropiedad solo renombra/oculta (universo fijo).
@@ -468,7 +489,7 @@
             await CargarAsync();
             ShowMsg("Miembro agregado al consejo.", false);
         }
-        else { ShowMsg("Error: " + await resp.Content.ReadAsStringAsync(), true); }
+        else { ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true); }
         _busy = false;
     }
 
@@ -493,7 +514,7 @@
             await CargarAsync();
             ShowMsg("Comité creado.", false);
         }
-        else { ShowMsg("Error: " + await resp.Content.ReadAsStringAsync(), true); }
+        else { ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true); }
         _busy = false;
     }
 
@@ -515,19 +536,29 @@
         if (resp.IsSuccessStatusCode)
         {
             _revisorForm = new RevisorForm();
-            _revisorSel = null;
+            _revisorSel = null; _revisorAvisos = new();
             _huboCambios = true;
             await CargarAsync();
             ShowMsg("Revisor fiscal designado.", false);
         }
-        else { ShowMsg("Error: " + await resp.Content.ReadAsStringAsync(), true); }
+        else { ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true); }
         _busy = false;
     }
 
     private async Task RetirarRevisor(Guid id)
     {
-        var resp = await Auth().DeleteAsync($"/api/mi-copropiedad/revisor-fiscal/{id}");
-        if (resp.IsSuccessStatusCode) { _huboCambios = true; await CargarAsync(); }
+        var nombre = _revisor?.PersonaNombre ?? "el revisor fiscal";
+        if (!await Modals.ConfirmAsync($"{nombre} deja de figurar como revisor fiscal desde hoy. Podr\u00e1s designar a otra persona.",
+                titulo: "Retirar revisor fiscal", confirmar: "Retirar")) return;
+        _busy = true; _msg = null;
+        try
+        {
+            var resp = await Auth().DeleteAsync($"/api/mi-copropiedad/revisor-fiscal/{id}");
+            if (resp.IsSuccessStatusCode) { _huboCambios = true; await CargarAsync(); ShowMsg("Revisor fiscal retirado.", false); }
+            else ShowMsg(await Propia.Web.Services.HttpRespuestas.MensajeErrorAsync(resp), true);
+        }
+        catch (Exception) { ShowMsg("No hubo respuesta del servidor. Int\u00e9ntalo de nuevo.", true); }
+        finally { _busy = false; }
     }
 
     private void ShowMsg(string text, bool isError) { _msg = text; _msgError = isError; }

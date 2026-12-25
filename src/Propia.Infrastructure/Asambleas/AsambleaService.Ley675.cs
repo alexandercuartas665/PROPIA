@@ -370,30 +370,62 @@ public partial class AsambleaService
 
     /// <summary>Registra de una vez el voto de varias unidades presentes (tabla "Registrar votos de la sala"). Cada voto
     /// sigue las reglas del voto individual (presente, un voto por unidad, opcion valida); los que fallan se informan
-    /// y no frenan a los demas.</summary>
+    /// y no frenan a los demas. Se valida con pocas consultas y se guarda en UNA sola operacion: con cientos de unidades,
+    /// voto a voto pasaba del limite del cliente web y dejaba el registro a medias.</summary>
     public async Task<VotarBloqueResultado> VotarBloqueAsync(Guid votacionId, VotarBloqueRequest req, CancellationToken ct)
     {
         if (req.Votos is null || req.Votos.Count == 0) throw new InvalidOperationException("No hay votos para registrar.");
         if (req.Votos.Count > 5000) throw new InvalidOperationException("Demasiados votos en un solo registro.");
-        var ok = 0;
-        var errores = new List<string>();
-        foreach (var v in req.Votos.GroupBy(x => x.UnidadPrivadaId).Select(g => g.First()))
+        var pedidos = req.Votos.GroupBy(x => x.UnidadPrivadaId).Select(g => g.First()).ToList();
+        var ids = pedidos.Select(x => x.UnidadPrivadaId).ToList();
+        for (var intento = 1; ; intento++)
         {
+            var v = await _db.Votaciones.AsNoTracking().Include(x => x.Punto).FirstOrDefaultAsync(x => x.Id == votacionId, ct);
+            if (v is null) return new VotarBloqueResultado(0, new[] { "Votaci\u00f3n no encontrada." });
+            if (v.Estado != EstadoVotacion.Abierta) return new VotarBloqueResultado(0, new[] { VotacionCerradaMsg });
+            if (v.Punto!.ModalidadVoto == ModalidadVoto.Secreto) return new VotarBloqueResultado(0, new[] { SecretoSoloEscrutinioMsg });
+
+            var opciones = OpcionesDe(v.Punto);
+            var participantes = await _db.SesionParticipantes.AsNoTracking()
+                .Where(x => x.SesionId == v.SesionId && ids.Contains(x.UnidadPrivadaId))
+                .Select(x => new { x.UnidadPrivadaId, x.PersonaId, x.Coeficiente, x.Presente, Numero = x.UnidadPrivada!.Numero })
+                .ToDictionaryAsync(x => x.UnidadPrivadaId, ct);
+            var yaVotaron = (await _db.Votos.AsNoTracking().Where(x => x.VotacionId == votacionId).Select(x => x.UnidadPrivadaId).ToListAsync(ct)).ToHashSet();
+
+            var nuevos = new List<Voto>();
+            var errores = new List<string>();
+            foreach (var pedido in pedidos)
+            {
+                if (!participantes.TryGetValue(pedido.UnidadPrivadaId, out var p)) { errores.Add("Unidad: La unidad no es participante de esta sesi\u00f3n."); continue; }
+                var error = !p.Presente ? "La unidad no est\u00e1 presente en la sala."
+                    : yaVotaron.Contains(p.UnidadPrivadaId) ? "Esta unidad ya emiti\u00f3 su voto en esta votaci\u00f3n."
+                    : !opciones.Contains(pedido.Opcion) ? $"Opci\u00f3n inv\u00e1lida. Opciones v\u00e1lidas: {string.Join(", ", opciones)}"
+                    : null;
+                if (error is not null) { errores.Add($"{p.Numero}: {error}"); continue; }
+                nuevos.Add(new Voto
+                {
+                    VotacionId = votacionId,
+                    PersonaId = p.PersonaId,
+                    UnidadPrivadaId = p.UnidadPrivadaId,
+                    CoeficienteAportado = p.Coeficiente,
+                    Opcion = pedido.Opcion,
+                    EsSecreto = false
+                });
+            }
+            if (nuevos.Count == 0) return new VotarBloqueResultado(0, errores);
+            _db.Votos.AddRange(nuevos);
             try
             {
-                if (await EmitirVotoCoreAsync(votacionId, new EmitirVotoRequest(v.UnidadPrivadaId, v.Opcion), personaActuanteId: null, ct)) ok++;
-                else { errores.Add("Votaci\u00f3n no encontrada."); break; }
+                await _db.SaveChangesAsync(ct);
+                return new VotarBloqueResultado(nuevos.Count, errores);
             }
-            catch (InvalidOperationException ex)
+            // Alguien voto por su enlace justo mientras se guardaba (indice unico por unidad): no quedo ningun voto del
+            // bloque; se vuelve a leer quien falta y se repite.
+            catch (DbUpdateException ex) when (intento < 4 && ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
             {
-                var num = await _db.UnidadesPrivadas.AsNoTracking().Where(u => u.Id == v.UnidadPrivadaId).Select(u => u.Numero).FirstOrDefaultAsync(ct);
-                if (ex.Message == SecretoSoloEscrutinioMsg) { errores.Add(ex.Message); break; }
-                errores.Add($"{num ?? "Unidad"}: {ex.Message}");
-                _db.ChangeTracker.Clear();
-                if (ex.Message == VotacionCerradaMsg) break;
+                foreach (var n in nuevos) _db.Entry(n).State = EntityState.Detached;
             }
         }
-        return new VotarBloqueResultado(ok, errores);
     }
 
     public async Task<bool> RegistrarEscrutinioSalaAsync(Guid votacionId, EscrutinioSalaRequest req, CancellationToken ct)

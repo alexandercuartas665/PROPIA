@@ -2311,14 +2311,27 @@ else if (_tab == "prog" && _vistaProg == "calendario")
     // Esc en la fila de alta la cierra (vuelve al CTA) sin crear nada (canon: "Esc para cancelar").
     // Teclado de las filas de alta (Alex 2026-11-24, como Tareas): Enter guarda si tiene lo minimo, cierra la fila y deja
     // el foco en su "Agregar..."; Tab desde el ultimo campo igual (si falta el minimo, cierra sin crear); Esc cancela.
+    // Esc descarta de verdad: la fila vuelve a abrir vacia, con los valores por defecto.
+    private void DescartarAltaProg()
+    {
+        _altaTipo = "Equipo"; _altaActivoId = ""; _altaTitulo = ""; _altaTableroKey = ""; _altaContratoKey = ""; _altaCosto = null;
+        _altaProveedorSel = null; _altaProveedorId = null; _altaProveedorNombre = null;
+        _altaPrioridad = PrioridadTarea.Normal; _altaPeriodicidad = PeriodicidadProgramacion.Mensual; _altaFecha = HoyLocalMt();
+        _nuCamposProg.Clear();
+    }
+    private void DescartarAltaInterv()
+    {
+        _iaTipo = "Preventivo"; _iaActivoId = ""; _iaTitulo = ""; _iaPrioridad = PrioridadIntervencion.Normal; _iaFecha = HoyLocalMt();
+        _nuCamposInterv.Clear();
+    }
     private async Task OnAltaProgKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
     {
-        if (e.Key == "Escape") _altaProgAbierta = false;
+        if (e.Key == "Escape") { DescartarAltaProg(); _altaProgAbierta = false; }
         else if (e.Key == "Enter" && !e.ShiftKey && !_busy) { await AltaBlurGuardar(); _focoCtaProg = !_altaProgAbierta; }
     }
     private async Task OnAltaIntervKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
     {
-        if (e.Key == "Escape") _altaIntervAbierta = false;
+        if (e.Key == "Escape") { DescartarAltaInterv(); _altaIntervAbierta = false; }
         else if (e.Key == "Enter" && !e.ShiftKey && !_busy) { await AltaIntervBlurGuardar(); _focoCtaInterv = !_altaIntervAbierta; }
     }
     [JSInvokable] public async Task AltaTabFinalProg()

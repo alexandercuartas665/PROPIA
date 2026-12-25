@@ -72,7 +72,7 @@
         @* Ola C (canon Unidades): por defecto CTA colapsada; al pulsarla o el FAB se abre la fila de edicion. *@
         @if (_altaAbierta)
         {
-        <div class="utb-newrow utb-newrow--edit utb-grid" data-alta-fila style="@GridStyle" @key="_nonce">
+        <div class="utb-newrow utb-newrow--edit utb-grid" data-alta-fila @onkeydown="RowEscape" style="@GridStyle" @key="_nonce">
             <div class="utb-sel-cell"></div>
             <div class="utb-exp-col">
                 @* El expander ABRE el modal de creacion con lo que haya en la fila (incluso solo el documento);
@@ -696,7 +696,13 @@
             await Invitar();
             _focoCtaAlta = !_altaAbierta;   // como Tareas: guarda, cierra y foco en "Agregar registro"
         }
-        else if (e.Key == "Escape") CerrarAlta();
+    }
+    // Esc va en la FILA (no en cada input): tambien cancela con el foco en una lista. Con un menu abierto, cierra el menu.
+    private void RowEscape(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key != "Escape") return;
+        if (_rolMenuOpen || _cargoMenuOpen) { _rolMenuOpen = false; _cargoMenuOpen = false; return; }
+        CerrarAlta();
     }
 
     // E1b: crear rol basico inline (reusa el servicio de Roles via la pagina; devuelve el id y lo selecciona).

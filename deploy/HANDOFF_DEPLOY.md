@@ -1,5 +1,15 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **Escape en las tablas y brechas de Asambleas (2026-12-25): SIN migracion, SOLO CODIGO.**
+> - Tablas: Escape en una celda deja el valor anterior y no guarda; Enter, Tab o clic afuera guardan UNA vez (antes una fecha escrita a mano
+>   guardaba cuatro fechas parciales). La fila nueva descartada con Escape abre vacia. Vive en `propia-ui.js?v=71`.
+> - Asambleas: el voto en bloque se guarda en una sola operacion; al propietario se le avisa si su voto no salio por falta de red; la justificacion
+>   del quorum queda siempre en el acta; cerrar votacion y retirar revisor piden confirmar; "Reenviar enlace" a una persona; quorum y votos se
+>   refrescan solos; botones con texto en el celular; el acta firmada lleva "Firmado" en Documentos; el comunicado del acta usa la fecha real.
+> - Revisor fiscal: SOLO AVISA (sin tarjeta, del consejo, administrador, propietario o residente); no bloquea.
+> - `propia-tokens.css?v=19`, `asambleas.css?v=8`, `propia-sala.js?v=4`.
+> - VERIFICAR en prod: en Unidades, cambiar una celda, Escape y recargar -> sigue el valor anterior.
+
 > **Servicios publicos: el recibo original se descarga (2026-12-24): SIN migracion, SOLO CODIGO.**
 > - El boton "Ver" enlazaba directo al almacenamiento (R2) y en produccion no abria. Ahora "Descargar" lo entrega la app con la sesion del
 >   Administrador (`GET /api/servicios-publicos/registros/{id}/documento`), igual que Seguros. Sirve para los recibos ya cargados.

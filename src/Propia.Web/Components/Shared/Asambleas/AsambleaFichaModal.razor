@@ -208,13 +208,15 @@
                             <input class="form-check-input" type="radio" name="asm-cqv" id="asm-cq0" checked="@(!_cierreQuorum)" @onchange="() => _cierreQuorum = false">
                             <label class="form-check-label small" for="asm-cq0">No hubo quórum</label>
                         </div>
-                        <textarea class="form-control form-control-sm mt-1" rows="2" placeholder="Justificación (obligatoria)" @bind="_justificacion" @bind:event="oninput"></textarea>
+                        <textarea class="form-control form-control-sm mt-1" rows="2" maxlength="1000" placeholder="Justificación (obligatoria)" @bind="_justificacion" @bind:event="oninput"></textarea>
+                        @if (FaltaJustificacion) { <div class="small text-muted mt-1">Escribe la justificación para poder cerrar la sesión.</div> }
                     </div>
                 }
+                @if (_msg is not null && _msgClass == "alert-danger") { <div class="alert alert-danger py-2 small mt-2 mb-0">@_msg</div> }
             </div>
             <div class="modal-footer">
                 <button class="btn btn-sm btn-outline-dark" @onclick="() => _dlg = Dlg.Ninguno">Cancelar</button>
-                <button class="btn btn-sm btn-danger" @onclick="CerrarSesionAsync" disabled="@(_busy || va is not null)">Cerrar sesión</button>
+                <button class="btn btn-sm btn-danger" @onclick="CerrarSesionAsync" disabled="@(_busy || va is not null || FaltaJustificacion)">Cerrar sesión</button>
             </div>
         </div></div>
     </div>
@@ -349,7 +351,8 @@
                 </table>
             </div>
             <div class="modal-footer">
-                <span class="small text-muted me-auto">@marcados de @faltan.Count con voto marcado</span>
+                @if (_msg is not null && _msgClass != "alert-success") { <div class="alert @_msgClass py-2 small w-100 mb-1">@_msg</div> }
+                <span class="small text-muted me-auto">@(_busy ? "Registrando los votos..." : $"{marcados} de {faltan.Count} con voto marcado")</span>
                 <button class="btn btn-sm btn-outline-dark" @onclick="() => _dlg = Dlg.Ninguno">Cancelar</button>
                 <button class="btn btn-sm btn-primary" @onclick="() => RegistrarBloqueAsync(faltan.Select(f => f.UnidadPrivadaId).ToHashSet())" disabled="@(_busy || marcados == 0)">Registrar @marcados votos</button>
             </div>
@@ -521,6 +524,37 @@
         await CargarTranscripcionAsync();
         await CargarMiEnlaceAsync();
         await CargarEstadoEnvioAsync();
+        VigilarSesion();
+    }
+
+    // Sesion en curso: la asistencia y los votos por enlace llegan solos, asi que la ficha se refresca cada 5 s aunque la
+    // administracion no este en la sala virtual (dentro de ella refresca _salaPoll). Se salta mientras hay un dialogo, un
+    // formulario o una accion en curso, para no mover lo que se esta escribiendo.
+    private System.Threading.Timer? _vivoPoll;
+    private bool _vivoOcupado, _cerrada;
+    private void VigilarSesion()
+    {
+        if (_s?.Estado == EstadoSesion.EnCurso && !_cerrada)
+            _vivoPoll ??= new System.Threading.Timer(_ => _ = InvokeAsync(RefrescarVivoAsync), null, 5000, 5000);
+        else { _vivoPoll?.Dispose(); _vivoPoll = null; }
+    }
+    private bool PuedeRefrescar => !_cerrada && !_busy && !_salaConectada && _dlg == Dlg.Ninguno && _edit is null && _poderForm is null && _s is not null;
+    private async Task RefrescarVivoAsync()
+    {
+        if (_vivoOcupado || !PuedeRefrescar) return;
+        _vivoOcupado = true;
+        try
+        {
+            var id = _id;
+            var resp = await EnviarAsync(h => h.GetAsync($"/api/asambleas/{id}"));
+            if (!resp.IsSuccessStatusCode) return;
+            var nuevo = await resp.Content.ReadFromJsonAsync<SesionDetalleDto>();
+            if (nuevo is null || id != _id || !PuedeRefrescar) return;
+            if (nuevo.Estado == EstadoSesion.EnCurso) _s = nuevo; else await CargarAsync();
+            StateHasChanged();
+        }
+        catch (Exception) { }   // un corte pasajero no ensucia la pantalla: se intenta en la siguiente vuelta
+        finally { _vivoOcupado = false; }
     }
 
     private async Task CargarEstadoEnvioAsync()
@@ -681,7 +715,19 @@
 
     private Task CheckInAsync(Guid unidadId, bool presente) => EjecutarAsync(h => h.PutAsJsonAsync($"/api/asambleas/{_id}/check-in", new CheckInParticipanteRequest(unidadId, presente)));
     private Task AbrirVotacionAsync(Guid puntoId) => EjecutarAsync(h => h.PostAsJsonAsync($"/api/asambleas/{_id}/votaciones", new AbrirVotacionRequest(puntoId)));
-    private Task CerrarVotacionAsync(Guid votacionId) => EjecutarAsync(h => h.PutAsync($"/api/asambleas/votaciones/{votacionId}/cerrar", null));
+    // Cerrar una votacion no tiene vuelta atras: se confirma con el conteo real (se recarga antes, los votos por enlace llegan solos).
+    private async Task CerrarVotacionAsync(Guid votacionId)
+    {
+        await CargarAsync();
+        if (PuntoDeVotacion(votacionId) is not { Votacion: { Estado: EstadoVotacion.Abierta } v } p) return;
+        var presentes = _s!.Participantes.Count(x => x.Presente);
+        var conteo = v.Votos.Count == 0 ? $"Todav\u00eda no hay votos ({presentes} unidades presentes)."
+            : $"{(v.Votos.Count == 1 ? "Ha votado 1" : $"Han votado {v.Votos.Count}")} de {presentes} unidades presentes.";
+        if (!await Modals.ConfirmAsync($"{conteo} Al cerrar se calcula el resultado y ya no se reciben m\u00e1s votos.",
+                titulo: $"\u00bfCerrar la votaci\u00f3n del punto {p.Numero}?", confirmar: "Cerrar votaci\u00f3n")) return;
+        await EnviarCierreVotacionAsync(votacionId);
+    }
+    private Task EnviarCierreVotacionAsync(Guid votacionId) => EjecutarAsync(h => h.PutAsync($"/api/asambleas/votaciones/{votacionId}/cerrar", null));
     private Task IniciarPuntoAsync(Guid puntoId) => EjecutarAsync(h => h.PutAsync($"/api/asambleas/puntos/{puntoId}/iniciar", null));
     private Task MarcarTratadoAsync(Guid puntoId) => EjecutarAsync(h => h.PutAsync($"/api/asambleas/puntos/{puntoId}/tratado", null));
 
@@ -707,7 +753,7 @@
     private async Task MostrarBloqueAsync(Guid votacionId)
     {
         await CargarAsync();
-        _bloqueVotacionId = votacionId; _bloque.Clear(); _dlg = Dlg.Bloque;
+        _msg = null; _bloqueVotacionId = votacionId; _bloque.Clear(); _dlg = Dlg.Bloque;
     }
     private SesionPuntoDto? PuntoDeVotacion(Guid votacionId) => _s?.Puntos.FirstOrDefault(p => p.Votacion?.Id == votacionId);
 
@@ -780,16 +826,29 @@
             _msgClass = r is { Errores.Count: > 0 } ? "alert-warning" : "alert-success";
             await CargarAsync();
         }
-        catch (Exception ex) { _msg = ex.Message; _msgClass = "alert-danger"; }
+        catch (Exception)
+        {
+            // Sin respuesta del servidor (corte o demora): se recarga la votacion para decir que quedo de verdad.
+            await CargarAsync();
+            var ya = PuntoDeVotacion(_bloqueVotacionId)?.Votacion?.Votos.Select(v => v.UnidadPrivadaId).ToHashSet() ?? new();
+            var quedaron = votos.Count(v => ya.Contains(v.UnidadPrivadaId));
+            _msg = quedaron == votos.Count
+                ? $"El servidor tard\u00f3 en responder, pero los {votos.Count} votos quedaron registrados."
+                : $"Se perdi\u00f3 la respuesta del servidor: quedaron registrados {quedaron} de {votos.Count} votos y faltan {votos.Count - quedaron}. Vuelve a pulsar Registrar para completar los que faltan.";
+            _msgClass = quedaron == votos.Count ? "alert-success" : "alert-warning";
+            if (quedaron == votos.Count) _dlg = Dlg.Ninguno;
+            if (quedaron > 0) MarcarCambio();
+        }
         finally { _busy = false; }
     }
 
-    private void PedirCerrar() { _corregir = false; _cierreQuorum = _s?.Instalacion is null; _justificacion = null; _dlg = Dlg.Cerrar; }
+    private bool FaltaJustificacion => _corregir && string.IsNullOrWhiteSpace(_justificacion);
+    private void PedirCerrar() { _msg = null; _corregir = false; _cierreQuorum = _s?.Instalacion is null; _justificacion = null; _dlg = Dlg.Cerrar; }
     private SesionPuntoDto? VotacionAbierta() => _s?.Puntos.FirstOrDefault(p => p.Votacion?.Estado == EstadoVotacion.Abierta);
     private async Task CerrarSesionAsync()
     {
-        var calculado = _s!.Instalacion is not null;
-        var req = _corregir && _cierreQuorum != calculado ? new CerrarSesionRequest(_cierreQuorum, _justificacion) : new CerrarSesionRequest();
+        if (FaltaJustificacion) return;
+        var req = _corregir ? new CerrarSesionRequest(_cierreQuorum, _justificacion) : new CerrarSesionRequest();
         if (await EjecutarAsync(h => h.PutAsJsonAsync($"/api/asambleas/{_id}/cerrar", req)))
         {
             _dlg = Dlg.Ninguno;
@@ -889,7 +948,8 @@
     }
     public void Dispose()
     {
-        _poll?.Dispose(); _txPoll?.Dispose(); _salaPoll?.Dispose();
+        _cerrada = true;
+        _poll?.Dispose(); _txPoll?.Dispose(); _salaPoll?.Dispose(); _vivoPoll?.Dispose();
         if (_salaConectada) { try { _ = Js.InvokeVoidAsync("propiaSala.salir"); } catch { } }
         if (_prueba) { try { _ = Js.InvokeVoidAsync("propiaSala.terminarPrueba"); } catch { } }
         if (_dictando) { try { _ = Js.InvokeVoidAsync("propiaUI.dictado.stop"); } catch { } }
@@ -1032,6 +1092,31 @@
         finally { _busy = false; _dlg = Dlg.Ninguno; }
     }
 
+    // Reenvio a UNA persona (perdio el correo o se corrigio su direccion): no vuelve a escribirles a todos los demas.
+    private RenderFragment BotonReenviar(Guid personaId, string nombre) => @<button type="button" class="btn btn-link btn-sm p-0 ms-2 align-baseline asm-reenviar" title="Reenviar el enlace de voto solo a @nombre" @onclick="() => ReenviarEnlaceAsync(personaId, nombre)" disabled="@_busy"><i class="fi fi-rr-envelope"></i> Reenviar enlace</button>;
+    private async Task ReenviarEnlaceAsync(Guid personaId, string nombre)
+    {
+        if (!await Modals.ConfirmAsync($"Se env\u00eda por correo el enlace personal de voto solo a {nombre}. Los dem\u00e1s no reciben nada y el enlace que ya ten\u00eda sigue funcionando.",
+                titulo: "Reenviar enlace de voto", confirmar: "Reenviar", peligro: false)) return;
+        _busy = true; _msg = null;
+        try
+        {
+            var resp = await EnviarAsync(h => h.PostAsJsonAsync($"/api/asambleas/{_id}/enviar-enlaces", new EnviarEnlacesRequest(new[] { personaId }, Nav.BaseUri)));
+            if (!resp.IsSuccessStatusCode)
+            {
+                _msg = resp.StatusCode == System.Net.HttpStatusCode.Forbidden ? "No tienes permiso para esta acci\u00f3n." : await LeerErrorAsync(resp);
+                _msgClass = "alert-danger";
+                return;
+            }
+            var r = await resp.Content.ReadFromJsonAsync<EnvioEnlacesDto>();
+            (_msg, _msgClass) = r is null or { Destinatarios: 0 } ? ($"{nombre} no recibe enlace: solo votan los propietarios y los apoderados con poder aprobado.", "alert-warning")
+                : r.ConCorreo == 0 ? ($"{nombre} no tiene correo registrado: agr\u00e9galo en el Directorio y vuelve a intentarlo.", "alert-warning")
+                : ($"Enlace de voto reenviado a {nombre}.", "alert-success");
+        }
+        catch (Exception) { _msg = "No hubo respuesta del servidor. Int\u00e9ntalo de nuevo."; _msgClass = "alert-danger"; }
+        finally { _busy = false; }
+    }
+
     // ===================== Textos y badges =====================
     private static string TipoTexto(TipoSesion t) => t switch
     {
@@ -1063,12 +1148,12 @@
         EstadoSesion.Cancelada => @<span class="badge bg-secondary">Cancelada</span>,
         _ => __b => { }
     };
-    private static RenderFragment BadgePunto(EstadoPunto e) => e switch
+    private static RenderFragment BadgePunto(SesionPuntoDto p) => p.Estado switch
     {
         EstadoPunto.Pendiente => @<span class="badge bg-light text-dark border">Pendiente</span>,
         EstadoPunto.EnDiscusion => @<span class="badge bg-info text-dark">En discusión</span>,
         EstadoPunto.EnVotacion => @<span class="badge bg-primary">En votación</span>,
-        EstadoPunto.Cerrado => @<span class="badge bg-success">Cerrado</span>,
+        EstadoPunto.Cerrado => @<span class="badge bg-success">@(p.RequiereVotacion ? "Cerrado" : "Tratado")</span>,
         EstadoPunto.NoTratado => @<span class="badge bg-secondary">No tratado</span>,
         _ => __b => { }
     };
@@ -1244,12 +1329,12 @@
             {
                 var pid = p.Id;
                 if (_edit?.Id == pid) { @PuntoEditor() continue; }
-                var actual = _s.PuntoActualId == pid && _s.Estado == EstadoSesion.EnCurso;
+                var actual = _s.PuntoActualId == pid && _s.Estado == EstadoSesion.EnCurso && p.Estado is not (EstadoPunto.Cerrado or EstadoPunto.NoTratado);
                 <div class="border-bottom py-2 @(actual ? "asm-punto-actual" : "")">
                     <div class="d-flex justify-content-between mb-1 gap-2">
                         <strong>@p.Numero. @p.Titulo @if (actual) { <span class="asm-live">EN CURSO</span> }</strong>
                         <span class="small d-flex gap-1 align-items-center">
-                            @BadgePunto(p.Estado)
+                            @BadgePunto(p)
                             @if (_s.Estado == EstadoSesion.Borrador)
                             {
                                 <button class="btn btn-link btn-sm p-0 ms-2" @onclick="() => EditarPunto(p)">Editar</button>
@@ -1397,6 +1482,7 @@
         var pg = PartPaginaActual(lst.Count);
         var vivo = _s.Estado is not (EstadoSesion.Cerrada or EstadoSesion.QuorumFallido or EstadoSesion.Cancelada);
         var lim = _s.LimitePoderesPorPersona;
+        var enlaces = _s.Estado is EstadoSesion.Citada or EstadoSesion.EnCurso;
         return @<div>
             @if (suma is decimal sm && Math.Abs(sm - 100m) > 0.01m)
             {
@@ -1422,7 +1508,10 @@
                                         var pd = _s.Poderes.FirstOrDefault(x => x.OtorganteUnidadId == uid && x.Estado == EstadoPoder.Aprobado);
                                         <tr>
                                             <td><strong class="u-cod">@p.UnidadNumero</strong></td>
-                                            <td>@p.Nombre@if (pd is not null) { <div class="text-muted">por poder: @pd.ApoderadoNombre</div> }</td>
+                                            <td>
+                                                @p.Nombre@if (enlaces) { @BotonReenviar(p.PersonaId, p.Nombre) }
+                                                @if (pd is not null) { <div class="text-muted">por poder: @pd.ApoderadoNombre@if (enlaces) { @BotonReenviar(pd.ApoderadoPersonaId, pd.ApoderadoNombre) }</div> }
+                                            </td>
                                             <td class="text-end">@p.Coeficiente.ToString("0.00000")</td>
                                             <td>
                                                 @if (_s.Estado == EstadoSesion.EnCurso)
@@ -1606,10 +1695,10 @@
         {
             _pruebaArrancar = false;
             var r = "error";
-            try { r = await Js.InvokeAsync<string>("propiaSala.probar", PruebaVideoId); } catch (Exception ex) { r = "error:" + ex.Message; }
+            try { r = await Js.InvokeAsync<string>("propiaSala.probar", PruebaVideoId); } catch (Exception) { r = "error:"; }
             if (r == "ok:sin-microfono") _pruebaAviso = "La cámara funciona. No se encontró micrófono o no dio permiso.";
             else if (r == "denegado") { _prueba = false; _pruebaAviso = "El navegador no dio permiso para la cámara: revísalo en el candado de la barra de direcciones."; }
-            else if (r.StartsWith("error")) { _prueba = false; _pruebaAviso = "No se pudo usar la cámara" + (r.Length > 6 ? ": " + r[6..] : "."); }
+            else if (r.StartsWith("error")) { _prueba = false; _pruebaAviso = "No se pudo usar la cámara. " + (r.Length > 6 ? r[6..] : ""); }
             if (r != "ok") StateHasChanged();
         }
         // La vista previa se apaga al salir de la pestana o cuando la sesion ya no esta antes de la sala.
@@ -1629,7 +1718,7 @@
             var a = (await resp.Content.ReadFromJsonAsync<SalaAccesoDto>())!;
             StateHasChanged();
             var r = await Js.InvokeAsync<string>("propiaSala.conectar", JsRef(), GridId, a.Url, a.Token, _conMic, _conCam);
-            if (r.StartsWith("error:")) { _salaAviso = "No se pudo entrar a la sala: " + r[6..]; return; }
+            if (r.StartsWith("error:")) { _salaAviso = "No se pudo entrar a la sala. " + r[6..]; return; }
             _salaConectada = true; _salaEstado = "conectado"; _mic = _conMic && r != "ok:sin-microfono"; _cam = _conCam && r != "ok:sin-camara";
             if (r == "ok:sin-microfono") _salaAviso = "El navegador no dio permiso para el micrófono: entraste sin audio.";
             else if (r == "ok:sin-camara") _salaAviso = "El navegador no dio permiso para la cámara: entraste sin video.";
@@ -1813,7 +1902,7 @@
                     @foreach (var m in manos)
                     {
                         var ident = m.Id;
-                        <div class="asm-side-row"><span class="asm-side-av"><i class="fi fi-rr-hand"></i></span><div class="asm-side-nm">@m.Nombre</div><button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => DarPalabraAsync(ident)">Dar la palabra</button></div>
+                        <div class="asm-side-row"><span class="asm-side-av"><i class="fi fi-rr-hand-paper"></i></span><div class="asm-side-nm">@m.Nombre</div><button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => DarPalabraAsync(ident)">Dar la palabra</button></div>
                     }
                     <div class="asm-side-sec">VOTACIÓN</div>
                     @if (va?.Votacion is { } v)
@@ -1947,7 +2036,7 @@
             {
                 <div class="alert alert-warning py-2 small">La solicitud de firma @sobre.Codigo quedó @EstadoSobreTexto(sobre.Estado). Corrige el acta si hace falta y envíala de nuevo. <a href="/firmas?id=@sobre.SolicitudId">Ver en Firmas</a></div>
             }
-            @if (!string.IsNullOrEmpty(_s.JustificacionQuorum)) { <div class="alert alert-warning py-2 small">Quórum corregido al cerrar: @_s.JustificacionQuorum</div> }
+            @if (!string.IsNullOrEmpty(_s.JustificacionQuorum)) { <div class="alert alert-warning py-2 small">Nota sobre el quórum: @_s.JustificacionQuorum</div> }
             @if (a.Estado == EstadoActa.Firmada)
             {
                 <div class="small text-muted mb-2">
