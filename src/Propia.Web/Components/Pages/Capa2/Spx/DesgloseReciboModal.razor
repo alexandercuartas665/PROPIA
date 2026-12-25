@@ -22,12 +22,12 @@
                 {
                     <text>Leído con IA</text>@if (!string.IsNullOrEmpty(R.ArchivoNombre))
                     {
-                        <text> (</text>@if (!string.IsNullOrEmpty(R.ArchivoUrl)) { <a class="spx-arch" href="@R.ArchivoUrl" target="_blank" rel="noopener">@R.ArchivoNombre</a> } else { @R.ArchivoNombre }<text>)</text>
+                        <text> (</text>@if (R.TieneDocumento) { <button type="button" class="spx-arch" @onclick="BajarAsync">@R.ArchivoNombre</button> } else { @R.ArchivoNombre }<text>)</text>
                     }
                 }
                 else { @(R.Estado == EstadoRegistroConsumo.Estimado ? "Estimado" : "Registro manual") }</b></div>
         </div>
-        @if (R.Origen == OrigenRegistroConsumo.IA && string.IsNullOrEmpty(R.ArchivoUrl))
+        @if (R.Origen == OrigenRegistroConsumo.IA && !R.TieneDocumento)
         {
             <div class="spx-motivo spx-motivo--info"><i class="fi fi-rr-info"></i> La IA leyó este recibo, pero el documento no quedó guardado. Si lo necesitas, elimínalo y vuelve a cargarlo.</div>
         }
@@ -35,9 +35,9 @@
         <SpxDesglose Conceptos="Lista" Total="R.Valor" />
         <div class="spx-desg-acts">
             <button type="button" class="spx-hist-del spx-hist-del--txt" @onclick="() => Close(true)"><i class="fi fi-rr-trash"></i> Eliminar este recibo</button>
-            @if (!string.IsNullOrEmpty(R.ArchivoUrl))
+            @if (R.TieneDocumento)
             {
-                <a class="srv-btn-ghost sm" href="@R.ArchivoUrl" target="_blank" rel="noopener"><i class="fi fi-rr-file-pdf"></i> Ver documento</a>
+                <button type="button" class="srv-btn-ghost sm" disabled="@_bajando" @onclick="BajarAsync"><i class="fi fi-rr-download"></i> @(_bajando ? "Descargando..." : "Descargar documento")</button>
             }
         </div>
     </div>
@@ -46,6 +46,15 @@
 @code {
     [Parameter] public CuentaServicioDto Cuenta { get; set; } = default!;
     [Parameter] public RegistroConsumoDto R { get; set; } = default!;
+    [Parameter] public Func<Task>? Descargar { get; set; }
+
+    private bool _bajando;
+    private async Task BajarAsync()
+    {
+        if (_bajando || Descargar is null) return;
+        _bajando = true;
+        try { await Descargar(); } finally { _bajando = false; }
+    }
 
     private IReadOnlyList<ConceptoReciboDto> Lista => R.Conceptos is { Count: > 0 } c ? c : new[] { new ConceptoReciboDto("Valor del servicio", R.Valor) };
 }

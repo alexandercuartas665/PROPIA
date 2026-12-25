@@ -197,6 +197,33 @@ public class ServiciosPublicosRecibosFlowTests
     }
 
     [Fact]
+    public async Task El_recibo_original_se_descarga_por_la_app_y_solo_en_su_copropiedad()
+    {
+        var (t, otro) = (await SeedTenantAsync("[SPX] documento"), await SeedTenantAsync("[SPX] documento B"));
+        var blob = new NoopBlobStorage();
+        var svc = Build(t, blob);
+        var c = await svc.CrearCuentaAsync(new CrearCuentaServicioRequest(TipoServicioPublico.EnergiaElectrica, "Energ\u00eda", "EPM", "5550001", null, "kWh", 25), default);
+        string key = $"tenants/{t}/extracciones/a.jpg", ajena = $"tenants/{otro}/extracciones/b.pdf", perdida = $"tenants/{t}/extracciones/c.pdf";
+        blob.Guardados[key] = new byte[] { 1, 2, 3 };
+        blob.Guardados[ajena] = new byte[] { 9 };
+        async Task<RegistroConsumoDto> Con(string? k, string? nombre, int mes) => await svc.ConfirmarReciboAsync(Recibo("5550001", 100_000m, 120m, mes) with { CuentaId = c.Id, ArchivoKey = k, ArchivoNombre = nombre }, default);
+        var bueno = await Con(key, @"C:\fotos\recibo octubre.jpg", 10);
+        Assert.True(bueno.TieneDocumento);
+        var d = (await svc.DocumentoDeRegistroAsync(bueno.Id, default))!;
+        Assert.Equal(("recibo octubre.jpg", "image/jpeg", 3), (Path.GetFileName(d.Nombre.Replace('\\', '/')), d.Mime, d.Contenido.Length));
+        // El archivo de otra copropiedad (key puesta a mano), el que se perdio y el que nunca se guardo.
+        Assert.Null(await svc.DocumentoDeRegistroAsync((await Con(ajena, "b.pdf", 9)).Id, default));
+        Assert.Null(await svc.DocumentoDeRegistroAsync((await Con($"tenants/{t}/../{otro}/extracciones/b.pdf", "b.pdf", 8)).Id, default));
+        Assert.Null(await svc.DocumentoDeRegistroAsync((await Con(perdida, "c.pdf", 7)).Id, default));
+        var sin = await Con(null, null, 6);
+        Assert.False(sin.TieneDocumento);
+        Assert.Null(await svc.DocumentoDeRegistroAsync(sin.Id, default));
+        Assert.Null(await Build(otro, blob).DocumentoDeRegistroAsync(bueno.Id, default));
+        await CleanupTenantAsync(t);
+        await CleanupTenantAsync(otro);
+    }
+
+    [Fact]
     public async Task Eliminar_un_recibo_borra_el_mes_su_desglose_y_su_documento_si_nadie_mas_lo_usa()
     {
         var t = await SeedTenantAsync("[SPX] eliminar recibo");
@@ -456,6 +483,7 @@ public class ServiciosPublicosRecibosFlowTests
         public Task DeleteAsync(string key, CancellationToken ct) { Borrados.Add(key); return Task.CompletedTask; }
         public string GetPublicUrl(string key) => $"/mem/{key}";
         public string? ResolveUrl(string? storedValueOrKey) => storedValueOrKey;
-        public Task<byte[]?> DownloadAsync(string key, CancellationToken ct) => Task.FromResult<byte[]?>(null);
+        public Task<byte[]?> DownloadAsync(string key, CancellationToken ct) => Task.FromResult(Guardados.GetValueOrDefault(key));
+        public Dictionary<string, byte[]> Guardados { get; } = new();
     }
 }

@@ -53,6 +53,12 @@ public class ServiciosPublicosController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
+    /// <summary>El recibo original. Lo entrega la app con la sesion del usuario: el storage no es publico.</summary>
+    [HttpGet("registros/{registroId:guid}/documento")]
+    public async Task<IActionResult> DocumentoRegistro(Guid registroId, CancellationToken ct)
+        => await _svc.DocumentoDeRegistroAsync(registroId, ct) is { } d ? File(d.Contenido, d.Mime, d.Nombre)
+            : NotFound(new { error = "El documento ya no est\u00e1 guardado. Si lo necesitas, elimina este recibo y vuelve a cargarlo." });
+
     [HttpDelete("registros/{registroId:guid}")]
     public async Task<IActionResult> EliminarRegistro(Guid registroId, CancellationToken ct)
         => await _svc.EliminarRegistroAsync(registroId, ct) ? NoContent() : NotFound();

@@ -711,9 +711,9 @@ else
                         <tr class="@(abierto ? "spx-hist-on" : "")"><td><button type="button" class="spx-hist-exp @(abierto ? "on" : "")" title="@(abierto ? "Ocultar el desglose" : "Ver el desglose")" aria-expanded="@(abierto ? "true" : "false")" @onclick="() => AlternarDesglose(rr.Id)"><i class="fi fi-rr-angle-small-right"></i></button>@r.PeriodoLabel</td><td class="r">@(r.Consumo != 0 ? ReglasServicioPublico.Cant(r.Consumo) + " " + (c.UnidadMedida ?? "") : "-")</td><td class="r">@ReglasServicioPublico.Plata(r.Valor)</td>
                             <td><SpxBadgeRango Rango="r.Rango" /></td>
                             <td>@if (r.Origen == OrigenRegistroConsumo.IA) { <span class="spx-ia"><i class="fi fi-rr-sparkles"></i> IA</span> } else { <span class="spx-muted">@(r.Estado == EstadoRegistroConsumo.Estimado ? "Estimado" : "Manual")</span> }</td>
-                            <td>@if (!string.IsNullOrEmpty(r.ArchivoUrl))
+                            <td>@if (r.TieneDocumento)
                                 {
-                                    <a class="spx-doc" href="@r.ArchivoUrl" target="_blank" rel="noopener" title="@(r.ArchivoNombre ?? "Ver documento")"><i class="fi fi-rr-file-pdf"></i> Ver</a>
+                                    <button type="button" class="spx-doc" disabled="@(_docBajando == rr.Id)" title="@("Descargar " + (r.ArchivoNombre ?? "el documento"))" @onclick="() => DescargarReciboAsync(rr)"><i class="fi fi-rr-download"></i> @(_docBajando == rr.Id ? "Descargando..." : "Descargar")</button>
                                 }
                                 else if (r.Origen == OrigenRegistroConsumo.IA)
                                 {
