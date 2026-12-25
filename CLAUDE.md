@@ -145,7 +145,7 @@ archivos compartidos, como se va a verificar) y esperar OK. Si la tarea es ambig
 - Unitarios en `Propia.Application.Tests` (`Domain.Tests` no tiene pruebas); integracion con Testcontainers
   (PostgreSQL real, ~30 min la suite completa al 2026-12-20) en `Propia.Integration.Tests`. Aislamiento de tenant obligatorio por
   entidad nueva.
-- **Baseline: unitarias 361/361; integracion 788/788 (2026-12-23), sin rojos preexistentes** (los 6 que habia se
+- **Baseline: unitarias 383/383; integracion 810/810 (2026-12-24), sin rojos preexistentes** (los 6 que habia se
   corrigieron ese dia). Cualquier rojo es una regresion del cambio en curso.
 - Toda `WebApplicationFactory` de pruebas pone la cadena con `UseSetting` y pasa por `ApiFactoryGuarda` (en
   `CreateHost`): si la API no queda en el contenedor Testcontainers (p. ej. cae en propia_dev), falla al arrancar.

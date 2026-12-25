@@ -4,8 +4,8 @@ namespace Propia.Application.Comunicaciones;
 
 /// <summary>
 /// Modulo 2.14 Comunicaciones - servicio de aplicacion (spec v1.0 MVP).
-/// Gestiona comunicados a residentes: redaccion, segmentacion, envio simulado
-/// (WhatsApp diferido a Fase 2 con T.2), acuse de recibo silencioso.
+/// Gestiona comunicados a residentes: redaccion, segmentacion, envio
+/// (correo y WhatsApp), acuse de recibo silencioso.
 /// </summary>
 public interface IComunicacionesService
 {
@@ -37,27 +37,40 @@ public interface IComunicacionesService
     /// <summary>Calcula destinatarios sin enviar - permite ver conteo antes de confirmar.</summary>
     Task<PreviewDestinatariosDto> PreviewDestinatariosAsync(Guid comunicadoId, CancellationToken ct);
 
+    /// <summary>Igual, para unos filtros que aun no se han guardado en ningun comunicado.</summary>
+    Task<PreviewDestinatariosDto> AlcanceAsync(IReadOnlyList<AgregarSegmentoRequest> segmentos, CancellationToken ct);
+
     // ----- Adjuntos -----
     Task<AdjuntoDto> AgregarAdjuntoAsync(Guid comunicadoId, CrearAdjuntoRequest req, CancellationToken ct);
+    /// <summary>Sube el archivo (PDF, JPG o PNG de hasta 10 MB) y lo adjunta.</summary>
+    Task<AdjuntoDto> AdjuntarArchivoAsync(Guid comunicadoId, string nombre, byte[] contenido, CancellationToken ct);
     Task<bool> RemoverAdjuntoAsync(Guid comunicadoId, Guid adjuntoId, CancellationToken ct);
+    /// <summary>Contenido de un adjunto, para el equipo de la copropiedad activa. Null si no existe.</summary>
+    Task<ArchivoAdjuntoDto?> DescargarAdjuntoAsync(Guid comunicadoId, Guid adjuntoId, CancellationToken ct);
+    /// <summary>Igual, para quien abre el comunicado con su enlace personal (sin sesion).</summary>
+    Task<ArchivoAdjuntoDto?> DescargarAdjuntoPublicoAsync(Guid token, Guid adjuntoId, CancellationToken ct);
 
     // ----- Envio -----
     /// <summary>
-    /// Confirma envio: si FechaProgramada es null, envia inmediato; si tiene valor,
-    /// queda en Programado y se enviara cuando el job programado lo dispare.
-    /// El envio real por WhatsApp (T.2) esta diferido a Fase 2 - el MVP simula
-    /// la entrega marcando los destinatarios como Entregado.
+    /// Confirma envio. Con FechaProgramada queda en Programado y sale a esa hora; sin ella pasa a Enviando. En los dos
+    /// casos los correos y WhatsApp los manda EnvioComunicadosJob (RN-10: nunca dentro de la peticion).
     /// </summary>
     Task<bool> EnviarAsync(Guid id, EnviarRequest req, CancellationToken ct);
+
+    /// <summary>
+    /// Una pasada del proceso de envio en la copropiedad activa: arranca los programados cuya hora llego y manda los
+    /// destinatarios pendientes hasta agotar el tiempo dado. La llama EnvioComunicadosJob.
+    /// </summary>
+    Task<EnvioPendientesDto> ProcesarPendientesAsync(TimeSpan tiempo, CancellationToken ct);
 
     /// <summary>Solo aplica a Borrador o Programado.</summary>
     Task<bool> CancelarAsync(Guid id, CancelarRequest req, CancellationToken ct);
 
     /// <summary>
-    /// Reenvio a pendientes (RN-07) - encola nuevamente para los destinatarios
-    /// que aun no abrieron el comunicado. NO crea un nuevo comunicado.
+    /// Reenvio a pendientes (RN-07) - vuelve a enviar a los destinatarios que aun no
+    /// abrieron el comunicado o, con soloSinEntregar, solo a los que no les llego. NO crea un nuevo comunicado.
     /// </summary>
-    Task<int> ReenviarAPendientesAsync(Guid id, CancellationToken ct);
+    Task<int> ReenviarAPendientesAsync(Guid id, CancellationToken ct, bool soloSinEntregar = false);
 
     // ----- Acuses -----
     Task<AcuseListaDto> ListarAcusesAsync(Guid comunicadoId, CancellationToken ct);

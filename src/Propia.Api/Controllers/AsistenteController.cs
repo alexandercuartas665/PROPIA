@@ -211,7 +211,7 @@ public class AsistenteController : ControllerBase
     [HttpPost("conversaciones/{id:guid}/adjuntos")]
     [RequestSizeLimit(PatyContexto.MaxBytesAdjunto + 4 * 1024 * 1024)]
     [RequestFormLimits(MultipartBodyLengthLimit = PatyContexto.MaxBytesAdjunto + 4 * 1024 * 1024, ValueLengthLimit = 4 * 1024 * 1024)]
-    public async Task<ActionResult<PatyAdjuntoDto>> Adjuntar(Guid id, [FromForm] IFormFile? file, [FromForm] string? texto, CancellationToken ct)
+    public async Task<ActionResult<PatyAdjuntoDto>> Adjuntar(Guid id, [FromForm] IFormFile? file, [FromForm] string? texto, CancellationToken ct, [FromForm] bool sinTexto = false)
     {
         if (UsuarioId() is not Guid u) return Unauthorized();
         if (file is null || file.Length == 0) return BadRequest(new { error = "Elige un archivo." });
@@ -220,7 +220,7 @@ public class AsistenteController : ControllerBase
         await file.CopyToAsync(ms, ct);
         try
         {
-            return await _contexto.AdjuntarAsync(u, id, file.FileName, file.ContentType ?? "", ms.ToArray(), texto, ct) is { } a
+            return await _contexto.AdjuntarAsync(u, id, file.FileName, file.ContentType ?? "", ms.ToArray(), texto, ct, sinTexto) is { } a
                 ? Ok(a) : NotFound(new { error = NoExiste });
         }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }

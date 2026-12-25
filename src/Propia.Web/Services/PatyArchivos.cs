@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
+using Propia.Application.Comunicaciones;
 using Propia.Application.InfraestructuraIa;
 
 namespace Propia.Web.Services;
@@ -37,15 +38,20 @@ public static class PatyArchivos
             catch (JSException) { }
         }
         var resp = await EnviarAsync(pobre ? null : texto);
-        return pobre && resp is not { IsSuccessStatusCode: true } ? await EnviarAsync(texto) : resp;
+        if (resp is { IsSuccessStatusCode: true }) return resp;
+        if (pobre) return await EnviarAsync(texto);
+        if (resp?.StatusCode != System.Net.HttpStatusCode.BadRequest) return resp;
+        // No se le pudo leer texto (un afiche escaneado): se adjunta igual, para poder enviarlo en un comunicado.
+        return ArchivoComunicado.Tipo(bytes) is not null && await EnviarAsync(null, true) is { IsSuccessStatusCode: true } sin ? sin : resp;
 
-        Task<HttpResponseMessage?> EnviarAsync(string? conTexto) => enviar(h =>
+        Task<HttpResponseMessage?> EnviarAsync(string? conTexto, bool sinTexto = false) => enviar(h =>
         {
             var form = new MultipartFormDataContent();
             var archivo = new ByteArrayContent(bytes);
             archivo.Headers.TryAddWithoutValidation("Content-Type", mime);
             form.Add(archivo, "file", nombre);
             if (conTexto is not null) form.Add(new StringContent(conTexto), "texto");
+            if (sinTexto) form.Add(new StringContent("true"), "sinTexto");
             return h.PostAsync($"/api/ia/asistente/conversaciones/{conversacionId}/adjuntos", form);
         });
     }

@@ -21,6 +21,7 @@ public static class RegistroToolsMcp
         .WithTools<MantenimientoSegurosEquipoTools>(json)
         .WithTools<PatyArchivoTools>(json)
         .WithTools<PatyArchivoCreacionTools>(json)
+        .WithTools<ComunicadosEquipoTools>(json)
         .WithTools<TareasAgenteTools>(json)
         .WithTools<AsistenteConsultaTools>(json)
         .WithTools<AsistenteCarteraTools>(json)

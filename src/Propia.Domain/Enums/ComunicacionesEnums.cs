@@ -65,6 +65,16 @@ public enum EstadoEntregaDestinatario
     Fallido = 3
 }
 
+/// <summary>Envio de un comunicado a una persona por un canal (correo o WhatsApp). Null en el destinatario = no aplica.</summary>
+public enum EstadoCanalComunicado
+{
+    Pendiente = 1,
+    /// <summary>Tomado por el proceso de envio: nadie mas lo envia.</summary>
+    EnCurso = 2,
+    Enviado = 3,
+    Fallido = 4
+}
+
 /// <summary>Dispositivo desde el que se abrio el comunicado (acuse de recibo). Spec 11.1.</summary>
 public enum DispositivoAcuse
 {

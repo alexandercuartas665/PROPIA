@@ -99,7 +99,7 @@ public class PatyCandadoEscrituraTests
         Assert.All(PatyHerramientas.Propias, t => Assert.True(McpConnectionCatalog.ToolBelongsTo(McpConnectionCatalog.Find(McpConnectionCatalog.Copropiedades)!, t)));
         // Las que escriben validan el permiso de quien pregunta (Toda_tool_que_escribe...).
         Assert.Equal(new[] { "crear_tarea", "tarea_actualizar", "tarea_cambiar_estado", "pqrsd_radicar", "pqrsd_asignar", "pqrsd_cambiar_estado", "pqrsd_guardar_borrador",
-            "mantenimiento_crear", "poliza_crear", "siniestro_crear", "archivo_crear_tareas", "archivo_crear_unidades", "archivo_crear_terceros", "archivo_crear_pqrsd", "archivo_crear_mantenimientos" }, PatyHerramientas.Propias.Where(AsistentePaty.EsEscritura).ToArray());
+            "mantenimiento_crear", "poliza_crear", "siniestro_crear", "comunicado_crear", "archivo_crear_tareas", "archivo_crear_unidades", "archivo_crear_terceros", "archivo_crear_pqrsd", "archivo_crear_mantenimientos" }, PatyHerramientas.Propias.Where(AsistentePaty.EsEscritura).ToArray());
         Assert.Empty(PatyHerramientas.Propias.Intersect(PatyHerramientas.SoloWhatsapp));
     }
 

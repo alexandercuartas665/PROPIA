@@ -31,4 +31,18 @@ public interface IBlobStorage
     /// Devuelve null si la key no existe.
     /// </summary>
     Task<byte[]?> DownloadAsync(string key, CancellationToken ct);
+
+    /// <summary>
+    /// Key de un valor guardado (la key misma o la URL que devolvio UploadAsync), para descargarlo por la app en vez de
+    /// enlazar el storage: el bucket puede no ser publico. Null si es un archivo externo.
+    /// </summary>
+    string? KeyDe(string? storedValueOrKey)
+    {
+        var val = storedValueOrKey?.Trim();
+        if (string.IsNullOrEmpty(val) || val.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) return null;
+        var i = val.IndexOf("/uploads/", StringComparison.OrdinalIgnoreCase);
+        if (i < 0 && (val.StartsWith('/') || val.Contains("://", StringComparison.Ordinal))) return null;
+        var key = i < 0 ? val : Uri.UnescapeDataString(val[(i + "/uploads/".Length)..].Split('?')[0]);
+        return key.Length == 0 || key.Contains("..", StringComparison.Ordinal) ? null : key;
+    }
 }

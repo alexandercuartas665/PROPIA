@@ -8,6 +8,7 @@ using Propia.Application.InfraestructuraIa;
 using Propia.Application.Integraciones;
 using Propia.Application.Ocr;
 using Propia.Infrastructure.Persistence;
+using Propia.Infrastructure.Storage;
 
 namespace Propia.Infrastructure.InfraestructuraIa;
 
@@ -31,10 +32,11 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
     private readonly IIntegracionesService? _integraciones;
     private readonly IPatyAccesoService? _control;
     private readonly ILogger<AsistentePatyService>? _log;
+    private readonly IBlobStorage? _storage;
 
     public AsistentePatyService(PropiaDbContext db, ITenantContext tenant, IAiInferenceService ia, IAiDocumentExtractor? extractor = null,
         IFolderChatService? expedientes = null, IAccesoFolders? acceso = null, IIntegracionesService? integraciones = null,
-        IPatyAccesoService? control = null, ILogger<AsistentePatyService>? log = null)
+        IPatyAccesoService? control = null, ILogger<AsistentePatyService>? log = null, IBlobStorage? storage = null)
     {
         _db = db;
         _tenant = tenant;
@@ -45,6 +47,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
         _integraciones = integraciones;
         _control = control;
         _log = log;
+        _storage = storage;
     }
 
     // =============================== configuracion ===============================
@@ -282,6 +285,7 @@ public sealed partial class AsistentePatyService : IAsistentePatyService
             else if (n.Contains("siniestro")) Add("Ir a Siniestros", "/siniestros");
             else if (n.Contains("mantenimiento")) Add("Ir a Mantenimiento", "/mantenimiento");
             else if (n.Contains("poliza") || n.Contains("seguro")) Add("Ir a Seguros", "/seguros");
+            else if (n.Contains("comunicado")) Add("Ir a Comunicaciones", "/comunicaciones");
             else if (n.Contains("servicios")) Add("Ir a Servicios", "/servicios");
         }
         return res.Take(3).ToList();

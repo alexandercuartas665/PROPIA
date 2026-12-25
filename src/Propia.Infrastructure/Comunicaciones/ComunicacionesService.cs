@@ -1,11 +1,16 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Propia.Application.Common;
 using Propia.Application.Comunicaciones;
+using Propia.Application.InfraestructuraIa;
 using Propia.Domain.Entities;
 using Propia.Domain.Enums;
 using Propia.Infrastructure.Persistence;
+using Propia.Infrastructure.Storage;
 
 namespace Propia.Infrastructure.Comunicaciones;
 
@@ -17,21 +22,25 @@ namespace Propia.Infrastructure.Comunicaciones;
 ///  - Segmentacion por capas combinables (spec 6.1): tipo de persona, unidad, grupo
 ///    (torre/piso), estado de cuenta, etiqueta del Directorio y Broadcast. Formato de
 ///    cada valor en SegmentoComunicado.
-///  - Envio simulado: marca destinatarios como Entregado (T.2 real diferido).
+///  - Envio real por correo y WhatsApp en segundo plano (ComunicacionesService.Envio.cs + EnvioComunicadosJob).
 ///  - Acuse de recibo via GET /c/{token} silencioso e idempotente.
-///  - Reenvio a pendientes (RN-07) actualiza estado de los pendientes pero
-///    no crea un nuevo comunicado.
+///  - Reenvio a pendientes (RN-07) les vuelve a enviar, sin crear un nuevo comunicado.
 ///  - Plantillas globales sembradas por migracion; tenant puede crear las suyas.
 ///
-/// Diferido a Fase 2: WhatsApp real (T.2), IA asistente (T.1), PDF export,
-/// archivo en 2.15.
+/// Diferido a Fase 2: PDF export, archivo en 2.15.
 /// </summary>
-public class ComunicacionesService : IComunicacionesService
+public sealed partial class ComunicacionesService : IComunicacionesService
 {
     private readonly PropiaDbContext _db;
     private readonly ITenantContext _tenantContext;
     private readonly IHttpContextAccessor _http;
     private readonly Propia.Application.Notificaciones.INotificacionDispatcher _notiDispatcher;
+    private readonly IEmailSender? _email;
+    private readonly IWhatsAppConnectorService? _whatsapp;
+    private readonly IBlobStorage? _storage;
+    private readonly IConfiguration? _config;
+    private readonly IHostEnvironment? _env;
+    private readonly ILogger<ComunicacionesService>? _log;
 
     private const int TokenDiasExpiracion = 30;
 
@@ -39,12 +48,24 @@ public class ComunicacionesService : IComunicacionesService
         PropiaDbContext db,
         ITenantContext tenantContext,
         IHttpContextAccessor http,
-        Propia.Application.Notificaciones.INotificacionDispatcher notiDispatcher)
+        Propia.Application.Notificaciones.INotificacionDispatcher notiDispatcher,
+        IEmailSender? email = null,
+        IWhatsAppConnectorService? whatsapp = null,
+        IBlobStorage? storage = null,
+        IConfiguration? config = null,
+        IHostEnvironment? env = null,
+        ILogger<ComunicacionesService>? log = null)
     {
         _db = db;
         _tenantContext = tenantContext;
         _http = http;
         _notiDispatcher = notiDispatcher;
+        _email = email;
+        _whatsapp = whatsapp;
+        _storage = storage;
+        _config = config;
+        _env = env;
+        _log = log;
     }
 
     private Guid GetUsuarioActualId()
@@ -192,7 +213,8 @@ public class ComunicacionesService : IComunicacionesService
             c.TotalDestinatarios, c.TotalEntregados, c.TotalFallidos,
             c.CreatedAt, c.CreadoPorUsuarioId,
             c.Segmentos.Select(s => new SegmentoDto(s.Id, s.TipoSegmento, s.ValorJson)).ToList(),
-            c.Adjuntos.Select(a => new AdjuntoDto(a.Id, a.NombreArchivo, a.TipoMime, a.TamanoBytes, a.UrlStorage)).ToList());
+            c.Adjuntos.OrderBy(a => a.CreatedAt).Select(a => new AdjuntoDto(a.Id, a.NombreArchivo, a.TipoMime, a.TamanoBytes, a.UrlStorage)).ToList(),
+            c.Estado is EstadoComunicado.Enviando or EstadoComunicado.Enviado ? await EnvioAsync(id, ct) : null);
     }
 
     public async Task<ComunicadoDetalleDto> CrearBorradorAsync(CrearBorradorRequest req, CancellationToken ct)
@@ -332,27 +354,35 @@ public class ComunicacionesService : IComunicacionesService
 
     public async Task<PreviewDestinatariosDto> PreviewDestinatariosAsync(Guid comunicadoId, CancellationToken ct)
     {
-        var personas = await ResolverDestinatariosAsync(comunicadoId, ct);
-        var muestra = personas.Take(10).Select(p => new PreviewPersonaDto(
-            p.PersonaId, p.NombreCompleto, p.UnidadNumero, p.TieneWhatsapp, p.AutorizaDatos)).ToList();
+        var segmentos = await _db.ComunicadoSegmentos.AsNoTracking().Where(s => s.ComunicadoId == comunicadoId).ToListAsync(ct);
+        return await AlcanceDeAsync(segmentos, ct);
+    }
+
+    public Task<PreviewDestinatariosDto> AlcanceAsync(IReadOnlyList<AgregarSegmentoRequest> segmentos, CancellationToken ct)
+        => AlcanceDeAsync(segmentos.Select(s => new ComunicadoSegmento { TipoSegmento = s.Tipo, ValorJson = s.ValorJson }).ToList(), ct);
+
+    private async Task<PreviewDestinatariosDto> AlcanceDeAsync(List<ComunicadoSegmento> segmentos, CancellationToken ct)
+    {
+        var personas = await ResolverDestinatariosAsync(segmentos, ct);
+        var (canal, aviso) = await CanalWhatsappAsync(ct);
+        bool Wa(PersonaResueltaDto p) => canal is not null && p.RecibeWhatsapp;
         return new PreviewDestinatariosDto(
-            personas.Count(p => p.TieneWhatsapp && p.AutorizaDatos),
+            personas.Count(p => p.TieneCorreo || Wa(p)),
             personas.Count(p => !p.TieneWhatsapp),
             personas.Count(p => !p.AutorizaDatos),
-            muestra);
+            personas.Take(10).Select(p => new PreviewPersonaDto(p.PersonaId, p.NombreCompleto, p.UnidadNumero, p.TieneWhatsapp, p.AutorizaDatos, p.TieneCorreo)).ToList(),
+            personas.Count(p => p.TieneCorreo), personas.Count(Wa), personas.Count(p => !p.TieneCorreo && !Wa(p)), aviso);
     }
 
     /// <summary>
-    /// Resolucion de destinatarios contra el Directorio. RN-01 y RN-02 obligatorios.
+    /// Resolucion de destinatarios contra el Directorio. Por correo, todo el que tenga uno (decision de Alex 2026-12-24); por
+    /// WhatsApp, solo con numero registrado (RN-02) y autorizacion de datos (RN-01).
     /// Capas de distinto tipo se cruzan (Y); varias del mismo tipo se suman (O). Broadcast = sin filtros.
     /// </summary>
-    private async Task<List<PersonaResueltaDto>> ResolverDestinatariosAsync(Guid comunicadoId, CancellationToken ct)
+    private async Task<List<PersonaResueltaDto>> ResolverDestinatariosAsync(List<ComunicadoSegmento> segmentos, CancellationToken ct)
     {
         var tenantId = _tenantContext.CurrentTenantId
             ?? throw new InvalidOperationException("No hay copropiedad activa.");
-
-        var segmentos = await _db.ComunicadoSegmentos.AsNoTracking()
-            .Where(s => s.ComunicadoId == comunicadoId).ToListAsync(ct);
 
         // Universo base: personas con vinculo activo al tenant
         var personaIdsConVinculo = await _db.DirectorioVinculos.AsNoTracking()
@@ -413,28 +443,30 @@ public class ComunicacionesService : IComunicacionesService
             {
                 p.Id,
                 NombreCompleto = (p.Nombres + " " + p.Apellidos).Trim(),
-                p.AceptoTratamientoDatos
+                p.AceptoTratamientoDatos,
+                TieneCorreo = p.Email != null && p.Email != ""
             })
             .ToListAsync(ct);
 
-        // Contactos WhatsApp por persona (visible al tenant)
-        var contactosWa = await _db.DirectorioContactos.AsNoTracking()
+        // Contactos por persona (visibles al tenant): el WhatsApp registrado y, si la ficha no trae correo, el del Directorio.
+        var contactos = await _db.DirectorioContactos.AsNoTracking()
             .Where(c => c.TenantId == tenantId
                         && c.EntidadTipo == EntidadDirectorio.Persona
-                        && c.Tipo == TipoContacto.Whatsapp
-                        && c.Activo
+                        && (c.Tipo == TipoContacto.Whatsapp || c.Tipo == TipoContacto.Email)
+                        && c.Activo && c.Valor != ""
                         && personaIdsConVinculo.Contains(c.EntidadId))
-            .Select(c => c.EntidadId)
-            .Distinct()
+            .Select(c => new { c.EntidadId, c.Tipo })
             .ToListAsync(ct);
-        var setConWa = new HashSet<Guid>(contactosWa);
+        var setConWa = contactos.Where(c => c.Tipo == TipoContacto.Whatsapp).Select(c => c.EntidadId).ToHashSet();
+        var setConCorreo = contactos.Where(c => c.Tipo == TipoContacto.Email).Select(c => c.EntidadId).ToHashSet();
 
         return personas.Select(p => new PersonaResueltaDto(
             p.Id,
             string.IsNullOrWhiteSpace(p.NombreCompleto) ? "(sin nombre)" : p.NombreCompleto,
             null,
             setConWa.Contains(p.Id),
-            p.AceptoTratamientoDatos)).ToList();
+            p.AceptoTratamientoDatos,
+            p.TieneCorreo || setConCorreo.Contains(p.Id))).ToList();
     }
 
     /// <summary>Unidades que pasan las capas Unidad, GrupoUnidad y EstadoCuenta; null si no hay ninguna de esas capas.</summary>
@@ -474,7 +506,10 @@ public class ComunicacionesService : IComunicacionesService
         return resultado;
     }
 
-    private sealed record PersonaResueltaDto(Guid PersonaId, string NombreCompleto, string? UnidadNumero, bool TieneWhatsapp, bool AutorizaDatos);
+    private sealed record PersonaResueltaDto(Guid PersonaId, string NombreCompleto, string? UnidadNumero, bool TieneWhatsapp, bool AutorizaDatos, bool TieneCorreo)
+    {
+        public bool RecibeWhatsapp => TieneWhatsapp && AutorizaDatos;
+    }
 
     // ===========================================================================
     // Adjuntos
@@ -491,6 +526,9 @@ public class ComunicacionesService : IComunicacionesService
         var mime = req.TipoMime.ToLowerInvariant();
         if (!(mime == "application/pdf" || mime == "image/jpeg" || mime == "image/png"))
             throw new InvalidOperationException("Tipos permitidos: PDF, JPG, PNG.");
+        // El enlace se pinta en la pagina publica del comunicado: solo archivos de la app o direcciones web.
+        if (!(req.UrlStorage.StartsWith('/') || req.UrlStorage.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || req.UrlStorage.StartsWith("http://", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("La direcci\u00f3n del archivo no es v\u00e1lida.");
 
         var a = new ComunicadoAdjunto
         {
@@ -522,98 +560,6 @@ public class ComunicacionesService : IComunicacionesService
     // Envio / cancelacion
     // ===========================================================================
 
-    public async Task<bool> EnviarAsync(Guid id, EnviarRequest req, CancellationToken ct)
-    {
-        var c = await _db.Comunicados.FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (c is null) return false;
-        AsegurarEditable(c);
-
-        var ahora = DateTimeOffset.UtcNow;
-
-        if (req.FechaProgramada is DateTimeOffset f)
-        {
-            if (f <= ahora.AddMinutes(5))
-                throw new InvalidOperationException("RN: fecha programada debe ser al menos 5 minutos en el futuro.");
-            c.FechaProgramada = f;
-            c.Estado = EstadoComunicado.Programado;
-            c.UpdatedAt = ahora;
-            await _db.SaveChangesAsync(ct);
-            return true;
-        }
-
-        // Envio inmediato. Validamos que tenga al menos un segmento.
-        var tieneSegmento = await _db.ComunicadoSegmentos.AnyAsync(s => s.ComunicadoId == id, ct);
-        if (!tieneSegmento) throw new InvalidOperationException("Defina al menos un segmento de destinatarios.");
-
-        var personas = await ResolverDestinatariosAsync(id, ct);
-        var elegibles = personas.Where(p => p.TieneWhatsapp && p.AutorizaDatos).ToList();
-        if (elegibles.Count == 0) throw new InvalidOperationException("No hay destinatarios elegibles (con WhatsApp y autorizacion).");
-
-        c.Estado = EstadoComunicado.Enviando;
-        c.FechaEnvio = ahora;
-        c.TotalDestinatarios = elegibles.Count;
-
-        var expira = ahora.AddDays(TokenDiasExpiracion);
-        foreach (var p in elegibles)
-        {
-            var d = new ComunicadoDestinatario
-            {
-                ComunicadoId = id,
-                PersonaId = p.PersonaId,
-                Token = Guid.NewGuid(),
-                TokenExpiraAt = expira,
-                EstadoEntrega = EstadoEntregaDestinatario.Pendiente
-            };
-            _db.ComunicadoDestinatarios.Add(d);
-        }
-        await _db.SaveChangesAsync(ct);
-
-        // T.2 Motor de Notificaciones: despachamos uno a uno para tener trazabilidad
-        // individual. El dispatcher graba en `notificaciones` y dispara segun provider
-        // (Stub default - reemplaza la simulacion previa por un punto centralizado).
-        var lote = elegibles.Select(p => new Propia.Application.Notificaciones.EnviarNotificacionRequest(
-            Canal: Domain.Enums.CanalNotificacion.WhatsApp,
-            Cuerpo: string.IsNullOrWhiteSpace(c.CuerpoTextoPlano) ? c.CuerpoHtml : c.CuerpoTextoPlano,
-            TenantId: c.TenantId,
-            PersonaDestinatariaId: p.PersonaId,
-            Asunto: c.Asunto,
-            Prioridad: Domain.Enums.PrioridadNotificacion.Normal,
-            ModuloOrigenCodigo: "2.14",
-            EntidadOrigenId: id,
-            MetadataJson: $"{{\"comunicado_id\":\"{id}\"}}"));
-        var resultados = await _notiDispatcher.EnviarLoteAsync(lote, ct);
-
-        // Mapea PersonaId -> indice para correlacionar resultado con destinatario.
-        var idxPorPersona = elegibles.Select((p, i) => (p.PersonaId, i))
-                                     .ToDictionary(x => x.PersonaId, x => x.i);
-        var destinatarios = await _db.ComunicadoDestinatarios
-            .Where(d => d.ComunicadoId == id).ToListAsync(ct);
-        int entregados = 0, fallidos = 0;
-        foreach (var d in destinatarios)
-        {
-            if (!idxPorPersona.TryGetValue(d.PersonaId, out var idx)) continue;
-            var r = resultados[idx];
-            if (r.Estado == Domain.Enums.EstadoNotificacion.Enviado)
-            {
-                d.EstadoEntrega = EstadoEntregaDestinatario.Entregado;
-                d.FechaEntrega = DateTimeOffset.UtcNow;
-                entregados++;
-            }
-            else
-            {
-                d.EstadoEntrega = EstadoEntregaDestinatario.Fallido;
-                fallidos++;
-            }
-        }
-
-        c.TotalEntregados = entregados;
-        c.TotalFallidos = fallidos;
-        c.FechaCompletado = DateTimeOffset.UtcNow;
-        c.Estado = EstadoComunicado.Enviado;
-        await _db.SaveChangesAsync(ct);
-        return true;
-    }
-
     public async Task<bool> CancelarAsync(Guid id, CancelarRequest req, CancellationToken ct)
     {
         var c = await _db.Comunicados.FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -627,24 +573,6 @@ public class ComunicacionesService : IComunicacionesService
         c.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
         return true;
-    }
-
-    public async Task<int> ReenviarAPendientesAsync(Guid id, CancellationToken ct)
-    {
-        var c = await _db.Comunicados.FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (c is null || c.Estado != EstadoComunicado.Enviado)
-            throw new InvalidOperationException("Solo se puede reenviar comunicados ya enviados.");
-
-        // Destinatarios sin acuse
-        var destinatariosIds = await _db.ComunicadoDestinatarios.AsNoTracking()
-            .Where(d => d.ComunicadoId == id).Select(d => d.Id).ToListAsync(ct);
-        var conAcuse = await _db.ComunicadoAcuses.AsNoTracking()
-            .Where(a => a.ComunicadoId == id).Select(a => a.DestinatarioId).Distinct().ToListAsync(ct);
-        var pendientes = destinatariosIds.Except(conAcuse).Count();
-
-        // MVP: el reenvio simula que se vuelve a encolar - no crea nuevo comunicado (RN-07).
-        // En produccion, T.2 vuelve a despachar el mensaje WhatsApp para esos destinatarios.
-        return pendientes;
     }
 
     // ===========================================================================
@@ -687,30 +615,7 @@ public class ComunicacionesService : IComunicacionesService
 
     public async Task<VistaPublicaComunicadoDto?> AbrirVistaPublicaAsync(Guid token, DispositivoAcuse dispositivo, CancellationToken ct)
     {
-        // Endpoint publico - sin tenant en sesion. Usamos funcion SECURITY DEFINER
-        // get_comunicado_publico(token) que bypasea RLS porque el secreto reside
-        // en el token (UUID v4) presente solo en el WhatsApp del destinatario.
-        var row = await _db.Database
-            .SqlQuery<ComunicadoPublicoRow>(
-                $@"SELECT destinatario_id AS ""DestinatarioId"",
-                          comunicado_id AS ""ComunicadoId"",
-                          tenant_id AS ""TenantIdCol"",
-                          persona_id AS ""PersonaId"",
-                          token_expira_at AS ""TokenExpiraAt"",
-                          estado AS ""Estado"",
-                          asunto AS ""Asunto"",
-                          cuerpo_html AS ""CuerpoHtml"",
-                          tipo_comunicado AS ""TipoComunicado"",
-                          fecha_envio AS ""FechaEnvio"",
-                          created_at AS ""CreatedAt"",
-                          copropiedad_nombre AS ""CopropiedadNombre"",
-                          ya_acusado AS ""YaAcusado""
-                   FROM get_comunicado_publico({token})")
-            .FirstOrDefaultAsync(ct);
-
-        if (row is null) return null;
-        if (row.Estado != (int)EstadoComunicado.Enviado) return null;
-        if (row.TokenExpiraAt < DateTimeOffset.UtcNow) return null;
+        if (await FilaPublicaAsync(token, ct) is not { } row) return null;
 
         // Si no ha sido acusado, registrar acuse. Como tenemos el tenant_id de la fila,
         // seteamos el contexto y persistimos con RLS satisfecha. Idempotente.
@@ -742,12 +647,45 @@ public class ComunicacionesService : IComunicacionesService
         }
         var adjuntos = await _db.ComunicadoAdjuntos.AsNoTracking()
             .Where(a => a.ComunicadoId == row.ComunicadoId)
-            .Select(a => new AdjuntoDto(a.Id, a.NombreArchivo, a.TipoMime, a.TamanoBytes, a.UrlStorage))
+            .OrderBy(a => a.CreatedAt)
+            // Los entrega la app con el mismo enlace personal: el storage puede no ser publico.
+            .Select(a => new AdjuntoDto(a.Id, a.NombreArchivo, a.TipoMime, a.TamanoBytes, "/api/comunicaciones/c/" + token + "/adjuntos/" + a.Id))
             .ToListAsync(ct);
 
         return new VistaPublicaComunicadoDto(
             row.Asunto, (TipoComunicadoBase)row.TipoComunicado, row.CuerpoHtml,
             row.FechaEnvio ?? row.CreatedAt, row.CopropiedadNombre, adjuntos);
+    }
+
+    /// <summary>El comunicado de un enlace personal vigente; null si el enlace no existe, vencio o el comunicado no ha salido.</summary>
+    private async Task<ComunicadoPublicoRow?> FilaPublicaAsync(Guid token, CancellationToken ct)
+    {
+        // Endpoint publico - sin tenant en sesion. Usamos funcion SECURITY DEFINER
+        // get_comunicado_publico(token) que bypasea RLS porque el secreto reside
+        // en el token (UUID v4) presente solo en el WhatsApp del destinatario.
+        var row = await _db.Database
+            .SqlQuery<ComunicadoPublicoRow>(
+                $@"SELECT destinatario_id AS ""DestinatarioId"",
+                          comunicado_id AS ""ComunicadoId"",
+                          tenant_id AS ""TenantIdCol"",
+                          persona_id AS ""PersonaId"",
+                          token_expira_at AS ""TokenExpiraAt"",
+                          estado AS ""Estado"",
+                          asunto AS ""Asunto"",
+                          cuerpo_html AS ""CuerpoHtml"",
+                          tipo_comunicado AS ""TipoComunicado"",
+                          fecha_envio AS ""FechaEnvio"",
+                          created_at AS ""CreatedAt"",
+                          copropiedad_nombre AS ""CopropiedadNombre"",
+                          ya_acusado AS ""YaAcusado""
+                   FROM get_comunicado_publico({token})")
+            .FirstOrDefaultAsync(ct);
+
+        if (row is null) return null;
+        // Enviando tambien: los primeros lo abren mientras aun se les manda a los demas.
+        if (row.Estado is not ((int)EstadoComunicado.Enviado or (int)EstadoComunicado.Enviando)) return null;
+        if (row.TokenExpiraAt < DateTimeOffset.UtcNow) return null;
+        return row;
     }
 
     /// <summary>Row de la funcion SECURITY DEFINER get_comunicado_publico.</summary>
@@ -822,9 +760,9 @@ public class ComunicacionesService : IComunicacionesService
 
     private static string GenerarResumenWhatsApp(string asunto, string cuerpoHtml)
     {
-        // Strip HTML tags rudo para texto plano del WhatsApp.
-        var sinTags = System.Text.RegularExpressions.Regex.Replace(cuerpoHtml ?? "", "<.*?>", "");
-        var trimmed = sinTags.Trim().Replace("\r", " ").Replace("\n", " ");
+        // Una etiqueta separa palabras ("</p><p>") y las entidades (&aacute;) se leen: este texto sale en el correo.
+        var sinTags = System.Text.RegularExpressions.Regex.Replace(cuerpoHtml ?? "", "<.*?>", " ", System.Text.RegularExpressions.RegexOptions.Singleline);
+        var trimmed = Espacios().Replace(System.Net.WebUtility.HtmlDecode(sinTags), " ").Trim();
         var max = 450 - asunto.Length;
         if (max < 50) max = 50;
         var resumen = trimmed.Length > max ? trimmed.Substring(0, max) + "..." : trimmed;

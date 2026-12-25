@@ -19,7 +19,7 @@ else if (_error is not null)
         <div class="card border-warning p-4 text-center">
             <h4>Comunicado no disponible</h4>
             <p class="text-muted">@_error</p>
-            <p class="small text-muted">Si recibiste este enlace por WhatsApp y crees que es un error, contacta a la administración de tu copropiedad.</p>
+            <p class="small text-muted">Si recibiste este enlace por correo o WhatsApp y crees que es un error, contacta a la administración de tu copropiedad.</p>
         </div>
     </div>
 }
@@ -30,7 +30,7 @@ else if (_view is not null)
             <small class="text-muted">@_view.CopropiedadNombre</small>
             <h2 class="mb-1">@_view.Asunto</h2>
             <small class="text-muted">
-                @RenderTipo(_view.TipoComunicado) &middot; @_view.FechaEnvio.LocalDateTime.ToString("dddd dd 'de' MMM 'de' yyyy 'a las' HH:mm")
+                @RenderTipo(_view.TipoComunicado) &middot; @_view.FechaEnvio.ToCo().ToString("dddd d 'de' MMMM 'de' yyyy 'a las' h:mm tt", System.Globalization.CultureInfo.GetCultureInfo("es-CO"))
             </small>
         </div>
         <div class="card shadow-sm">
@@ -39,13 +39,13 @@ else if (_view is not null)
                 @if (_view.Adjuntos.Count > 0)
                 {
                     <hr>
-                    <h6 class="small text-muted">Adjuntos</h6>
-                    <ul>
-                        @foreach (var a in _view.Adjuntos)
-                        {
-                            <li><a href="@a.UrlStorage" target="_blank" rel="noopener">@a.NombreArchivo</a> <small class="text-muted">(@(a.TamanoBytes / 1024) KB)</small></li>
-                        }
-                    </ul>
+                    <h6 class="small text-muted">@(_view.Adjuntos.Count == 1 ? "Documento adjunto" : "Documentos adjuntos")</h6>
+                    @foreach (var a in _view.Adjuntos)
+                    {
+                        <a class="btn btn-outline-primary d-block text-start text-truncate mb-2" href="@a.UrlStorage" target="_blank" rel="noopener">
+                            <i class="fi @(a.TipoMime.StartsWith("image/") ? "fi-rr-picture" : "fi-rr-document")"></i> @a.NombreArchivo <small>(@Math.Max(1, a.TamanoBytes / 1000) KB)</small>
+                        </a>
+                    }
                 }
             </div>
         </div>

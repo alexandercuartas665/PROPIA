@@ -130,6 +130,14 @@ public class ComunicadoDestinatario : TenantEntity
     public EstadoEntregaDestinatario EstadoEntrega { get; set; } = EstadoEntregaDestinatario.Pendiente;
     public DateTimeOffset? FechaEntrega { get; set; }
 
+    /// <summary>Envio por correo. Null = la persona no tiene correo.</summary>
+    public EstadoCanalComunicado? Correo { get; set; }
+    /// <summary>Envio por WhatsApp. Null = sin WhatsApp, sin autorizacion (RN-01) o la copropiedad no tiene como enviarlo.</summary>
+    public EstadoCanalComunicado? Whatsapp { get; set; }
+    /// <summary>Intentos hechos; con cada fallo se espera mas antes del siguiente.</summary>
+    public int Intentos { get; set; }
+    public string? ErrorEnvio { get; set; }
+
     public ICollection<ComunicadoAcuse> Acuses { get; set; } = new List<ComunicadoAcuse>();
 }
 

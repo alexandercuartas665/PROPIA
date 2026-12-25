@@ -159,7 +159,26 @@ public class ComunicacionesController : ControllerBase
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 
-    [RequierePermiso(ModuloCodigo.Comunicaciones, AccionPermiso.Eliminar)]  // S-06 fase 2/3
+    [HttpGet("{id:guid}/adjuntos/{adjuntoId:guid}/archivo")]
+    public async Task<IActionResult> DescargarAdjunto(Guid id, Guid adjuntoId, CancellationToken ct)
+        => await _svc.DescargarAdjuntoAsync(id, adjuntoId, ct) is { } a ? File(a.Contenido, a.Mime, a.Nombre)
+            : NotFound(new { error = "Ese archivo ya no est\u00e1 guardado." });
+
+    [RequierePermiso(ModuloCodigo.Comunicaciones, AccionPermiso.Crear)]
+    [HttpPost("{id:guid}/adjuntos/archivo")]
+    [RequestSizeLimit(ArchivoComunicado.MaxBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ArchivoComunicado.MaxBytes + 1024 * 1024)]
+    public async Task<IActionResult> SubirAdjunto(Guid id, [FromForm] IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0) return BadRequest(new { error = "Elige un archivo." });
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms, ct);
+        try { return Ok(await _svc.AdjuntarArchivoAsync(id, file.FileName, ms.ToArray(), ct)); }
+        catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
+    }
+
+    // El borrador lo edita quien lo crea: quitar un adjunto que se subio por error no exige permiso de eliminar.
+    [RequierePermiso(ModuloCodigo.Comunicaciones, AccionPermiso.Crear)]
     [HttpDelete("{id:guid}/adjuntos/{adjuntoId:guid}")]
     public async Task<IActionResult> RemoverAdjunto(Guid id, Guid adjuntoId, CancellationToken ct)
     {
@@ -199,11 +218,11 @@ public class ComunicacionesController : ControllerBase
 
     [RequierePermiso(ModuloCodigo.Comunicaciones, AccionPermiso.Aprobar)]  // S-06 fase 2/3
     [HttpPost("{id:guid}/reenviar-pendientes")]
-    public async Task<IActionResult> Reenviar(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Reenviar(Guid id, CancellationToken ct, [FromQuery] bool soloSinEntregar = false)
     {
         try
         {
-            var n = await _svc.ReenviarAPendientesAsync(id, ct);
+            var n = await _svc.ReenviarAPendientesAsync(id, ct, soloSinEntregar);
             return Ok(new { reencolados = n });
         }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
@@ -224,6 +243,20 @@ public class ComunicacionesController : ControllerBase
     // ===========================================================================
     // ENDPOINT PUBLICO (sin auth)
     // ===========================================================================
+
+    /// <summary>Un archivo del comunicado, con el mismo enlace personal del destinatario.</summary>
+    [HttpGet("c/{token:guid}/adjuntos/{adjuntoId:guid}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> AdjuntoPublico(Guid token, Guid adjuntoId, CancellationToken ct)
+    {
+        if (await _svc.DescargarAdjuntoPublicoAsync(token, adjuntoId, ct) is not { } a) return NotFound();
+        // inline: en el celular el PDF se abre de una vez, con su nombre si lo guardan.
+        var cd = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("inline");
+        cd.SetHttpFileName(a.Nombre);
+        Response.Headers.ContentDisposition = cd.ToString();
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(a.Contenido, a.Mime);
+    }
 
     /// <summary>
     /// Vista publica del comunicado para el destinatario (sin login).
