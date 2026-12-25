@@ -38,6 +38,7 @@ public static class DependencyInjection
             options.UseNpgsql(connectionString, npgsql =>
             {
                 npgsql.MigrationsAssembly(typeof(PropiaDbContext).Assembly.FullName);
+                npgsql.ExecutionStrategy(d => new Persistence.EstrategiaSinReintento(d));
             });
             options.AddInterceptors(sp.GetRequiredService<Persistence.TenantConnectionInterceptor>());
         });

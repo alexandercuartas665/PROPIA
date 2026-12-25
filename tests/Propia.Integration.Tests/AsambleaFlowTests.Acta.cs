@@ -196,7 +196,7 @@ public partial class AsambleaFlowTests
         Assert.Contains("corregido a mano", d.BorradorHtml);
 
         // Ola 4: el acta se envia a firma en el modulo Firmas. Sin sobre no se publica.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.PublicarAsync(actaId, null, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.PublicarAsync(actaId, Ct));
         var solId = await acta.EnviarAFirmaAsync(actaId, Ct);
         d = (await svc.GetSesionAsync(sid, Ct))!.Acta!;
         Assert.Equal(EstadoActa.Borrador, d.Estado);
@@ -208,7 +208,7 @@ public partial class AsambleaFlowTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => acta.GuardarBorradorAsync(actaId, new GuardarBorradorActaRequest("<p>Intento de cambio con el acta en firma, no debe quedar.</p>"), Ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => acta.RegenerarAsync(actaId, Ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => acta.EnviarAFirmaAsync(actaId, Ct));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.PublicarAsync(actaId, null, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.PublicarAsync(actaId, Ct));
 
         // Sobre: secuencial, presidente (propietario sin usuario) y luego secretario (la administracion, sin usuario
         // en esta copropiedad): los dos externos con el correo del Directorio.
@@ -253,7 +253,7 @@ public partial class AsambleaFlowTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => acta.GuardarBorradorAsync(actaId, new GuardarBorradorActaRequest("<p>Intento de cambio despues de firmada, no debe quedar.</p>"), Ct));
 
         // Publicar: PDF en Documentos (tipo Acta) + comunicado en borrador.
-        var pub = await acta.PublicarAsync(actaId, "https://app.test", Ct);
+        var pub = await acta.PublicarAsync(actaId, Ct);
         Assert.Null(pub.Aviso);
         Assert.Equal(com.IdCreado, pub.ComunicadoId);
         Assert.Contains("CrearBorradorAsync", com.Llamadas);
@@ -261,13 +261,15 @@ public partial class AsambleaFlowTests
         // El comunicado cita la fecha REAL (la de apertura, igual que el acta), no la programada.
         var hoy = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).ToString("d 'de' MMMM 'de' yyyy", new System.Globalization.CultureInfo("es-CO"));
         Assert.Contains(hoy, com.Borrador!.CuerpoHtml);
+        // El acta se abre desde el adjunto (por la app): el texto no lleva la direccion del almacenamiento.
+        Assert.DoesNotContain("href", com.Borrador.CuerpoHtml);
         var fin = (await svc.GetSesionAsync(sid, Ct))!;
         Assert.NotNull(fin.Acta!.PublicadaEn);
         // Se publica el PDF sellado (con la hoja de evidencias), no uno regenerado.
         var publicado = await storage.DownloadAsync(pub.DocumentoUrl["/uploads/".Length..], Ct);
         Assert.Equal(sellado.FirmadoHash, Convert.ToHexString(SHA256.HashData(publicado!)).ToLowerInvariant());
         Assert.Contains(fin.Documentos, x => x.Tipo == TipoDocumentoSesion.Acta && x.UrlStorage == pub.DocumentoUrl);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.PublicarAsync(actaId, null, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => acta.PublicarAsync(actaId, Ct));
 
         // La copia del acta en Documentos (expediente de la asamblea) lleva el distintivo "Firmado" del sobre.
         var copia = new Propia.Domain.Entities.FolderDocumento { TenantId = tenantId, Nombre = "Acta firmada", ArchivoUrl = pub.DocumentoUrl["/uploads/".Length..], ArchivoNombre = "acta.pdf" };

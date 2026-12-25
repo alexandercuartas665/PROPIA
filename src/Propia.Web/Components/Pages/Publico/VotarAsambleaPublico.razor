@@ -585,7 +585,13 @@ else if (_dto is not null)
         _salaConectada = false; _mic = _cam = _mano = _tengoPalabra = false; _enSala = 0;
         _chat.Clear(); _chatNoLeidos = 0; _chatAbierto = false;
     }
-    private async Task MicAsync() { _mic = await Js.InvokeAsync<bool>("propiaSala.microfono", !_mic); if (_mic) _tengoPalabra = false; }
+    private async Task MicAsync()
+    {
+        var quiero = !_mic;
+        _mic = await Js.InvokeAsync<bool>("propiaSala.microfono", quiero);
+        if (_mic) { _tengoPalabra = false; _salaAviso = null; }
+        else if (quiero) _salaAviso = "No se pudo encender el micr\u00f3fono. Revisa que est\u00e9 conectado y que el navegador tenga permiso para usarlo.";
+    }
     private async Task CamAsync()
     {
         var quiero = !_cam;

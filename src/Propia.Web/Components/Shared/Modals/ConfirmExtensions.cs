@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Propia.Web.Components.Shared.Modals;
@@ -19,6 +20,10 @@ public static class ConfirmExtensions
         bool peligro = true,
         string? confirmacionCheck = null)
     {
+        // Doble clic en el boton que pregunta: la misma pregunta ya esta en pantalla, no se abre otra encima.
+        if (modals.Active.Any(m => m.ComponentType == typeof(ConfirmModal)
+                && (titulo is null ? m.Parameters.Get<string>("Mensaje") == mensaje : m.Parameters.Get<string>("Titulo") == titulo)))
+            return false;
         var res = await modals.OpenAsync<ConfirmModal, bool>(
             new ModalParameters()
                 .Set("Mensaje", mensaje)

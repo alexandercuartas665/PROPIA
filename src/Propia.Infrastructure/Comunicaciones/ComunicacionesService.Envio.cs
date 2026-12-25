@@ -307,7 +307,7 @@ public sealed partial class ComunicacionesService
         var adjuntos = m.Adjuntos.Count == 0 ? "" : $"<p style=\"color:#4b5563\">{(m.Adjuntos.Count == 1 ? "Documento adjunto" : "Documentos adjuntos")}: <strong>{E(string.Join(", ", m.Adjuntos))}</strong></p>";
         return "<div style=\"font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;color:#1f2937\">"
             + $"<p style=\"color:#6b7280;margin-bottom:4px\">{E(m.Copropiedad)}</p><h2 style=\"color:#111827;margin-top:0\">{E(c.Asunto)}</h2>"
-            + $"<p>Hola {E(nombre)},</p><p>{E(resumen).Replace("\n", "<br>")}</p>{adjuntos}"
+            + $"<p>Hola {E(nombre)},</p><p>{TextoComunicado.AHtml(resumen)}</p>{adjuntos}"
             + $"<p style=\"margin:28px 0\"><a href=\"{E(link)}\" style=\"background:#6D4FE3;color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600\">{(m.Adjuntos.Count == 0 ? "Leer el comunicado" : "Ver el comunicado y el documento")}</a></p>"
             + $"<p style=\"font-size:12px;color:#6b7280\">Si el bot\u00f3n no funciona, copia este enlace en tu navegador:<br>{E(link)}</p>"
             + $"<p style=\"font-size:12px;color:#6b7280;margin-top:28px\">Recibes este mensaje porque est\u00e1s registrado en {E(m.Copropiedad)}. El enlace es personal: no lo reenv\u00edes.</p></div>";

@@ -1742,7 +1742,13 @@
         _salaConectada = false; _mic = _cam = _compartir = false; _salaParts = new(); _palabra = null; _ultPartsJson = null;
     }
 
-    private async Task MicAsync() { _mic = await Js.InvokeAsync<bool>("propiaSala.microfono", !_mic); }
+    private async Task MicAsync()
+    {
+        var quiero = !_mic;
+        _mic = await Js.InvokeAsync<bool>("propiaSala.microfono", quiero);
+        if (_mic) _salaAviso = null;
+        else if (quiero) _salaAviso = "No se pudo encender el micr\u00f3fono. Revisa que est\u00e9 conectado y que el navegador tenga permiso para usarlo.";
+    }
     private async Task CamAsync()
     {
         var quiero = !_cam;

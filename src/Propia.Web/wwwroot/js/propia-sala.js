@@ -70,7 +70,7 @@ window.propiaSala = (function () {
         var el = document.createElement('div'); el.className = 'asm-tile';
         var av = document.createElement('div'); av.className = 'asm-tile-av';
         var video = document.createElement('video'); video.className = 'asm-tile-video'; video.autoplay = true; video.playsInline = true; video.muted = true; video.style.display = 'none';
-        var mano = document.createElement('span'); mano.className = 'asm-tile-mano'; mano.title = 'Pidió la palabra'; mano.innerHTML = '<i class="fi fi-rr-hand"></i>'; mano.style.display = 'none';
+        var mano = document.createElement('span'); mano.className = 'asm-tile-mano'; mano.title = 'Pidió la palabra'; mano.innerHTML = '<i class="fi fi-rr-hand-paper"></i>'; mano.style.display = 'none';
         var pie = document.createElement('div'); pie.className = 'asm-tile-pie';
         var ic = document.createElement('i'); var lb = document.createElement('span');
         pie.appendChild(ic); pie.appendChild(lb);

@@ -1,5 +1,12 @@
 # HAND-OFF DEPLOY - PROPIA
 
+> **Sala de asambleas, confirmaciones y enlaces de los comunicados (2026-12-25, R1-R5): SIN migracion, SOLO CODIGO.**
+> - Sala: quien pide la palabra sale con una mano (antes un pulgar abajo) y si el microfono no enciende se avisa. `propia-sala.js?v=5`, `asambleas.css?v=9`.
+> - Un doble clic en un boton que pide confirmar abre UNA sola pregunta, en todos los modulos.
+> - Si la base no responde a tiempo, el mensaje sale en espanol en todos los modulos (`EstrategiaSinReintento`: no reintenta, igual que antes).
+> - Comunicados: los enlaces del texto llegan con su direccion y se abren desde el correo. El del acta ya no trae enlace al
+>   almacenamiento: el PDF se abre con el boton. Los borradores guardados antes conservan su texto hasta que se editen.
+
 > **Escape en las tablas y brechas de Asambleas (2026-12-25): SIN migracion, SOLO CODIGO.**
 > - Tablas: Escape en una celda deja el valor anterior y no guarda; Enter, Tab o clic afuera guardan UNA vez (antes una fecha escrita a mano
 >   guardaba cuatro fechas parciales). La fila nueva descartada con Escape abre vacia. Vive en `propia-ui.js?v=71`.

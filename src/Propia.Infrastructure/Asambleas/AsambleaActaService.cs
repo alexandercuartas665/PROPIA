@@ -322,7 +322,7 @@ public class AsambleaActaService : IAsambleaActaService, IFirmaSelladaHandler
 
     // ===================== Publicar =====================
 
-    public async Task<PublicacionActaDto> PublicarAsync(Guid actaId, string? baseUrl, CancellationToken ct)
+    public async Task<PublicacionActaDto> PublicarAsync(Guid actaId, CancellationToken ct)
     {
         var a = await _db.Actas.FirstOrDefaultAsync(x => x.Id == actaId, ct) ?? throw new InvalidOperationException("Acta no encontrada.");
         if (a.Estado != EstadoActa.Firmada) throw new InvalidOperationException("El acta debe estar firmada por el presidente y el secretario para publicarse.");
@@ -367,11 +367,10 @@ public class AsambleaActaService : IAsambleaActaService, IFirmaSelladaHandler
             // La misma fecha del acta: la real de apertura, no la programada (Alex 2026-12-25).
             var fecha = (s.HoraApertura ?? s.FechaSesion).ToOffset(Co).ToString("d 'de' MMMM 'de' yyyy", Es);
             var asunto = Recortar($"Acta No. {a.Numero} - {s.Titulo}", 150);
-            var enlace = string.IsNullOrWhiteSpace(baseUrl) ? a.DocumentoUrl! : new Uri(new Uri(baseUrl), a.DocumentoUrl).ToString();
             var cuerpo = $"<p>Se pone a disposici\u00f3n de los propietarios el <b>Acta No. {WebUtility.HtmlEncode(a.Numero)}</b> de la "
                 + $"{WebUtility.HtmlEncode(ActaRedaccion.TipoTexto(s.Tipo).ToLowerInvariant())} \u00ab{WebUtility.HtmlEncode(s.Titulo)}\u00bb, celebrada el {WebUtility.HtmlEncode(fecha)}, "
                 + "firmada por el presidente y el secretario de la reuni\u00f3n (Ley 675 de 2001, art. 47).</p>"
-                + $"<p>Puedes consultarla en el documento adjunto o en <a href=\"{WebUtility.HtmlEncode(enlace)}\">este enlace</a>.</p>";
+                + "<p>Puedes consultarla en el documento adjunto.</p>";
             var c = await _comunicaciones.CrearBorradorAsync(new CrearBorradorRequest(null, TipoComunicadoBase.Circular, asunto, cuerpo, null, false), ct);
             await _comunicaciones.AgregarSegmentoAsync(c.Id, new AgregarSegmentoRequest(TipoSegmento.TipoPersona, "{\"tipoPersona\":1}"), ct);
             await _comunicaciones.AgregarAdjuntoAsync(c.Id, new CrearAdjuntoRequest(nombre, "application/pdf", bytes.LongLength, a.DocumentoUrl!), ct);

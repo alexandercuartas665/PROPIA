@@ -23,5 +23,5 @@ public interface IAsambleaActaService
     /// secretario, codigo al correo). Quien no es usuario de la copropiedad firma como externo por enlace. Mientras el
     /// sobre este activo el acta no se edita; al sellarse queda Firmada (ver IFirmaSelladaHandler). Devuelve el sobre.</summary>
     Task<Guid> EnviarAFirmaAsync(Guid actaId, CancellationToken ct);
-    Task<PublicacionActaDto> PublicarAsync(Guid actaId, string? baseUrl, CancellationToken ct);
+    Task<PublicacionActaDto> PublicarAsync(Guid actaId, CancellationToken ct);
 }

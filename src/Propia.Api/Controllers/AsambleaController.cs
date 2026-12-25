@@ -449,7 +449,7 @@ public class AsambleaController : ControllerBase
     [HttpPut("actas/{id:guid}/publicar")]
     public async Task<IActionResult> PublicarActa(Guid id, CancellationToken ct)
     {
-        try { return Ok(await _acta.PublicarAsync(id, $"{Request.Scheme}://{Request.Host}", ct)); }
+        try { return Ok(await _acta.PublicarAsync(id, ct)); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
     }
 

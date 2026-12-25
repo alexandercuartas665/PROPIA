@@ -760,12 +760,8 @@ public sealed partial class ComunicacionesService : IComunicacionesService
 
     private static string GenerarResumenWhatsApp(string asunto, string cuerpoHtml)
     {
-        // Una etiqueta separa palabras ("</p><p>") y las entidades (&aacute;) se leen: este texto sale en el correo.
-        var sinTags = System.Text.RegularExpressions.Regex.Replace(cuerpoHtml ?? "", "<.*?>", " ", System.Text.RegularExpressions.RegexOptions.Singleline);
-        var trimmed = Espacios().Replace(System.Net.WebUtility.HtmlDecode(sinTags), " ").Trim();
         var max = 450 - asunto.Length;
         if (max < 50) max = 50;
-        var resumen = trimmed.Length > max ? trimmed.Substring(0, max) + "..." : trimmed;
-        return $"{asunto}\n\n{resumen}";
+        return $"{asunto}\n\n{TextoComunicado.Recortar(TextoComunicado.Plano(cuerpoHtml), max)}";
     }
 }
